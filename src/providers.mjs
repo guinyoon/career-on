@@ -27,6 +27,7 @@ export class Providers{
    const task=this.db.prepare('SELECT t.data,p.data AS project FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,run.task_id);
    const project=JSON.parse(task.project),data=JSON.parse(task.data);
    if(project.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||data.title!=='SYNTHETIC PACKET CHECK')fail(403,'synthetic packet only');
+   if(this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,run.task_id,run.task_version))fail(403,'configured local tool cannot reserve a provider');
    const prior=this.db.prepare('SELECT * FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,run.id,run.generation);
    if(prior)fail(409,'reservation already consumed or pending; do not rerun');
    const day=dayKst(now);

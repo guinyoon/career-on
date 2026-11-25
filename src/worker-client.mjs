@@ -8,10 +8,17 @@ export class WorkerClient {
   this.origin=u.origin;this.token=token;
  }
  async post(path,body={}){
-  if(!/^\/api\/runs\/(?:claim-synthetic|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish|reserve))$/.test(path))throw Error('worker endpoint forbidden');
+  if(!/^\/api\/runs\/(?:claim-synthetic|claim-tool|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish|reserve|execute-tool))$/.test(path))throw Error('worker endpoint forbidden');
   const r=await fetch(this.origin+path,{method:'POST',headers:{Authorization:'Bearer '+this.token,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error('worker request rejected: '+r.status);
   return r.json();
+ }
+ async runToolOnce(){
+  const {claim}=await this.post('/api/runs/claim-tool');
+  if(!claim)return {status:'idle'};
+  const {run,task}=claim;
+  if(!run||!task||run.task_id!==task.id||run.task_version!==task.version||!Number.isInteger(run.generation))throw Error('invalid tool work packet');
+  return this.post('/api/runs/'+run.id+'/execute-tool',{generation:run.generation});
  }
  async runOnce(execute,{timeoutMs=35000,heartbeatMs=10000}={}){
   if(typeof execute!=='function')throw Error('adapter required');

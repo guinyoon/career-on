@@ -5,11 +5,12 @@ import {routeStalledIssues} from './coordination.mjs';
 import {captureKnowledge} from './knowledge.mjs';
 import {settlePerformance} from './finance.mjs';
 import {advanceBusiness} from './business.mjs';
+import {toolAdmission} from './tool-catalog.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -56,7 +57,9 @@ export class Management{
     // No contest direction changes, cross-department grants, external or paid actions.
     const creativeLimit=this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,t.id)&&runs.filter(r=>r.task_id===t.id).length>=3;
     if(creativeLimit&&!byTask.has(key))add('creative_limit',key);
-    if(authorized&&!creativeLimit&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
+    const toolBlocked=toolAdmission(this.db,p.workspace,t.id,t.version)===false;
+    if(toolBlocked)add('tool_blocked',key);
+    if(authorized&&!toolBlocked&&!creativeLimit&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
    }
    for(const c of this.db.prepare('SELECT id,data FROM calendar WHERE workspace=?').all(p.workspace)){
     const e=JSON.parse(c.data);

@@ -23,6 +23,8 @@ export class Quality {
    if(!r)fail(404,'run not found');
    if(r.status!=='result_ready'||typeof r.result!=='string')fail(409,'run result not ready');
    const task=this.current(p,r);
+   const toolPlan=this.db.prepare('SELECT digest,tool,version FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version);
+   if(toolPlan){const receipt=this.db.prepare('SELECT * FROM tool_receipt WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,r.id,r.generation);if(!receipt||receipt.input_digest!==toolPlan.digest||receipt.result_digest!==digest(r.result)||receipt.tool!==toolPlan.tool||receipt.version!==toolPlan.version)fail(409,'missing or mismatched deterministic tool receipt');}
    const binding=this.db.prepare('SELECT g.id,g.project_version FROM run_authorization ra JOIN task_grant g ON g.workspace=ra.workspace AND g.id=ra.grant_id WHERE ra.workspace=? AND ra.run_id=? AND ra.generation=? AND g.task_id=? AND g.task_version=?').get(p.workspace,r.id,r.generation,r.task_id,r.task_version);
    if(!binding||binding.project_version!==task.project_version)fail(409,'missing or stale execution authorization');
    const old=this.db.prepare('SELECT * FROM draft_artifact WHERE workspace=? AND run_id=?').get(p.workspace,r.id);

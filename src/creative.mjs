@@ -24,6 +24,7 @@ export class Creative{
    const t=this.db.prepare('SELECT t.*,p.version AS pv,p.data AS pd FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,text(input.taskId,80,'taskId'));
    if(!t)fail(404,'task not found');
    if(t.status!=='open'||t.version!==1||JSON.parse(t.data).roleSlot!=='G-R009'||JSON.parse(t.pd).kind!=='internal'||JSON.parse(t.pd).status!=='active'||this.db.prepare('SELECT 1 FROM run WHERE workspace=? AND task_id=?').get(p.workspace,t.id))fail(409,'unstarted internal graphics task required');
+   if(this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=?').get(p.workspace,t.id))fail(409,'tool task cannot also use creative brief');
    if(this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,t.id))fail(409,'brief immutable');
    this.db.prepare('INSERT INTO creative_brief VALUES(?,?,?,?,?,?)').run(p.workspace,t.id,t.pv,JSON.stringify(b),p.id,this.clock());
    return {taskId:t.id,profile:CARD_PROFILE,externalAuthorized:false};

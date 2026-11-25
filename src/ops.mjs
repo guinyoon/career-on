@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, day, text } from './store.mjs';
 import { People } from './people.mjs';
+import {toolAdmission} from './tool-catalog.mjs';
 import { readFileSync } from 'node:fs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
 const bad=m=>{throw new DomainError(400,m);};
@@ -78,6 +79,7 @@ export class Ops {
    const project=JSON.parse(task.project_data);
    if(['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&tid!=='INTAKE-'+task.project_id+'-VERIFY')conflict('project blocked');
    const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;
+   if(toolAdmission(this.db,p.workspace,tid,v)===false)conflict('tool plan not approved or stale');
    if(this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,tid)&&this.db.prepare('SELECT count(*) AS n FROM run WHERE workspace=? AND task_id=?').get(p.workspace,tid).n>=3)conflict('creative iteration limit; independent planning review required');
    const rid='RUN-'+randomUUID(),n=this.clock();
    this.db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?,?)").run(p.workspace,rid,tid,v,priority,n,n,n);
@@ -97,7 +99,7 @@ export class Ops {
    return count;
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false}={}){
+ claim(p,{syntheticOnly=false,toolOnly=false}={}){
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
@@ -107,7 +109,9 @@ export class Ops {
    for(const r of candidates){
     const t=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
     const project=t?JSON.parse(t.project_data):null;
-    if(syntheticOnly&&(!t||project?.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||JSON.parse(t.data).title!=='SYNTHETIC PACKET CHECK'))continue;
+    const toolPlan=toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id);
+      if(toolOnly!==(toolPlan!==null)||toolPlan===false)continue;
+      if(syntheticOnly&&(!t||project?.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||JSON.parse(t.data).title!=='SYNTHETIC PACKET CHECK'))continue;
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
      this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
     }
@@ -138,7 +142,8 @@ export class Ops {
   const result=text(input.result,8000,'result');
   return this.tx(()=>{
    const r=this.lease(p,rid,g),n=this.clock();
-   // A result is a draft artifact, never a task approval or external action receipt.
+   if(outcome==='result'&&this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version))conflict('configured tool requires server-generated receipt');
+     // A result is a draft artifact, never a task approval or external action receipt.
    const reserved=this.db.prepare("SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").get(p.workspace,rid,g);
    const status=outcome==='result'?'result_ready':outcome==='unknown'||(reserved&&outcome==='retry')?'blocked_unknown':outcome==='retry'&&r.attempts<3?'retry_wait':'failed';
    this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,result=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,outcome==='result'?result:null,outcome==='result'?null:result,p.workspace,rid);
