@@ -62,3 +62,57 @@ test('worker transport rejects non-loopback endpoints and unauthorized paths',as
  const client=new WorkerClient({origin:f.origin,token:f.worker.token});
  await assert.rejects(client.post('/api/employees'),/forbidden/);
 });
+
+test('provider reservation rejects live calls, duplicate requests and unauthorized readers',async t=>{
+ const f=await fixture(t);
+ const {Providers}=await import('../src/providers.mjs');
+ const providers=new Providers(f.store),claim=f.ops.claim(f.worker.p);
+ assert.equal(providers.list(f.founder.p).liveEnabled,false);
+ assert.equal(providers.list(f.founder.p).paidBudget,0);
+ assert.throws(()=>providers.list(f.worker.p),{status:403});
+ assert.throws(()=>providers.reserve(f.worker.p,f.run.id,{provider:'codex',generation:claim.run.generation}),{status:403});
+ assert.throws(()=>providers.reserve(f.worker.p,f.run.id,{provider:'synthetic',generation:2}),{status:409});
+ assert.equal(providers.reserve(f.worker.p,f.run.id,{provider:'synthetic',generation:1}).externalAuthorized,false);
+ assert.throws(()=>providers.reserve(f.worker.p,f.run.id,{provider:'synthetic',generation:1}),{status:409});
+ assert.equal(providers.list(f.founder.p).syntheticUsed,1);
+ f.ops.finish(f.worker.p,f.run.id,{generation:1,outcome:'result',result:'Synthetic result'});
+ assert.equal(f.store.db.prepare('SELECT state FROM provider_reservation').get().state,'completed');
+});
+test('expired reservation blocks unknown rather than automatically re-executing',async t=>{
+ const f=await fixture(t);
+ const {Providers}=await import('../src/providers.mjs');
+ const claim=f.ops.claim(f.worker.p);
+ new Providers(f.store).reserve(f.worker.p,f.run.id,{provider:'synthetic',generation:claim.run.generation});
+ const later=new Ops(f.store,{clock:()=>Date.now()+61000});
+ assert.equal(later.claim(f.worker.p),null);
+ assert.equal(later.listRuns(f.founder.p)[0].status,'blocked_unknown');
+ assert.equal(f.store.db.prepare('SELECT state FROM provider_reservation').get().state,'unknown');
+});
+test('reserved retry requires reconciliation rather than automatic retry',async t=>{
+ const f=await fixture(t),claim=f.ops.claim(f.worker.p);
+ const {Providers}=await import('../src/providers.mjs');
+ new Providers(f.store).reserve(f.worker.p,f.run.id,{provider:'synthetic',generation:claim.run.generation});
+ assert.equal(f.ops.finish(f.worker.p,f.run.id,{generation:1,outcome:'retry',result:'uncertain'}).status,'blocked_unknown');
+ assert.equal(f.store.db.prepare('SELECT state FROM provider_reservation').get().state,'unknown');
+});
+test('synthetic daily budget enforced across multiple authorized runs',async t=>{
+ const f=await fixture(t);
+ const {Providers}=await import('../src/providers.mjs');
+ const providers=new Providers(f.store);
+ const employee=f.store.db.prepare("SELECT id FROM employee WHERE state='active'").get().id;
+ const grantor={id:'approver-'+f.worker.p.id,workspace:'SYNTHETIC'};
+ const people=new People(f.store);
+ for(let i=0;i<10;i++){
+  const task=i===0?f.task:f.work.createTask(f.founder.p,f.project.id,{requestKey:'budget-'+i,task:{title:'SYNTHETIC PACKET CHECK',department:'H',roleSlot:'H-R002',acceptance:'Synthetic'}});
+  if(i>0){people.grant(grantor,employee,{taskId:task.id,expectedVersion:1,expiresAt:Date.now()+600000,evidence:'Synthetic quota fixture'});f.ops.enqueue(f.founder.p,{taskId:task.id,expectedVersion:1});}
+  const claim=f.ops.claim(f.worker.p);
+  providers.reserve(f.worker.p,claim.run.id,{provider:'synthetic',generation:claim.run.generation});
+  f.ops.finish(f.worker.p,claim.run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic'});
+ }
+ const next=f.work.createTask(f.founder.p,f.project.id,{requestKey:'budget-over',task:{title:'SYNTHETIC PACKET CHECK',department:'H',roleSlot:'H-R002',acceptance:'Synthetic'}});
+ people.grant(grantor,employee,{taskId:next.id,expectedVersion:1,expiresAt:Date.now()+600000,evidence:'Synthetic quota fixture'});
+ f.ops.enqueue(f.founder.p,{taskId:next.id,expectedVersion:1});
+ const claim=f.ops.claim(f.worker.p);
+ assert.equal(providers.list(f.founder.p).syntheticUsed,10);
+ assert.throws(()=>providers.reserve(f.worker.p,claim.run.id,{provider:'synthetic',generation:claim.run.generation}),{status:429});
+});

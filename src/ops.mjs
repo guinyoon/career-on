@@ -90,7 +90,9 @@ export class Ops {
    this.people.worker(p);
    const n=this.clock();
    for(const r of this.db.prepare("SELECT * FROM run WHERE workspace=? AND status='running' AND lease_until<=?").all(p.workspace,n)){
-    const status=r.attempts>=3?'failed':'retry_wait';
+    const reserved=this.db.prepare("SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").get(p.workspace,r.id,r.generation);
+    const status=reserved?'blocked_unknown':r.attempts>=3?'failed':'retry_wait';
+    if(reserved)this.db.prepare("UPDATE provider_reservation SET state='unknown',settled_at=? WHERE workspace=? AND run_id=? AND generation=?").run(n,p.workspace,r.id,r.generation);
     this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,'lease expired',p.workspace,r.id);this.log(p,r.id,'lease_expired');
    }
    if(this.db.prepare("SELECT 1 FROM run WHERE workspace=? AND status='running' LIMIT 1").get(p.workspace))return null;
@@ -129,8 +131,10 @@ export class Ops {
   return this.tx(()=>{
    const r=this.lease(p,rid,g),n=this.clock();
    // A result is a draft artifact, never a task approval or external action receipt.
-   const status=outcome==='result'?'result_ready':outcome==='unknown'?'blocked_unknown':outcome==='retry'&&r.attempts<3?'retry_wait':'failed';
+   const reserved=this.db.prepare("SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").get(p.workspace,rid,g);
+   const status=outcome==='result'?'result_ready':outcome==='unknown'||(reserved&&outcome==='retry')?'blocked_unknown':outcome==='retry'&&r.attempts<3?'retry_wait':'failed';
    this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,result=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,outcome==='result'?result:null,outcome==='result'?null:result,p.workspace,rid);
+   this.db.prepare("UPDATE provider_reservation SET state=?,settled_at=? WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").run(outcome==='result'?'completed':outcome==='failed'?'failed':'unknown',n,p.workspace,rid,g);
    this.log(p,rid,status);return this.runRow(p,rid);
   });
  }

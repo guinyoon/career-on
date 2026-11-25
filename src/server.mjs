@@ -8,6 +8,7 @@ import { Ops } from './ops.mjs';
 import { Staff } from './staff.mjs';
 import { Quality } from './quality.mjs';
 import { People } from './people.mjs';
+import { Providers } from './providers.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -21,7 +22,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -57,6 +58,9 @@ export function makeServer(store){
       if(artifact&&req.method==='POST'&&artifact[2])return reply(200,artifact[2]==='/decide'?quality.decide(p,artifact[1],await json(req)):quality.review(p,artifact[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
       if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
+      if(req.method==='GET'&&u.pathname==='/api/providers')return reply(200,providers.list(p));
+      const reservation=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/reserve$/.exec(u.pathname);
+      if(req.method==='POST'&&reservation)return reply(200,providers.reserve(p,reservation[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});
       if(req.method==='POST'&&u.pathname==='/api/runs')return reply(201,ops.enqueue(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/runs/claim')return reply(200,{claim:ops.claim(p)});

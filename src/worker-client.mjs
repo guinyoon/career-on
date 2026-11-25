@@ -8,7 +8,7 @@ export class WorkerClient {
   this.origin=u.origin;this.token=token;
  }
  async post(path,body={}){
-  if(!/^\/api\/runs\/(?:claim|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish))$/.test(path))throw Error('worker endpoint forbidden');
+  if(!/^\/api\/runs\/(?:claim|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish|reserve))$/.test(path))throw Error('worker endpoint forbidden');
   const r=await fetch(this.origin+path,{method:'POST',headers:{Authorization:'Bearer '+this.token,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error('worker request rejected: '+r.status);
   return r.json();
@@ -21,6 +21,7 @@ export class WorkerClient {
   if(!run||!task||!project||run.task_id!==task.id||run.task_version!==task.version||!Number.isInteger(run.generation))throw Error('invalid work packet');
   const path='/api/runs/'+run.id;
   await this.post(path+'/heartbeat',{generation:run.generation,checkpoint:'Validated local work packet'});
+  await this.post(path+'/reserve',{generation:run.generation,provider:'synthetic'});
   let output;
   try{output=await execute(Object.freeze({task,project,policy}));}
   catch{output={outcome:'unknown',result:'Adapter failed; operator review required'};}

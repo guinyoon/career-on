@@ -6,6 +6,7 @@ import { WORK_SCHEMA } from './work-schema.mjs';
 import { OPS_SCHEMA } from './ops-schema.mjs';
 import { QUALITY_SCHEMA } from './quality-schema.mjs';
 import { PEOPLE_SCHEMA } from './people-schema.mjs';
+import { PROVIDER_SCHEMA } from './provider-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant']);
@@ -99,6 +100,7 @@ export class Store {
     this.db.exec(OPS_SCHEMA);
     this.db.exec(QUALITY_SCHEMA);
     this.db.exec(PEOPLE_SCHEMA);
+    this.db.exec(PROVIDER_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
