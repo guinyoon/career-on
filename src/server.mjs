@@ -17,6 +17,7 @@ import { Academy } from './academy.mjs';
 import { Knowledge } from './knowledge.mjs';
 import { Finance } from './finance.mjs';
 import { Business } from './business.mjs';
+import { Creative } from './creative.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -30,7 +31,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -48,6 +49,10 @@ export function makeServer(store){
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='POST'&&u.pathname==='/api/creative/brief')return reply(201,creative.configure(p,await json(req)));
+      const creativeArtifact=/^\/api\/creative\/artifacts\/([A-Za-z0-9_-]{1,80})$/.exec(u.pathname);
+      if(creativeArtifact&&req.method==='GET')return reply(200,creative.inspect(p,creativeArtifact[1]));
+      if(creativeArtifact&&req.method==='POST')return reply(200,creative.review(p,creativeArtifact[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/business/signals')return reply(200,{signals:business.signals(p)});
       if(req.method==='POST'&&u.pathname==='/api/business/signals')return reply(201,business.signal(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/business/hypotheses')return reply(200,{hypotheses:business.list(p)});

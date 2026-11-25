@@ -9,7 +9,7 @@ const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -54,7 +54,9 @@ export class Management{
     if(t.due_day&&t.due_day<day)add('expired_task',key);
     // Deliberately narrow pilot: existing internal, active, current, granted tasks only.
     // No contest direction changes, cross-department grants, external or paid actions.
-    if(authorized&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
+    const creativeLimit=this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,t.id)&&runs.filter(r=>r.task_id===t.id).length>=3;
+    if(creativeLimit&&!byTask.has(key))add('creative_limit',key);
+    if(authorized&&!creativeLimit&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
    }
    for(const c of this.db.prepare('SELECT id,data FROM calendar WHERE workspace=?').all(p.workspace)){
     const e=JSON.parse(c.data);

@@ -78,6 +78,7 @@ export class Ops {
    const project=JSON.parse(task.project_data);
    if(['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&tid!=='INTAKE-'+task.project_id+'-VERIFY')conflict('project blocked');
    const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;
+   if(this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,tid)&&this.db.prepare('SELECT count(*) AS n FROM run WHERE workspace=? AND task_id=?').get(p.workspace,tid).n>=3)conflict('creative iteration limit; independent planning review required');
    const rid='RUN-'+randomUUID(),n=this.clock();
    this.db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?,?)").run(p.workspace,rid,tid,v,priority,n,n,n);
    this.log(p,rid,'queued');return this.runRow(p,rid);
