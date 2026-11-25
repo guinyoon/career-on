@@ -27,9 +27,9 @@ async function fixture(t){
  t.after(async()=>{await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});});
  return {store,work,ops,quality,founder,worker,reviewer,approver,project,task,run,origin:'http://127.0.0.1:'+server.address().port};
 }
-async function childPilot(f){
+async function childPilot(f,script='pilot-worker.mjs'){
  return new Promise((resolve,reject)=>{
-  const child=spawn(process.execPath,[fileURLToPath(new URL('../scripts/pilot-worker.mjs',import.meta.url))],{shell:false,stdio:['pipe','pipe','pipe'],timeout:15000,windowsHide:true});
+  const child=spawn(process.execPath,[fileURLToPath(new URL('../scripts/'+script,import.meta.url))],{shell:false,stdio:['pipe','pipe','pipe'],timeout:45000,windowsHide:true});
   let out='',err='';
   child.stdout.on('data',b=>out+=b);child.stderr.on('data',b=>err+=b);child.on('error',reject);
   child.on('close',code=>{if(code!==0)return reject(Error('pilot exited '+code+': '+err));try{resolve(JSON.parse(out));}catch(e){reject(e);}});
@@ -115,4 +115,47 @@ test('synthetic daily budget enforced across multiple authorized runs',async t=>
  const claim=f.ops.claim(f.worker.p);
  assert.equal(providers.list(f.founder.p).syntheticUsed,10);
  assert.throws(()=>providers.reserve(f.worker.p,claim.run.id,{provider:'synthetic',generation:claim.run.generation}),{status:429});
+});
+
+test('synthetic claim does not consume unrelated higher-priority tasks',async t=>{
+ const f=await fixture(t),people=new People(f.store);
+ const project=f.work.createProject(f.founder.p,{requestKey:'other-project',project:{title:'Unrelated project',kind:'internal',department:'H',status:'active'}});
+ const task=f.work.createTask(f.founder.p,project.id,{requestKey:'other-task',task:{title:'Other task',department:'H',roleSlot:'H-R002',acceptance:'Not a synthetic packet'}});
+ const employee=f.store.db.prepare("SELECT id FROM employee WHERE state='active'").get().id;
+ people.grant({id:'approver-'+f.worker.p.id,workspace:'SYNTHETIC'},employee,{taskId:task.id,expectedVersion:1,expiresAt:Date.now()+600000,evidence:'Synthetic routing fixture'});
+ const other=f.ops.enqueue(f.founder.p,{taskId:task.id,expectedVersion:1,priority:100});
+ const result=await childPilot(f);assert.equal(result.runId,f.run.id);
+ assert.equal((await childPilot(f)).status,'idle');
+ assert.equal(f.ops.listRuns(f.founder.p).find(r=>r.id===other.id).status,'queued');
+});
+test('worker timeout cancels adapter and records uncertain outcome',async t=>{
+ const f=await fixture(t),client=new WorkerClient({origin:f.origin,token:f.worker.token});
+ let aborted=false;
+ const result=await client.runOnce((_,{signal})=>new Promise(resolve=>{
+  signal.addEventListener('abort',()=>{aborted=true;resolve({outcome:'result',result:'Late result'});},{once:true});
+ }),{timeoutMs:35,heartbeatMs:10});
+ assert.equal(aborted,true);assert.equal(result.status,'blocked_unknown');
+ assert.equal(f.store.db.prepare('SELECT state FROM provider_reservation').get().state,'unknown');
+});
+test('adapter registry is fail-closed and container profile is fixed',async()=>{
+ const {selectAdapter}=await import('../src/adapter-catalog.mjs');
+ const {containerArgs,PILOT_IMAGE,packetFor}=await import('../src/sandbox-runner.mjs');
+ for(const provider of ['codex','claude','opencode','orca','unknown','toString'])assert.throws(()=>selectAdapter(provider),/disabled/);
+ assert.equal(selectAdapter('synthetic').external,false);
+ const args=containerArgs(PILOT_IMAGE,'guinyoon-pilot-00000000-0000-0000-0000-000000000000');
+ for(const flag of ['--read-only','--cap-drop','--network','--pids-limit','--memory','--user','--permission'])assert.ok(args.includes(flag));
+ assert.equal(args[args.indexOf('--network')+1],'none');assert.equal(args[args.indexOf('--pull')+1],'never');
+ assert.ok(!args.includes('--mount'));assert.ok(!args.includes('-v'));assert.ok(!args.includes('--privileged'));
+ assert.throws(()=>containerArgs('node:latest','guinyoon-pilot-00000000-0000-0000-0000-000000000000'),/immutable/);
+ assert.throws(()=>packetFor({project:{kind:'contest'},task:{}}),/synthetic/);
+});
+test('real offline Docker sandbox runs entire authorized workflow',{skip:process.env.GUINYOON_DOCKER_TEST!=='1'},async t=>{
+ const f=await fixture(t),result=await childPilot(f,'sandbox-worker.mjs');
+ assert.deepEqual(result,{status:'result_ready',runId:f.run.id});
+ const a=f.quality.capture(f.founder.p,f.run.id),body=JSON.parse(a.body);
+ assert.deepEqual(body.isolation,{nonRoot:true,filesystemDenied:true,childProcessDenied:true,networkUnreachable:true});
+ assert.equal(body.modelCalled,false);assert.equal(body.externalActions,0);
+ f.quality.review(f.reviewer.p,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic container isolation test assertions'});
+ f.quality.decide(f.approver.p,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic sandbox pilot'});
+ assert.equal(f.work.listTasks(f.founder.p,f.project.id)[0].status,'completed');
 });

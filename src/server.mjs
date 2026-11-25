@@ -63,6 +63,7 @@ export function makeServer(store){
       if(req.method==='POST'&&reservation)return reply(200,providers.reserve(p,reservation[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});
       if(req.method==='POST'&&u.pathname==='/api/runs')return reply(201,ops.enqueue(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/runs/claim-synthetic')return reply(200,{claim:ops.claim(p,{syntheticOnly:true})});
       if(req.method==='POST'&&u.pathname==='/api/runs/claim')return reply(200,{claim:ops.claim(p)});
       const run=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/(heartbeat|finish)$/.exec(u.pathname);
       if(req.method==='POST'&&run)return reply(200,run[2]==='heartbeat'?ops.heartbeat(p,run[1],await json(req)):ops.finish(p,run[1],await json(req)));

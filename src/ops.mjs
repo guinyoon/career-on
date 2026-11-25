@@ -85,7 +85,7 @@ export class Ops {
  }
  listRuns(p){p=this.require(p,'work:read');return this.db.prepare('SELECT id,task_id,task_version,status,priority,attempts,generation,lease_until,available_at,created_at,updated_at,checkpoint,result,last_error FROM run WHERE workspace=? ORDER BY created_at,id').all(p.workspace);}
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p){
+ claim(p,{syntheticOnly=false}={}){
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
@@ -100,6 +100,7 @@ export class Ops {
    for(const r of candidates){
     const t=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
     const project=t?JSON.parse(t.project_data):null;
+    if(syntheticOnly&&(!t||project?.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||JSON.parse(t.data).title!=='SYNTHETIC PACKET CHECK'))continue;
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
      this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
     }
