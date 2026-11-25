@@ -5,9 +5,10 @@ import { resolve, join } from 'node:path';
 import { WORK_SCHEMA } from './work-schema.mjs';
 import { OPS_SCHEMA } from './ops-schema.mjs';
 import { QUALITY_SCHEMA } from './quality-schema.mjs';
+import { PEOPLE_SCHEMA } from './people-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','runtime:worker']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','runtime:worker','people:manage','people:assess','people:grant']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -97,6 +98,7 @@ export class Store {
     this.db.exec(WORK_SCHEMA);
     this.db.exec(OPS_SCHEMA);
     this.db.exec(QUALITY_SCHEMA);
+    this.db.exec(PEOPLE_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

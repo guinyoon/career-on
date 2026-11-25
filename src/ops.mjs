@@ -1,5 +1,8 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, day, text } from './store.mjs';
+import { People } from './people.mjs';
+import { readFileSync } from 'node:fs';
+const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
 const bad=m=>{throw new DomainError(400,m);};
 const conflict=m=>{throw new DomainError(409,m);};
 const nf=()=>{throw new DomainError(404,'not found');};
@@ -10,7 +13,7 @@ const version=v=>{if(!Number.isInteger(v)||v<1)bad('expected version required');
 const id=v=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,80}$/.test(v))bad('invalid identifier');return v;};
 const safe=(v,allowed)=>{if(!v||typeof v!=='object'||Array.isArray(v))bad('object required');for(const k of Object.keys(v))if(!allowed.includes(k))bad('unknown field '+k);};
 export class Ops {
- constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;}
+ constructor(store,{clock=()=>Date.now(),authorization=null}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=authorization??new People(store,{clock});}
  require(p,s){return this.store.require(p,s);}
  tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
  reminders(p){
@@ -84,6 +87,7 @@ export class Ops {
  // Worker credentials are separate; the founder's default credential cannot claim.
  claim(p){
   p=this.require(p,'runtime:worker');return this.tx(()=>{
+   this.people.worker(p);
    const n=this.clock();
    for(const r of this.db.prepare("SELECT * FROM run WHERE workspace=? AND status='running' AND lease_until<=?").all(p.workspace,n)){
     const status=r.attempts>=3?'failed':'retry_wait';
@@ -97,8 +101,10 @@ export class Ops {
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
      this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
     }
+    const grant=this.people.findGrant(p,r.task_id,r.task_version);if(!grant)continue;
     this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
-    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project};
+    this.people.bindRun(p,r.id,r.generation+1,grant.id);
+    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project,policy:project.kind==='contest'?contestPolicy:null};
    }
    return null;
   });
@@ -109,6 +115,7 @@ export class Ops {
   const t=this.db.prepare('SELECT t.version,t.status,t.project_id,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
   const project=t?JSON.parse(t.project_data):null;
   if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&r.task_id!=='INTAKE-'+t.project_id+'-VERIFY')conflict('task or project changed');
+  if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');
   return r;
  }
  heartbeat(p,rid,input){

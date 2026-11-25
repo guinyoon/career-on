@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { Store } from '../src/store.mjs';
 import { WorkStore } from '../src/work.mjs';
 import { Ops } from '../src/ops.mjs';
+import { People } from '../src/people.mjs';
+import { queueMechanicsAuthorization,syntheticEmployee } from '../test-support/queue-fixture.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
 import { SCHEDULE_OBSERVATIONS } from '../src/observations.mjs';
 import { makeServer } from '../src/server.mjs';
@@ -17,7 +19,7 @@ function fixture(t){
  const a=provision('founder','A',scopes),b=provision('other','B',scopes),w=provision('worker','A',['runtime:worker']),w2=provision('worker2','A',['runtime:worker']),c=provision('calendar','A',['calendar:read']);
  new WorkStore(store).importIntake(a.p,INITIAL_INTAKE);
  const f={a,b,w,w2,c,advance:ms=>clock+=ms,now:()=>clock};
- function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store,{clock:()=>clock});}bind();
+ function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store,{clock:()=>clock,authorization:queueMechanicsAuthorization});}bind();
  f.reopen=()=>{store.close();store=new Store(path);bind();};
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});return f;
 }
@@ -101,6 +103,7 @@ test('running lease invalidated by task version and revocation',t=>{
 });
 test('HTTP runs, reminder and source endpoints do not grant worker privilege',async t=>{
  const f=fixture(t);f.ops.importObservations(f.a.p,SCHEDULE_OBSERVATIONS);
+ syntheticEmployee(f.store,new People(f.store),f.w.p,'H-R002',[first]);
  const server=makeServer(f.store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
  const root='http://127.0.0.1:'+server.address().port;
  const call=(who,path,method='GET',body)=>fetch(root+path,{method,headers:{Authorization:'Bearer '+who.token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Store } from '../src/store.mjs';
 import { WorkStore } from '../src/work.mjs';
 import { Ops } from '../src/ops.mjs';
+import { queueMechanicsAuthorization } from '../test-support/queue-fixture.mjs';
 import { Staff,ROLE_CAPACITY } from '../src/staff.mjs';
 import { Quality } from '../src/quality.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
@@ -19,7 +20,7 @@ function fixture(t){
  const r=provision('reviewer','A',['work:read','work:review']);
  const b=provision('other','B',['work:read','work:write','work:review']);
  const f={a,w,r,b};
- function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store);f.staff=new Staff(store);f.quality=new Quality(store);}
+ function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store,{authorization:queueMechanicsAuthorization});f.staff=new Staff(store);f.quality=new Quality(store);}
  bind();f.work.importIntake(a.p,INITIAL_INTAKE);
  f.reopen=()=>{store.close();store=new Store(path);bind();};
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
