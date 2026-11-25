@@ -7,4 +7,13 @@ CREATE TABLE IF NOT EXISTS provider_reservation (
  FOREIGN KEY(workspace,run_id,generation) REFERENCES run_authorization(workspace,run_id,generation)
 );
 CREATE INDEX IF NOT EXISTS provider_daily ON provider_reservation(workspace,day_kst,provider);
+CREATE TABLE IF NOT EXISTS provider_readiness (
+ workspace TEXT NOT NULL, provider TEXT NOT NULL, version TEXT NOT NULL, checks TEXT NOT NULL,
+ evidence TEXT NOT NULL, actor TEXT NOT NULL, recorded_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+ reviewer TEXT, reviewed_at INTEGER, PRIMARY KEY(workspace,provider)
+);
+CREATE TABLE IF NOT EXISTS provider_readiness_audit (
+ id INTEGER PRIMARY KEY, workspace TEXT NOT NULL, provider TEXT NOT NULL, actor TEXT NOT NULL,
+ action TEXT NOT NULL, at INTEGER NOT NULL, detail TEXT NOT NULL
+);
 `;
