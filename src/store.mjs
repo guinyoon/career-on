@@ -11,9 +11,10 @@ import { RESOURCE_SCHEMA } from './resource-schema.mjs';
 import { MANAGEMENT_SCHEMA } from './management-schema.mjs';
 import { COORDINATION_SCHEMA } from './coordination-schema.mjs';
 import { ACADEMY_SCHEMA } from './academy-schema.mjs';
+import { KNOWLEDGE_SCHEMA } from './knowledge-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -109,6 +110,7 @@ export class Store {
     this.db.exec(MANAGEMENT_SCHEMA);
     this.db.exec(COORDINATION_SCHEMA);
     this.db.exec(ACADEMY_SCHEMA);
+    this.db.exec(KNOWLEDGE_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

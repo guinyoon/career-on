@@ -134,3 +134,29 @@ test('project change before artifact capture invalidates historical run',t=>{
  f.work.updateProject(f.a.p,id,version,{...data,notes:'Changed project'});
  assert.throws(()=>f.quality.capture(f.a.p,run.id),{status:409});
 });
+
+test('management captures reviewed final decisions as metadata only, with scoped quarantine and no resurrection',async t=>{
+ const {Knowledge}=await import('../src/knowledge.mjs'),{Management}=await import('../src/management.mjs'),f=fixture(t),a=draft(f);
+ const p=(id,workspace,scopes)=>f.store.authenticate(f.store.provision({id,workspace,scopes}));
+ const manager=p('manager-knowledge','A',['management:operate']),reader=p('knowledge-reader','A',['knowledge:read']),curator=p('curator','A',['knowledge:curate']),other=p('knowledge-other','B',['knowledge:read']);
+ let now=Date.now();const m=new Management(f.store,{clock:()=>now}),k=new Knowledge(f.store,{clock:()=>now});
+ reviewDraft(f,a);assert.equal(m.tick(manager).knowledge.captured,0);
+ f.quality.decide(approver(f),a.id,finalInput(a));now+=300001;
+ assert.equal(m.tick(manager).knowledge.captured,1);
+ const row=k.list(reader,'IN-001')[0];assert.equal(row.artifact_id,a.id);assert.equal(row.digest,a.digest);assert.equal(row.final_outcome,'accept');assert.equal(row.verifiedClaim,false);assert.equal(row.reuseAuthorized,false);assert.ok(!Object.hasOwn(row,'body'));
+ assert.throws(()=>k.list(f.a.p,'IN-001'),{status:403});assert.throws(()=>k.list(other,'IN-001'),{status:404});
+ assert.throws(()=>k.quarantine(reader,a.id,{reason:'Synthetic correction'}),{status:403});
+ assert.equal(k.report(reader).accepted,1);k.quarantine(curator,a.id,{reason:'Synthetic correction'});
+ assert.equal(k.list(reader,'IN-001').length,0);now+=300001;assert.equal(m.tick(manager).knowledge.captured,0);
+ assert.equal(k.report(reader).quarantined,1);assert.equal(k.report(other).quarantined,0);
+});
+test('rework is preserved separately; digest mismatch is not indexed',async t=>{
+ const {Knowledge,captureKnowledge}=await import('../src/knowledge.mjs'),f=fixture(t),a=draft(f);
+ const reader=f.store.authenticate(f.store.provision({id:'knowledge-reader','workspace':'A',scopes:['knowledge:read']}));
+ reviewDraft(f,a,{...pass,evidence:'UNVERIFIED'});f.quality.decide(approver(f),a.id,finalInput(a,'rework'));
+ f.store.db.prepare('UPDATE draft_artifact SET body=? WHERE workspace=? AND id=?').run('corrupted fixture','A',a.id);
+ assert.deepEqual(captureKnowledge(f.store.db,'A',Date.now()),{captured:0,invalid:1});
+ f.store.db.prepare('UPDATE draft_artifact SET body=? WHERE workspace=? AND id=?').run(a.body,'A',a.id);
+ assert.equal(captureKnowledge(f.store.db,'A',Date.now()).captured,1);
+ const k=new Knowledge(f.store);assert.equal(k.report(reader).rework,1);assert.equal(k.report(reader).accepted,0);
+});

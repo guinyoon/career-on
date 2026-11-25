@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {DomainError} from './store.mjs';
 import {Ops} from './ops.mjs';
 import {routeStalledIssues} from './coordination.mjs';
+import {captureKnowledge} from './knowledge.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
@@ -69,7 +70,8 @@ export class Management{
    for(const [key,v] of issues)this.db.prepare("INSERT INTO management_issue VALUES(?,?,?,?,?,'open',?,?) ON CONFLICT(workspace,issue_key) DO UPDATE SET first_at=CASE WHEN management_issue.state='resolved' THEN excluded.first_at ELSE management_issue.first_at END,state='open',last_at=excluded.last_at").run(p.workspace,key,v.department,v.kind,v.entity,now,now);
    for(const r of this.db.prepare("SELECT issue_key FROM management_issue WHERE workspace=? AND state='open'").all(p.workspace))if(!issues.has(r.issue_key))this.db.prepare("UPDATE management_issue SET state='resolved',last_at=? WHERE workspace=? AND issue_key=?").run(now,p.workspace,r.issue_key);
    const handoffs=routeStalledIssues(this.db,p,now);
-   const result={recovered,queued,openIssues:issues.size,handoffs,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
+   const knowledge=captureKnowledge(this.db,p.workspace,now);
+   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
    this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
    return result;
   });
