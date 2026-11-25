@@ -15,6 +15,7 @@ import { Management } from './management.mjs';
 import { Coordination } from './coordination.mjs';
 import { Academy } from './academy.mjs';
 import { Knowledge } from './knowledge.mjs';
+import { Finance } from './finance.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -28,7 +29,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -46,6 +47,13 @@ export function makeServer(store){
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/finance/report')return reply(200,finance.report(p));
+      if(req.method==='POST'&&u.pathname==='/api/finance/entries')return reply(201,finance.record(p,await json(req)));
+      const finReview=/^\/api\/finance\/entries\/([A-Za-z0-9_-]{1,80})\/review$/.exec(u.pathname);
+      if(req.method==='POST'&&finReview)return reply(200,finance.review(p,finReview[1],await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/rewards/pool')return reply(201,finance.proposePool(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/rewards/approve')return reply(200,finance.approvePool(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/performance')return reply(200,finance.performance(p));
       if(req.method==='GET'&&u.pathname==='/api/knowledge/report')return reply(200,knowledge.report(p));
       if(req.method==='GET'&&u.pathname==='/api/knowledge')return reply(200,{records:knowledge.list(p,u.searchParams.get('projectId'))});
       const quarantine=/^\/api\/knowledge\/([A-Za-z0-9_-]{1,80})\/quarantine$/.exec(u.pathname);

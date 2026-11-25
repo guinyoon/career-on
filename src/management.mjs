@@ -3,6 +3,7 @@ import {DomainError} from './store.mjs';
 import {Ops} from './ops.mjs';
 import {routeStalledIssues} from './coordination.mjs';
 import {captureKnowledge} from './knowledge.mjs';
+import {settlePerformance} from './finance.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
@@ -71,7 +72,8 @@ export class Management{
    for(const r of this.db.prepare("SELECT issue_key FROM management_issue WHERE workspace=? AND state='open'").all(p.workspace))if(!issues.has(r.issue_key))this.db.prepare("UPDATE management_issue SET state='resolved',last_at=? WHERE workspace=? AND issue_key=?").run(now,p.workspace,r.issue_key);
    const handoffs=routeStalledIssues(this.db,p,now);
    const knowledge=captureKnowledge(this.db,p.workspace,now);
-   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
+   const performance=settlePerformance(this.db,p.workspace,now);
+   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
    this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
    return result;
   });
