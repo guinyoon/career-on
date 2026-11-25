@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { Store } from '../src/store.mjs';
 import { WorkStore } from '../src/work.mjs';
 import { Ops } from '../src/ops.mjs';
-import { queueMechanicsAuthorization } from '../test-support/queue-fixture.mjs';
+import { syntheticEmployee } from '../test-support/queue-fixture.mjs';
+import { People } from '../src/people.mjs';
 import { Staff,ROLE_CAPACITY } from '../src/staff.mjs';
 import { Quality } from '../src/quality.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
@@ -16,11 +17,11 @@ function fixture(t){
  let store=new Store(path,{initialize:true});
  const provision=(id,workspace,scopes)=>{const token=store.provision({id,workspace,scopes});return {token,p:store.authenticate(token)};};
  const a=provision('author','A',['work:read','work:write','calendar:write']);
- const w=provision('worker','A',['runtime:worker','work:review']);
- const r=provision('reviewer','A',['work:read','work:review']);
+ const w=provision('worker','A',['runtime:worker']);
+ const r=provision('reviewer','A',['work:read','work:review','work:approve']);
  const b=provision('other','B',['work:read','work:write','work:review']);
  const f={a,w,r,b};
- function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store,{authorization:queueMechanicsAuthorization});f.staff=new Staff(store);f.quality=new Quality(store);}
+ function bind(){f.store=store;f.work=new WorkStore(store);f.ops=new Ops(store);f.staff=new Staff(store);f.quality=new Quality(store);}
  bind();f.work.importIntake(a.p,INITIAL_INTAKE);
  f.reopen=()=>{store.close();store=new Store(path);bind();};
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
@@ -29,6 +30,7 @@ function fixture(t){
 const taskId='INTAKE-IN-001-VERIFY';
 const pass={acceptance:'PASS',evidence:'PASS',safety:'PASS'};
 function draft(f){
+ syntheticEmployee(f.store,new People(f.store),f.w.p,'H-R002',[taskId]);
  const run=f.ops.enqueue(f.a.p,{taskId,expectedVersion:1});
  const claim=f.ops.claim(f.w.p);
  f.ops.finish(f.w.p,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic evidence only'});
@@ -81,4 +83,54 @@ test('HTTP staff and artifact routes enforce read scopes and workspace',async t=
  assert.equal((await (await get('/api/staff/slots',f.a.token)).json()).slots.length,163);
  assert.equal((await get('/api/artifacts/'+a.id,f.b.token)).status,404);
  assert.equal((await get('/api/artifacts/'+a.id,f.a.token)).status,200);
+});
+
+const approver=(f,id='final-approver',workspace='A')=>f.store.authenticate(f.store.provision({id,workspace,scopes:['work:approve']}));
+const finalInput=(a,decision='accept')=>({digest:a.digest,expectedVersion:a.task_version,decision,reason:'Synthetic final decision'});
+const reviewDraft=(f,a,criteria=pass)=>f.quality.review(f.r.p,a.id,{digest:a.digest,checks:criteria,reason:'Synthetic review'});
+test('separate final approval atomically closes task, is idempotent and never authorizes external effects',t=>{
+ const f=fixture(t),a=draft(f),p=approver(f);
+ assert.throws(()=>f.quality.decide(p,a.id,finalInput(a)),{status:409});
+ reviewDraft(f,a);
+ assert.throws(()=>f.quality.decide(f.r.p,a.id,finalInput(a)),{status:403});
+ assert.throws(()=>f.quality.decide(approver(f,'other-approver','B'),a.id,finalInput(a)),{status:404});
+ assert.throws(()=>f.quality.decide(p,a.id,{...finalInput(a),digest:'wrong'}),{status:409});
+ const result=f.quality.decide(p,a.id,finalInput(a));
+ assert.deepEqual(result,{id:a.id,decision:'accept',taskVersion:2,externalAuthorized:false});
+ assert.equal(f.work.listTasks(f.a.p,'IN-001')[0].status,'completed');
+ f.reopen();
+ assert.deepEqual(f.quality.decide(p,a.id,finalInput(a)),result);
+ assert.throws(()=>f.quality.decide(p,a.id,finalInput(a,'rework')),{status:409});
+ assert.equal(f.work.history(f.a.p,'task',taskId).length,2);
+ assert.equal(f.quality.get(f.a.p,a.id).decision.actor,p.id);
+});
+test('blocked evidence cannot be accepted; rework creates a new executable task version',t=>{
+ const f=fixture(t),a=draft(f),p=approver(f);
+ reviewDraft(f,a,{...pass,evidence:'UNVERIFIED'});
+ assert.throws(()=>f.quality.decide(p,a.id,finalInput(a)),{status:409});
+ assert.equal(f.quality.decide(p,a.id,finalInput(a,'rework')).taskVersion,2);
+ assert.equal(f.work.listTasks(f.a.p,'IN-001')[0].status,'rework');
+ assert.equal(f.ops.enqueue(f.a.p,{taskId,expectedVersion:2}).task_version,2);
+ assert.equal(f.ops.claim(f.w.p),null);
+});
+test('project update and revoked reviewer invalidate final approval',t=>{
+ const f=fixture(t),a=draft(f),p=approver(f);reviewDraft(f,a);
+ f.store.revoke(f.r.p.id);
+ assert.throws(()=>f.quality.decide(p,a.id,finalInput(a)),{status:409});
+ const {id,version,updatedAt,...data}=f.work.getProject(f.a.p,'IN-001');
+ f.work.updateProject(f.a.p,id,version,{...data,notes:'Changed project'});
+ assert.throws(()=>f.quality.decide(p,a.id,finalInput(a)),{status:409});
+});
+test('queued work cannot be completed using legacy manual review',t=>{
+ const f=fixture(t);f.ops.enqueue(f.a.p,{taskId,expectedVersion:1});
+ const v=f.work.transition(f.a.p,taskId,{expectedVersion:1,status:'in_progress'}).version;
+ assert.throws(()=>f.work.transition(f.a.p,taskId,{expectedVersion:v,status:'in_review',evidence:'bypass'}),{status:409});
+});
+test('project change before artifact capture invalidates historical run',t=>{
+ const f=fixture(t);syntheticEmployee(f.store,new People(f.store),f.w.p,'H-R002',[taskId]);
+ const run=f.ops.enqueue(f.a.p,{taskId,expectedVersion:1}),claim=f.ops.claim(f.w.p);
+ f.ops.finish(f.w.p,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic output'});
+ const {id,version,updatedAt,...data}=f.work.getProject(f.a.p,'IN-001');
+ f.work.updateProject(f.a.p,id,version,{...data,notes:'Changed project'});
+ assert.throws(()=>f.quality.capture(f.a.p,run.id),{status:409});
 });

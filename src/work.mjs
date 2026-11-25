@@ -138,6 +138,7 @@ export class WorkStore {
    if(terminal.includes(project.status))conflict('terminal project');
    const reason=text(input.reason,1000,'reason',true);
    if(['blocked','cancelled'].includes(target)&&!reason)bad('reason required');
+   if(target==='in_review'&&this.db.prepare('SELECT 1 FROM run WHERE workspace=? AND task_id=? LIMIT 1').get(p.workspace,id))conflict('queued task requires artifact review');
    if(target==='in_review'){data.evidence=text(input.evidence,2000,'evidence');data.submittedBy=p.id;data.review=null;}
    data.status=target;data.blockReason=target==='blocked'||target==='cancelled'?reason:null;
    return this.saveTask(p,old,data,'task.transitioned');
@@ -150,6 +151,7 @@ export class WorkStore {
    const old=this.row(p,'task',id),data=JSON.parse(old.data);
    if(old.version!==v)conflict('version conflict');
    if(data.status!=='in_review')conflict('not awaiting review');
+   if(decision==='pass'&&this.db.prepare('SELECT 1 FROM run WHERE workspace=? AND task_id=? LIMIT 1').get(p.workspace,id))conflict('queued task requires artifact approval');
    if(data.submittedBy===p.id)throw new DomainError(403,'self review forbidden');
    data.status=decision==='pass'?'completed':'rework';data.review={actor:p.id,decision,reason,at:now()};
    return this.saveTask(p,old,data,'task.reviewed');

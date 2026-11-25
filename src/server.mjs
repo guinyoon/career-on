@@ -52,9 +52,9 @@ export function makeServer(store){
       if(req.method==='GET'&&u.pathname==='/api/staff/assignments')return reply(200,{assignments:staff.assignmentCandidates(p)});
       if(req.method==='GET'&&u.pathname==='/api/artifacts')return reply(200,{artifacts:quality.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/artifacts'){const b=await json(req);return reply(201,quality.capture(p,b?.runId));}
-      const artifact=/^\/api\/artifacts\/([A-Za-z0-9_-]{1,80})(\/review)?$/.exec(u.pathname);
+      const artifact=/^\/api\/artifacts\/([A-Za-z0-9_-]{1,80})(\/(?:review|decide))?$/.exec(u.pathname);
       if(artifact&&req.method==='GET'&&!artifact[2])return reply(200,quality.get(p,artifact[1]));
-      if(artifact&&req.method==='POST'&&artifact[2])return reply(200,quality.review(p,artifact[1],await json(req)));
+      if(artifact&&req.method==='POST'&&artifact[2])return reply(200,artifact[2]==='/decide'?quality.decide(p,artifact[1],await json(req)):quality.review(p,artifact[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
       if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
       if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});
