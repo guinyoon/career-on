@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFi
 import { resolve, join } from 'node:path';
 import { WORK_SCHEMA } from './work-schema.mjs';
 import { OPS_SCHEMA } from './ops-schema.mjs';
+import { QUALITY_SCHEMA } from './quality-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','runtime:worker']);
@@ -95,6 +96,7 @@ export class Store {
     `);
     this.db.exec(WORK_SCHEMA);
     this.db.exec(OPS_SCHEMA);
+    this.db.exec(QUALITY_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

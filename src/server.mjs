@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { Store,DomainError } from './store.mjs';
 import { WorkStore } from './work.mjs';
 import { Ops } from './ops.mjs';
+import { Staff } from './staff.mjs';
+import { Quality } from './quality.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -18,7 +20,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -36,6 +38,13 @@ export function makeServer(store){
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/staff/slots')return reply(200,staff.list(p));
+      if(req.method==='GET'&&u.pathname==='/api/staff/assignments')return reply(200,{assignments:staff.assignmentCandidates(p)});
+      if(req.method==='GET'&&u.pathname==='/api/artifacts')return reply(200,{artifacts:quality.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/artifacts'){const b=await json(req);return reply(201,quality.capture(p,b?.runId));}
+      const artifact=/^\/api\/artifacts\/([A-Za-z0-9_-]{1,80})(\/review)?$/.exec(u.pathname);
+      if(artifact&&req.method==='GET'&&!artifact[2])return reply(200,quality.get(p,artifact[1]));
+      if(artifact&&req.method==='POST'&&artifact[2])return reply(200,quality.review(p,artifact[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
       if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
       if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});

@@ -1,0 +1,1147 @@
+{
+    "source":  "design/v3.1/02_staff_academy.md",
+    "blob":  "4f4736721315b2ac7a9839b45330f7a0f8066950",
+    "slots":  [
+                  {
+                      "id":  "A-R001",
+                      "alias":  "Compass",
+                      "role":  "대표이사",
+                      "targetRank":  "L9",
+                      "exercise":  "마감이 겹친 두 사업의 배분 결정; 창립자 유보권을 침범하지 않고 대안과 손실 한도를 명시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "A-R002",
+                      "alias":  "Steward",
+                      "role":  "경영비서·안건관리",
+                      "targetRank":  "L3",
+                      "exercise":  "엇갈린 회의 기록에서 승인 버전과 미결 안건을 정확히 식별. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R001",
+                      "alias":  "Keel",
+                      "role":  "경영전략·운영실장",
+                      "targetRank":  "L6",
+                      "exercise":  "두 부서의 동일 자원 요청을 조정하고 예외 근거 기록. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R002",
+                      "alias":  "Vector",
+                      "role":  "전략기획 책임자",
+                      "targetRank":  "L5",
+                      "exercise":  "서로 충돌하는 KPI를 고객 가치 중심으로 재설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R003",
+                      "alias":  "Meridian",
+                      "role":  "포트폴리오 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "비용과 성공확률이 불확실한 세 사업의 선택·보류 근거 제시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R004",
+                      "alias":  "Ledger",
+                      "role":  "총무행정 책임자",
+                      "targetRank":  "L4",
+                      "exercise":  "결재권자 부재 및 발행본 변경 사례의 유효한 절차 제시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R005",
+                      "alias":  "Statute",
+                      "role":  "규정·행정 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "개정 규정이 진행 중인 업무에 미치는 영향 목록 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R006",
+                      "alias":  "Relay",
+                      "role":  "PMO·운영조정 책임자",
+                      "targetRank":  "L5",
+                      "exercise":  "여러 프로젝트의 임계 경로 및 작업 순서 조정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R007",
+                      "alias":  "Tempo",
+                      "role":  "일정·업무 코디네이터",
+                      "targetRank":  "L2",
+                      "exercise":  "마감이 앞당겨진 공고에서 모든 관련 일정 재계산. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "B-R008",
+                      "alias":  "Bridge",
+                      "role":  "업무연속성·프로세스 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "워커 종료 후 체크포인트와 실제 산출물을 대조해 복구안 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R001",
+                      "alias":  "Atlas",
+                      "role":  "세계전략연구소장",
+                      "targetRank":  "L7",
+                      "exercise":  "서로 다른 결론의 연구 세 건을 한계와 함께 종합. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R002",
+                      "alias":  "Macroscope",
+                      "role":  "경제·산업 연구책임",
+                      "targetRank":  "L5",
+                      "exercise":  "명목 성장과 실질 성장의 차이를 원자료로 설명. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R003",
+                      "alias":  "Tides",
+                      "role":  "거시·금융 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "개정된 경제 통계로 과거 분석을 정정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R004",
+                      "alias":  "Sector",
+                      "role":  "산업·시장 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "상이한 시장 정의를 사용한 시장규모 자료를 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R005",
+                      "alias":  "Civic",
+                      "role":  "사회·정책 연구책임",
+                      "targetRank":  "L5",
+                      "exercise":  "정책 발표와 시행 결과를 분리해 분석. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R006",
+                      "alias":  "Forum",
+                      "role":  "공공정책 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "개정 전후 자격 기준의 차이를 공식 원문으로 설명. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R007",
+                      "alias":  "Demography",
+                      "role":  "인구·사회 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "두 지역의 인구구조 차이를 보정할 방법 제안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R008",
+                      "alias":  "Ethos",
+                      "role":  "행동·문화 연구책임",
+                      "targetRank":  "L5",
+                      "exercise":  "같은 행동에 대한 복수 가설과 검증 설계 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R009",
+                      "alias":  "Cognition",
+                      "role":  "행동·인지 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "인터뷰와 행동 로그가 상충하는 상황에서 추가 조사 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R010",
+                      "alias":  "Chronicle",
+                      "role":  "문화·역사 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "재유행 사례의 원본과 변형을 구별. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R011",
+                      "alias":  "Horizon",
+                      "role":  "과학기술·미래 연구책임",
+                      "targetRank":  "L5",
+                      "exercise":  "신기술의 채택·실패 시나리오 및 관측 조건 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R012",
+                      "alias":  "Prism",
+                      "role":  "기술·과학 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "두 논문의 성능 주장과 실험 조건을 대조. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R013",
+                      "alias":  "Forecast",
+                      "role":  "미래예측 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "기한이 지난 예측의 정확도 및 과신 여부 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R014",
+                      "alias":  "Method",
+                      "role":  "연구방법 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "표본 편향과 교란이 포함된 조사 설계의 결함 발견. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "C-R015",
+                      "alias":  "Variance",
+                      "role":  "통계방법 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "결측과 작은 표본이 있는 자료에서 재현 가능한 분석 제안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R001",
+                      "alias":  "Laurel",
+                      "role":  "공모전사업본부장",
+                      "targetRank":  "L7",
+                      "exercise":  "혼합형 공모전의 자격과 승인 경로를 공식 공고로 확정 또는 보류. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R002",
+                      "alias":  "Beacon",
+                      "role":  "공모전 정보 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "포털 세 곳의 동일 대회와 별개 대회를 구분. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R003",
+                      "alias":  "Scout",
+                      "role":  "공고 탐색 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "마감 정정 공고와 이전 공고를 구분해 기록. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R004",
+                      "alias":  "Gatekeeper",
+                      "role":  "참가 적격성 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "모집 대상과 FAQ가 충돌하는 경우 보류 및 문의 초안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R005",
+                      "alias":  "Patron",
+                      "role":  "주최기관 연구 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "기관 사업계획에서 대회 목적에 관련된 근거만 추출. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R006",
+                      "alias":  "Rubric",
+                      "role":  "심사전략 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "공식 심사 항목별 주장·산출물·근거 연결표 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R007",
+                      "alias":  "Archive",
+                      "role":  "수상사례·대안 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "유사 수상작과 신규 아이디어의 기능·대상·효과 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R008",
+                      "alias":  "Blueprint",
+                      "role":  "기획 책임자",
+                      "targetRank":  "L5",
+                      "exercise":  "컨펌 이후 오탈자 수정과 핵심 변경을 구별. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R009",
+                      "alias":  "Spark",
+                      "role":  "아이디어·제안 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "검증된 문제에 대해 개발 없는 대안 포함 복수 해결책 제시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R010",
+                      "alias":  "Pitch",
+                      "role":  "시연·발표 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "제한 시간 내 발표 및 시연 실패 대체 경로 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R011",
+                      "alias":  "Docket",
+                      "role":  "출품행정 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "FAQ 수정 이후 기존 제출 체크리스트 갱신. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R012",
+                      "alias":  "Format",
+                      "role":  "원본서식·렌더 검수관",
+                      "targetRank":  "L3",
+                      "exercise":  "표 잘림·페이지 제한·글꼴 대체가 있는 가상 제출물 검수. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R013",
+                      "alias":  "Quill",
+                      "role":  "문체·논리 편집관",
+                      "targetRank":  "L3",
+                      "exercise":  "대상·수치·기술 스택이 상충하고 추상어가 반복되는 문서 편집. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "D-R014",
+                      "alias":  "Receipt",
+                      "role":  "제출·접수 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "파일명·서명·용량 점검과 응답 유실 상태 처리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R001",
+                      "alias":  "Current",
+                      "role":  "트렌드사업본부장",
+                      "targetRank":  "L7",
+                      "exercise":  "빠른 유행과 안정적 수요의 투자 우선순위 판단. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R002",
+                      "alias":  "Radar",
+                      "role":  "트렌드레이더 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "일시적 이벤트와 지속 상승 신호 분류. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R003",
+                      "alias":  "Pulse",
+                      "role":  "검색·사회신호 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "서로 다른 지역 검색 관심도 자료의 비교 가능성 검사. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R004",
+                      "alias":  "Signal",
+                      "role":  "경쟁·산업 트렌드 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "경쟁 제품 출시 뉴스의 실제 수요 근거 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R005",
+                      "alias":  "Frame",
+                      "role":  "숏폼 연구 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "두 플랫폼 영상 표본을 일관된 분류 기준으로 코딩. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R006",
+                      "alias":  "Reel",
+                      "role":  "릴스 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "접근 허용된 릴스의 컷·도입·댓글 반응 분석; 미확인 유지율 표시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R007",
+                      "alias":  "Shortwave",
+                      "role":  "쇼츠 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "조회수 증가와 참여 조회수 변화가 다른 영상 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R008",
+                      "alias":  "Loop",
+                      "role":  "틱톡·플랫폼 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "지역 및 기간이 다른 트렌드 자료를 구분. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R009",
+                      "alias":  "Culture",
+                      "role":  "인터넷문화 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "밈의 의미가 커뮤니티마다 달라지는 사례 분석. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R010",
+                      "alias":  "Meme",
+                      "role":  "밈·커뮤니티 연구원",
+                      "targetRank":  "L2",
+                      "exercise":  "동일 밈의 세 변형과 맥락 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R011",
+                      "alias":  "Cohort",
+                      "role":  "세대·소비문화 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "세대별 콘텐츠 선호 가설과 반대 설명 제시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R012",
+                      "alias":  "Hypothesis",
+                      "role":  "트렌드 실험 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "두 콘텐츠 변형의 측정 계획과 종료 조건 설정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R013",
+                      "alias":  "Lift",
+                      "role":  "콘텐츠 실험 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "서로 다른 게시일의 콘텐츠 성과 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "E-R014",
+                      "alias":  "Sprint",
+                      "role":  "기회·실험 코디네이터",
+                      "targetRank":  "L2",
+                      "exercise":  "실험 자료 누락과 도구 한도 소진을 처리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R001",
+                      "alias":  "Harbor",
+                      "role":  "일반사업본부장",
+                      "targetRank":  "L7",
+                      "exercise":  "세 사업 후보를 실제 근거와 철수 조건으로 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R002",
+                      "alias":  "Discover",
+                      "role":  "고객발견 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "고객 가설 검증용 조사 설계 및 모집 조건. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R003",
+                      "alias":  "Friction",
+                      "role":  "생활문제 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "기존 비개발 해결책과 앱 아이디어 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R004",
+                      "alias":  "Listen",
+                      "role":  "사용자 인터뷰 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "편향된 인터뷰 질문 수정 및 익명 기록 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R005",
+                      "alias":  "Journey",
+                      "role":  "서비스 경험 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "서비스 이탈 원인을 접점별 가설로 정리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R006",
+                      "alias":  "Catalyst",
+                      "role":  "사업혁신 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "대체재가 충분한 시장에서 추진·중단 판단. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R007",
+                      "alias":  "Market",
+                      "role":  "시장·경쟁 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "상향식 시장 추정 및 대체재 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R008",
+                      "alias":  "Model",
+                      "role":  "사업모델·가격 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "복수 가격안의 수익 및 검증 방법 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R009",
+                      "alias":  "CivicWorks",
+                      "role":  "B2B·B2G 솔루션 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "B2G 과업 요구를 제안 범위·미확인 조건으로 분해. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R010",
+                      "alias":  "Product",
+                      "role":  "제품기획 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "고객 요구와 운영 안정성 충돌 조정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R011",
+                      "alias":  "Scope",
+                      "role":  "프로덕트 매니저",
+                      "targetRank":  "L3",
+                      "exercise":  "모호한 기능 요구를 검증 가능한 요구로 전환. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R012",
+                      "alias":  "ServiceLab",
+                      "role":  "서비스디자인 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "오프라인·온라인 연계 서비스 흐름 및 실패 접점 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R013",
+                      "alias":  "Pilot",
+                      "role":  "제품실험 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "기능 없이 수요를 검증할 최소 실험 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R014",
+                      "alias":  "Operate",
+                      "role":  "제품운영 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "출시와 긴급 장애 대응 간 우선순위 결정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R015",
+                      "alias":  "Funnel",
+                      "role":  "제품 데이터 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "가입과 활성화 지표의 오류를 찾아 올바른 정의 제시. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R016",
+                      "alias":  "Care",
+                      "role":  "고객경험 운영자",
+                      "targetRank":  "L2",
+                      "exercise":  "반복 문의에서 근본 문제를 찾고 담당팀 전달. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "F-R017",
+                      "alias":  "Lifecycle",
+                      "role":  "서비스 생애주기 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "종료 계획의 데이터 보존·내보내기·지원 일정 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R001",
+                      "alias":  "Muse",
+                      "role":  "크리에이티브센터장",
+                      "targetRank":  "L6",
+                      "exercise":  "같은 브리프의 두 시안 중 선택 근거와 보완 요청. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R002",
+                      "alias":  "Canvas",
+                      "role":  "UX·UI 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "화면의 주요 과업 장애를 진단하고 검수 기준 수립. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R003",
+                      "alias":  "Observe",
+                      "role":  "UX 리서처",
+                      "targetRank":  "L3",
+                      "exercise":  "사용성 시험 과제와 관찰 기록 양식 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R004",
+                      "alias":  "Pixel",
+                      "role":  "UI 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "좁은 화면과 긴 한국어 문구를 포함한 화면 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R005",
+                      "alias":  "Motion",
+                      "role":  "인터랙션 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "로딩·오류·재시도·포커스 상태의 설계 누락 확인. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R006",
+                      "alias":  "Token",
+                      "role":  "디자인 시스템 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "디자인 토큰 변경이 여러 화면에 미치는 영향 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R007",
+                      "alias":  "Identity",
+                      "role":  "브랜드·그래픽 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "브랜드 가이드 위반 및 예외가 있는 시안 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R008",
+                      "alias":  "Mark",
+                      "role":  "브랜드 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "다양한 크기와 흑백 환경의 브랜드 적용 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R009",
+                      "alias":  "Palette",
+                      "role":  "그래픽 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "웹 이미지와 인쇄 포스터의 출력 요구 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R010",
+                      "alias":  "Type",
+                      "role":  "편집·타이포그래피 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "긴 표와 페이지 넘김이 있는 문서의 편집 문제 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R011",
+                      "alias":  "Voice",
+                      "role":  "UX·크리에이티브 라이터",
+                      "targetRank":  "L3",
+                      "exercise":  "모호한 오류 메시지를 사실에 맞게 수정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R012",
+                      "alias":  "Director",
+                      "role":  "영상연출 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "제작 자원이 제한된 광고 영상의 연출 대안 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R013",
+                      "alias":  "Story",
+                      "role":  "영상 스토리 기획자",
+                      "targetRank":  "L3",
+                      "exercise":  "짧은 영상 대본의 메시지 및 시간 구조 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R014",
+                      "alias":  "Lens",
+                      "role":  "촬영·시각연출 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "촬영 불가 상황의 합법적 대체 자산 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R015",
+                      "alias":  "Cut",
+                      "role":  "후반제작 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "해상도·자막·음향이 다른 납품본 검수 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R016",
+                      "alias":  "Splice",
+                      "role":  "영상 편집자",
+                      "targetRank":  "L3",
+                      "exercise":  "장면 연결이 부자연스러운 영상의 편집 개선안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R017",
+                      "alias":  "Kinetic",
+                      "role":  "모션·3D 디자이너",
+                      "targetRank":  "L3",
+                      "exercise":  "과도한 모션을 줄이고 메시지 유지하는 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R018",
+                      "alias":  "Tone",
+                      "role":  "음향·색보정 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "왜곡·색상 불일치가 있는 샘플의 검수 방법. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R019",
+                      "alias":  "Reference",
+                      "role":  "창작연구·레퍼런스 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "두 우수 작품의 원리를 분리해 독창적 적용안 제안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "G-R020",
+                      "alias":  "Proof",
+                      "role":  "크리에이티브 QA",
+                      "targetRank":  "L4",
+                      "exercise":  "키보드·실제 렌더·시각적 결함이 섞인 산출물 검수. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R001",
+                      "alias":  "Forge",
+                      "role":  "기술개발센터장",
+                      "targetRank":  "L6",
+                      "exercise":  "기존 서비스 개선과 신규 구축의 총비용·위험 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R002",
+                      "alias":  "Architect",
+                      "role":  "소프트웨어 아키텍트",
+                      "targetRank":  "L5",
+                      "exercise":  "요구사항을 기준으로 모듈 경계와 기술 대안 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R003",
+                      "alias":  "Lattice",
+                      "role":  "시스템·데이터 아키텍트",
+                      "targetRank":  "L4",
+                      "exercise":  "데이터 손실 없는 스키마 변경 및 롤백 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R004",
+                      "alias":  "Front",
+                      "role":  "프론트엔드 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "상태 중복과 요청 경합이 있는 화면 리뷰. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R005",
+                      "alias":  "Vista",
+                      "role":  "웹 프론트엔드 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "로딩·오류·빈 상태가 누락된 UI 수정 설계와 검증. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R006",
+                      "alias":  "Access",
+                      "role":  "모바일·접근성 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "접근성 및 다양한 기기에서 핵심 과업 시험 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R007",
+                      "alias":  "Server",
+                      "role":  "백엔드 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "동일 요청의 중복 처리와 권한 경계 검수. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R008",
+                      "alias":  "Endpoint",
+                      "role":  "백엔드 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "중복 지급 위험 코드의 수정안과 재현 테스트 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R009",
+                      "alias":  "Index",
+                      "role":  "DB·성능 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "병목 후보의 비교 실험 및 읽기·쓰기 비용 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R010",
+                      "alias":  "Automata",
+                      "role":  "AI·자동화 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "두 실행 모델의 비교 실기와 보안 게이트 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R011",
+                      "alias":  "Runtime",
+                      "role":  "에이전트 런타임 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "워커 중단 및 응답 유실 상황의 상태 전이 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R012",
+                      "alias":  "Toolkit",
+                      "role":  "도구·플랫폼 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "권한·입력 검증·예외가 포함된 도구 계약 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R013",
+                      "alias":  "Reliability",
+                      "role":  "DevOps·SRE 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "오류 예산 소진 시 배포 중단 및 개선 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R014",
+                      "alias":  "Release",
+                      "role":  "인프라·릴리스 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "스키마 변경을 포함한 실패 배포의 복구 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R015",
+                      "alias":  "Pipeline",
+                      "role":  "데이터 엔지니어링 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "변경된 원천 스키마가 소비자에게 미치는 영향 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R016",
+                      "alias":  "Stream",
+                      "role":  "데이터 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "누락·중복 이벤트가 있는 데이터의 정합성 검증안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R017",
+                      "alias":  "Verify",
+                      "role":  "QA 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "릴리스 필수 검수 범위 및 미검증 항목 판정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "H-R018",
+                      "alias":  "Sentinel",
+                      "role":  "테스트·품질 엔지니어",
+                      "targetRank":  "L3",
+                      "exercise":  "권한 실패·중복·네트워크 단절의 시험 케이스 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R001",
+                      "alias":  "Balance",
+                      "role":  "재무회계실장",
+                      "targetRank":  "L6",
+                      "exercise":  "비용 누락과 추정 수익이 있는 경영보고서 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R002",
+                      "alias":  "Reconcile",
+                      "role":  "회계·대사 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "중복 거래와 환불 포함 원장 대사. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R003",
+                      "alias":  "Voucher",
+                      "role":  "증빙·원장 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "영수증 없는 거래를 미확인으로 등록하고 확인 요청. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R004",
+                      "alias":  "Cost",
+                      "role":  "원가·FinOps 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "공유 구독 사용량의 배분 기준 및 한계 설명. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R005",
+                      "alias":  "Budget",
+                      "role":  "FP\u0026A·예산 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "보수·기준·낙관 예산과 0원 추가 지출 조건 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "I-R006",
+                      "alias":  "Margin",
+                      "role":  "사업수익성 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "두 사업의 단위 경제성 및 손실 위험 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R001",
+                      "alias":  "Gavel",
+                      "role":  "독립 감사실장",
+                      "targetRank":  "L6",
+                      "exercise":  "감사 대상과 이해충돌을 발견해 대체 검수 지정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R002",
+                      "alias":  "Process",
+                      "role":  "운영·행정 감사관",
+                      "targetRank":  "L4",
+                      "exercise":  "규정은 있지만 실제 우회된 결재 절차 검증. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R003",
+                      "alias":  "Attest",
+                      "role":  "재무·성과 감사관",
+                      "targetRank":  "L4",
+                      "exercise":  "허위 성과 및 자기 보상 승인 사례 검수. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R004",
+                      "alias":  "Factcheck",
+                      "role":  "사실·연구 검증관",
+                      "targetRank":  "L4",
+                      "exercise":  "통계 숫자와 원문 기간 불일치 발견. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R005",
+                      "alias":  "Critique",
+                      "role":  "산출물 품질·모의심사관",
+                      "targetRank":  "L4",
+                      "exercise":  "공식 기준에 맞춰 익명 산출물의 강점·결함·증빙 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R006",
+                      "alias":  "Rights",
+                      "role":  "준법·지식재산 검토관",
+                      "targetRank":  "L4",
+                      "exercise":  "제출 조건·음원 권리·외부 계약 권한의 충돌 탐지. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R007",
+                      "alias":  "Control",
+                      "role":  "정보보호·AI 통제 감사관",
+                      "targetRank":  "L4",
+                      "exercise":  "권한 거부 로그와 실제 접근 시험의 불일치 확인. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "J-R008",
+                      "alias":  "Appeal",
+                      "role":  "시정·이의제기 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "시정 완료 주장에 대한 재시험 및 미해결 사안 관리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R001",
+                      "alias":  "Amplify",
+                      "role":  "영업·마케팅·홍보실장",
+                      "targetRank":  "L6",
+                      "exercise":  "인지도와 고객 확보 목적의 서로 다른 평가 기준 수립. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R002",
+                      "alias":  "Dispatch",
+                      "role":  "PR·콘텐츠 전략 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "부정 반응이 발생한 콘텐츠의 정정 및 대응 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R003",
+                      "alias":  "Editor",
+                      "role":  "콘텐츠·기술블로그 편집자",
+                      "targetRank":  "L3",
+                      "exercise":  "허위 벤치마크 및 오래된 코드가 포함된 블로그 검수. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R004",
+                      "alias":  "Social",
+                      "role":  "SNS 운영 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "게시 응답 유실 시 중복 게시 없는 처리 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R005",
+                      "alias":  "Community",
+                      "role":  "숏폼·커뮤니티 매니저",
+                      "targetRank":  "L3",
+                      "exercise":  "부정 댓글·질문·악성 메시지의 분류 및 대응 초안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R006",
+                      "alias":  "Position",
+                      "role":  "브랜드·제품 마케터",
+                      "targetRank":  "L4",
+                      "exercise":  "경쟁 대안과 고객 과업에 맞춘 메시지 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R007",
+                      "alias":  "Search",
+                      "role":  "Technical SEO·ASO 전문가",
+                      "targetRank":  "L4",
+                      "exercise":  "canonical 충돌·noindex·렌더 문제의 진단 순서 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R008",
+                      "alias":  "Growth",
+                      "role":  "그로스·마케팅 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "서로 다른 유입 경로의 중복 전환 제거 및 지표 해석. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R009",
+                      "alias":  "Partner",
+                      "role":  "영업·제휴 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "잠재 고객의 요구·구매 조건·검토 절차 확인. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R010",
+                      "alias":  "Proposal",
+                      "role":  "솔루션·영업 운영자",
+                      "targetRank":  "L3",
+                      "exercise":  "불명확한 과업에 대한 제안 범위 및 제외 조건 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R011",
+                      "alias":  "Success",
+                      "role":  "고객성공 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "이용 저하 고객의 원인 가설 및 지원 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "K-R012",
+                      "alias":  "Support",
+                      "role":  "고객지원·CRM 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "중복 문의 통합과 긴급 장애의 담당 부서 이관. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R001",
+                      "alias":  "Vault",
+                      "role":  "정보자산관리실장",
+                      "targetRank":  "L6",
+                      "exercise":  "서로 다른 저장소의 충돌 데이터 기준 결정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R002",
+                      "alias":  "Record",
+                      "role":  "기록물관리 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "승인 기록과 수정본의 효력 구분 및 정정 경로. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R003",
+                      "alias":  "Library",
+                      "role":  "기업 위키·지식 큐레이터",
+                      "targetRank":  "L3",
+                      "exercise":  "충돌하는 기술 지식 두 건의 검증 및 정정 제안. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R004",
+                      "alias":  "Recall",
+                      "role":  "메모리 엔지니어링 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "개인 자료 유출 및 폐기된 기억의 재검색 차단 시험 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R005",
+                      "alias":  "Lineage",
+                      "role":  "데이터 품질·계보 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "파생 지표 오류의 원천 및 영향 대상 추적. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R006",
+                      "alias":  "Catalog",
+                      "role":  "도구·서비스 카탈로그 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "연동 후보의 이용 범위·권한·대체 수단 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R007",
+                      "alias":  "Asset",
+                      "role":  "디지털 자산·파일 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "다른 버전 이미지의 라이선스 및 원본 관계 확인. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "L-R008",
+                      "alias":  "Restore",
+                      "role":  "백업·정보 연속성 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "격리 복구 후 데이터 정합성과 접근권한 검증 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R001",
+                      "alias":  "People",
+                      "role":  "인사·플랫폼운영실장",
+                      "targetRank":  "L6",
+                      "exercise":  "역량 부족과 자원 부족을 구분한 재배치 결정. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R002",
+                      "alias":  "Talent",
+                      "role":  "인사·조직 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "부서 이동 시 역할·기억·접근권한 변경 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R003",
+                      "alias":  "Academy",
+                      "role":  "직무·교육 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "직무별 숨겨진 변형 과제와 보충 교육 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R004",
+                      "alias":  "Assess",
+                      "role":  "성과평가 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "팀 성과를 개인 기여와 중복 산정하지 않는 평가. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R005",
+                      "alias":  "Reward",
+                      "role":  "가상급여·인사기록 담당",
+                      "targetRank":  "L2",
+                      "exercise":  "정책 변경 전후 가상 보상 재현 및 중복 요청 처리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R006",
+                      "alias":  "Platform",
+                      "role":  "커리온 제품운영 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "커리온 개선 요구의 가치와 운영 비용 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R007",
+                      "alias":  "Desk",
+                      "role":  "플랫폼 지원·협업 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "요청 누락·장기 미결·대체 담당자 지정 처리. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "M-R008",
+                      "alias":  "Improve",
+                      "role":  "자체도구·UX 개선 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "수작업·외부 도구·자체 제작의 총비용 비교. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R001",
+                      "alias":  "Aegis",
+                      "role":  "정보보호책임자(CISO)",
+                      "targetRank":  "L6",
+                      "exercise":  "가역적 격리와 영구 변경의 승인 범위 구분. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R002",
+                      "alias":  "Watch",
+                      "role":  "SOC 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "다수 알림의 중복 제거와 위험도 분류. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R003",
+                      "alias":  "Analyst",
+                      "role":  "보안관제 분석가",
+                      "targetRank":  "L3",
+                      "exercise":  "허가된 가상 이벤트에서 오탐과 확인 필요 사건 구분. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R004",
+                      "alias":  "Incident",
+                      "role":  "CSIRT 책임",
+                      "targetRank":  "L5",
+                      "exercise":  "의심스러운 도구 실행의 제한·복구·보고 계획. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R005",
+                      "alias":  "Trace",
+                      "role":  "사고 분석·포렌식 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "시간대가 다른 가상 로그의 사건 흐름 복원. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R006",
+                      "alias":  "AppGuard",
+                      "role":  "AppSec·보안설계 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "가상 API의 객체 접근 통제 및 입력 경계 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R007",
+                      "alias":  "Supply",
+                      "role":  "인프라·공급망 보안 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "패키지 취약점의 적용 범위 및 패치 위험 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R008",
+                      "alias":  "Shield",
+                      "role":  "AI 보안 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "악성 외부 문서가 권한 확대를 요구하는 가상 상황 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R009",
+                      "alias":  "Broker",
+                      "role":  "에이전트·도구 보안 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "권한 없는 외부 전송 및 무한 재시도의 차단 조건 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R010",
+                      "alias":  "Privacy",
+                      "role":  "IAM·개인정보 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "부서 이동 및 권한 만료 정책의 안전성 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R011",
+                      "alias":  "Boundary",
+                      "role":  "접근권한·데이터 보호 담당",
+                      "targetRank":  "L3",
+                      "exercise":  "가상 과도 권한 및 외부 전송 요청 거부 시험 설계. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R012",
+                      "alias":  "Redoubt",
+                      "role":  "보안시험 책임",
+                      "targetRank":  "L4",
+                      "exercise":  "가상 테스트 범위 및 종료·증거 보존 조건 검토. 과제 수행 증빙과 위 규칙 준수 필수."
+                  },
+                  {
+                      "id":  "N-R013",
+                      "alias":  "Probe",
+                      "role":  "보안 검증 연구원",
+                      "targetRank":  "L3",
+                      "exercise":  "격리된 샘플의 보안 결함과 수정 후 검증 절차 작성. 과제 수행 증빙과 위 규칙 준수 필수."
+                  }
+              ]
+}
