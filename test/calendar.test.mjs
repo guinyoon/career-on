@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store,normalizeEvent } from '../src/store.mjs';
 import { makeServer } from '../src/server.mjs';
+import { WorkStore } from '../src/work.mjs';
 const base={projectId:'SYNTHETIC-01',title:'Test event',kind:'finalist_event',dateKind:'day',start:'2026-12-05',sourceType:'official',sourceUrl:'https://example.org/rules',checkedAt:'2026-11-25T09:00:00+09:00',evidence:'Synthetic rule',condition:'finalist',attendance:'pending',status:'tentative'};
 function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'career-enterprise-test-'));
  const s=new Store(join(root,'enterprise'),{initialize:true});t.after(()=>{s.close();rmSync(root,{recursive:true,force:true});});
  const ta=s.provision({workspace:'A',id:'A-founder',scopes:['calendar:read','calendar:write']});
+ const work=new WorkStore(s);work.transaction(()=>work.insertProject(s.authenticate(ta),base.projectId,{title:'Synthetic project',kind:'contest',department:'D',sourceUrl:'https://example.org/rules',notes:null,duplicateCandidate:null,status:'intake'}));
  const tb=s.provision({workspace:'B',id:'B-founder',scopes:['calendar:read','calendar:write']});
  const tr=s.provision({workspace:'A',id:'A-reader',scopes:['calendar:read']});
  return {s,ta,tb,tr,a:s.authenticate(ta),b:s.authenticate(tb),r:s.authenticate(tr),root};

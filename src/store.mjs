@@ -2,22 +2,23 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync, lstatSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { WORK_SCHEMA } from './work-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 const bad = message => { throw new DomainError(400, message); };
 const deny = () => { throw new DomainError(403, 'forbidden'); };
-const text = (v, max, field, optional=false) => {
+export const text = (v, max, field, optional=false) => {
   if (optional && (v === null || v === undefined || v === '')) return null;
   if (typeof v !== 'string' || !v.trim() || v.length > max) bad('invalid '+field);
   return v.trim();
 };
-const choice = (v, allowed, field) => { if (!allowed.includes(v)) bad('invalid '+field); return v; };
-const day = v => {
+export const choice = (v, allowed, field) => { if (!allowed.includes(v)) bad('invalid '+field); return v; };
+export const day = v => {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad('invalid date');
   const d = new Date(v+'T00:00:00Z');
   if (!Number.isFinite(d.valueOf()) || d.toISOString().slice(0,10)!==v) bad('invalid date');
@@ -31,7 +32,7 @@ const instant = v => {
   return d.toISOString();
 };
 const kstDay = v => new Date(Date.parse(v)+9*3600000).toISOString().slice(0,10);
-const url = v => {
+export const url = v => {
   if(v==null||v==='') return null;
   const s=text(v,2048,'sourceUrl');
   let u; try {u=new URL(s);} catch {bad('invalid source URL');}
@@ -91,6 +92,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS calendar_range ON calendar(workspace,start_day,end_day);
       CREATE TABLE IF NOT EXISTS calendar_history(event_id TEXT NOT NULL, workspace TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(event_id,version), FOREIGN KEY(event_id) REFERENCES calendar(id));
     `);
+    this.db.exec(WORK_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
@@ -126,11 +128,16 @@ export class Store {
     const now=new Date().toISOString(),value=JSON.stringify(data),version=expected+1;
     this.db.exec('BEGIN IMMEDIATE');
     try{
+      // A calendar event must reference a real project in the same workspace.
+      const project=this.db.prepare('SELECT data FROM project WHERE workspace=? AND id=?').get(p.workspace,data.projectId);
+      if(!project) throw new DomainError(404,'project not found');
+      if(JSON.parse(project.data).duplicateCandidate&&data.sourceType!=='internal'&&data.status!=='cancelled') throw new DomainError(409,'resolve duplicate project before external schedule');
       if(expected===0) this.db.prepare('INSERT INTO calendar VALUES(?,?,?,?,?,?,?)').run(id,p.workspace,version,value,data.startDay,data.endDay,now);
       else {
-        const old=this.db.prepare('SELECT version FROM calendar WHERE id=? AND workspace=?').get(id,p.workspace);
+        const old=this.db.prepare('SELECT version,data FROM calendar WHERE id=? AND workspace=?').get(id,p.workspace);
         if(!old) throw new DomainError(404,'not found');
         if(old.version!==expected) throw new DomainError(409,'version conflict');
+        if(JSON.parse(old.data).projectId!==data.projectId) throw new DomainError(400,'project link is immutable');
         this.db.prepare('UPDATE calendar SET version=?,data=?,start_day=?,end_day=?,updated_at=? WHERE id=? AND workspace=? AND version=?').run(version,value,data.startDay,data.endDay,now,id,p.workspace,expected);
       }
       this.db.prepare('INSERT INTO calendar_history VALUES(?,?,?,?,?,?)').run(id,p.workspace,version,p.id,now,value);

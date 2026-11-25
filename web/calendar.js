@@ -1,10 +1,12 @@
+import { initWork } from './work.js';
 const $=id=>document.getElementById(id);
 let token='',current=new Date(Date.now()+9*3600000).toISOString().slice(0,7),generation=0;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 const labels={application_deadline:'접수 마감',result:'결과 발표',finalist_event:'본선',presentation_deadline:'발표자료 마감',briefing:'설명회',travel:'이동',internal_deadline:'내부 마감',meeting:'회의',other:'기타'};
-function summary(e){return (labels[e.kind]??e.kind)+' · '+e.title;}
+function summary(e){return (e.origin==='task'?'업무 마감':labels[e.kind]??e.kind)+' · '+e.title;}
 function card(e){
  const box=el('article',null,'event');box.append(el('strong',summary(e)));
+ if(e.origin==='task'){box.append(el('p',e.start+' · '+e.projectId+' · 업무에서 수정 · 내부 마감'));const b=el('button','프로젝트 업무 열기');b.type='button';b.addEventListener('click',()=>work.openProject(e.projectId).catch(err=>{$('status').textContent=err.message;}));box.append(b);return box;}
  const condition=e.condition==='finalist'?' · 본선 진출 조건부':'';
  const state={tentative:'확인 필요',confirmed:'확정',cancelled:'취소'}[e.status];
  const fmt=v=>new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'}).format(new Date(v));
@@ -42,7 +44,8 @@ async function load(){
   const data=await r.json();if(g!==generation)return;render(data.events);$('calendar').hidden=false;$('status').textContent='조회 완료 · 실제 등록된 일정만 표시';
  }catch(e){if(g===generation)$('status').textContent=e.message;}
 }
-$('connect').addEventListener('submit',e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';load();});
+const work=initWork(()=>token,load);
+$('connect').addEventListener('submit',e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';$('editor').hidden=true;$('history').hidden=true;selected=null;load();work.refresh();});
 function move(n){const [y,m]=current.split('-').map(Number);current=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);load();}
 $('prev').addEventListener('click',()=>move(-1));$('next').addEventListener('click',()=>move(1));
 
