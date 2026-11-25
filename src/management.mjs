@@ -1,0 +1,75 @@
+import {randomUUID} from 'node:crypto';
+import {DomainError} from './store.mjs';
+import {Ops} from './ops.mjs';
+const fail=(status,message)=>{throw new DomainError(status,message);};
+const PERIOD=300000,MAX_WIP=2;
+const executable=new Set(['open','in_progress','rework']);
+const held=new Set(['completed','cancelled','on_hold']);
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B'});
+export class Management{
+ constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
+ dashboard(p){
+  p=this.store.require(p,'work:read');
+  const cycles=this.db.prepare('SELECT bucket,at,result FROM management_cycle WHERE workspace=? ORDER BY bucket DESC LIMIT 1').get(p.workspace);
+  return {latestCycle:cycles?{bucket:cycles.bucket,at:cycles.at,...JSON.parse(cycles.result)}:null,
+   issues:this.db.prepare("SELECT issue_key,department,kind,entity_id,first_at,last_at FROM management_issue WHERE workspace=? AND state='open' ORDER BY department,issue_key").all(p.workspace),
+   liveModelsEnabled:false,externalAuthorized:false};
+ }
+ tick(p){
+  p=this.store.require(p,'management:operate');
+  if(JSON.parse(p.scopes).length!==1)fail(403,'dedicated management service required');
+  return this.ops.tx(()=>{
+   const now=this.clock(),bucket=Math.floor(now/PERIOD);
+   const old=this.db.prepare('SELECT result FROM management_cycle WHERE workspace=? AND bucket=?').get(p.workspace,bucket);
+   if(old)return {...JSON.parse(old.result),replayed:true};
+   // Maintenance never waits for a worker to become available.
+   const recovered=this.ops.reconcileExpired(p,now);
+   const tasks=this.db.prepare('SELECT t.*,p.version AS pv,p.data AS pd FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? ORDER BY t.id').all(p.workspace);
+   const runs=this.db.prepare('SELECT * FROM run WHERE workspace=? ORDER BY id').all(p.workspace);
+   const byTask=new Map(runs.map(r=>[r.task_id+':'+r.task_version,r]));
+   const issues=new Map(),add=(kind,entity)=>{const key=kind+':'+entity;issues.set(key,{kind,entity,department:route[kind]});};
+   const grants=this.db.prepare("SELECT g.task_id,g.task_version,g.project_version,e.role_slot FROM task_grant g JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='active' AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
+   const valid=new Set(grants.map(g=>[g.task_id,g.task_version,g.project_version,g.role_slot].join(':')));
+   const activeProjects=new Set(),taskMap=new Map(tasks.map(t=>[t.id,t]));
+   for(const r of runs){
+    if(['queued','running','retry_wait'].includes(r.status)){
+     const t=taskMap.get(r.task_id);if(t)activeProjects.add(t.project_id);
+    }
+    // Unknown results remain reviewable even after task revision changes.
+    if(r.status==='blocked_unknown')add('unknown_outcome',r.id);
+    if(r.status==='failed')add('failed_run',r.id);
+   }
+   const day=new Date(now+9*3600000).toISOString().slice(0,10);
+   const eligible=[];
+   for(const t of tasks){
+    const project=JSON.parse(t.pd),data=JSON.parse(t.data);
+    if(!executable.has(t.status)||held.has(project.status))continue;
+    const key=t.id+':'+t.version;
+    const authorized=valid.has([t.id,t.version,t.pv,data.roleSlot].join(':'));
+    if(!authorized)add('missing_grant',key);
+    if(t.due_day&&t.due_day<day)add('expired_task',key);
+    // Deliberately narrow pilot: existing internal, active, current, granted tasks only.
+    // No contest direction changes, cross-department grants, external or paid actions.
+    if(authorized&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
+   }
+   for(const c of this.db.prepare('SELECT id,data FROM calendar WHERE workspace=?').all(p.workspace)){
+    const e=JSON.parse(c.data);
+    if(e.status==='tentative'&&e.kind==='application_deadline')add('verify_deadline',c.id);
+   }
+   eligible.sort((a,b)=>(a.due_day??'9999-12-31').localeCompare(b.due_day??'9999-12-31')||a.id.localeCompare(b.id));
+   const queued=[];
+   // At most one new queue entry per cycle, and never grow beyond the proposed WIP cap.
+   for(const t of eligible){
+    if(activeProjects.size>=MAX_WIP||activeProjects.has(t.project_id))continue;
+    const rid='RUN-'+randomUUID();
+    this.db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?,?)").run(p.workspace,rid,t.id,t.version,t.due_day===day?80:50,now,now,now);
+    this.ops.log(p,rid,'queued','management:existing-grant');queued.push(rid);break;
+   }
+   for(const [key,v] of issues)this.db.prepare("INSERT INTO management_issue VALUES(?,?,?,?,?,'open',?,?) ON CONFLICT(workspace,issue_key) DO UPDATE SET state='open',last_at=excluded.last_at").run(p.workspace,key,v.department,v.kind,v.entity,now,now);
+   for(const r of this.db.prepare("SELECT issue_key FROM management_issue WHERE workspace=? AND state='open'").all(p.workspace))if(!issues.has(r.issue_key))this.db.prepare("UPDATE management_issue SET state='resolved',last_at=? WHERE workspace=? AND issue_key=?").run(now,p.workspace,r.issue_key);
+   const result={recovered,queued,openIssues:issues.size,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
+   this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
+   return result;
+  });
+ }
+}

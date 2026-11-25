@@ -84,17 +84,23 @@ export class Ops {
   });
  }
  listRuns(p){p=this.require(p,'work:read');return this.db.prepare('SELECT id,task_id,task_version,status,priority,attempts,generation,lease_until,available_at,created_at,updated_at,checkpoint,result,last_error FROM run WHERE workspace=? ORDER BY created_at,id').all(p.workspace);}
- // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false}={}){
-  p=this.require(p,'runtime:worker');return this.tx(()=>{
-   this.people.worker(p);
-   const n=this.clock();
+ reconcileExpired(p,n){
+   let count=0;
    for(const r of this.db.prepare("SELECT * FROM run WHERE workspace=? AND status='running' AND lease_until<=?").all(p.workspace,n)){
+    count++;
     const reserved=this.db.prepare("SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").get(p.workspace,r.id,r.generation);
     const status=reserved?'blocked_unknown':r.attempts>=3?'failed':'retry_wait';
     if(reserved)this.db.prepare("UPDATE provider_reservation SET state='unknown',settled_at=? WHERE workspace=? AND run_id=? AND generation=?").run(n,p.workspace,r.id,r.generation);
     this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,'lease expired',p.workspace,r.id);this.log(p,r.id,'lease_expired');
    }
+   return count;
+ }
+ // Worker credentials are separate; the founder's default credential cannot claim.
+ claim(p,{syntheticOnly=false}={}){
+  p=this.require(p,'runtime:worker');return this.tx(()=>{
+   this.people.worker(p);
+   const n=this.clock();
+   this.reconcileExpired(p,n);
    if(this.db.prepare("SELECT 1 FROM run WHERE workspace=? AND status='running' LIMIT 1").get(p.workspace))return null;
    const candidates=this.db.prepare("SELECT * FROM run WHERE workspace=? AND status IN ('queued','retry_wait') AND available_at<=? ORDER BY priority DESC,created_at,id").all(p.workspace,n);
    for(const r of candidates){

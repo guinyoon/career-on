@@ -1,0 +1,15 @@
+# Management automation pilot — A/B operations
+
+Branch feat/management-automation starts at f44dde8, with predecessor unmerged. Founder direction: routine decisions should be handled by existing departments, not repeated founder prompts. Handbook v3.1/04 remains the authority; no general permission delegation or change to reserved decisions.
+
+## Implemented
+- Dedicated management:operate service principal, separate from worker, work writer, reviewer and approver. Scope allows only internal maintenance cycle via POST /api/management/tick; read-only report via GET /api/management requires work:read. Atomic persistent cycle per workspace and five-minute bucket; repeat returns recorded result. No backlog catch-up.
+- Existing queue lease-expiry recovery shared by worker claim and management. With a reserved execution, uncertain outcome blocks and routes to J independent audit; otherwise bounded existing retry policy remains. Failed runs route to H; missing or expired current grant to M; tentative application deadlines to D; overdue internal task dates to B. Issues persist and close on actual observed resolution, not acknowledgment.
+- Queue at most one already authorized existing internal active-project task per cycle. Exact current task/project/role grant and active dedicated worker required. No contest enqueue, no new grant, no deadline edit, no priority override on existing run, no external activity or spend. Initial conservative cap of two projects with queued/running/retry work; existing backlog is preserved and can block additions. Worker single-concurrency and all previous checks remain.
+- Local management-loop script runs immediately and then at five-minute intervals; only loopback fixed endpoint; credential via stdin, no redirects, bounded HTTP deadline, stop on authorization loss; no model or task subprocess execution. It requires explicit launch and dedicated principal; no startup service installed.
+- Route records are an internal issue inbox, not evidence of actual AI employees acting, nor messages or automatic founder alerts. No real provider calls. Existing founder-reserved decisions (including core idea contest direction) remain reserved until policy change and valid scoped delegation. Proposed future A/B/I/N/J decision gates, risk-based notification, business selection and delegated approvals require separate development and review.
+- No operating DB changes, production startup, real staff registration, external notifications, push or merge. No prior resource daemon activation. Educational system is still pending.
+
+## Verification
+- GUINYOON_DOCKER_TEST=1 npm test: 62/62 passed, including five new tests (queue gating/idempotency/WIP, reserved expiry without worker, issue resolution, scoped HTTP, actual temporary management-loop subprocess). First fixture failed because a required contest source URL was missing; corrected synthetic data without changing validation.
+- Rollback baseline f44dde8; additive tables only. Never reset unknown execution without reconciliation. Independent review still required.

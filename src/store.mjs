@@ -8,9 +8,10 @@ import { QUALITY_SCHEMA } from './quality-schema.mjs';
 import { PEOPLE_SCHEMA } from './people-schema.mjs';
 import { PROVIDER_SCHEMA } from './provider-schema.mjs';
 import { RESOURCE_SCHEMA } from './resource-schema.mjs';
+import { MANAGEMENT_SCHEMA } from './management-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -103,6 +104,7 @@ export class Store {
     this.db.exec(PEOPLE_SCHEMA);
     this.db.exec(PROVIDER_SCHEMA);
     this.db.exec(RESOURCE_SCHEMA);
+    this.db.exec(MANAGEMENT_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
