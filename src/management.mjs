@@ -4,6 +4,7 @@ import {Ops} from './ops.mjs';
 import {routeStalledIssues} from './coordination.mjs';
 import {captureKnowledge} from './knowledge.mjs';
 import {settlePerformance} from './finance.mjs';
+import {advanceBusiness} from './business.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
@@ -73,7 +74,8 @@ export class Management{
    const handoffs=routeStalledIssues(this.db,p,now);
    const knowledge=captureKnowledge(this.db,p.workspace,now);
    const performance=settlePerformance(this.db,p.workspace,now);
-   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
+   const business=advanceBusiness(this.store,p,now);
+   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,business,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
    this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
    return result;
   });

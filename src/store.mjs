@@ -13,9 +13,10 @@ import { COORDINATION_SCHEMA } from './coordination-schema.mjs';
 import { ACADEMY_SCHEMA } from './academy-schema.mjs';
 import { KNOWLEDGE_SCHEMA } from './knowledge-schema.mjs';
 import { FINANCE_SCHEMA } from './finance-schema.mjs';
+import { BUSINESS_SCHEMA } from './business-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -113,6 +114,7 @@ export class Store {
     this.db.exec(ACADEMY_SCHEMA);
     this.db.exec(KNOWLEDGE_SCHEMA);
     this.db.exec(FINANCE_SCHEMA);
+    this.db.exec(BUSINESS_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

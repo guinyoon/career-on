@@ -16,6 +16,7 @@ import { Coordination } from './coordination.mjs';
 import { Academy } from './academy.mjs';
 import { Knowledge } from './knowledge.mjs';
 import { Finance } from './finance.mjs';
+import { Business } from './business.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -29,7 +30,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -47,6 +48,12 @@ export function makeServer(store){
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/business/signals')return reply(200,{signals:business.signals(p)});
+      if(req.method==='POST'&&u.pathname==='/api/business/signals')return reply(201,business.signal(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/business/hypotheses')return reply(200,{hypotheses:business.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/business/hypotheses')return reply(201,business.propose(p,await json(req)));
+      const biz=/^\/api\/business\/hypotheses\/([A-Za-z0-9_-]{1,80})\/(review|approve)$/.exec(u.pathname);
+      if(req.method==='POST'&&biz)return reply(200,biz[2]==='review'?business.review(p,biz[1],await json(req)):business.approve(p,biz[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/finance/report')return reply(200,finance.report(p));
       if(req.method==='POST'&&u.pathname==='/api/finance/entries')return reply(201,finance.record(p,await json(req)));
       const finReview=/^\/api\/finance\/entries\/([A-Za-z0-9_-]{1,80})\/review$/.exec(u.pathname);
