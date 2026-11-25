@@ -97,3 +97,70 @@ test('operator-started management loop automatically invokes the local maintenan
  assert.equal(report.queued,0);assert.equal(report.openIssues,0);
  assert.equal(store.db.prepare('SELECT count(*) AS n FROM management_cycle').get().n,1);
 });
+
+test('department decisions require active exact-issue delegation and do not mark problems solved',async t=>{
+ const {Coordination}=await import('../src/coordination.mjs'),f=fixture(t),a=f.task('a'),c=new Coordination(f.store,{clock:f.clock});
+ const delegate=f.principal('delegate',['management:delegate']),mixed=f.principal('mixed',['management:delegate','work:read']),hr=f.principal('hr',['runtime:worker']),chief=f.principal('chief',['runtime:worker']),foreign=f.principal('foreign',['management:delegate'],'B');
+ const employee=syntheticEmployee(f.store,f.people,hr,'M-R001',[],f.clock).e;
+ const boss=syntheticEmployee(f.store,f.people,chief,'B-R001',[],f.clock).e;
+ f.m.tick(f.manager);const issue=f.m.dashboard(f.founder).issues[0],request={issueKey:issue.issue_key,employeeId:employee.id,expiresAt:f.clock()+600000,evidence:'Synthetic assignment'};
+ assert.equal(issue.department,'M');assert.equal(c.inbox(hr).assigned.length,0);
+ assert.throws(()=>c.grant(f.founder,request),{status:403});assert.throws(()=>c.grant(mixed,request),{status:403});assert.throws(()=>c.grant(foreign,request),{status:404});
+ assert.throws(()=>c.grant(delegate,{...request,employeeId:boss.id}),{status:403});
+ const g=c.grant(delegate,request);assert.equal(c.inbox(hr).assigned[0].grant_id,g.id);
+ assert.throws(()=>c.grant(delegate,request),{status:409});
+ const packet={grantId:g.id,requestKey:'decision-1',action:'progress',evidence:'Synthetic progress'};
+ assert.throws(()=>c.decide(chief,packet),{status:404});assert.throws(()=>c.decide(hr,{...packet,action:'resolve'}),{status:400});
+ assert.equal(c.decide(hr,packet).issueResolved,false);assert.equal(c.decide(hr,packet).replayed,true);
+ assert.throws(()=>c.decide(hr,{...packet,evidence:'changed'}),{status:409});
+ const handoff={...packet,requestKey:'decision-2',action:'escalate'};
+ c.decide(hr,handoff);assert.equal(c.inbox(chief).handoffs.length,1);assert.equal(c.inbox(hr).handoffs.length,0);
+ const h=c.inbox(chief).handoffs[0];
+ assert.throws(()=>c.acknowledgeHandoff(hr,{issueKey:h.issue_key,issueEpoch:h.issue_epoch}),{status:403});
+ assert.equal(c.acknowledgeHandoff(chief,{issueKey:h.issue_key,issueEpoch:h.issue_epoch}).issueResolved,false);
+ assert.equal(c.report(f.founder).internalDecisions,2);
+ assert.equal(c.report(f.founder).unacknowledgedHandoffs,0);
+ assert.equal(c.report(f.founder).companyHealthIndex,null);
+ assert.equal(f.m.dashboard(f.founder).issues.length,1);
+ c.revoke(delegate,g.id);assert.equal(c.inbox(hr).assigned.length,0);assert.throws(()=>c.decide(hr,packet),{status:409});
+ const again=c.grant(delegate,request);f.store.revoke(delegate.id);
+ assert.equal(c.inbox(hr).assigned.length,0);assert.throws(()=>c.decide(hr,{...packet,grantId:again.id}),{status:409});
+});
+test('stalled issue automatically escalates internally once per level and never notifies founder',async t=>{
+ const {Coordination}=await import('../src/coordination.mjs'),f=fixture(t),c=new Coordination(f.store,{clock:f.clock});
+ f.task('a');const ops=f.principal('opshead',['runtime:worker']),ceo=f.principal('ceo',['runtime:worker']);
+ syntheticEmployee(f.store,f.people,ops,'B-R001',[],f.clock);syntheticEmployee(f.store,f.people,ceo,'A-R001',[],f.clock);
+ assert.equal(f.m.tick(f.manager).handoffs,0);f.advance(86400000);
+ assert.equal(f.m.tick(f.manager).handoffs,1);assert.equal(c.inbox(ops).handoffs.length,1);assert.equal(c.inbox(ceo).handoffs.length,0);
+ f.advance(300000);assert.equal(f.m.tick(f.manager).handoffs,0);f.advance(86400000);
+ const result=f.m.tick(f.manager);assert.equal(result.handoffs,1);assert.equal(result.founderNotificationSent,false);
+ assert.equal(c.inbox(ceo).handoffs[0].origin_department,'B');f.advance(300000);assert.equal(f.m.tick(f.manager).handoffs,0);
+ assert.equal(c.report(f.founder).founderAlertsSentByCoordination,0);
+});
+test('resolved issue reopening invalidates old delegation epoch and handoffs',async t=>{
+ const {Coordination}=await import('../src/coordination.mjs'),f=fixture(t),a=f.task('a'),c=new Coordination(f.store,{clock:f.clock});
+ const delegate=f.principal('delegate',['management:delegate']),hr=f.principal('hr',['runtime:worker']),e=syntheticEmployee(f.store,f.people,hr,'M-R001',[],f.clock).e;
+ f.m.tick(f.manager);const issue=f.m.dashboard(f.founder).issues[0];
+ const g=c.grant(delegate,{issueKey:issue.issue_key,employeeId:e.id,expiresAt:f.clock()+3600000,evidence:'Synthetic'});
+ c.decide(hr,{grantId:g.id,requestKey:'before',action:'escalate',evidence:'Synthetic'});
+ const h=syntheticEmployee(f.store,f.people,f.worker,'H-R002',[a.task.id],f.clock);
+ f.advance(300000);f.m.tick(f.manager);assert.equal(c.inbox(hr).assigned.length,0);
+ f.people.revoke(h.approver,h.grants[0].id);f.advance(300000);f.m.tick(f.manager);
+ const reopened=f.m.dashboard(f.founder).issues.find(x=>x.issue_key===issue.issue_key);
+ assert.ok(reopened.first_at>issue.first_at);assert.equal(c.inbox(hr).assigned.length,0);
+ assert.throws(()=>c.decide(hr,{grantId:g.id,requestKey:'after',action:'progress',evidence:'Synthetic'}),{status:409});
+ assert.equal(c.report(f.founder).unacknowledgedHandoffs,0);
+});
+
+test('department report HTTP endpoint rejects worker credentials without work read',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'guinyoon-coordination-http-')),store=new Store(join(root,'db'),{initialize:true});
+ const reader=store.provision({id:'reader',workspace:'A',scopes:['work:read']}),worker=store.provision({id:'worker',workspace:'A',scopes:['runtime:worker']});
+ const server=makeServer(store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ t.after(async()=>{await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const get=(path,token)=>fetch(origin+path,{headers:{Authorization:'Bearer '+token}});
+ assert.equal((await get('/api/management/report',worker)).status,403);
+ assert.equal((await get('/api/coordination/inbox',worker)).status,403);
+ const res=await get('/api/management/report',reader);assert.equal(res.status,200);
+ const data=await res.json();assert.equal(Object.keys(data.openByDepartment).length,14);assert.equal(data.companyHealthIndex,null);assert.equal(data.cycles,0);
+});
