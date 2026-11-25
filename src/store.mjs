@@ -10,6 +10,7 @@ import { PROVIDER_SCHEMA } from './provider-schema.mjs';
 import { RESOURCE_SCHEMA } from './resource-schema.mjs';
 import { MANAGEMENT_SCHEMA } from './management-schema.mjs';
 import { COORDINATION_SCHEMA } from './coordination-schema.mjs';
+import { ACADEMY_SCHEMA } from './academy-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate']);
@@ -107,6 +108,7 @@ export class Store {
     this.db.exec(RESOURCE_SCHEMA);
     this.db.exec(MANAGEMENT_SCHEMA);
     this.db.exec(COORDINATION_SCHEMA);
+    this.db.exec(ACADEMY_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

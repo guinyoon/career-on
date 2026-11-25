@@ -13,6 +13,7 @@ import { ProviderReadiness } from './provider-readiness.mjs';
 import { Resources } from './resources.mjs';
 import { Management } from './management.mjs';
 import { Coordination } from './coordination.mjs';
+import { Academy } from './academy.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -26,7 +27,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -44,6 +45,12 @@ export function makeServer(store){
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/academy/report')return reply(200,{enrollments:academy.report(p)});
+      if(req.method==='GET'&&u.pathname==='/api/academy/packet')return reply(200,academy.packet(p));
+      if(req.method==='GET'&&u.pathname==='/api/academy/pending')return reply(200,{attempts:academy.pending(p)});
+      if(req.method==='POST'&&u.pathname==='/api/academy/submit')return reply(201,academy.submit(p,await json(req)));
+      const edu=/^\/api\/academy\/([A-Za-z0-9_-]{1,80})\/(enroll|review)$/.exec(u.pathname);
+      if(req.method==='POST'&&edu)return reply(200,edu[2]==='enroll'?academy.enroll(p,edu[1]):academy.review(p,edu[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/employees')return reply(200,{employees:people.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/employees')return reply(201,people.register(p,await json(req)));
       const employee=/^\/api\/employees\/([A-Za-z0-9_-]{1,80})\/(assess|activate|grant|suspend)$/.exec(u.pathname);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DomainError,text } from './store.mjs';
 import { roleSlot } from './staff.mjs';
+import { academyGate } from './academy.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const identifier=v=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,80}$/.test(v))fail(400,'invalid identifier');return v;};
 const fields=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))fail(400,'invalid fields');};
@@ -35,6 +36,7 @@ export class People {
    const e=this.row(p,id);
    if(e.principal_id===p.id||e.registered_by===p.id)fail(403,'independent assessor required');
    if(e.state!=='candidate')fail(409,'not a candidate');
+   if(!academyGate(this.db,p.workspace,id))fail(409,'academy stages incomplete');
    const decision=criteria.every(k=>c[k]==='PASS')?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO employee_assessment VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),evidence,new Date(this.clock()).toISOString());
    this.db.prepare('UPDATE employee SET state=? WHERE workspace=? AND id=?').run(decision==='PASS'?'qualified':'blocked',p.workspace,id);

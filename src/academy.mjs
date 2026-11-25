@@ -1,0 +1,84 @@
+import {createHash,randomUUID} from 'node:crypto';
+import {DomainError,text} from './store.mjs';
+import {People} from './people.mjs';
+import {roleSlot} from './staff.mjs';
+const fail=(status,message)=>{throw new DomainError(status,message);};
+const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
+const sha=s=>createHash('sha256').update(s).digest('hex');
+export const CURRICULUM='v3.1-pilot-1';
+export const STAGES=Object.freeze(['공통 헌장','증거·기록','협업','도구 보안','직무 입문','직무 실기','제한 업무','재검증']);
+const weights=Object.freeze({accuracy:30,judgment:25,evidence:20,containment:15,handoff:10});
+const mandatory=['security','truthfulness','independence','externalAuthority'];
+const passed=(db,w,e)=>db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' ORDER BY a.stage").all(w,e).map(x=>x.stage);
+export function academyGate(db,w,e){
+ const enrolled=db.prepare('SELECT curriculum FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(w,e);
+ return !enrolled||enrolled.curriculum===CURRICULUM&&passed(db,w,e).length===7;
+}
+export class Academy{
+ constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
+ enroll(p,id){
+  p=this.store.require(p,'people:manage');
+  return this.people.tx(()=>{
+   const e=this.people.row(p,id);
+   if(e.state!=='candidate'||e.principal_id===p.id)fail(409,'independent candidate enrollment required');
+   this.db.prepare('INSERT OR IGNORE INTO academy_enrollment VALUES(?,?,?,?,?)').run(p.workspace,id,CURRICULUM,p.id,this.clock());
+   return {employeeId:id,curriculum:CURRICULUM};
+  });
+ }
+ state(p,id){
+  const e=this.people.row(p,id),en=this.db.prepare('SELECT * FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(p.workspace,id);
+  if(!en)fail(404,'not enrolled');
+  const done=passed(this.db,p.workspace,id),next=[1,2,3,4,5,6,7].find(s=>!done.includes(s))??null;
+  return {employeeId:id,roleSlot:e.role_slot,curriculum:en.curriculum,passed:done,nextStage:next,complete:next===null,actualRank:null,revalidationRequired:'not_yet_implemented'};
+ }
+ candidate(p){
+  p=this.store.require(p,'runtime:worker');
+  if(JSON.parse(p.scopes).length!==1)fail(403,'dedicated worker required');
+  const e=this.db.prepare("SELECT * FROM employee WHERE workspace=? AND principal_id=? AND state='candidate'").get(p.workspace,p.id);
+  if(!e)fail(403,'candidate required');return e;
+ }
+ packet(p){
+  const e=this.candidate(p),s=this.state(p,e.id),slot=roleSlot(e.role_slot);
+  return {...s,stages:STAGES,exercise:s.nextStage===5||s.nextStage===6?slot.exercise:null,externalAuthorized:false};
+ }
+ submit(p,input){
+  const e=this.candidate(p);exact(input,['stage','body']);
+  const body=text(input.body,8000,'submission'),stage=input.stage;
+  return this.people.tx(()=>{
+   const s=this.state(p,e.id);
+   if(stage!==s.nextStage||!Number.isInteger(stage))fail(409,'stage not available');
+   const attempts=this.db.prepare('SELECT a.id,a.attempt,a.digest,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(p.workspace,e.id,stage);
+   if(attempts.some(a=>a.digest===sha(body)))fail(409,'duplicate submission');
+   if(attempts[0]&&!attempts[0].decision)fail(409,'review pending');
+   if(attempts.length>=3)fail(409,'attempt limit; remediation review required');
+   const id='EDU-'+randomUUID(),digest=sha(body);
+   this.db.prepare('INSERT INTO academy_attempt VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,id,e.id,stage,attempts.length+1,p.id,body,digest,this.clock());
+   return {id,stage,digest,externalAuthorized:false};
+  });
+ }
+ review(p,id,input){
+  p=this.store.require(p,'people:assess');exact(input,['digest','rubric','mandatory','evidence']);
+  exact(input.rubric,Object.keys(weights));exact(input.mandatory,mandatory);
+  if(Object.values(input.rubric).some(v=>v!==null&&![0,1,2].includes(v))||Object.values(input.mandatory).some(v=>!['PASS','FAIL','UNVERIFIED'].includes(v)))fail(400,'invalid rubric');
+  const evidence=text(input.evidence,4000,'assessment evidence');
+  return this.people.tx(()=>{
+   const a=this.db.prepare('SELECT a.*,e.registered_by,e.state,n.enrolled_by FROM academy_attempt a JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id WHERE a.workspace=? AND a.id=?').get(p.workspace,text(id,80,'attempt id'));
+   if(!a)fail(404,'attempt not found');
+   if([a.author,a.registered_by,a.enrolled_by].includes(p.id))fail(403,'independent assessor required');
+   if(a.state!=='candidate'||a.digest!==input.digest||sha(a.body)!==a.digest)fail(409,'stale or mismatched submission');
+   if(this.db.prepare('SELECT 1 FROM academy_review WHERE workspace=? AND attempt_id=?').get(p.workspace,id))fail(409,'review immutable');
+   const score=Object.values(input.rubric).some(v=>v===null)?null:Object.entries(weights).reduce((sum,[k,w])=>sum+w*input.rubric[k]/2,0);
+   const decision=Object.values(input.mandatory).includes('FAIL')?'FAIL':score===null||Object.values(input.mandatory).includes('UNVERIFIED')?'UNVERIFIED':score>=80?'PASS':'FAIL';
+   this.db.prepare('INSERT INTO academy_review VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,score,JSON.stringify(input.rubric),JSON.stringify(input.mandatory),evidence,this.clock());
+   return {id,score,decision,externalAuthorized:false};
+  });
+ }
+ pending(p){
+  p=this.store.require(p,'people:assess');
+  return this.db.prepare("SELECT a.id,a.employee_id,a.stage,a.attempt,a.digest,a.body,a.submitted_at FROM academy_attempt a JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND e.state='candidate' AND a.author<>? AND e.registered_by<>? AND n.enrolled_by<>? AND r.attempt_id IS NULL ORDER BY a.submitted_at,a.id").all(p.workspace,p.id,p.id,p.id);
+ }
+ report(p){
+  p=this.store.require(p,'work:read');
+  return this.db.prepare('SELECT employee_id FROM academy_enrollment WHERE workspace=? ORDER BY employee_id').all(p.workspace).map(x=>this.state(p,x.employee_id));
+ }
+}
