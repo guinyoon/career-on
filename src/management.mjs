@@ -6,11 +6,12 @@ import {captureKnowledge} from './knowledge.mjs';
 import {settlePerformance} from './finance.mjs';
 import {advanceBusiness} from './business.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
+import {advancePipeline} from './pipeline.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -44,6 +45,9 @@ export class Management{
     if(r.status==='blocked_unknown')add('unknown_outcome',r.id);
     if(r.status==='failed')add('failed_run',r.id);
    }
+   const pipeline=advancePipeline(this.store,p,now);
+   for(const b of pipeline.blocks)add('capture_blocked',b.run_id);
+   for(const a of pipeline.waiting){activeProjects.add(a.project_id);add(a.reviewed?'approval_pending':'review_pending',a.id);}
    const day=new Date(now+9*3600000).toISOString().slice(0,10);
    const eligible=[];
    for(const t of tasks){
@@ -80,7 +84,7 @@ export class Management{
    const knowledge=captureKnowledge(this.db,p.workspace,now);
    const performance=settlePerformance(this.db,p.workspace,now);
    const business=advanceBusiness(this.store,p,now);
-   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,business,founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
+   const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,business,pipeline:{captured:pipeline.captured,blocked:pipeline.blocked,awaitingReview:pipeline.waiting.filter(x=>!x.reviewed).length,awaitingApproval:pipeline.waiting.filter(x=>x.reviewed).length},founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
    this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
    return result;
   });

@@ -19,6 +19,7 @@ import { Finance } from './finance.mjs';
 import { Business } from './business.mjs';
 import { Creative } from './creative.mjs';
 import { LocalTools } from './local-tools.mjs';
+import { ReviewInbox } from './pipeline.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -32,7 +33,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -88,6 +89,7 @@ export function makeServer(store){
       if(req.method==='POST'&&grant)return reply(200,people.revoke(p,grant[1]));
       if(req.method==='GET'&&u.pathname==='/api/staff/slots')return reply(200,staff.list(p));
       if(req.method==='GET'&&u.pathname==='/api/staff/assignments')return reply(200,{assignments:staff.assignmentCandidates(p)});
+      if(req.method==='GET'&&u.pathname==='/api/review-inbox')return reply(200,{items:reviewInbox.list(p,u.searchParams.get('stage'))});
       if(req.method==='GET'&&u.pathname==='/api/artifacts')return reply(200,{artifacts:quality.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/artifacts'){const b=await json(req);return reply(201,quality.capture(p,b?.runId));}
       const artifact=/^\/api\/artifacts\/([A-Za-z0-9_-]{1,80})(\/(?:review|decide))?$/.exec(u.pathname);

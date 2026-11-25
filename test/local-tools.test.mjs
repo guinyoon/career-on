@@ -85,3 +85,39 @@ test('editing a configured tool task requires a new plan and forbids ordinary qu
  f.tools.approve(f.approver.p,{taskId:f.task.id,taskVersion:2,digest:plan.digest});
  assert.equal(f.ops.enqueue(f.owner.p,{taskId:f.task.id,expectedVersion:2}).task_version,2);
 });
+
+test('management automatically captures a real deterministic result, routes independent review and closes on actual approval',async t=>{
+ const {ReviewInbox}=await import('../src/pipeline.mjs'),f=fixture(t);
+ let now=Date.now(),m=new Management(f.store,{clock:()=>now});
+ const principal=(id,scopes,workspace='A')=>f.store.authenticate(f.store.provision({id,workspace,scopes}));
+ const reviewer=principal('reviewer',['work:review','work:approve']),final=principal('final',['work:approve']),other=principal('other-review',['work:review'],'B');
+ f.tools.approve(f.approver.p,f.approval);
+ const first=m.tick(f.manager.p);assert.equal(first.queued.length,1);
+ const claim=f.ops.claim(f.worker.p,{toolOnly:true});
+ f.tools.execute(f.worker.p,claim.run.id,{generation:claim.run.generation});
+ now+=300001;
+ const cycle=m.tick(f.manager.p);assert.equal(cycle.pipeline.captured,1);assert.equal(cycle.pipeline.awaitingReview,1);
+ const inbox=new ReviewInbox(f.store),items=inbox.list(reviewer,'review');assert.equal(items.length,1);
+ assert.equal(inbox.list(other,'review').length,0);assert.throws(()=>inbox.list(f.worker.p,'review'),{status:403});
+ assert.equal(inbox.list(final,'approve').length,0);
+ const a=items[0];assert.equal(f.quality.capture(f.owner.p,claim.run.id).id,a.id);
+ f.quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic independent review'});
+ now+=300001;assert.equal(m.tick(f.manager.p).pipeline.awaitingApproval,1);
+ assert.equal(inbox.list(reviewer,'approve').length,0);assert.equal(inbox.list(final,'approve').length,1);
+ f.quality.decide(final,a.id,{digest:a.digest,expectedVersion:a.task_version,decision:'accept',reason:'Synthetic final approval'});
+ now+=300001;const last=m.tick(f.manager.p);assert.equal(last.pipeline.awaitingApproval,0);assert.equal(last.knowledge.captured,1);
+ assert.equal(f.work.listTasks(f.owner.p,f.project.id)[0].status,'completed');
+ assert.equal(m.dashboard(f.owner.p).issues.length,0);
+});
+test('corrupt receipt is isolated without inventing evidence or repeatedly blocking the whole management cycle',t=>{
+ const f=fixture(t);f.tools.approve(f.approver.p,f.approval);
+ const r=f.ops.enqueue(f.owner.p,{taskId:f.task.id,expectedVersion:1}),claim=f.ops.claim(f.worker.p,{toolOnly:true});
+ f.tools.execute(f.worker.p,r.id,{generation:claim.run.generation});
+ f.store.db.prepare('UPDATE run SET result=? WHERE workspace=? AND id=?').run('corrupt fixture','A',r.id);
+ let now=Date.now();const m=new Management(f.store,{clock:()=>now});
+ assert.equal(m.tick(f.manager.p).pipeline.blocked,1);
+ assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM draft_artifact').get().n,0);
+ assert.ok(m.dashboard(f.owner.p).issues.some(i=>i.kind==='capture_blocked'&&i.department==='J'));
+ now+=300001;assert.equal(m.tick(f.manager.p).pipeline.blocked,0);
+ assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM pipeline_block').get().n,1);
+});

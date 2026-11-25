@@ -18,7 +18,10 @@ export class Quality {
  artifact(p,id){const a=this.db.prepare('SELECT * FROM draft_artifact WHERE workspace=? AND id=?').get(p.workspace,text(id,80,'artifactId'));if(!a)fail(404,'artifact not found');return a;}
  capture(p,runId){
   p=this.store.require(p,'work:write');
-  return this.tx(()=>{
+  return this.tx(()=>this.captureInTransaction(p,runId));
+ }
+ // Trusted service-only helper; HTTP capture still checks work:write above.
+ captureInTransaction(p,runId){
    const r=this.db.prepare('SELECT * FROM run WHERE workspace=? AND id=?').get(p.workspace,text(runId,80,'runId'));
    if(!r)fail(404,'run not found');
    if(r.status!=='result_ready'||typeof r.result!=='string')fail(409,'run result not ready');
@@ -35,7 +38,6 @@ export class Quality {
    this.db.prepare('INSERT INTO draft_artifact VALUES(?,?,?,?,?,?,?,?,?,?)').run(p.workspace,id,r.id,r.task_id,r.task_version,r.generation,digest(r.result),r.result,author.actor,new Date().toISOString());
    this.db.prepare('INSERT INTO artifact_context VALUES(?,?,?,?)').run(p.workspace,id,binding.id,binding.project_version);
    return this.artifact(p,id);
-  });
  }
  boundCurrent(p,a){
   const task=this.current(p,a),ctx=this.db.prepare('SELECT * FROM artifact_context WHERE workspace=? AND artifact_id=?').get(p.workspace,a.id);
