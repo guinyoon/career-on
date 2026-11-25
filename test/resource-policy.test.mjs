@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {recommend,validateSample} from '../src/resource-policy.mjs';
+import {cpuDelta,collect} from '../src/resource-monitor.mjs';
+const now=Date.parse('2026-11-26T02:00:00+09:00');
+const sample={at:now,cpuPercent:12,ramTotalMiB:16000,ramFreeMiB:10000,diskFreeMiB:100000,gpuPercent:5,cpuTempC:50,gpuTempC:50,idleSeconds:1000,ac:true,batteryPercent:80};
+const r=(patch={},policy={})=>recommend({...sample,...patch},{now,enabled:true,nightAllowed:true,...policy});
+test('resource policy is off by default; recommendation never authorizes execution',()=>{assert.equal(recommend(sample,{now}).mode,'blocked');assert.equal(r().mode,'night');assert.equal(r().executionAuthorized,false);assert.equal(r({}, {stop:true}).cpuBudgetPercent,0);});
+test('unknown, stale, hot and busy telemetry fail closed',()=>{for(const p of [{at:now-16000},{at:now+2000},{ac:null},{ac:false},{idleSeconds:null},{cpuPercent:null},{diskFreeMiB:null},{ramFreeMiB:100},{cpuTempC:80},{gpuTempC:81},{cpuPercent:70},{gpuPercent:80}])assert.equal(r(p).mode,'blocked');});
+test('unknown sensors prevent heavy work; active user keeps GPU free',()=>{assert.equal(r({cpuTempC:null}).mode,'eco');assert.equal(r({cpuTempC:null}).gpuTargetPercent,0);assert.equal(r({gpuTempC:null}).gpuTargetPercent,0);assert.equal(r({idleSeconds:0}).mode,'active');assert.equal(r({idleSeconds:0}).gpuTargetPercent,0);assert.equal(r({}, {nightAllowed:false}).mode,'idle');});
+test('invalid values or extra private fields rejected; CPU counters validated',()=>{assert.throws(()=>validateSample({...sample,keys:'private'}));assert.throws(()=>validateSample({...sample,cpuPercent:101}));assert.equal(cpuDelta({total:100,idle:50},{total:200,idle:80}),70);assert.equal(cpuDelta({total:100,idle:50},{total:100,idle:50}),null);});
+test('read-only local resource probe emits valid aggregate fields',async()=>{const result=await collect();assert.ok(result.inventory.logicalCores>0);assert.deepEqual(validateSample(result.sample),result.sample);assert.equal(result.recommendation.executionAuthorized,false);});

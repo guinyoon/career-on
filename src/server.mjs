@@ -10,6 +10,7 @@ import { Quality } from './quality.mjs';
 import { People } from './people.mjs';
 import { Providers } from './providers.mjs';
 import { ProviderReadiness } from './provider-readiness.mjs';
+import { Resources } from './resources.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -23,7 +24,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -59,6 +60,8 @@ export function makeServer(store){
       if(artifact&&req.method==='POST'&&artifact[2])return reply(200,artifact[2]==='/decide'?quality.decide(p,artifact[1],await json(req)):quality.review(p,artifact[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
       if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
+      if(req.method==='GET'&&u.pathname==='/api/resources')return reply(200,{devices:resources.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/resources/sample')return reply(200,resources.ingest(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/providers/readiness')return reply(200,{readiness:readiness.list(p)});
       const assessment=/^\/api\/providers\/(codex|claude|opencode|orca)\/readiness(?:\/(review|revoke))?$/.exec(u.pathname);
       if(req.method==='POST'&&assessment){const [,provider,action]=assessment;return reply(200,action==='revoke'?readiness.revoke(p,provider):action==='review'?readiness.review(p,provider,await json(req)):readiness.record(p,provider,await json(req)));}

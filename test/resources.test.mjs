@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {Resources} from '../src/resources.mjs';
+test('dedicated resource reporter, tenant isolation, replay, stale and revocation',t=>{
+ const root=mkdtempSync(join(tmpdir(),'guinyoon-ro-')),store=new Store(join(root,'db'),{initialize:true});t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
+ let now=Date.now();const r=new Resources(store,{clock:()=>now});
+ const p=(id,scopes,workspace='a')=>store.authenticate(store.provision({id,workspace,scopes}));
+ const owner=p('owner',['work:read']),device=p('device',['resource:report']),mixed=p('mixed',['resource:report','work:read']),other=p('other',['work:read'],'b');
+ const s={at:now,cpuPercent:5,ramTotalMiB:16000,ramFreeMiB:8000,diskFreeMiB:50000,gpuPercent:null,cpuTempC:null,gpuTempC:null,idleSeconds:10,ac:true,batteryPercent:90};
+ assert.throws(()=>r.ingest(owner,s),{status:403});assert.throws(()=>r.ingest(mixed,s),{status:403});
+ assert.throws(()=>r.ingest(device,{...s,at:now-20000}),{status:409});
+ assert.throws(()=>r.ingest(device,{...s,at:now+20000}),{status:409});
+ assert.throws(()=>r.ingest(device,{...s,private:'x'}),{status:400});
+ assert.equal(r.ingest(device,s).executionAuthorized,false);
+ assert.throws(()=>r.ingest(device,s),{status:409});
+ assert.throws(()=>r.list(device),{status:403});assert.equal(r.list(other).length,0);assert.equal(r.list(owner)[0].stale,false);
+ now+=16000;assert.equal(r.list(owner)[0].stale,true);assert.equal(r.list(owner)[0].recommendation.executionAuthorized,false);
+ r.ingest(device,{...s,at:now});assert.equal(r.list(owner).length,1);store.revoke(device.id);assert.equal(r.list(owner).length,0);
+});
