@@ -1,0 +1,7 @@
+node_modules/
+.enterprise-data/
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+coverage/
