@@ -10,6 +10,7 @@
     "test": "node --test",
     "start": "node src/server.mjs",
     "init": "node src/init.mjs",
-    "import:intake": "node src/import-intake.mjs"
+    "import:intake": "node src/import-intake.mjs",
+    "import:observations": "node src/import-observations.mjs"
   }
 }

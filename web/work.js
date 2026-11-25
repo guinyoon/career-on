@@ -55,6 +55,7 @@ export function initWork(getToken,refreshCalendar){
    const reason=window.prompt('독립 검수 근거를 입력하세요');if(!reason)return;
    await api('/api/tasks/'+t.id+'/review','POST',{expectedVersion:t.version,decision,reason});await loadTasks();await refreshCalendar();
   }));
+  if(['open','in_progress','rework'].includes(t.status))card.append(btn('실행 큐 등록',async()=>{await api('/api/runs','POST',{taskId:t.id,expectedVersion:t.version,priority:50});msg('실행 요청 등록 · 모델 연결 전 대기');await refreshCalendar();}));
   card.append(btn('변경 이력',()=>history('tasks',t.id)));return card;
  }
  async function history(type,id){

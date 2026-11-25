@@ -1,0 +1,34 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {WorkStore} from '../src/work.mjs';
+import {Ops} from '../src/ops.mjs';
+import {INITIAL_INTAKE} from '../src/intake.mjs';
+import {SCHEDULE_OBSERVATIONS} from '../src/observations.mjs';
+import {makeServer} from '../src/server.mjs';
+const {chromium}=createRequire(process.env.CAREERON_PLAYWRIGHT_REQUIRE)('playwright');
+const root=mkdtempSync(join(tmpdir(),'career-ops-ui-'));
+const store=new Store(join(root,'enterprise'),{initialize:true});
+const token=store.provision({id:'ui-founder',workspace:'synthetic',scopes:['calendar:read','calendar:write','work:read','work:write']});
+const principal=store.authenticate(token);
+new WorkStore(store).importIntake(principal,INITIAL_INTAKE);
+new Ops(store).importObservations(principal,SCHEDULE_OBSERVATIONS);
+const server=makeServer(store);let browser;
+try{
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ await page.locator('#token').fill(token);await page.locator('#connect button').click();
+ await page.locator('#observation-list article').nth(3).waitFor();
+ const card=page.locator('#reminder-list article').filter({hasText:'날짜 확인'}).first();
+ await card.getByRole('button',{name:'확인 표시'}).click();
+ await page.locator('#reminder-list button').filter({hasText:'확인 완료'}).first().waitFor();
+ await page.locator('#project-list article').filter({hasText:'IN-001 ·'}).getByRole('button',{name:'업무 보기'}).click();
+ await page.locator('#task-list').getByRole('button',{name:'실행 큐 등록'}).click();
+ await page.locator('#run-list article').filter({hasText:'INTAKE-IN-001-VERIFY'}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
+ console.log('PASS: Chromium source records, reminder acknowledgement, queue registration, mobile overflow');
+}finally{if(browser)await browser.close();await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});}

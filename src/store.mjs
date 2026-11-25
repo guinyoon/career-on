@@ -3,9 +3,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync, lstatSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { WORK_SCHEMA } from './work-schema.mjs';
+import { OPS_SCHEMA } from './ops-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','runtime:worker']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -93,6 +94,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS calendar_history(event_id TEXT NOT NULL, workspace TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(event_id,version), FOREIGN KEY(event_id) REFERENCES calendar(id));
     `);
     this.db.exec(WORK_SCHEMA);
+    this.db.exec(OPS_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {

@@ -1,4 +1,5 @@
 import { initWork } from './work.js';
+import { initOps } from './ops.js';
 const $=id=>document.getElementById(id);
 let token='',current=new Date(Date.now()+9*3600000).toISOString().slice(0,7),generation=0;
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
@@ -44,8 +45,10 @@ async function load(){
   const data=await r.json();if(g!==generation)return;render(data.events);$('calendar').hidden=false;$('status').textContent='조회 완료 · 실제 등록된 일정만 표시';
  }catch(e){if(g===generation)$('status').textContent=e.message;}
 }
-const work=initWork(()=>token,load);
-$('connect').addEventListener('submit',e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';$('editor').hidden=true;$('history').hidden=true;selected=null;load();work.refresh();});
+const ops=initOps(()=>token);
+const work=initWork(()=>token,async()=>{await load();await ops.refresh();});
+$('refresh-ops').addEventListener('click',()=>ops.refresh());
+$('connect').addEventListener('submit',e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';$('editor').hidden=true;$('history').hidden=true;selected=null;load();work.refresh();ops.refresh();});
 function move(n){const [y,m]=current.split('-').map(Number);current=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);load();}
 $('prev').addEventListener('click',()=>move(-1));$('next').addEventListener('click',()=>move(1));
 
@@ -86,7 +89,7 @@ form.addEventListener('submit',async e=>{
  try{
   const r=await fetch('/api/calendar'+(before?'/'+before.id:''),{method:before?'PUT':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(before?{expectedVersion:before.version,event}:event)});
   const data=await r.json();if(!r.ok)throw Error(data.error);
-  $('editor').hidden=true;selected=null;$('edit-status').textContent='';await load();
+  $('editor').hidden=true;selected=null;$('edit-status').textContent='';await load();await ops.refresh();
  }catch(e){$('edit-status').textContent=e.message;}finally{button.disabled=false;}
 });
 async function showHistory(e){

@@ -4,9 +4,11 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Store,DomainError } from './store.mjs';
 import { WorkStore } from './work.mjs';
+import { Ops } from './ops.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
+const opsScript=readFileSync(new URL('../web/ops.js',import.meta.url));
 const css=readFileSync(new URL('../web/style.css',import.meta.url));
 const limit=16384;
 async function json(req) {
@@ -16,7 +18,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store);
+  const work=new WorkStore(store),ops=new Ops(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -28,17 +30,25 @@ export function makeServer(store){
       if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host??'')) throw new DomainError(403,'local host required');
       if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host) throw new DomainError(403,'origin forbidden');
       const u=new URL(req.url,'http://'+req.headers.host);
-      const staticAssets={'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8']};
+      const staticAssets={'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
       if(req.method==='GET'&&Object.hasOwn(staticAssets,u.pathname)){
         const [body,type]=staticAssets[u.pathname];res.writeHead(200,{'Content-Type':type});res.end(body);return;
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
+      if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
+      if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});
+      if(req.method==='POST'&&u.pathname==='/api/runs')return reply(201,ops.enqueue(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/runs/claim')return reply(200,{claim:ops.claim(p)});
+      const run=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/(heartbeat|finish)$/.exec(u.pathname);
+      if(req.method==='POST'&&run)return reply(200,run[2]==='heartbeat'?ops.heartbeat(p,run[1],await json(req)):ops.finish(p,run[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/projects')return reply(200,{projects:work.listProjects(p)});
       if(req.method==='POST'&&u.pathname==='/api/projects')return reply(201,work.createProject(p,await json(req)));
-      const project=/^\/api\/projects\/([A-Za-z0-9_-]{1,80})(?:\/(tasks|history))?$/.exec(u.pathname);
+      const project=/^\/api\/projects\/([A-Za-z0-9_-]{1,80})(?:\/(tasks|history|observations))?$/.exec(u.pathname);
       if(project){
         const [,id,part]=project;
+        if(req.method==='GET'&&part==='observations')return reply(200,{observations:ops.observations(p,id)});
         if(req.method==='GET'&&part==='tasks')return reply(200,{tasks:work.listTasks(p,id)});
         if(req.method==='POST'&&part==='tasks')return reply(201,work.createTask(p,id,await json(req)));
         if(req.method==='GET'&&part==='history')return reply(200,{history:work.history(p,'project',id)});
