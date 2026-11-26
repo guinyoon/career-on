@@ -257,3 +257,56 @@ test('application production scope excludes on-site-only work and fails closed f
   assert.equal(g.work.listTasks(g.owner,g.project.id).length,0);
  }
 });
+
+test('V1 synthetic full delivery through scoped worker, real five-format render and independent package checks',{skip:process.env.GUINYOON_PRODUCTION_TEST!=='1'},async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{WorkerClient}=await import('../src/worker-client.mjs'),{prepareStageRequest}=await import('../src/v1-stage-request.mjs'),{renderDraftPreview}=await import('../src/v1-draft-render.mjs'),{runPackageOnce,PACKAGE_WORKER_MARKER}=await import('../src/v1-package-worker.mjs'),{copyFileSync,readFileSync}=await import('node:fs');
+ const f=fixture(t);f.passSource();const outputs=['document','presentation','data','design','video'],b=f.flow.propose(f.owner,f.project.id,{...f.input,outputs,submissionFormat:'Synthetic DOCX/PPTX/XLSX/PNG/MP4'}),a=f.approve(b),stages=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const origin='http://127.0.0.1:'+server.address().port,grantor=f.store.authenticate(f.store.provision({id:'delivery-source-grantor',workspace:'A',scopes:['evidence:grant']}));
+ const packageRoot=join(f.root,'generated-package');mkdirSync(packageRoot);writeFileSync(join(packageRoot,PACKAGE_WORKER_MARKER),'guinyoon-package-worker-v1');mkdirSync(join(packageRoot,'files'));
+ const manifests=[];
+ try{
+  const client=stage=>{
+   const token=f.store.provision({id:'delivery-'+stage.stage,workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token),{grants}=syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,stage.role,[stage.id],f.clock);
+   f.evidence.grant(grantor,{sourceId:f.source.id,taskGrantId:grants[0].id,expiresAt:f.clock()+120000,reason:'Synthetic source grant for this stage'});
+   return {token,client:new WorkerClient({origin,token})};
+  };
+  const accept=d=>{f.quality.review(f.reviewer,d.id,{digest:d.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic assertions only; not real contest quality'});f.quality.decide(f.final,d.id,{digest:d.digest,expectedVersion:1,decision:'accept',reason:'Synthetic rehearsal acceptance'});};
+  async function stage(name,body,review=true){
+   const s=stages[name],c=client(s),run=f.ops.enqueue(f.owner,{taskId:s.id,expectedVersion:1});
+   const result=await c.client.runV1Once(packet=>{
+    const request=prepareStageRequest(packet);
+    assert.equal(request.stage,name);assert.equal(request.briefDigest,b.digest);assert.equal(request.sources.length,1);assert.equal(request.externalAuthorized,false);assert.equal(request.executionAuthorized,false);assert.ok(!request.blockers.includes('official_source_grants_missing'));
+    assert.equal(JSON.stringify(packet).includes(c.token),false);
+    return {outcome:'result',result:body};
+   });
+   assert.equal(result.status,'result_ready');assert.equal(result.runId,run.id);
+   const d=f.quality.capture(f.owner,run.id);
+   if(review)accept(d);
+   return d;
+  }
+  await stage('research','Synthetic official source summary');const p=await stage('plan','Synthetic plan and selected outputs');
+  f.flow.releasePlan(f.release,f.project.id,{projectVersion:1,artifactId:p.id,digest:p.digest,reason:'Synthetic founder release'});
+  const format={document:'docx',presentation:'pptx',data:'xlsx',design:'png',video:'mp4'};
+  for(const kind of outputs){
+   const draft=await stage('output-'+kind,JSON.stringify({kind,title:'GUINYOON SYNTHETIC '+kind,sections:[{heading:'Problem',body:'Synthetic fixture; not a real application.'},{heading:'Review',body:'Independent review required.'}]}),false);
+   assert.equal(createHash('sha256').update(draft.body).digest('hex'),draft.digest);
+   const r=renderDraftPreview(JSON.parse(draft.body));assert.equal(r.kind,kind);assert.equal(r.basicCheckPassed,true);assert.equal(r.modelCalled,false);assert.equal(r.submissionAuthorized,false);
+   const src=join(process.cwd(),'.enterprise-staging',r.directory,r.name),dest=join(packageRoot,'files',r.name);
+   copyFileSync(src,dest);assert.equal(createHash('sha256').update(readFileSync(dest)).digest('hex'),r.sha256);
+   manifests.push({name:r.name,format:format[kind],maxBytes:Math.max(r.bytes+1024,2048),expectedSha256:r.sha256});
+   accept(draft);
+  }
+  await stage('audit','Synthetic generated file hashes matched; visual/official review not claimed.');
+  const c=client(stages.package),run=f.ops.enqueue(f.owner,{taskId:stages.package.id,expectedVersion:1});
+  const result=await runPackageOnce({origin,token:c.token,taskId:stages.package.id,briefDigest:b.digest,stagingRoot:packageRoot,files:manifests});
+  assert.equal(result.status,'result_ready');
+  const draft=f.quality.capture(f.owner,run.id),folder=join(f.workspaceFolder,draft.id);mkdirSync(folder);
+  for(const m of manifests)copyFileSync(join(packageRoot,'files',m.name),join(folder,m.name));
+  const report=f.quality.inspectPackage(f.inspector,draft.id,{digest:draft.digest});assert.equal(report.pass,true);assert.equal(report.report.documentLayoutVerified,false);
+  accept(draft);
+  assert.equal(f.flow.list(f.owner,f.project.id).briefs[0].tasks.filter(t=>t.status==='completed').length,9);
+  assert.equal(f.flow.list(f.owner,f.project.id).submissionAuthorized,false);
+  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
+ }finally{await new Promise(ok=>server.close(ok));}
+});
