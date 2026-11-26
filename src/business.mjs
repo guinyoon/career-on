@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text,url} from './store.mjs';
 import {People} from './people.mjs';
 import {WorkStore,projectData} from './work.mjs';
+import {captureLineageValid} from './research-lineage.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -18,7 +19,7 @@ function freshSignals(db,w,ids,now){
 const sourceHash=s=>sha(JSON.stringify([s.project_id,s.source_url,s.title,s.excerpt,s.observed_at,s.limitations]));
 function sourceRecord(db,w,id,now){
  const s=db.prepare("SELECT s.*,r.actor AS reviewer,r.decision,r.checks,r.at AS reviewed_at,p.version AS project_version,p.data AS project_data FROM evidence_source s JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id JOIN project p ON p.workspace=s.workspace AND p.id=s.project_id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE s.workspace=? AND s.id=? AND q.source_id IS NULL").get(w,id);
- if(!s||s.decision!=='PASS'||s.actor===s.reviewer||!active(db,w,s.actor)||!active(db,w,s.reviewer)||s.observed_at<0||s.observed_at>now||now-s.observed_at>FRESH||s.reviewed_at>now||sourceHash(s)!==s.digest)return null;
+ if(!s||s.decision!=='PASS'||s.actor===s.reviewer||!active(db,w,s.actor)||!active(db,w,s.reviewer)||s.observed_at<0||s.observed_at>now||now-s.observed_at>FRESH||s.reviewed_at>now||sourceHash(s)!==s.digest||!captureLineageValid(db,w,s,now))return null;
  try{const p=JSON.parse(s.project_data),checks=JSON.parse(s.checks),u=new URL(s.source_url);if(!['internal','research'].includes(p.kind)||p.status!=='active'||u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!['provenance','usageRights','privacy'].every(k=>checks[k]==='PASS'))return null;}catch{return null;}
  return s;
 }

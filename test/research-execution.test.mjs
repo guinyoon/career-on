@@ -74,3 +74,21 @@ test('dedicated loopback research worker triggers only approved fixed GET and ca
   assert.equal(f.calls(),1);
  }finally{await new Promise(ok=>server.close(ok));}
 });
+
+test('adopted raw capture corruption invalidates evidence reuse and business signal lineage',async t=>{
+ const {Business}=await import('../src/business.mjs'),f=fixture(t),j=f.plan();f.r.approve(f.approver.p,j.id,{digest:j.digest});
+ assert.equal((await f.r.executeNext(f.executor.p)).status,'complete');
+ const adoption=f.r.adopt(f.adopter.p,j.id),s=f.evidence.list(f.adopter.p,f.project.id)[0];
+ f.evidence.review(f.reviewer.p,s.id,{digest:s.digest,checks,reason:'Synthetic source review'});
+ const token=f.store.provision({id:'business-adopter',workspace:'A',scopes:['business:research','evidence:read','business:read']});
+ const actor=f.store.authenticate(token),biz=new Business(f.store,{clock:f.clock}),sig=biz.signalFromEvidence(actor,{sourceId:adoption.sourceId,digest:s.digest,sourceKind:'official'});
+ assert.equal(biz.signals(actor).find(x=>x.id===sig.id).lineageCurrent,true);
+ const raw=Buffer.from(JSON.stringify([{page:1,sourceid:'2',lastupdated:'2026-10-01'},[{countryiso3code:'KOR',indicator:{id:'SP.POP.TOTL'},date:'2025',value:999}]]));
+ f.store.db.prepare('UPDATE research_capture SET raw=? WHERE workspace=? AND job_id=?').run(raw,'A',j.id);
+ assert.throws(()=>f.r.inspect(f.reader.p,j.id),{status:409});
+ assert.throws(()=>f.r.adopt(f.adopter.p,j.id),{status:409});
+ assert.throws(()=>f.evidence.inspect(f.reviewer.p,s.id),{status:409});
+ assert.throws(()=>biz.signalFromEvidence(actor,{sourceId:s.id,digest:s.digest,sourceKind:'official'}),{status:409});
+ const blocked=biz.signals(actor).find(x=>x.id===sig.id);
+ assert.equal(blocked.lineageCurrent,false);assert.equal(blocked.claim,null);
+});

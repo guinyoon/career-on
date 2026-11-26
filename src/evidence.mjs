@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text,url} from './store.mjs';
 import {Ops} from './ops.mjs';
+import {captureLineageValid} from './research-lineage.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -32,7 +33,7 @@ export class Evidence{
   return this.ops.tx(()=>{
    const r=this.source(p,id);
    if(r.actor===p.id||this.db.prepare('SELECT 1 FROM research_adoption a JOIN research_job j ON j.workspace=a.workspace AND j.id=a.job_id JOIN research_approval ap ON ap.workspace=j.workspace AND ap.job_id=j.id JOIN research_execution e ON e.workspace=j.workspace AND e.job_id=j.id WHERE a.workspace=? AND a.source_id=? AND ? IN (j.actor,ap.actor,e.actor)').get(p.workspace,id,p.id))fail(403,'independent source reviewer required');
-   if(r.digest!==input.digest||hash(r)!==r.digest||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'source integrity or quarantine');
+   if(r.digest!==input.digest||hash(r)!==r.digest||!captureLineageValid(this.db,p.workspace,r,this.clock())||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'source integrity or quarantine');
    if(this.db.prepare('SELECT 1 FROM evidence_review WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'immutable review');
    const decision=checks.every(k=>input.checks[k]==='PASS')?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO evidence_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(input.checks),reason,this.clock());
@@ -48,7 +49,7 @@ export class Evidence{
   p=this.store.require(p,'evidence:review');const r=this.source(p,id);
   // Quarantine hides excerpt from routine inspection, not the audit record.
   if(this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'source quarantined');
-  if(hash(r)!==r.digest)fail(409,'source integrity mismatch');
+  if(hash(r)!==r.digest||!captureLineageValid(this.db,p.workspace,r,this.clock()))fail(409,'source integrity mismatch');
   return {id:r.id,projectId:r.project_id,sourceUrl:r.source_url,title:r.title,observedAt:r.observed_at,excerpt:r.excerpt,limitations:r.limitations,digest:r.digest,untrustedData:true,verifiedClaim:false};
  }
  grant(p,input){
@@ -57,7 +58,7 @@ export class Evidence{
   if(!Number.isSafeInteger(input.expiresAt)||input.expiresAt<=now||input.expiresAt>now+86400000)fail(400,'expiry within 24 hours required');
   return this.ops.tx(()=>{
    const s=this.source(p,input.sourceId),r=this.db.prepare('SELECT * FROM evidence_review WHERE workspace=? AND source_id=?').get(p.workspace,s.id);
-   if(!validReview(r)||!active(this.db,p.workspace,r.actor)||hash(s)!==s.digest||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,s.id))fail(409,'current reviewed source required');
+   if(!validReview(r)||!active(this.db,p.workspace,r.actor)||hash(s)!==s.digest||!captureLineageValid(this.db,p.workspace,s,now)||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,s.id))fail(409,'current reviewed source required');
    const g=this.db.prepare('SELECT g.*,e.principal_id,e.state,t.project_id,t.version AS tv,pr.version AS pv FROM task_grant g JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN task t ON t.workspace=g.workspace AND t.id=g.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id WHERE g.workspace=? AND g.id=?').get(p.workspace,text(input.taskGrantId,80,'task grant'));
    if(!g)fail(404,'task grant not found');
    if(g.project_id!==s.project_id||g.revoked_at!==null||g.expires_at<input.expiresAt||g.task_version!==g.tv||g.project_version!==g.pv||g.state!=='active'||!active(this.db,p.workspace,g.principal_id)||[s.actor,r.actor,g.principal_id].includes(p.id))fail(403,'independent same-project current grant required');
@@ -86,7 +87,7 @@ export class Evidence{
    const binding=this.db.prepare('SELECT grant_id FROM run_authorization WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,run.id,run.generation);
    if(!binding)fail(409,'run grant missing');
    const rows=this.db.prepare("SELECT s.*,g.grantor,r.actor AS reviewer,r.decision,r.checks FROM evidence_grant g JOIN evidence_source s ON s.workspace=g.workspace AND s.id=g.source_id JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE g.workspace=? AND g.task_grant_id=? AND g.revoked_at IS NULL AND g.expires_at>? AND q.source_id IS NULL ORDER BY s.id LIMIT 5").all(p.workspace,binding.grant_id,now);
-   return {sources:rows.filter(r=>validReview(r)&&active(this.db,p.workspace,r.reviewer)&&active(this.db,p.workspace,r.grantor)&&hash(r)===r.digest).map(r=>({id:r.id,sourceUrl:r.source_url,title:r.title,excerpt:r.excerpt,observedAt:r.observed_at,limitations:r.limitations,digest:r.digest,untrustedData:true,verifiedClaim:false})),externalAuthorized:false};
+   return {sources:rows.filter(r=>validReview(r)&&active(this.db,p.workspace,r.reviewer)&&active(this.db,p.workspace,r.grantor)&&hash(r)===r.digest&&captureLineageValid(this.db,p.workspace,r,now)).map(r=>({id:r.id,sourceUrl:r.source_url,title:r.title,excerpt:r.excerpt,observedAt:r.observed_at,limitations:r.limitations,digest:r.digest,untrustedData:true,verifiedClaim:false})),externalAuthorized:false};
   });
  }
 }

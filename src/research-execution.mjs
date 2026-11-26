@@ -2,7 +2,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {Ops} from './ops.mjs';
 import {Evidence} from './evidence.mjs';
-import {SOURCE_CATALOG,collectPublicCapture,parseWorldBank} from './public-research.mjs';
+import {SOURCE_CATALOG,collectPublicCapture} from './public-research.mjs';
+import {captureRecord,captureLineageValid} from './research-lineage.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -63,7 +64,7 @@ export class ResearchExecution{
   p=this.store.require(p,'research:read');const j=this.row(p,id);
   const c=this.db.prepare('SELECT * FROM research_capture WHERE workspace=? AND job_id=?').get(p.workspace,j.id);
   if(!c||j.status!=='complete')fail(404,'capture not available');
-  try{const result=parseWorldBank(j.source_key,Buffer.from(c.raw),c.observed_at);if(result.rawDigest!==c.digest)throw Error('digest mismatch');return {id:j.id,projectId:j.project_id,candidate:result};}catch{fail(409,'capture integrity failure');}
+  const verified=captureRecord(this.db,p.workspace,j.id);if(!verified)fail(409,'capture integrity failure');return {id:j.id,projectId:j.project_id,candidate:verified.candidate};
  }
  async executeNext(p){
   p=this.store.require(p,'research:execute');if(JSON.parse(p.scopes).length!==1)fail(403,'dedicated research executor required');
@@ -102,11 +103,12 @@ export class ResearchExecution{
   return this.ops.tx(()=>{
    const j=this.row(p,id),c=this.db.prepare('SELECT * FROM research_capture WHERE workspace=? AND job_id=?').get(p.workspace,j.id),e=this.db.prepare('SELECT actor FROM research_execution WHERE workspace=? AND job_id=?').get(p.workspace,j.id);
    const prior=this.db.prepare('SELECT source_id,actor FROM research_adoption WHERE workspace=? AND job_id=?').get(p.workspace,j.id);
-   if(prior){if(prior.actor!==p.id)fail(409,'already adopted');return {id:j.id,sourceId:prior.source_id,replayed:true,verifiedClaim:false};}
+   if(prior){if(prior.actor!==p.id)fail(409,'already adopted');const s=this.db.prepare('SELECT * FROM evidence_source WHERE workspace=? AND id=?').get(p.workspace,prior.source_id);if(!s||!captureLineageValid(this.db,p.workspace,s,this.clock())||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,s.id))fail(409,'capture lineage no longer current');return {id:j.id,sourceId:prior.source_id,replayed:true,verifiedClaim:false};}
    // Expiry limits the fetch, not later evidence adoption; project revision still blocks.
    const pr=this.db.prepare('SELECT version,data FROM project WHERE workspace=? AND id=?').get(p.workspace,j.project_id);
    if(!c||!e||j.status!=='complete'||!pr||pr.version!==j.project_version||JSON.parse(pr.data).status!=='active'||hash(j)!==j.digest||e.actor===p.id)fail(409,'current independent capture adoption required');
-   let candidate;try{candidate=parseWorldBank(j.source_key,Buffer.from(c.raw),c.observed_at);if(candidate.rawDigest!==c.digest)throw Error('digest mismatch');}catch{fail(409,'capture integrity failure');}
+   const verified=captureRecord(this.db,p.workspace,j.id);if(!verified)fail(409,'capture integrity failure');
+   const {row,candidate}=verified;if([row.actor,row.approver,row.executor].includes(p.id)||![row.actor,row.approver,row.executor].every(id=>active(this.db,p.workspace,id)))fail(409,'current independent capture adoption required');
    const source=new Evidence(this.store,{clock:this.clock}).recordInTransaction(p,{projectId:j.project_id,...candidate.evidenceDraft});
    this.db.prepare('INSERT INTO research_adoption VALUES(?,?,?,?,?)').run(p.workspace,j.id,source.id,p.id,this.clock());
    return {id:j.id,sourceId:source.id,verifiedClaim:false};
