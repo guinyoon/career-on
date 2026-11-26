@@ -1,0 +1,2 @@
+import {readCodexUsage} from '../src/codex-usage.mjs';import {codexPilotReadiness} from '../src/codex-pilot-readiness.mjs';
+try{if(process.argv.length!==2)throw Error('no args');const usage=await readCodexUsage();console.log(JSON.stringify({usage,readiness:codexPilotReadiness({usage,profileVerified:true})}));}catch{console.error('Codex preflight unavailable; no model called.');process.exitCode=1;}
