@@ -1,0 +1,1 @@
+import {planIntakeResearch} from '../src/v1-intake-research.mjs';try{if(process.argv.length!==4)throw Error('ageBand and KST date required');console.log(JSON.stringify(planIntakeResearch({ageBand:process.argv[2],day:process.argv[3]}),null,2));}catch(e){console.error(e.message);process.exitCode=1;}

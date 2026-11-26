@@ -1,0 +1,45 @@
+{
+  "observedDay": "2026-11-26",
+  "entries": [
+    {
+      "projectId": "IN-009",
+      "officialUrl": "https://prompt2026.sto.or.kr/",
+      "eligibility": "adult_only",
+      "aiDisclosure": "unknown",
+      "evidence": "FAQ: 만 19세 미만 참가 불가. 본선 24시간 현장 진행.",
+      "action": "exclude_under_19"
+    },
+    {
+      "projectId": "IN-007",
+      "officialUrl": "https://www.ksponco.or.kr/contestParticipation/62?mid=a10201030000",
+      "eligibility": "students_included",
+      "aiDisclosure": "unknown",
+      "evidence": "학생 포함 국민 대상. 기관 개방 데이터 57종 중 최소 한 종류 사용. 12월 1일 18시 접수 종료. HWP 첨부 미검토.",
+      "action": "verify_original_rules"
+    },
+    {
+      "projectId": "IN-004",
+      "officialUrl": "https://tour.chungnam.go.kr/bbs/BBSMSTR_000000000197/view.do?nttId=B000000151645Ut7uF0",
+      "eligibility": "public",
+      "aiDisclosure": "unknown",
+      "evidence": "힐링관광·야간관광, 국민 대상, 12월 4일 18시 접수 종료. 상세 규정 미확인.",
+      "action": "verify_original_rules"
+    },
+    {
+      "projectId": "IN-006",
+      "officialUrl": "https://smartcity-ai.kr/notice",
+      "eligibility": "individual_public_under14_consent",
+      "aiDisclosure": "required_if_used",
+      "evidence": "Track 01 국민 개인, 만 14세 미만 동의서. 생성형 AI 활용 내역 기재. 12월 14일 18시 마감. 6개 입력 항목. 익명 심사, 1인 1건, 중복지원 서약.",
+      "action": "prepare_review_draft"
+    },
+    {
+      "projectId": "IN-005",
+      "officialUrl": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "eligibility": "unknown",
+      "aiDisclosure": "unknown",
+      "evidence": "공식 보도자료 확인. 첨부 PDF를 웹에서 열지 못함. 정확한 시각·AI 조건 미확인.",
+      "action": "verify_original_rules"
+    }
+  ]
+}
