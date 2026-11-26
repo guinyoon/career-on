@@ -27,6 +27,7 @@ import { Dependencies } from './dependencies.mjs';
 import { CompanyReadiness } from './company-readiness.mjs';
 import { ResearchExecution } from './research-execution.mjs';
 import { SpecialistPractice } from './specialist-practice.mjs';
+import { Consultation } from './consultation.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -43,7 +44,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}){
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock});
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),consultation=new Consultation(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -98,6 +99,12 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}
       if(req.method==='POST'&&sourceGrant)return reply(200,evidence.revoke(p,sourceGrant[1]));
       const runSources=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/sources$/.exec(u.pathname);
       if(req.method==='POST'&&runSources)return reply(200,evidence.forRun(p,runSources[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/consultations')return reply(200,{requests:consultation.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/consultations')return reply(201,consultation.plan(p,await json(req)));
+      const consultationApproval=/^\/api\/consultations\/([A-Za-z0-9_-]{1,80})\/approve$/.exec(u.pathname);
+      if(req.method==='POST'&&consultationApproval)return reply(200,consultation.approve(p,consultationApproval[1],await json(req)));
+      const runConsultations=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/consultations$/.exec(u.pathname);
+      if(req.method==='POST'&&runConsultations)return reply(200,consultation.forRun(p,runConsultations[1],await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/specialist/start')return reply(200,specialist.start(p));
       if(req.method==='POST'&&u.pathname==='/api/specialist/submit')return reply(200,specialist.submit(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/specialist/own')return reply(200,specialist.own(p));
