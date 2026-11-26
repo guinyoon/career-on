@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, day, text } from './store.mjs';
 import { People } from './people.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
+import {roleContract} from './professional.mjs';
 import { readFileSync } from 'node:fs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
 const bad=m=>{throw new DomainError(400,m);};
@@ -118,7 +119,7 @@ export class Ops {
     const grant=this.people.findGrant(p,r.task_id,r.task_version);if(!grant)continue;
     this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
     this.people.bindRun(p,r.id,r.generation+1,grant.id);
-    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project,policy:project.kind==='contest'?contestPolicy:null};
+    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project,policy:project.kind==='contest'?contestPolicy:null,professionalContract:roleContract(JSON.parse(t.data).roleSlot)};
    }
    return null;
   });

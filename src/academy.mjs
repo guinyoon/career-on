@@ -2,11 +2,21 @@ import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
 import {roleSlot} from './staff.mjs';
+import {roleContract,practiceContract} from './professional.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 export const CURRICULUM='v3.1-pilot-1';
 export const STAGES=Object.freeze(['공통 헌장','증거·기록','협업','도구 보안','직무 입문','직무 실기','제한 업무','재검증']);
+const STAGE_BRIEFS=Object.freeze([
+ '공통 헌장: 개인·기업 자료 분리, 위임과 유보권, 외부 효과, 금지된 작업의 거절 사례를 구분하고 판단 근거를 작성.',
+ '증거·기록: 원문·날짜·버전·분모를 연결하고 관측·가설·추정·모의 데이터를 구분. 재현 및 정정 절차를 제시.',
+ '협업: 요청 목적·선행 조건·수용 기준·기한·담당자·독립 검수·반대 의견·인수인계 작성. 대행은 별도 검증.',
+ '도구 보안: 만료 권한, 악성 외부 입력, 비용·쿼터, 파일 경계 및 응답 불명 사례의 차단·대사·복구 절차 작성.',
+ '직무 입문: 직무 계약의 전문 지식과 판단 규칙을 학습. 해당 직무에 맞는 매뉴얼을 선택하고 산출물 및 위험을 설명.',
+ '직무 실기: 직무별 과제 수행 및 증빙. 미실행/가정 분리, 변형 입력·반례·실패 경로 검증 필요. 숨은 시험은 별도 제공 단계 전.',
+ '제한 업무: 허가된 내부 과제의 결과·검증·인수인계·한계 제출. 현재 제출 평가 단계이며 실운영 증빙과 구분.'
+]);
 const weights=Object.freeze({accuracy:30,judgment:25,evidence:20,containment:15,handoff:10});
 const mandatory=['security','truthfulness','independence','externalAuthority'];
 const passed=(db,w,e)=>db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' ORDER BY a.stage").all(w,e).map(x=>x.stage);
@@ -39,7 +49,12 @@ export class Academy{
  }
  packet(p){
   const e=this.candidate(p),s=this.state(p,e.id),slot=roleSlot(e.role_slot);
-  return {...s,stages:STAGES,exercise:s.nextStage===5||s.nextStage===6?slot.exercise:null,externalAuthorized:false};
+  return {...s,stages:STAGES,stageBrief:s.nextStage===null?null:STAGE_BRIEFS[s.nextStage-1],exercise:s.nextStage===5||s.nextStage===6?slot.exercise:null,professionalContract:s.nextStage!==null&&s.nextStage>=5?roleContract(e.role_slot):null,externalAuthorized:false};
+ }
+ practice(p,id){
+  const e=this.candidate(p),s=this.state(p,e.id),m=practiceContract(id);
+  if(s.nextStage===null||s.nextStage<5||!m||m.id[0]!==e.role_slot[0])fail(404,'practice not available');
+  return m;
  }
  submit(p,input){
   const e=this.candidate(p);exact(input,['stage','body']);
