@@ -29,6 +29,25 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  const exe=process.env.GUINYOON_BROWSER_EXE;if(!exe||!existsSync(exe))throw Error('configured Chromium executable required');
  const root=mkdtempSync(join(tmpdir(),'control-browser-')),store=new Store(join(root,'db'),{initialize:true});
  const token=store.provision({id:'reader',workspace:'A',scopes:['work:read']});
+ const {WorkStore}=await import('../src/work.mjs'),{Ops}=await import('../src/ops.mjs'),{People}=await import('../src/people.mjs'),{Quality}=await import('../src/quality.mjs'),{Finance}=await import('../src/finance.mjs'),{Business}=await import('../src/business.mjs'),{Reconciliation}=await import('../src/reconciliation.mjs'),{syntheticEmployee}=await import('../test-support/queue-fixture.mjs');
+ const actor=(id,scopes)=>store.authenticate(store.provision({id,workspace:'A',scopes}));
+ const owner=actor('fixture-owner',['work:write','work:read','finance:record','business:research','business:propose']);
+ const review=actor('fixture-reviewer',['finance:review','work:review']),final=actor('fixture-final',['work:approve']);
+ const worker=actor('fixture-worker',['runtime:worker']);
+ const fullToken=store.provision({id:'full-reader',workspace:'A',scopes:['work:read','work:review','work:approve','finance:read','knowledge:read','business:read','performance:read','research:read']});
+ const work=new WorkStore(store),ops=new Ops(store),quality=new Quality(store),finance=new Finance(store),business=new Business(store),rec=new Reconciliation(store);
+ const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic fixture project',kind:'internal',department:'H',status:'active'}});
+ const tasks=['Unknown work','Reviewable work','Decidable work'].map((title,i)=>work.createTask(owner,project.id,{requestKey:'t'+i,task:{title,department:'H',roleSlot:'H-R002',acceptance:'Synthetic output'}}));
+ syntheticEmployee(store,new People(store),worker,'H-R002',tasks.map(t=>t.id));
+ for(let i=0;i<tasks.length;i++){
+  const run=ops.enqueue(owner,{taskId:tasks[i].id,expectedVersion:1}),claim=ops.claim(worker);
+  ops.finish(worker,run.id,{generation:claim.run.generation,outcome:i===0?'unknown':'result',result:'Synthetic fixture'});
+  if(i===0){const a=rec.propose(review,'run',run.id,{reason:'Synthetic incident'});rec.approve(final,'run',run.id,{digest:a.digest,reason:'Abandon unknown'});}
+  else{const a=quality.capture(owner,run.id);if(i===2)quality.review(review,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});}
+ }
+ const entry=finance.record(owner,{projectId:project.id,kind:'inflow',amountKrw:123456,evidenceRef:'synthetic:inflow'});finance.review(review,entry.id,{decision:'PASS',reason:'Fixture only'});
+ const signalIds=['example.com','example.org'].map(host=>business.signal(owner,{sourceUrl:'https://'+host+'/fixture',sourceKind:'research',observedAt:Date.now(),claim:'Synthetic claim',limitations:'Synthetic only'}).id);
+ business.propose(owner,{title:'Synthetic populated hypothesis',problem:'Synthetic problem',customer:'Synthetic user',existingAlternative:'Synthetic alternative',hypothesis:'Unverified idea',experiment:'Desk research',successCriterion:'Find supporting evidence',stopCriterion:'No evidence',signalIds,additionalSpendKrw:0});
  const server=makeServer(store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const base='http://127.0.0.1:'+server.address().port,profile=join(root,'profile');
  const child=spawn(exe,['--headless','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--remote-debugging-port=0','--user-data-dir='+profile,base+'/company'],{stdio:'ignore',windowsHide:true});
@@ -50,4 +69,11 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  assert.equal(summary.rows,14);assert.match(summary.metrics,/163/);assert.equal(summary.tokenCleared,true);assert.equal(summary.local,0);assert.equal(summary.session,0);
  await evaluate("document.getElementById('logout').click()");
  assert.equal(await evaluate("document.getElementById('dashboard').hidden && document.getElementById('metrics').textContent==='' && document.getElementById('finance').textContent===''"),true);
+ await evaluate("document.getElementById('token').value="+JSON.stringify(fullToken)+"; document.getElementById('connect').requestSubmit();");
+ await until(()=>evaluate("document.getElementById('business').textContent.includes('Synthetic populated hypothesis') && document.getElementById('finance').textContent.includes('123,456') && document.getElementById('incidents').textContent.includes('감사 후 포기') && document.querySelectorAll('#review-inbox tbody tr').length===1 && document.querySelectorAll('#approval-inbox tbody tr').length===1"));
+ assert.equal(await evaluate("document.getElementById('incidents').textContent.includes('미확인') && document.getElementById('incidents').textContent.includes('미허용')"),true);
+ assert.equal(await evaluate("document.querySelectorAll('#knowledge .metric').length===3"),true);
+ await evaluate("document.getElementById('logout').click()");
+ assert.equal(await evaluate("['incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
+
 });

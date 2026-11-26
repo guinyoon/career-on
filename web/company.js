@@ -7,7 +7,7 @@ const gateNames={organization_contracts:'직무 계약',employee_training:'교�
 const states={IMPLEMENTED:'구현됨',RECORDED_ONLY:'기록만 확인',BLOCKED:'차단',UNVERIFIED:'미검증',OBSERVED:'관측됨',missing:'미등록',expired:'만료',reviewer_revoked:'검수 권한 철회',assessor_revoked:'평가 권한 철회',pending_review:'검수 대기',reviewed:'검수 기록 있음',PASS:'통과 기록',FAIL:'실패',experiment:'실험 승인',hold:'보류',reject:'거절'};
 const state=v=>states[v]??fmt(v);
 let token='',epoch=0,controller=null;
-function clear(){for(const id of ['release','metrics','gates','growth','growth-departments','improvement','departments','issues','providers','tools','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
+function clear(){for(const id of ['release','metrics','gates','growth','growth-departments','improvement','departments','issues','incidents','review-inbox','approval-inbox','providers','tools','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
 function logout(){epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
 function empty(id,message){$(id).replaceChildren(el('p',message,'empty'));}
 function table(id,headers,rows){
@@ -22,7 +22,7 @@ async function api(path,credential,signal){
 function renderBase(s){
  $('observed-at').textContent=at(s.observedAt)+' KST';
  $('release').textContent=s.productionReady===true?'운영 승인 기록 확인 필요':'운영 전 단계 · 실제 모델과 상업 실행은 미승인 상태';
- metrics('metrics',[['설계 직무',s.organization.roles],['활성 등록',s.organization.active],['교육 이수 기록',s.organization.recordedTrainingComplete],['실제 모델 전문성',s.organization.actualModelCompetenceVerified],['대기 업무',s.operations.queued],['실행 중',s.operations.running],['미해결 문제',s.operations.openIssues],['수락 산출물 기록',s.operations.acceptedArtifacts]]);
+ metrics('metrics',[['설계 직무',s.organization.roles],['활성 등록',s.organization.active],['교육 이수 기록',s.organization.recordedTrainingComplete],['실제 모델 전문성',s.organization.actualModelCompetenceVerified],['대기 업무',s.operations.queued],['실행 중',s.operations.running],['미해결 문제',s.operations.openIssues],['결과 불명·미처리',s.operations.unresolvedUnknown],['결과 불명·감사 처리',s.operations.unknownHistory?.reviewed],['수락 산출물 기록',s.operations.acceptedArtifacts]]);
  table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
  metrics('growth',[['심화 단원',s.growth.studyUnits],['연습 완료 기록',s.growth.practice.completedAttempts],['전문 협업 요청',s.growth.consultationRequests],['전문 협업 전달 기록',s.growth.consultationDeliveries],['실제 역량 향상',s.growth.actualImprovementVerified]]);
  table('growth-departments',['부서','참여 인원','연습 수','정답 / 문항','복습 필요 단원'],s.growth.practice.departments.map(d=>[d.department+' '+depNames[d.department],d.participants,d.completedAttempts,d.total?d.correct+' / '+d.total:'미측정',Object.entries(d.revisitUnits).map(([u,n])=>u+' ('+n+')').join(', ')||'기록 없음']));
@@ -33,10 +33,13 @@ function renderBase(s){
 }
 const panels=[
  ['issues','/api/management',r=>r.issues.length?table('issues',['부서','문제','대상','발견 시각'],r.issues.map(i=>[depNames[i.department]??i.department,i.kind,i.entity_id,at(i.first_at)])):empty('issues','등록된 미해결 문제 없음. 상시 실행 확인과는 별개입니다.')],
+ ['incidents','/api/reconciliation',r=>r.incidents.length?table('incidents',['종류','대상','처리 상태','결과 확인','재실행'],r.incidents.map(i=>[i.kind==='run'?'업무':'자료 수집',i.id,({abandoned_unknown:'감사 후 포기',review_recorded:'독립 승인 대기',unreviewed:'미검토'})[i.disposition]??i.disposition,i.outcomeVerified?'확인':'미확인',i.retryAuthorized?'허용':'미허용'])):empty('incidents','결과 불명 사고 기록 없음.')],
+ ['review-inbox','/api/review-inbox?stage=review',r=>r.items.length?table('review-inbox',['산출물','업무','버전','작성 시각'],r.items.map(i=>[i.id,i.task_id,i.task_version,at(i.created_at)])):empty('review-inbox','현재 검수 가능한 대기 기록 없음.')],
+ ['approval-inbox','/api/review-inbox?stage=approve',r=>r.items.length?table('approval-inbox',['산출물','업무','버전','검수 결과'],r.items.map(i=>[i.id,i.task_id,i.task_version,state(i.review_decision)])):empty('approval-inbox','현재 최종 결정 가능한 대기 기록 없음.')],
  ['tools','/api/tools',r=>table('tools',['실행 도구','버전','목적'],Object.entries(r.catalog).map(([id,t])=>[id,t.version,t.purpose]))],
  ['resources','/api/resources',r=>r.devices.length?table('resources',['장치','시료 상태','CPU %','GPU %','여유 RAM MiB','CPU °C','GPU °C','실행'],r.devices.map(d=>[d.device,d.stale?'오래됨':'최근',d.sample.cpuPercent,d.sample.gpuPercent,d.sample.ramFreeMiB,d.sample.cpuTempC,d.sample.gpuTempC,d.executionAuthorized?'허용':'미허용'])):empty('resources','수집된 장치 정보 없음. 미관측값을 0으로 처리하지 않습니다.')],
  ['research-jobs','/api/research/jobs',r=>r.jobs.length?table('research-jobs',['공개 자료','상태','원본 등록'],r.jobs.map(j=>[j.source_key,state(j.status),j.source_id?'등록 기록 있음':'미등록'])):empty('research-jobs','등록된 연구 수집 계획 없음.')],
- ['business','/api/business/hypotheses',r=>r.hypotheses.length?table('business',['사업 가설','검수','결정','시장 검증'],r.hypotheses.map(h=>[h.title,state(h.reviewDecision),state(h.approvalDecision),h.marketValidated?'검증됨':'미검증'])):empty('business','등록된 사업 가설 없음.')],
+ ['business','/api/business/hypotheses',r=>r.hypotheses.length?table('business',['사업 가설','검수','결정','연결 프로젝트','시장 검증'],r.hypotheses.map(h=>[h.title,state(h.reviewDecision),state(h.approvalDecision),h.projectId??'미등록',h.marketValidated?'검증됨':'미검증'])):empty('business','등록된 사업 가설 없음.')],
  ['finance','/api/finance/report',r=>metrics('finance',[['검수 수입 (원)',r.reviewedInflowKrw],['검수 지출 (원)',r.reviewedOutflowKrw],['관측 순액 (원)',r.observedNetKrw],['별도 추정액 (원)',r.reviewedEstimateKrw]])],
  ['knowledge','/api/knowledge/report',r=>metrics('knowledge',[['수락 지식 기록',r.accepted],['재작업 기록',r.rework],['격리',r.quarantined]])],
  ['performance','/api/performance',r=>r.employees.length?table('performance',['직무','가상 보상 C','학습 사례','성과 점수'],r.employees.map(e=>[e.role_slot,e.points,e.learning_cases,e.performanceScore])):empty('performance','등록된 성과 기록 없음.')]

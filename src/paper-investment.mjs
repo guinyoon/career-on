@@ -1,6 +1,6 @@
 // Treasury research only. Pure hypothetical KRW ledger; no brokerage, quotes or statutory tax engine.
 export const PAPER_CAPITAL_KRW=10000000;
-export const PAPER_MANDATE=Object.freeze({department:'I',owner:'I-R001',reconciliation:'I-R002',evidence:'I-R003',cost:'I-R004',budgetRisk:'I-R005',analysis:'I-R006',independentAudit:'J',initialVirtualCapitalKrw:PAPER_CAPITAL_KRW,horizon:'one year',realTradingAuthorized:false,realFundingAuthorizedKrw:0});
+export const PAPER_MANDATE=Object.freeze({projectType:'optional_future_research',companyLaunchDependency:false,operating:false,department:'I',owner:'I-R001',reconciliation:'I-R002',evidence:'I-R003',cost:'I-R004',budgetRisk:'I-R005',analysis:'I-R006',independentAudit:'J',initialVirtualCapitalKrw:PAPER_CAPITAL_KRW,horizon:'one year',realTradingAuthorized:false,realFundingAuthorizedKrw:0});
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const symbol=s=>typeof s==='string'&&/^[A-Z0-9][A-Z0-9.-]{0,15}$/.test(s);
