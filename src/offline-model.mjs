@@ -37,9 +37,21 @@ async function localDocker(){
  if(process.platform!=='win32')return false;
  try{return JSON.parse((await callDocker(['context','inspect',MODEL_PILOT.context,'--format','{{json .Endpoints.docker.Host}}'],{timeout:5000})).trim())===endpoint;}catch{return false;}
 }
+// Classic Docker image store reports config ID; containerd store can report manifest ID.
+export function pinnedImageMatches(image){
+ const manifest=MODEL_PILOT.image.split('@')[1],descriptor=image?.descriptor;
+ if(image?.os!=='linux'||image.architecture!=='amd64'||!Array.isArray(image.repoDigests)||!image.repoDigests.includes(MODEL_PILOT.image))return false;
+ if(descriptor!=null&&descriptor.digest!==manifest)return false;
+ if(image.id===MODEL_PILOT.imageConfig)return true;
+ return image.id===manifest&&descriptor?.digest===manifest&&['application/vnd.oci.image.manifest.v1+json','application/vnd.docker.distribution.manifest.v2+json'].includes(descriptor.mediaType);
+}
 async function imagePresent(){
  if(!await localDocker())return false;
- try{return (await callDocker(['--context',MODEL_PILOT.context,'image','inspect',MODEL_PILOT.image,'--format','{{.Id}}'],{timeout:5000})).trim()===MODEL_PILOT.imageConfig;}catch{return false;}
+ try{
+  const format='{"id":{{json .Id}},"os":{{json .Os}},"architecture":{{json .Architecture}},"repoDigests":{{json .RepoDigests}},"descriptor":{{json .Descriptor}}}';
+  const raw=await callDocker(['--context',MODEL_PILOT.context,'image','inspect',MODEL_PILOT.image,'--format',format],{timeout:5000});
+  return pinnedImageMatches(JSON.parse(raw.trim()));
+ }catch{return false;}
 }
 async function verifyModel(){
  if(!modelPresent())return false;const h=createHash('sha256');

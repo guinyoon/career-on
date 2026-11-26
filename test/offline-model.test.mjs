@@ -23,3 +23,12 @@ test('offline preflight reports simultaneous resource and asset blockers, never 
  assert.deepEqual(good.blockers,[]);assert.equal(good.prerequisitesSatisfied,true);assert.equal(good.modelDigestVerified,false);assert.equal(good.canAttempt,false);
  assert.equal(offlineResourceGate(sample,NaN).allowed,false);
 });
+
+test('pinned image accepts classic config identity or exact containerd manifest identity only',async()=>{
+ const {pinnedImageMatches}=await import('../src/offline-model.mjs'),manifest=MODEL_PILOT.image.split('@')[1];
+ const base={os:'linux',architecture:'amd64',repoDigests:[MODEL_PILOT.image]};
+ assert.equal(pinnedImageMatches({...base,id:MODEL_PILOT.imageConfig,descriptor:null}),true);
+ const image={...base,id:manifest,descriptor:{digest:manifest,mediaType:'application/vnd.oci.image.manifest.v1+json'}};
+ assert.equal(pinnedImageMatches(image),true);
+ for(const x of [{...image,descriptor:null},{...image,architecture:'arm64'},{...image,repoDigests:[]},{...image,id:'sha256:'+'0'.repeat(64)},{...image,descriptor:{...image.descriptor,digest:'sha256:'+'0'.repeat(64)}}])assert.equal(pinnedImageMatches(x),false);
+});
