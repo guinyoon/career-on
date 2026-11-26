@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string"},"uncertainties":{"type":"array","items":{"type":"string"}}}}

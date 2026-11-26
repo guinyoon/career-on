@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot native WSL account network boundary. No inference or arbitrary commands."""
+"""One-shot native WSL account boundary and independently released fixed synthetic pilot."""
 import contextlib
 import ipaddress
 import json
@@ -142,6 +142,74 @@ def usage(env):
         try:p.wait(timeout=3)
         except subprocess.TimeoutExpired:p.kill();p.wait()
 
+# Fixed first-model pilot; no arbitrary input, no project access.
+PILOT_FEATURES=("shell_tool","unified_exec","multi_agent","multi_agent_v2","apps","plugins","hooks","image_generation","browser_use","browser_use_external","browser_use_full_cdp_access","code_mode_host","fast_mode","ultrafast_mode","skill_mcp_dependency_install","computer_use","in_app_browser")
+PILOT_PROMPT="Return exactly a JSON object with draft equal to GUINYOON_PILOT_OK and uncertainties equal to an empty array. Do not use tools or inspect files."
+PILOT_SCHEMA={"type":"object","additionalProperties":False,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string"},"uncertainties":{"type":"array","items":{"type":"string"}}}}
+def pilot_flags():
+    return [arg for name in PILOT_FEATURES for arg in ("--disable",name)]
+def pilot_usage_ok(u):
+    now=int(time.time()*1000);w=u.get("windows",[])
+    return (u.get("usageKnown") is True and u.get("ordinaryUsageAllowed") is True and u.get("zeroCreditVerified") is True and u.get("exhausted") is False and u.get("modelCalled") is False and u.get("executionAuthorized") is False and u.get("additionalSpendAuthorizedKrw")==0 and type(u.get("observedAt")) is int and 0<=now-u["observedAt"]<=30000 and len(w)==2 and {x["windowDurationMins"] for x in w}=={300,10080} and all(0<=x["usedPercent"]<100 and type(x["resetsAt"]) is int and x["resetsAt"]*1000>now for x in w))
+def parse_pilot(raw):
+    if len(raw)>131072:raise RuntimeError("pilot output limit")
+    lines=raw.splitlines()
+    if not 1<=len(lines)<=256:raise RuntimeError("pilot event limit")
+    state=0;message=None
+    for line in lines:
+        e=json.loads(line);kind=e.get("type")
+        if kind=="thread.started" and state==0:state=1
+        elif kind=="turn.started" and state==1:state=2
+        elif kind=="item.completed" and state==2 and e.get("item",{}).get("type")=="agent_message" and message is None:
+            message=json.loads(e["item"]["text"])
+        elif kind=="turn.completed" and state==2 and message is not None:state=3
+        else:raise RuntimeError("unexpected pilot event; reconcile before retry")
+    if state!=3 or message!={"draft":"GUINYOON_PILOT_OK","uncertainties":[]}:raise RuntimeError("pilot expectation not met")
+    return {"pilotResultVerified":True,"modelCalled":True,"syntheticOnly":True,"productionAuthorized":False,"submissionAuthorized":False}
+def pilot_feature_state(env):
+    p=subprocess.run([BIN,*pilot_flags(),"features","list"],env=env,cwd=BASE+"/work",capture_output=True,text=True,timeout=10)
+    if p.returncode!=0 or len(p.stdout)>65536:raise RuntimeError("feature observation failed")
+    values={x.split()[0]:x.split()[-1] for x in p.stdout.splitlines() if len(x.split())>=3}
+    return [k for k in PILOT_FEATURES if values.get(k)!="false"]
+def run_pilot(env):
+    if pilot_feature_state(env):raise RuntimeError("tool feature restrictions not verified")
+    # Fresh account observation in the same egress namespace immediately before inference.
+    if not pilot_usage_ok(usage(env)):raise RuntimeError("included quota or billing not verified")
+    schema=BASE+"/work/pilot-schema.json"
+    if json.load(open(schema))!=PILOT_SCHEMA:raise RuntimeError("pilot schema changed")
+    args=[BIN,*pilot_flags(),"exec","--ephemeral","--skip-git-repo-check","--color","never","--json","--output-schema",schema,"-"]
+    # No --ignore-user-config, sandbox override, API key, fast tier or shell command.
+    p=subprocess.Popen(args,env=env,cwd=BASE+"/work",stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
+    data=b"";deadline=time.monotonic()+55
+    try:
+        p.stdin.write(PILOT_PROMPT.encode());p.stdin.close()
+        while time.monotonic()<deadline:
+            ready=select.select([p.stdout],[],[],max(0,deadline-time.monotonic()))[0]
+            if not ready:break
+            chunk=os.read(p.stdout.fileno(),8192)
+            if not chunk:
+                if p.wait(timeout=3)!=0:raise RuntimeError("pilot failed; no automatic retry")
+                return parse_pilot(data)
+            data+=chunk
+            if len(data)>131072:raise RuntimeError("pilot output limit")
+        raise RuntimeError("pilot deadline; no automatic retry")
+    finally:
+        if p.poll() is None:
+            import signal
+            os.killpg(p.pid,signal.SIGKILL);p.wait()
+def check_pilot_release():
+    # A separate human reviewer must create this root-owned, short-lived one-use file
+    # after reviewing the exact installed wrapper and its constraints.
+    import hashlib
+    p=BASE+"/pilot-release.json"
+    s=os.lstat(p)
+    if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o400 or s.st_nlink!=1 or s.st_size>2048:raise RuntimeError("invalid independent release metadata")
+    r=json.load(open(p));now=int(time.time())
+    expected={"reviewer","independentReview","autoRechargeOff","wrapperSha256","expiresAt","scope"}
+    if set(r)!=expected or r["independentReview"] is not True or r["autoRechargeOff"] is not True or r["scope"]!="one_synthetic_turn" or not isinstance(r["reviewer"],str) or not 1<=len(r["reviewer"].strip())<=120 or type(r["expiresAt"]) is not int or not now<r["expiresAt"]<=now+3600 or r["wrapperSha256"]!=hashlib.sha256(open(os.path.realpath(__file__),"rb").read()).hexdigest():raise RuntimeError("independent release missing or stale")
+    # Consume authorization before any inference. Do not restore it after failure.
+    os.rename(p,BASE+"/pilot-release-consumed-"+str(time.time_ns())+".json")
+
 def inner(path,mode):
     if os.getuid()!=0:raise RuntimeError("namespace setup requires operator")
     subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
@@ -174,13 +242,15 @@ def inner(path,mode):
             print(json.dumps({"profilePrepared":True,"chatgptLogin":p.returncode==0 and "logged in using chatgpt" in (p.stdout+p.stderr).lower(),"credentialsPrinted":False,"modelCalled":False,"executionAuthorized":False}),flush=True)
         elif mode=="usage":
             print(json.dumps(usage(env)),flush=True)
+        elif mode=="pilot":
+            print(json.dumps(run_pilot(env)),flush=True)
         elif mode=="login":
             subprocess.run([BIN,"login","--device-auth"],env=env,cwd=BASE+"/work",check=True,timeout=540)
         else:raise RuntimeError("unsupported mode")
 def main():
     if len(sys.argv)==3 and sys.argv[1]=="outer":return outer(sys.argv[2])
-    if len(sys.argv)==4 and sys.argv[1]=="inner" and sys.argv[3] in ("probe","login","usage","status"):return inner(sys.argv[2],sys.argv[3])
-    if len(sys.argv)!=2 or sys.argv[1] not in ("probe","login","usage","status") or os.getuid()!=0:raise RuntimeError("explicit operator mode")
+    if len(sys.argv)==4 and sys.argv[1]=="inner" and sys.argv[3] in ("probe","login","usage","status","pilot"):return inner(sys.argv[2],sys.argv[3])
+    if len(sys.argv)!=2 or sys.argv[1] not in ("probe","login","usage","status","pilot") or os.getuid()!=0:raise RuntimeError("explicit operator mode")
     mode=sys.argv[1]
     if mode=="login" and not sys.stdin.isatty():raise RuntimeError("interactive login only")
     if open(BASE+"/GUINYOON_RUNTIME").read().strip()!="guinyoon-wsl-runtime-v1":raise RuntimeError("dedicated runtime missing")
@@ -194,6 +264,7 @@ def main():
     if os.path.lexists(auth):
         a=os.lstat(auth)
         if not stat.S_ISREG(a.st_mode) or a.st_uid!=u.pw_uid or a.st_nlink!=1 or stat.S_IMODE(a.st_mode)&0o077:raise RuntimeError("credential metadata invalid")
+    if mode=="pilot":check_pilot_release()
     root=tempfile.mkdtemp(prefix="guinyoon-egress-",dir="/run")
     relay=None
     try:
@@ -206,7 +277,7 @@ def main():
             if relay.poll() is not None:raise RuntimeError("relay failed")
             time.sleep(.1)
         if not os.path.exists(path):raise RuntimeError("relay unavailable")
-        subprocess.run(["/usr/bin/unshare","--net","--fork","--kill-child",PY,"-I","-B",script,"inner",path,mode],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=600 if mode=="login" else 90)
+        subprocess.run(["/usr/bin/unshare","--net","--fork","--kill-child",PY,"-I","-B",script,"inner",path,mode],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=600 if mode=="login" else 110)
     finally:
         if relay:
             relay.terminate()
