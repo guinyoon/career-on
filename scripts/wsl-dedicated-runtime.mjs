@@ -1,0 +1,1 @@
+import {checkDedicatedRuntime} from '../src/wsl-dedicated-runtime.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(checkDedicatedRuntime()));}catch{console.error('Dedicated pre-auth runtime diagnostic failed; model remains disabled.');process.exitCode=1;}

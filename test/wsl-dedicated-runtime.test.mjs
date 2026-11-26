@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {projectDedicatedRuntime} from '../src/wsl-dedicated-runtime.mjs';
+const fixture={allowedRead:1,fakeAuthDenied:1,windowsCanaryDenied:1,deniedWrite:1,distinctNetworkNamespace:1,operatorFilesReadOnly:1};
+test('dedicated runtime evidence does not authorize external inference',()=>{const r=projectDedicatedRuntime(fixture);assert.equal(r.dedicatedRuntimeVerified,true);assert.equal(r.outerEgressVerified,false);assert.equal(r.providerRuntimeVerified,false);assert.equal(r.executionAuthorized,false);});
+test('failed positive control and malformed receipt fail closed',()=>{const r=projectDedicatedRuntime({...fixture,allowedRead:0});assert.equal(r.dedicatedRuntimeVerified,false);assert.equal(r.fakeAuthDenied,false);assert.throws(()=>projectDedicatedRuntime({...fixture,extra:true}));assert.throws(()=>projectDedicatedRuntime({...fixture,deniedWrite:true}));});
