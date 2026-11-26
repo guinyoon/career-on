@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {projectWslProbe} from '../src/wsl-native-sandbox.mjs';
+const fixture={allowedRead:1,deniedRead:1,deniedWrite:1,fakeAuthDenied:1,windowsCanaryDenied:1,distinctNetworkNamespace:1,loopbackConnectionDenied:1};
+test('WSL native sandbox canary projects evidence without granting provider access',()=>{const r=projectWslProbe(fixture);assert.equal(r.namespaceAndCanariesVerified,true);assert.equal(r.providerRuntimeVerified,false);assert.equal(r.executionAuthorized,false);assert.equal(r.modelCalled,false);});
+test('positive control and exact fields required',()=>{const r=projectWslProbe({...fixture,allowedRead:0});assert.equal(r.deniedRead,false);assert.equal(r.fakeAuthDenied,false);assert.equal(r.namespaceAndCanariesVerified,false);assert.throws(()=>projectWslProbe({...fixture,modelCalled:true}));assert.throws(()=>projectWslProbe({...fixture,deniedWrite:true}));});

@@ -1,0 +1,1 @@
+import {probeWslNativeSandbox} from '../src/wsl-native-sandbox.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(probeWslNativeSandbox()));}catch{console.error('WSL sandbox canary failed; external execution remains disabled.');process.exitCode=1;}
