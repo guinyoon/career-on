@@ -4,6 +4,7 @@ import { WorkStore } from './work.mjs';
 import { creativeGate } from './creative.mjs';
 import {dependencyGate} from './dependencies.mjs';
 import {businessProjectGate} from './business.mjs';
+import {contestStageGate} from './contest-workflow.mjs';
 import {verifyToolResult} from './tool-catalog.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
@@ -69,6 +70,7 @@ export class Quality {
    const t=this.boundCurrent(p,a);
    if(decision==='accept'&&(r.decision!=='PASS'||!checks.every(k=>JSON.parse(r.checks)[k]==='PASS')))fail(409,'mandatory review not passed');
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
+   if(decision==='accept'&&contestStageGate(this.db,p.workspace,a.task_id,this.clock())===false)fail(409,'contest requirements or stage prerequisites not ready');
    if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
    if(decision==='accept'){const gate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());if(gate===false||gate===true&&JSON.parse(t.project_data).status!=='active')fail(409,'business evidence or activation required');}
     if(decision==='accept'&&!verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by))fail(409,'deterministic tool evidence no longer valid');

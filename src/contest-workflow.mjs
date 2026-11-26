@@ -1,0 +1,137 @@
+import {createHash} from 'node:crypto';
+import {DomainError,text,day} from './store.mjs';
+import {WorkStore} from './work.mjs';
+import {captureLineageValid} from './research-lineage.mjs';
+const fail=(status,message)=>{throw new DomainError(status,message);};
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
+const active=(db,w,id)=>!!db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(w,id);
+const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
+const checkKeys=['officialRequirements','eligibility','aiRules','deadline','submissionFormat'];
+const outputKinds=['document','prototype','presentation','video','design','data'];
+const pDigest=(project,version,body)=>sha(JSON.stringify([project,version,body]));
+function normalize(input){
+ if(!exact(input,['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes'])||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
+ if(typeof input.deadlineKst!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d\+09:00$/.test(input.deadlineKst))fail(400,'exact confirmed KST deadline required');
+ const date=input.deadlineKst.slice(0,10);day(date);
+ if(!Number.isFinite(Date.parse(input.deadlineKst)))fail(400,'invalid deadline');
+ return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes')};
+}
+function sources(db,w,project,body,now){
+ const result=[];
+ for(const id of body.officialSourceIds){
+  const s=db.prepare("SELECT s.*,r.actor AS reviewer,r.decision,r.checks,r.at AS reviewed_at FROM evidence_source s JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE s.workspace=? AND s.project_id=? AND s.id=? AND q.source_id IS NULL").get(w,project,id);
+  if(!s||s.decision!=='PASS'||s.actor===s.reviewer||![s.actor,s.reviewer].every(x=>active(db,w,x))||s.observed_at>now||s.reviewed_at>now||sha(JSON.stringify([s.project_id,s.source_url,s.title,s.excerpt,s.observed_at,s.limitations]))!==s.digest||!['provenance','usageRights','privacy'].every(k=>JSON.parse(s.checks)[k]==='PASS')||!captureLineageValid(db,w,s,now))return null;
+  result.push(s);
+ }
+ return result;
+}
+export function contestStages(outputs){
+ const list=[
+  {stage:'research',role:'C-R004',title:'문제·사용자·기존 대안 자료조사',acceptance:'원문 근거와 반례, 문제 규모와 기존 대안 한계, 확인 불가 항목을 기록. 사실과 추정을 분리.',depends:[]},
+  {stage:'plan',role:'D-R008',title:'주제·문제·해결책 및 검증 계획',acceptance:'문제-원인-해결-산출물-검증 논리 및 대안 비교, 창립자 기획 승인 기록 확인. 승인 없이 중대한 방향 변경 금지.',depends:['research']}
+ ];
+ const outputMap={document:['D-R013','제안서·신청서 원고','공식 문항·서식·분량 충족, 주장별 근거 및 한계.'],prototype:['H-R002','프로토타입 설계·개발','구현 및 테스트 증거, 재현 방법, 실제 기능과 모의 기능 구분.'],presentation:['D-R010','발표·시연 및 Q&A','공식 시간·형식, 시연 실패 대안 및 질문 근거.'],video:['G-R012','영상 제작','공식 길이·해상도·파일 형식, 저작권·자막 및 재생 검수.'],design:['G-R010','디자인 산출물 제작','공식 규격·해상도·원본 및 가독성 검수, 권리 확인.'],data:['H-R016','데이터 분석·재현 산출물','원본 출처·전처리·검증·재현 절차 및 데이터 권리 확인.']};
+ for(const kind of [...outputs].sort()){const [role,title,acceptance]=outputMap[kind];list.push({stage:'output-'+kind,role,title,acceptance,depends:['plan']});}
+ list.push({stage:'audit',role:'J-R005',title:'독립 사실·논리·산출물 검수',acceptance:'공식 요건 전수 대조, 오류·반례·제약·저작권 및 테스트 증거. 실제 제출 승인 아님.',depends:outputs.map(x=>'output-'+x).sort()});
+ list.push({stage:'package',role:'D-R012',title:'원본 양식·렌더·제출 패키지 최종 검수',acceptance:'실제 파일 목록, 원본 서식, 페이지·용량·재생/열기 확인, 미확인 개인정보·서명·필수 첨부 요청. 제출은 별도 창립자 승인 필요.',depends:['audit']});
+ return list;
+}
+const stageId=(project,version,stage)=>'CST-'+sha(JSON.stringify([project,version,stage])).slice(0,36);
+function currentBrief(db,w,project,version,now){
+ const p=db.prepare('SELECT * FROM project WHERE workspace=? AND id=?').get(w,project);
+ if(!p||p.version!==version)return null;
+ const pd=JSON.parse(p.data);if(pd.kind!=='contest'||pd.status!=='active'||pd.duplicateCandidate)return null;
+ const r=db.prepare('SELECT b.*,a.actor AS approver,a.digest AS approval_digest FROM contest_brief b JOIN contest_brief_approval a ON a.workspace=b.workspace AND a.project_id=b.project_id AND a.project_version=b.project_version WHERE b.workspace=? AND b.project_id=? AND b.project_version=?').get(w,project,version);
+ if(!r||r.actor===r.approver||![r.actor,r.approver].every(x=>active(db,w,x))||r.digest!==r.approval_digest||pDigest(project,version,r.body)!==r.digest)return null;
+ try{const b=JSON.parse(r.body);if(JSON.stringify(normalize(b))!==r.body||Date.parse(b.deadlineKst)<=now)return null;
+ const s=sources(db,w,project,b,now);if(!s||s.some(x=>[x.actor,x.reviewer].includes(r.approver)))return null;
+ return {row:r,body:b,stages:contestStages(b.outputs)};
+ }catch{return null;}
+}
+function acceptedStage(db,w,project,version,taskId){
+ const a=db.prepare("SELECT a.id AS artifact_id,a.body,a.digest,a.created_by,r.actor AS reviewer,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
+ return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))?a:null;
+}
+export function contestStageGate(db,w,taskId,now){
+ const row=db.prepare('SELECT * FROM contest_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
+ const b=currentBrief(db,w,row.project_id,row.project_version,now);
+ if(!b||taskId!==stageId(row.project_id,row.project_version,row.stage))return false;
+ const s=b.stages.find(x=>x.stage===row.stage);if(!s)return false;
+ const t=db.prepare('SELECT project_id,data FROM task WHERE workspace=? AND id=?').get(w,taskId);
+ if(!t||t.project_id!==row.project_id)return false;
+ const td=JSON.parse(t.data);if(td.roleSlot!==s.role||td.title!==s.title||td.acceptance!==s.acceptance||td.dueDay!==b.body.deadlineKst.slice(0,10))return false;
+ const seen=new Set();
+ function ok(stage){
+  if(seen.has(stage))return true;seen.add(stage);
+  const node=b.stages.find(x=>x.stage===stage),tid=stageId(row.project_id,row.project_version,stage);
+  const binding=db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND project_id=? AND project_version=? AND stage=?').get(w,tid,row.project_id,row.project_version,stage);
+   const a=acceptedStage(db,w,row.project_id,row.project_version,tid);
+  if(!node||!binding||!a)return false;
+  if(stage==='plan'){
+   const r=db.prepare('SELECT * FROM contest_plan_release WHERE workspace=? AND project_id=? AND project_version=?').get(w,row.project_id,row.project_version);
+   if(!r||!active(db,w,r.actor)||[a.created_by,a.reviewer].includes(r.actor)||r.artifact_id!==a.artifact_id||r.digest!==a.digest)return false;
+  }
+  return node.depends.every(ok);
+ }
+ return s.depends.every(ok);
+}
+export class ContestWorkflow{
+ constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;this.work=new WorkStore(store);}
+ propose(p,project,input){
+  p=this.store.require(p,'workflow:configure');project=text(project,80,'project id');const b=normalize(input);
+  return this.work.transaction(()=>{
+   const row=this.db.prepare('SELECT * FROM project WHERE workspace=? AND id=?').get(p.workspace,project);
+   if(!row)fail(404,'project not found');
+   const pd=JSON.parse(row.data),now=this.clock();
+   if(row.version!==b.projectVersion||pd.kind!=='contest'||pd.status!=='active'||pd.duplicateCandidate||Date.parse(b.deadlineKst)<=now)fail(409,'active current nonduplicate contest and future confirmed deadline required');
+   if(!sources(this.db,p.workspace,project,b,now))fail(409,'current independently reviewed official source records required');
+   if(this.db.prepare('SELECT 1 FROM contest_brief WHERE workspace=? AND project_id=? AND project_version=?').get(p.workspace,project,row.version))fail(409,'immutable contest brief');
+   const body=JSON.stringify(b),digest=pDigest(project,row.version,body);
+   this.db.prepare('INSERT INTO contest_brief VALUES(?,?,?,?,?,?,?)').run(p.workspace,project,row.version,body,digest,p.id,now);
+   return {projectId:project,projectVersion:row.version,digest,approved:false,stages:contestStages(b.outputs),submissionAuthorized:false};
+  });
+ }
+ approve(p,project,input){
+  p=this.store.require(p,'workflow:approve');this.store.require(p,'work:write');project=text(project,80,'project id');
+  if(!exact(input,['projectVersion','digest','checks','reason'])||!Number.isSafeInteger(input.projectVersion)||!exact(input.checks,checkKeys)||!checkKeys.every(k=>input.checks[k]==='PASS'))fail(400,'all independent brief checks must pass');
+  const reason=text(input.reason,2000,'reason');
+  return this.work.transaction(()=>{
+   const w=p.workspace,r=this.db.prepare('SELECT * FROM contest_brief WHERE workspace=? AND project_id=? AND project_version=?').get(w,project,input.projectVersion);
+   if(!r||!active(this.db,w,r.actor)||r.digest!==input.digest||pDigest(project,r.project_version,r.body)!==r.digest)fail(409,'current brief required');
+   if(r.actor===p.id)fail(403,'independent brief approval required');
+   const b=normalize(JSON.parse(r.body)),s=sources(this.db,w,project,b,this.clock());
+   if(!s)fail(409,'current source records required');
+   if(s.some(x=>[x.actor,x.reviewer].includes(p.id)))fail(403,'independent official requirements approver required');
+   if(this.db.prepare('SELECT 1 FROM contest_brief_approval WHERE workspace=? AND project_id=? AND project_version=?').get(w,project,r.project_version))fail(409,'immutable brief approval');
+   this.db.prepare('INSERT INTO contest_brief_approval VALUES(?,?,?,?,?,?,?)').run(w,project,r.project_version,p.id,r.digest,reason,this.clock());
+   const current=currentBrief(this.db,w,project,r.project_version,this.clock());if(!current)fail(409,'brief no longer current');
+   const tasks=current.stages.map(s=>{
+    const id=stageId(project,r.project_version,s.stage);
+    const task=this.work.insertTask(p,id,project,{title:s.title,department:s.role[0],roleSlot:s.role,dueDay:b.deadlineKst.slice(0,10),description:'공식 요건과 승인된 공모전 계획에 따른 단계: '+s.stage,acceptance:s.acceptance,status:'open',blockReason:null,submittedBy:null,evidence:null,review:null});
+    this.db.prepare('INSERT INTO contest_stage VALUES(?,?,?,?,?)').run(w,id,project,r.project_version,s.stage);
+    return {id:task.id,stage:s.stage,role:s.role,depends:s.depends};
+   });
+   return {projectId:project,projectVersion:r.project_version,approved:true,tasks,submissionAuthorized:false,externalAuthorized:false};
+  });
+ }
+ releasePlan(p,project,input){
+  p=this.store.require(p,'contest:release-plan');project=text(project,80,'project id');
+  if(!exact(input,['projectVersion','artifactId','digest','reason'])||!Number.isSafeInteger(input.projectVersion)||!id(input.artifactId))fail(400,'exact accepted plan required');
+  const reason=text(input.reason,2000,'release reason');
+  return this.work.transaction(()=>{
+   const w=p.workspace,b=currentBrief(this.db,w,project,input.projectVersion,this.clock()),tid=stageId(project,input.projectVersion,'plan');
+   const a=acceptedStage(this.db,w,project,input.projectVersion,tid);
+   if(!b||!a||a.artifact_id!==input.artifactId||a.digest!==input.digest||contestStageGate(this.db,w,tid,this.clock())!==true)fail(409,'current accepted plan required');
+   if([a.created_by,a.reviewer].includes(p.id))fail(403,'independent authorized plan release required');
+   if(this.db.prepare('SELECT 1 FROM contest_plan_release WHERE workspace=? AND project_id=? AND project_version=?').get(w,project,input.projectVersion))fail(409,'immutable plan release');
+   this.db.prepare('INSERT INTO contest_plan_release VALUES(?,?,?,?,?,?,?,?)').run(w,project,input.projectVersion,a.artifact_id,a.digest,p.id,reason,this.clock());
+   return {projectId:project,projectVersion:input.projectVersion,planReleased:true,submissionAuthorized:false,externalAuthorized:false};
+  });
+ }
+ list(p,project){
+  p=this.store.require(p,'work:read');project=text(project,80,'project id');this.work.row(p,'project',project);
+  const w=p.workspace,rows=this.db.prepare('SELECT b.*,a.actor AS approver FROM contest_brief b LEFT JOIN contest_brief_approval a ON a.workspace=b.workspace AND a.project_id=b.project_id AND a.project_version=b.project_version WHERE b.workspace=? AND b.project_id=? ORDER BY b.project_version DESC LIMIT 20').all(w,project);
+  return {briefs:rows.map(r=>({projectVersion:r.project_version,digest:r.digest,body:JSON.parse(r.body),approved:!!r.approver,current:!!currentBrief(this.db,w,project,r.project_version,this.clock()),tasks:this.db.prepare('SELECT s.stage,s.task_id,t.status FROM contest_stage s JOIN task t ON t.workspace=s.workspace AND t.id=s.task_id WHERE s.workspace=? AND s.project_id=? AND s.project_version=? ORDER BY s.stage').all(w,project,r.project_version).map(t=>({...t,prerequisitesReady:contestStageGate(this.db,w,t.task_id,this.clock())===true}))})),submissionAuthorized:false,officialFactsVerifiedBySystem:false};
+ }
+}

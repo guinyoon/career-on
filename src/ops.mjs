@@ -4,6 +4,7 @@ import { People } from './people.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
 import {dependencyGate} from './dependencies.mjs';
 import {businessProjectGate} from './business.mjs';
+import {contestStageGate} from './contest-workflow.mjs';
 import {roleContract} from './professional.mjs';
 import { readFileSync } from 'node:fs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
@@ -84,6 +85,7 @@ export class Ops {
    const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;
    const businessGate=businessProjectGate(this.db,p.workspace,task.project_id,this.clock());
     if(businessGate===false||businessGate===true&&project.status!=='active')conflict('business evidence or activation required');
+    if(contestStageGate(this.db,p.workspace,tid,this.clock())===false)conflict('contest requirements or stage prerequisites not ready');
     if(dependencyGate(this.db,p.workspace,tid,v)===false)conflict('workflow dependency not ready');
    if(toolAdmission(this.db,p.workspace,tid,v)===false)conflict('tool plan not approved or stale');
    if(this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,tid)&&this.db.prepare('SELECT count(*) AS n FROM run WHERE workspace=? AND task_id=?').get(p.workspace,tid).n>=3)conflict('creative iteration limit; independent planning review required');
@@ -123,6 +125,7 @@ export class Ops {
     }
     const businessGate=businessProjectGate(this.db,p.workspace,t.project_id,n);
      if(businessGate===false||businessGate===true&&project.status!=='active')continue;
+     if(contestStageGate(this.db,p.workspace,r.task_id,n)===false)continue;
      if(dependencyGate(this.db,p.workspace,r.task_id,r.task_version)===false)continue;
     const grant=this.people.findGrant(p,r.task_id,r.task_version);if(!grant)continue;
     this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
@@ -140,6 +143,7 @@ export class Ops {
   if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&r.task_id!=='INTAKE-'+t.project_id+'-VERIFY')conflict('task or project changed');
   const businessGate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());
    if(businessGate===false||businessGate===true&&project.status!=='active')conflict('business evidence or activation required');
+   if(contestStageGate(this.db,p.workspace,r.task_id,this.clock())===false)conflict('contest requirements or stage prerequisites not ready');
    if(dependencyGate(this.db,p.workspace,r.task_id,r.task_version)===false)conflict('workflow dependency not ready');
   if(toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id)===false)conflict('tool plan not approved or stale');
    if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');

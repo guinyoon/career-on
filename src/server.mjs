@@ -30,6 +30,7 @@ import { SpecialistPractice } from './specialist-practice.mjs';
 import { Consultation } from './consultation.mjs';
 import { Improvement } from './improvement.mjs';
 import { Reconciliation } from './reconciliation.mjs';
+import { ContestWorkflow } from './contest-workflow.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -46,7 +47,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}){
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock});
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -102,6 +103,9 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}
       if(req.method==='POST'&&sourceGrant)return reply(200,evidence.revoke(p,sourceGrant[1]));
       const runSources=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/sources$/.exec(u.pathname);
       if(req.method==='POST'&&runSources)return reply(200,evidence.forRun(p,runSources[1],await json(req)));
+      const contestRoute=/^\/api\/contest-workflow\/([A-Za-z0-9_-]{1,80})(?:\/(approve|release-plan))?$/.exec(u.pathname);
+      if(contestRoute&&req.method==='GET'&&!contestRoute[2])return reply(200,contestWorkflow.list(p,contestRoute[1]));
+      if(contestRoute&&req.method==='POST')return reply(201,contestRoute[2]==='release-plan'?contestWorkflow.releasePlan(p,contestRoute[1],await json(req)):contestRoute[2]==='approve'?contestWorkflow.approve(p,contestRoute[1],await json(req)):contestWorkflow.propose(p,contestRoute[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reconciliation')return reply(200,reconciliation.list(p));
       const reconRoute=/^\/api\/reconciliation\/(run|research)\/([A-Za-z0-9_-]{1,80})\/(review|approve)$/.exec(u.pathname);
       if(req.method==='POST'&&reconRoute)return reply(200,reconRoute[3]==='review'?reconciliation.propose(p,reconRoute[1],reconRoute[2],await json(req)):reconciliation.approve(p,reconRoute[1],reconRoute[2],await json(req)));

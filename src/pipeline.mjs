@@ -5,7 +5,7 @@ export function advancePipeline(store,p,now){
  p=store.require(p,'management:operate');
  if(JSON.parse(p.scopes).length!==1)throw new DomainError(403,'dedicated management service required');
  const db=store.db,q=new Quality(store);
- const pending=db.prepare("SELECT r.id FROM run r JOIN task t ON t.workspace=r.workspace AND t.id=r.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id LEFT JOIN draft_artifact a ON a.workspace=r.workspace AND a.run_id=r.id LEFT JOIN pipeline_block b ON b.workspace=r.workspace AND b.run_id=r.id WHERE r.workspace=? AND r.status='result_ready' AND a.id IS NULL AND b.run_id IS NULL AND json_extract(pr.data,'$.kind')='internal' AND json_extract(pr.data,'$.status')='active' ORDER BY r.updated_at,r.id LIMIT 20").all(p.workspace);
+ const pending=db.prepare("SELECT r.id FROM run r JOIN task t ON t.workspace=r.workspace AND t.id=r.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id LEFT JOIN draft_artifact a ON a.workspace=r.workspace AND a.run_id=r.id LEFT JOIN pipeline_block b ON b.workspace=r.workspace AND b.run_id=r.id WHERE r.workspace=? AND r.status='result_ready' AND a.id IS NULL AND b.run_id IS NULL AND (json_extract(pr.data,'$.kind')='internal' OR EXISTS(SELECT 1 FROM contest_stage s WHERE s.workspace=t.workspace AND s.task_id=t.id)) AND json_extract(pr.data,'$.status')='active' ORDER BY r.updated_at,r.id LIMIT 20").all(p.workspace);
  let captured=0,blocked=0;
  for(const {id} of pending){
   db.exec('SAVEPOINT pipeline_capture');
