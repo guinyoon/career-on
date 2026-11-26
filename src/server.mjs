@@ -47,7 +47,7 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null}={}){
   const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -187,6 +187,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='POST'&&delegation)return reply(200,coordination.revoke(p,delegation[1]));
       if(req.method==='GET'&&u.pathname==='/api/management')return reply(200,management.dashboard(p));
       if(req.method==='POST'&&u.pathname==='/api/management/tick')return reply(200,management.tick(p));
+      if(req.method==='GET'&&u.pathname==='/api/resources/optimization'){store.require(p,'work:read');return reply(200,optimizationWatch&&p.workspace===optimizationWorkspace?optimizationWatch.snapshot():{enabled:false,executionAuthorized:false});}
       if(req.method==='GET'&&u.pathname==='/api/resources')return reply(200,{devices:resources.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/resources/sample')return reply(200,resources.ingest(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/providers/readiness')return reply(200,{readiness:readiness.list(p)});

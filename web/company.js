@@ -6,9 +6,10 @@ const depNames={A:'경영진',B:'경영전략·운영실',C:'세계전략연구�
 const gateNames={organization_contracts:'직무 계약',employee_training:'교육 검증',management_cycle:'경영 주기',provider_execution:'모델 실행',resource_enforcement:'자원 제어',v1_delivery:'V1 수행 기록',market_and_sales:'V2 시장 및 판매',independent_release:'독립 운영 승인'};
 const states={DEFERRED:'후속 버전',IMPLEMENTED:'구현됨',RECORDED_ONLY:'기록만 확인',BLOCKED:'차단',UNVERIFIED:'미검증',OBSERVED:'관측됨',missing:'미등록',expired:'만료',reviewer_revoked:'검수 권한 철회',assessor_revoked:'평가 권한 철회',pending_review:'검수 대기',reviewed:'검수 기록 있음',PASS:'통과 기록',FAIL:'실패',experiment:'실험 승인',hold:'보류',reject:'거절'};
 const state=v=>states[v]??fmt(v);
-let token='',epoch=0,controller=null;
-function clear(){for(const id of ['release','metrics','gates','v1-projects','growth','growth-departments','improvement','departments','issues','incidents','review-inbox','approval-inbox','providers','tools','resource-team','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
-function logout(){epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
+let token='',epoch=0,controller=null,watchTimer=null;
+function stopWatch(){clearTimeout(watchTimer);watchTimer=null;}
+function clear(){for(const id of ['release','metrics','gates','v1-projects','growth','growth-departments','improvement','departments','issues','incidents','review-inbox','approval-inbox','providers','tools','resource-team','optimization-live','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
+function logout(){stopWatch();epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
 function empty(id,message){$(id).replaceChildren(el('p',message,'empty'));}
 function table(id,headers,rows){
  const outer=el('div',null,'scroll'),t=el('table'),head=el('thead'),tr=el('tr');for(const h of headers){const th=el('th',h);th.scope='col';tr.append(th);}head.append(tr);t.append(head);const body=el('tbody');
@@ -57,9 +58,22 @@ const panels=[
  ['knowledge','/api/knowledge/report',r=>metrics('knowledge',[['수락 지식 기록',r.accepted],['재작업 기록',r.rework],['격리',r.quarantined]])],
  ['performance','/api/performance',r=>r.employees.length?table('performance',['직무','가상 보상 C','학습 사례','성과 점수'],r.employees.map(e=>[e.role_slot,e.points,e.learning_cases,e.performanceScore])):empty('performance','등록된 성과 기록 없음.')]
 ];
+async function pollOptimization(g,credential,signal){
+ if(g!==epoch||signal.aborted)return;
+ try{if(!document.hidden){const r=await api('/api/resources/optimization',credential,signal);if(g!==epoch)return;
+  if(!r.enabled){empty('optimization-live','실시간 점검 비활성화 · 격리 운영에서 명시적 실행 필요');return;}
+  const s=r.latest,root=$('optimization-live');root.replaceChildren(el('h3','실시간 자원 최적화'),el('p',r.stale?'측정 중단 또는 오래된 데이터':'최근 측정 '+at(s?.at)+' · 5초 간격'),el('p',s?'CPU '+fmt(s.cpuPercent)+'% · 가용 RAM '+fmt(s.ramFreeMiB)+' MiB · 여유 디스크 '+fmt(s.diskFreeMiB)+' MiB · '+({critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[s.level]??s.level):'측정 대기'));
+  if(r.detail){root.append(el('p',(r.detailStale?'상세 보고 오래됨 · ':'상세 보고 · ')+at(r.detail.observedAt)));for(const p of r.detail.processes.filter(x=>x.category!=='protect').slice(0,5))root.append(el('p',p.name+' · '+fmt(p.workingSetMiB)+' MiB · '+(p.category==='close_if_unused'?'미사용 시 정상 종료 검토':'의존성 확인 우선')));for(const p of r.detail.software.filter(x=>x.risk!=='protect'))root.append(el('p',p.name+' · '+fmt(p.estimatedMiB)+' MiB · '+p.reason));}
+  if(r.detail){for(const c of r.detail.cache)root.append(el('p',c.name+' · '+fmt(c.observedMiB)+' MiB · '+(!c.present?'경로 미발견':c.partial?'부분 측정':'관찰 완료')));}
+  for(const event of r.events.slice(-4).reverse())root.append(el('p','상태 변경 '+at(event.at)+' · '+({critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[event.level]??event.level)));
+  if(r.detailPending)root.append(el('p','상세 분석 진행 중'));if(r.detailError)root.append(el('p','상세 분석 실패 · 기존 기록은 최신 아님'));root.append(el('p','읽기 전용 · 온도·실제 회수량 미검증 · 자동 실행 및 삭제 없음'));
+ }}catch(e){if(g!==epoch)return;empty('optimization-live','실시간 조회 실패 · 현재 상태 미확인');if(e.status===401||e.status===403)return;}
+ if(g===epoch&&!signal.aborted)watchTimer=setTimeout(()=>pollOptimization(g,credential,signal),5000);
+}
 async function refresh(){
+ stopWatch();
  const g=++epoch;controller?.abort();controller=new AbortController();const {signal}=controller,credential=token;clear();$('connection-status').textContent='조회 중';$('refresh').disabled=true;
- try{const data=await api('/api/company/readiness',credential,signal);if(g!==epoch)return;renderBase(data);$('dashboard').hidden=false;$('connection-status').textContent='관측 기록 조회 완료 · 실시간 가동을 보증하지 않습니다.';
+ try{const data=await api('/api/company/readiness',credential,signal);if(g!==epoch)return;renderBase(data);$('dashboard').hidden=false;void pollOptimization(g,credential,signal);$('connection-status').textContent='관측 기록 조회 완료 · 실시간 가동을 보증하지 않습니다.';
  await Promise.all(panels.map(async([id,path,render])=>{try{const r=await api(path,credential,signal);if(g===epoch)render(r);}catch(e){if(g===epoch)empty(id,e.status===403?'이 항목에 대한 조회 권한 없음.':e.status===401?'연결 만료 또는 인증 실패.':'조회 실패 · 상태 미확인.');}}));
  }catch(e){if(g===epoch){clear();$('connection-status').textContent=e.status===401||e.status===403?'인증 실패 또는 회사 조회 권한 없음.':'관제 데이터 조회 실패.';}}
  finally{if(g===epoch){$('refresh').disabled=false;$('logout').disabled=false;}}

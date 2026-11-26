@@ -49,7 +49,9 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  const entry=finance.record(owner,{projectId:project.id,kind:'inflow',amountKrw:123456,evidenceRef:'synthetic:inflow'});finance.review(review,entry.id,{decision:'PASS',reason:'Fixture only'});
  const signalIds=['example.com','example.org'].map(host=>business.signal(owner,{sourceUrl:'https://'+host+'/fixture',sourceKind:'research',observedAt:Date.now(),claim:'Synthetic claim',limitations:'Synthetic only'}).id);
  business.propose(owner,{title:'Synthetic populated hypothesis',problem:'Synthetic problem',customer:'Synthetic user',existingAlternative:'Synthetic alternative',hypothesis:'Unverified idea',experiment:'Desk research',successCriterion:'Find supporting evidence',stopCriterion:'No evidence',signalIds,additionalSpendKrw:0});
- const server=makeServer(store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ const {OptimizationWatch}=await import('../src/optimization-watch.mjs');
+ const watch=new OptimizationWatch({probe:async()=>({at:Date.now(),cpuPercent:10,ramTotalMiB:16000,ramFreeMiB:1000,diskFreeMiB:45000}),detail:async()=>({observedAt:Date.now(),readOnly:true,automaticDeletion:false,processes:[],software:[],cache:[]})});
+ const server=makeServer(store,{optimizationWatch:watch,optimizationWorkspace:'A'});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));watch.start();t.after(()=>watch.stop());
  const base='http://127.0.0.1:'+server.address().port,profile=join(root,'profile');
  const child=spawn(exe,['--headless','--disable-gpu','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--no-first-run','--no-default-browser-check','--no-proxy-server','--remote-debugging-port=0','--user-data-dir='+profile,base+'/company'],{stdio:'ignore',windowsHide:true});
  let socket;
@@ -68,6 +70,7 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  await until(()=>evaluate("!document.getElementById('dashboard').hidden && document.getElementById('finance').textContent.includes('조회 권한 없음')"));
  const summary=await evaluate("({rows:document.querySelectorAll('#departments tbody tr').length,metrics:document.getElementById('metrics').textContent,tokenCleared:document.getElementById('token').value==='',local:localStorage.length,session:sessionStorage.length})");
  assert.equal(await evaluate("document.getElementById('v1-projects').textContent.includes('Synthetic V1 contest')"),true);
+ await until(()=>evaluate("document.getElementById('optimization-live').textContent.includes('RAM 심각 부족')"));
  assert.equal(summary.rows,14);assert.match(summary.metrics,/163/);assert.equal(summary.tokenCleared,true);assert.equal(summary.local,0);assert.equal(summary.session,0);
  await evaluate("document.getElementById('logout').click()");
  assert.equal(await evaluate("document.getElementById('dashboard').hidden && document.getElementById('metrics').textContent==='' && document.getElementById('finance').textContent===''"),true);
@@ -76,6 +79,6 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  assert.equal(await evaluate("document.getElementById('incidents').textContent.includes('미확인') && document.getElementById('incidents').textContent.includes('미허용')"),true);
  assert.equal(await evaluate("document.querySelectorAll('#knowledge .metric').length===3"),true);
  await evaluate("document.getElementById('logout').click()");
- assert.equal(await evaluate("['v1-projects','incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
+ assert.equal(await evaluate("['v1-projects','optimization-live','incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
 
 });

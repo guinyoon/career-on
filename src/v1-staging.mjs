@@ -9,6 +9,7 @@ import {PACKAGE_ROOT_MARKER} from './package-inspection.mjs';
 import {REPOSITORY_ROOT_MARKER} from './repository-inspection.mjs';
 import {STAGING_MARKER} from './repository-preflight.mjs';
 import {stageContext} from './stage-handoff.mjs';
+import {OptimizationWatch} from './optimization-watch.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const same=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
 const marker='GUINYOON-V1-STAGING', markerValue='guinyoon-v1-staging-v1';
@@ -80,11 +81,14 @@ export function prepareV1ArtifactDirectory(input,{workspace,artifactId}){
  if(target.isRepository)writeMarker(dir,STAGING_MARKER,'guinyoon-dev-staging-v1');
  return {directory:dir,artifactId,kind:target.isRepository?'repository':'package',filesCopied:false,approvalAuthorized:false};
 }
-export function openV1Staging(input){
+export function openV1Staging(input,{watchWorkspace=null}={}){
+ if(watchWorkspace!==null&&(!/^[A-Za-z0-9_-]{1,80}$/.test(watchWorkspace)||typeof watchWorkspace!=='string'))throw Error('explicit watch workspace required');
  checkV1Staging(input);const p=validate(input),store=new Store(p.db);
  // No public research traffic from this isolated rehearsal runtime.
  try{
-  const server=makeServer(store,{inspectionRoot:p.packages,repositoryRoot:p.repositories,researchFetcher:async()=>{throw Error('external research disabled in V1 staging');}});
-  return {store,server};
+  const watch=watchWorkspace===null?null:new OptimizationWatch();
+  const server=makeServer(store,{inspectionRoot:p.packages,repositoryRoot:p.repositories,optimizationWatch:watch,optimizationWorkspace:watchWorkspace,researchFetcher:async()=>{throw Error('external research disabled in V1 staging');}});
+  if(watch){server.once('listening',()=>watch.start());server.once('close',()=>watch.stop());}
+  return {store,server,watch};
  }catch(e){store.close();throw e;}
 }
