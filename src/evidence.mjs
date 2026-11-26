@@ -11,20 +11,19 @@ const validReview=r=>r?.decision==='PASS'&&checks.every(k=>JSON.parse(r.checks)[
 export class Evidence{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  source(p,id){const r=this.db.prepare('SELECT * FROM evidence_source WHERE workspace=? AND id=?').get(p.workspace,text(id,80,'source id'));if(!r)fail(404,'source not found');return r;}
- record(p,input){
+ record(p,input){return this.ops.tx(()=>this.recordInTransaction(p,input));}
+ recordInTransaction(p,input){
   p=this.store.require(p,'evidence:record');exact(input,['projectId','sourceUrl','title','excerpt','observedAt','limitations']);
   const now=this.clock(),sourceUrl=url(input.sourceUrl);
   // Pilot accepts plain public reference URLs only. No signed/query-bearing URLs, private account data or fetching.
   if(!sourceUrl||new URL(sourceUrl).search||new URL(sourceUrl).hash||!Number.isSafeInteger(input.observedAt)||input.observedAt<0||input.observedAt>now)fail(400,'plain source URL and observation time required');
   const value={project_id:text(input.projectId,80,'projectId'),source_url:sourceUrl,title:text(input.title,200,'title'),excerpt:text(input.excerpt,1000,'excerpt'),observed_at:input.observedAt,limitations:text(input.limitations,1000,'limitations')};
-  return this.ops.tx(()=>{
    if(!this.db.prepare('SELECT 1 FROM project WHERE workspace=? AND id=?').get(p.workspace,value.project_id))fail(404,'project not found');
    const digest=hash(value),old=this.db.prepare('SELECT id,actor FROM evidence_source WHERE workspace=? AND project_id=? AND source_url=? AND digest=?').get(p.workspace,value.project_id,value.source_url,digest);
    if(old){if(old.actor!==p.id)fail(409,'source already recorded');return {id:old.id,digest,replayed:true,verifiedClaim:false};}
    const id='SRC-'+randomUUID();
    this.db.prepare('INSERT INTO evidence_source VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(p.workspace,id,value.project_id,value.source_url,value.title,value.excerpt,value.observed_at,value.limitations,digest,p.id,now);
    return {id,digest,verifiedClaim:false};
-  });
  }
  review(p,id,input){
   p=this.store.require(p,'evidence:review');exact(input,['digest','checks','reason']);exact(input.checks,checks);
@@ -32,7 +31,7 @@ export class Evidence{
   const reason=text(input.reason,2000,'reason');
   return this.ops.tx(()=>{
    const r=this.source(p,id);
-   if(r.actor===p.id)fail(403,'independent source reviewer required');
+   if(r.actor===p.id||this.db.prepare('SELECT 1 FROM research_adoption a JOIN research_job j ON j.workspace=a.workspace AND j.id=a.job_id JOIN research_approval ap ON ap.workspace=j.workspace AND ap.job_id=j.id JOIN research_execution e ON e.workspace=j.workspace AND e.job_id=j.id WHERE a.workspace=? AND a.source_id=? AND ? IN (j.actor,ap.actor,e.actor)').get(p.workspace,id,p.id))fail(403,'independent source reviewer required');
    if(r.digest!==input.digest||hash(r)!==r.digest||this.db.prepare('SELECT 1 FROM evidence_quarantine WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'source integrity or quarantine');
    if(this.db.prepare('SELECT 1 FROM evidence_review WHERE workspace=? AND source_id=?').get(p.workspace,id))fail(409,'immutable review');
    const decision=checks.every(k=>input.checks[k]==='PASS')?'PASS':'BLOCKED';

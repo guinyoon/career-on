@@ -52,6 +52,7 @@ export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
      const cols=db.prepare('PRAGMA table_info('+t+')').all().map(x=>x.name);
      if(cols.includes('revoked_at'))db.prepare('UPDATE '+t+' SET revoked_at=? WHERE revoked_at IS NULL').run(now);
     }
+    if(tables.has('research_job')){db.prepare("UPDATE research_job SET status='blocked_unknown' WHERE status='fetching'").run();db.prepare("UPDATE research_job SET status='stale' WHERE status IN ('proposed','approved')").run();db.prepare('UPDATE research_execution SET finished_at=? WHERE finished_at IS NULL').run(now);}
     if(tables.has('provider_readiness'))db.prepare('UPDATE provider_readiness SET expires_at=MIN(expires_at,?)').run(now);
     const pending=db.prepare("SELECT * FROM run WHERE status IN ('queued','retry_wait','running')").all();
     let unknown=0;

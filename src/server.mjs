@@ -25,6 +25,7 @@ import { Evidence } from './evidence.mjs';
 import { Revalidation } from './revalidation.mjs';
 import { Dependencies } from './dependencies.mjs';
 import { CompanyReadiness } from './company-readiness.mjs';
+import { ResearchExecution } from './research-execution.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -40,8 +41,8 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now()}={}){
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock});
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}){
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -63,6 +64,12 @@ export function makeServer(store,{clock=()=>Date.now()}={}){
       const creativeArtifact=/^\/api\/creative\/artifacts\/([A-Za-z0-9_-]{1,80})$/.exec(u.pathname);
       if(creativeArtifact&&req.method==='GET')return reply(200,creative.inspect(p,creativeArtifact[1]));
       if(creativeArtifact&&req.method==='POST')return reply(200,creative.review(p,creativeArtifact[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/research/jobs')return reply(200,research.list(p));
+      if(req.method==='POST'&&u.pathname==='/api/research/jobs')return reply(201,research.plan(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/research/execute-next')return reply(200,await research.executeNext(p));
+      const researchJob=/^\/api\/research\/jobs\/([A-Za-z0-9_-]{1,80})(?:\/(approve|adopt))?$/.exec(u.pathname);
+      if(req.method==='GET'&&researchJob&&!researchJob[2])return reply(200,research.inspect(p,researchJob[1]));
+      if(req.method==='POST'&&researchJob?.[2])return reply(200,researchJob[2]==='approve'?research.approve(p,researchJob[1],await json(req)):research.adopt(p,researchJob[1]));
       if(req.method==='GET'&&u.pathname==='/api/business/signals')return reply(200,{signals:business.signals(p)});
       if(req.method==='POST'&&u.pathname==='/api/business/signals')return reply(201,business.signal(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/business/hypotheses')return reply(200,{hypotheses:business.list(p)});

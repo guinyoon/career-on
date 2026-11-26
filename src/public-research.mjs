@@ -29,7 +29,7 @@ export function parseWorldBank(key,bytes,observedAt){
  evidenceDraft:{sourceUrl,title:'Korea, Rep. — '+d.name,excerpt:series.map(x=>x.year+': '+(x.value===null?'missing':x.value)).join('; ')+' ('+d.unit+')',observedAt,limitations:'World Bank WDI API; country KOR, source 2, first 8 records, updated '+updated+'; raw SHA-256 '+rawDigest+'. Missing values preserved. Macro context only, not direct demand or revenue. Indicator-specific rights and original attribution require review.'},verifiedClaim:false,rightsReviewed:false,marketValidated:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
 // Fixed public GET only. No credentials, user input, private data, redirects or arbitrary URLs.
-export async function collectPublicSource(key,{fetcher=fetch,clock=Date.now}={}){
+export async function collectPublicCapture(key,{fetcher=fetch,clock=Date.now}={}){
  const url=sourceRequest(key);
  const r=await fetcher(url,{method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!r.ok||r.url&&r.url!==url||!/^application\/json(?:;|$)/i.test(r.headers.get('content-type')??''))throw Error('public source unavailable or response type invalid');
@@ -38,5 +38,6 @@ export async function collectPublicSource(key,{fetcher=fetch,clock=Date.now}={})
  if(!r.body)throw Error('empty response body');
  const reader=r.body.getReader();
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)throw Error('source response too large');chunks.push(Buffer.from(value));}}finally{try{await reader.cancel();}catch{}reader.releaseLock();}
- return parseWorldBank(key,Buffer.concat(chunks),clock());
+ const raw=Buffer.concat(chunks);return {raw,candidate:parseWorldBank(key,raw,clock())};
 }
+export async function collectPublicSource(key,options){return (await collectPublicCapture(key,options)).candidate;}
