@@ -4,6 +4,7 @@ import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {createSnapshot,restoreIsolated} from '../src/recovery.mjs';
 import {Store,ENTERPRISE_SCHEMAS,hash} from '../src/store.mjs';
 import {BASE_SCHEMA,inspectSchema,migrateSchema,SCHEMA_VERSION} from '../src/schema-migration.mjs';
 import {WORK_SCHEMA} from '../src/work-schema.mjs';
@@ -25,7 +26,7 @@ function fixture(t){
  const baseline=()=>Object.fromEntries(['principal','project','task','run','work_history','work_outbox','work_request'].map(name=>[name,db.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()]));
  const before=baseline();db.close();
  t.after(()=>rmSync(dir,{recursive:true,force:true}));
- return {root,path,token,before,project,task};
+ return {dir,root,path,token,before,project,task};
 }
 test('legacy calendar/work/queue schema migrates atomically without altering old rows or creating authority',t=>{
  const f=fixture(t),read=new DatabaseSync(f.path,{readOnly:true});
@@ -56,4 +57,18 @@ test('current version missing schema object cannot be silently repaired',t=>{
  const f=fixture(t),s=new Store(f.root);s.db.exec('DROP TABLE improvement_review');s.close();
  assert.throws(()=>new Store(f.root),/schema objects missing/);
  const db=new DatabaseSync(f.path,{readOnly:true});try{assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='improvement_review'").get().n,0);}finally{db.close();}
+});
+
+test('legacy online snapshot restores as migrated but inert isolated copy; original rows and schema unchanged',async t=>{
+ const f=fixture(t),snapshot=join(f.dir,'snapshot'),target=join(f.dir,'isolated');
+ await createSnapshot(f.root,snapshot);
+ const r=await restoreIsolated(snapshot,target);assert.equal(r.schemaMigration.from,0);assert.equal(r.schemaMigration.to,SCHEMA_VERSION);assert.ok(r.schemaMigration.addedObjects>0);assert.equal(r.fencedRuns,1);assert.equal(r.unknownRuns,0);assert.equal(r.revokedPrincipals,1);assert.equal(r.productionAuthorized,false);
+ assert.throws(()=>new Store(target));
+ const source=new DatabaseSync(f.path,{readOnly:true}),restored=new DatabaseSync(join(target,'enterprise.sqlite'),{readOnly:true});
+ try{
+  assert.equal(inspectSchema(source,ENTERPRISE_SCHEMAS).version,0);assert.equal(inspectSchema(restored,ENTERPRISE_SCHEMAS).version,SCHEMA_VERSION);
+  for(const [table,rows] of Object.entries(f.before))assert.deepEqual(source.prepare('SELECT * FROM '+table+' ORDER BY rowid').all(),rows);
+  assert.deepEqual(restored.prepare('SELECT * FROM project').all(),f.before.project);assert.deepEqual(restored.prepare('SELECT * FROM task').all(),f.before.task);
+  assert.equal(restored.prepare('SELECT active FROM principal').get().active,0);assert.equal(restored.prepare('SELECT status FROM run').get().status,'stale');
+ }finally{source.close();restored.close();}
 });

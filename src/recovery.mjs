@@ -2,6 +2,8 @@ import {DatabaseSync,backup} from 'node:sqlite';
 import {createHash,randomUUID} from 'node:crypto';
 import {existsSync,lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';
+import {ENTERPRISE_SCHEMAS} from './store.mjs';
+import {migrateSchema} from './schema-migration.mjs';
 const MARKER='careeron-enterprise-v1',SCHEMA='guinyoon-snapshot-v1';
 const canonical=p=>{const r=resolve(p);if(realpathSync(r).toLowerCase()!==r.toLowerCase()||lstatSync(r).isSymbolicLink())throw Error('linked path rejected');return r;};
 const file=p=>{const r=canonical(p);if(!lstatSync(r).isFile())throw Error('regular file required');return r;};
@@ -45,6 +47,10 @@ export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
   try{check(source);await backup(source,dest);}finally{source.close();}
   const db=new DatabaseSync(dest);let report;
   try{
+   check(db);
+   const observed=counts(db);
+   if(!m.counts||Object.keys(m.counts).sort().join(',')!=='project,run,task'||Object.keys(observed).some(k=>m.counts[k]!==observed[k]))throw Error('snapshot count mismatch');
+   const schemaMigration=migrateSchema(db,ENTERPRISE_SCHEMAS);
    const tables=check(db),now=clock();db.exec('PRAGMA foreign_keys=ON; BEGIN IMMEDIATE');
    try{
     const revoked=db.prepare('UPDATE principal SET active=0 WHERE active=1').run().changes;
@@ -65,7 +71,7 @@ export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
     }
     if(tables.has('provider_reservation'))db.prepare("UPDATE provider_reservation SET state='unknown',settled_at=? WHERE state='reserved'").run(now);
     db.exec('COMMIT');check(db);
-    report={sourceDigest:m.sha256,restoredAt:new Date(now).toISOString(),revokedPrincipals:revoked,fencedRuns:pending.length,unknownRuns:unknown,counts:counts(db),productionAuthorized:false};
+    report={schemaMigration,sourceDigest:m.sha256,restoredAt:new Date(now).toISOString(),revokedPrincipals:revoked,fencedRuns:pending.length,unknownRuns:unknown,counts:counts(db),productionAuthorized:false};
    }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
   }finally{db.close();}
   // Deliberately omit ENTERPRISE marker; normal Store and production server cannot open this directory.
