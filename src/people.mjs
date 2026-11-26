@@ -17,7 +17,13 @@ export class People {
   p=this.store.require(p,'people:manage');fields(input,['roleSlot','principalId']);
   const slot=roleSlot(input.roleSlot),principalId=identifier(input.principalId);
   if(!slot)fail(400,'unknown role slot');
-  return this.tx(()=>{
+  return this.tx(()=>this.registerInTransaction(p,{roleSlot:slot.id,principalId}));
+ }
+ // Trusted local enrollment transaction only; repeats role and authorization validation.
+ registerInTransaction(p,input){
+  p=this.store.require(p,'people:manage');fields(input,['roleSlot','principalId']);
+  const slot=roleSlot(input.roleSlot),principalId=identifier(input.principalId);
+  if(!slot)fail(400,'unknown role slot');
    const worker=this.db.prepare('SELECT * FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,principalId);
    if(!worker)fail(404,'worker not found');
    const scopes=JSON.parse(worker.scopes);
@@ -27,7 +33,6 @@ export class People {
    this.db.prepare("INSERT INTO employee VALUES(?,?,?,?,'candidate',?,?)").run(p.workspace,id,slot.id,principalId,p.id,new Date(this.clock()).toISOString());
    this.db.prepare('INSERT INTO academy_enrollment VALUES(?,?,?,?,?)').run(p.workspace,id,CURRICULUM,p.id,this.clock());
    this.log(p,'registered',id);return {id,roleSlot:slot.id,state:'candidate'};
-  });
  }
  assess(p,id,input){
   p=this.store.require(p,'people:assess');fields(input,['criteria','evidence']);
