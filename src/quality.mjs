@@ -8,11 +8,12 @@ import {contestStageGate} from './contest-workflow.mjs';
 import {developmentStageGate} from './development-workflow.mjs';
 import {verifyToolResult} from './tool-catalog.mjs';
 import {stageHandoffsComplete} from './stage-handoff.mjs';
+import {inspectPackageArtifact,packageInspectionCurrent} from './package-inspection.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
 export class Quality {
- constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;}
+ constructor(store,{clock=Date.now,inspectionRoot=null}={}){this.store=store;this.db=store.db;this.clock=clock;this.inspectionRoot=inspectionRoot;}
  tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
  current(p,a){
   const t=this.db.prepare('SELECT t.*,p.version AS project_version,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,a.task_id);
@@ -57,6 +58,15 @@ export class Quality {
   return this.db.prepare('SELECT a.id,a.run_id,a.task_id,a.task_version,a.digest,a.created_by,a.created_at,r.decision,r.actor AS reviewer,r.at AS reviewed_at,d.decision AS final_decision FROM draft_artifact a LEFT JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id LEFT JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id WHERE a.workspace=? ORDER BY a.created_at,a.id').all(p.workspace);
  }
  get(p,id){p=this.store.require(p,'work:read');const a=this.artifact(p,id);const review=this.db.prepare('SELECT * FROM artifact_review WHERE workspace=? AND artifact_id=?').get(p.workspace,id);const decision=this.db.prepare('SELECT * FROM artifact_decision WHERE workspace=? AND artifact_id=?').get(p.workspace,id);return {...a,review:review?{...review,checks:JSON.parse(review.checks)}:null,decision:decision??null};}
+ inspectPackage(p,id,input){
+  p=this.store.require(p,'delivery:inspect');this.store.require(p,'work:review');
+  if(!input||typeof input!=='object'||Object.keys(input).length!==1||typeof input.digest!=='string')fail(400,'artifact digest required');
+  return this.tx(()=>{
+   const a=this.artifact(p,id);this.boundCurrent(p,a);
+   if(a.digest!==input.digest||!stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock()))fail(409,'current artifact required');
+   return inspectPackageArtifact(this.db,p.workspace,a,p.id,this.inspectionRoot,this.clock());
+  });
+ }
  decide(p,id,input){
   p=this.store.require(p,'work:approve');
   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['digest','expectedVersion','decision','reason'].includes(k)))fail(400,'invalid decision');
@@ -79,6 +89,7 @@ export class Quality {
    if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
    if(decision==='accept'){const gate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());if(gate===false||gate===true&&JSON.parse(t.project_data).status!=='active')fail(409,'business evidence or activation required');}
     if(decision==='accept'&&!verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by))fail(409,'deterministic tool evidence no longer valid');
+   if(decision==='accept'&&!packageInspectionCurrent(this.db,p.workspace,a,this.inspectionRoot,{finalActor:p.id,now:this.clock()}))fail(409,'current independent package inspection required');
    if(decision==='accept')creativeGate(this.db,p,a,t);
    const at=new Date().toISOString(),data=JSON.parse(t.data);
    data.status=decision==='accept'?'completed':'rework';
@@ -100,6 +111,7 @@ export class Quality {
    if(a.created_by===p.id||this.db.prepare("SELECT 1 FROM run_log WHERE workspace=? AND run_id=? AND actor=? AND action='claimed'").get(p.workspace,a.run_id,p.id))fail(403,'self review forbidden');
    if(input.digest!==a.digest||digest(a.body)!==a.digest)fail(409,'artifact digest mismatch');
    if(this.db.prepare('SELECT 1 FROM artifact_review WHERE workspace=? AND artifact_id=?').get(p.workspace,id))fail(409,'immutable review already recorded');
+   if(checks.every(k=>c[k]==='PASS')&&!packageInspectionCurrent(this.db,p.workspace,a,this.inspectionRoot,{now:this.clock()}))fail(409,'current independent package inspection required');
    const decision=checks.every(k=>c[k]==='PASS')&&stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock())&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO artifact_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),reason,new Date().toISOString());
    return {id,decision,checks:c,externalAuthorized:false};

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {PACKAGE_ROOT_MARKER} from '../src/package-inspection.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Store} from '../src/store.mjs';
@@ -17,25 +19,44 @@ function fixture(t){
  let now=Date.now();const clock=()=>now;
  const p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
  const owner=p('owner',['work:write','work:read','workflow:configure']),reviewer=p('reviewer',['work:review']),final=p('final',['work:approve']),sourceActor=p('source',['evidence:record']),sourceReviewer=p('source-reviewer',['evidence:review']),approver=p('brief-approver',['workflow:approve','work:write']),release=p('plan-release',['contest:release-plan']),other=p('other',['work:read','workflow:configure'],'B');
- const work=new WorkStore(store),evidence=new Evidence(store,{clock}),flow=new ContestWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock});
+ const inspector=p('package-inspector',['delivery:inspect','work:review','work:approve']),inspectionRoot=join(root,'packages');mkdirSync(inspectionRoot);writeFileSync(join(inspectionRoot,PACKAGE_ROOT_MARKER),'guinyoon-package-staging-v1');
+ const workspaceFolder=join(inspectionRoot,createHash('sha256').update('A').digest('hex'));mkdirSync(workspaceFolder);
+ const work=new WorkStore(store),evidence=new Evidence(store,{clock}),flow=new ContestWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock,inspectionRoot});
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic contest',kind:'contest',department:'D',sourceUrl:'https://example.invalid/contest',status:'active'}});
  const source=evidence.record(sourceActor,{projectId:project.id,sourceUrl:'https://example.invalid/official',title:'Synthetic official notice',excerpt:'Synthetic fixture only',observedAt:now,limitations:'Not an actual contest'});
  const input={projectVersion:1,officialSourceIds:[source.id],deadlineKst:new Date(now+86400000*10+32400000).toISOString().slice(0,16)+'+09:00',eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted AI use',submissionFormat:'Synthetic PDF and video',requirements:'Synthetic requirements',outputs:['document','prototype','video'],participationNotes:'Synthetic finals and travel; no actual booking'};
  const checks={officialRequirements:'PASS',eligibility:'PASS',aiRules:'PASS',deadline:'PASS',submissionFormat:'PASS'};
  const passSource=()=>evidence.review(sourceReviewer,source.id,{digest:source.digest,checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic review'});
  const approve=(brief)=>flow.approve(approver,project.id,{projectVersion:1,digest:brief.digest,checks,reason:'Synthetic independent official requirements review'});
- const complete=(stage,onClaim=()=>{})=>{
+ const complete=(stage,onClaim=()=>{},onPackage=()=>{})=>{
   const worker=p('worker-'+stage.stage,['runtime:worker']);
   syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
   assert.equal(claim.run.id,run.id);onClaim(worker,claim);
   for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});
-  ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' deliverable'});
-  const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
+  const bytes=Buffer.from('%PDF-1.7\nSynthetic header-only test fixture\n'),hash=createHash('sha256').update(bytes).digest('hex');
+  const result=stage.stage==='package'?JSON.stringify({summary:'Synthetic package inventory',files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:hash}]}):'Synthetic '+stage.stage+' deliverable';
+  ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result});
+  const a=quality.capture(owner,run.id);
+  if(stage.stage==='package'){
+   const folder=join(workspaceFolder,a.id);mkdirSync(folder);const path=join(folder,'proposal.pdf');writeFileSync(path,bytes);
+   const approveInput={digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'};
+   const reviewInput={digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'};
+   assert.throws(()=>quality.review(reviewer,a.id,reviewInput),/current independent package inspection/);
+   assert.throws(()=>quality.inspectPackage(owner,a.id,{digest:a.digest}),{status:403});
+   assert.throws(()=>quality.inspectPackage(inspector,a.id,{digest:'0'.repeat(64)}),{status:409});
+   writeFileSync(path,'bad bytes');assert.equal(quality.inspectPackage(inspector,a.id,{digest:a.digest}).pass,false);
+   writeFileSync(path,bytes);const checked=quality.inspectPackage(inspector,a.id,{digest:a.digest});assert.equal(checked.pass,true);assert.equal(checked.report.documentLayoutVerified,false);
+   quality.review(reviewer,a.id,reviewInput);
+   assert.throws(()=>quality.decide(inspector,a.id,approveInput),/current independent package inspection/);
+   writeFileSync(path,'changed after review');assert.throws(()=>quality.decide(final,a.id,approveInput),/current independent package inspection/);
+   writeFileSync(path,bytes);onPackage({a,quality,inspector,final,approveInput,path});quality.decide(final,a.id,approveInput);return a;
+  }
+  quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
   quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  };
- return {store,clock,advance:ms=>now+=ms,owner,reviewer,final,sourceReviewer,approver,release,other,work,evidence,flow,ops,project,source,input,checks,passSource,approve,complete};
+ return {store,clock,quality,inspector,advance:ms=>now+=ms,owner,reviewer,final,sourceReviewer,approver,release,other,work,evidence,flow,ops,project,source,input,checks,passSource,approve,complete};
 }
 test('contest workflow generates only selected deliverables and requires source review, sequential evidence and authorized plan release',t=>{
  const f=fixture(t);
