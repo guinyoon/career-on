@@ -1,6 +1,6 @@
 import {DatabaseSync,backup} from 'node:sqlite';
 import {createHash,randomUUID} from 'node:crypto';
-import {existsSync,lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync} from 'node:fs';
+import {existsSync,lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync,copyFileSync,constants} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';
 import {ENTERPRISE_SCHEMAS} from './store.mjs';
 import {migrateSchema} from './schema-migration.mjs';
@@ -8,6 +8,7 @@ const MARKER='careeron-enterprise-v1',SCHEMA='guinyoon-snapshot-v1';
 const canonical=p=>{const r=resolve(p);if(realpathSync(r).toLowerCase()!==r.toLowerCase()||lstatSync(r).isSymbolicLink())throw Error('linked path rejected');return r;};
 const file=p=>{const r=canonical(p);if(!lstatSync(r).isFile())throw Error('regular file required');return r;};
 const hash=p=>createHash('sha256').update(readFileSync(file(p))).digest('hex');
+function noSidecars(p){for(const suffix of ['-wal','-shm','-journal']){try{lstatSync(p+suffix);}catch(e){if(e.code==='ENOENT')continue;throw e;}throw Error('snapshot sidecar rejected');}}
 function dbPath(root){
  const r=canonical(root);if(!lstatSync(r).isDirectory()||readFileSync(file(join(r,'ENTERPRISE')),'utf8').trim()!==MARKER)throw Error('enterprise marker required');
  for(const n of ['enterprise.sqlite-wal','enterprise.sqlite-shm'])if(existsSync(join(r,n)))file(join(r,n));
@@ -18,7 +19,7 @@ function newDirectory(target){
  const tmp=join(dirname(out),'.recovery-'+randomUUID());mkdirSync(tmp,{mode:0o700});return {out,tmp};
 }
 function check(db){
- if(Object.values(db.prepare('PRAGMA integrity_check').get())[0]!=='ok'||db.prepare('PRAGMA foreign_key_check').get())throw Error('database integrity failed');
+ if(!db.prepare('PRAGMA integrity_check').all().every(r=>Object.values(r)[0]==='ok')||db.prepare('PRAGMA foreign_key_check').get())throw Error('database integrity failed');
  const tables=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r=>r.name));
  for(const t of ['principal','project','task','run','run_log'])if(!tables.has(t))throw Error('enterprise schema incomplete');
  return tables;
@@ -30,8 +31,9 @@ export async function createSnapshot(root,target){
  try{
   const dest=join(tmp,'snapshot.sqlite'),source=new DatabaseSync(src,{readOnly:true});
   try{await backup(source,dest);}finally{source.close();}
-  const verify=new DatabaseSync(dest,{readOnly:true});let observed;
-  try{check(verify);observed=counts(verify);}finally{verify.close();}
+  const verify=new DatabaseSync(dest);let observed;
+  try{verify.exec('PRAGMA journal_mode=DELETE');check(verify);observed=counts(verify);}finally{verify.close();}
+  noSidecars(dest);
   const manifest={schema:SCHEMA,createdAt:new Date().toISOString(),sha256:hash(dest),bytes:lstatSync(dest).size,counts:observed};
   writeFileSync(join(tmp,'manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
   renameSync(tmp,out);return manifest;
@@ -40,11 +42,15 @@ export async function createSnapshot(root,target){
 // A restored copy is inert, not a production replacement. All pre-existing credentials revoked.
 export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
  const base=canonical(snapshot),src=file(join(base,'snapshot.sqlite')),m=JSON.parse(readFileSync(file(join(base,'manifest.json')),'utf8'));
- if(m.schema!==SCHEMA||m.sha256!==hash(src)||m.bytes!==lstatSync(src).size)throw Error('snapshot digest mismatch');
+ noSidecars(src);
+ if(m.schema!==SCHEMA||typeof m.sha256!=='string'||!/^[a-f0-9]{64}$/.test(m.sha256)||m.sha256!==hash(src)||m.bytes!==lstatSync(src).size)throw Error('snapshot digest mismatch');
  const {out,tmp}=newDirectory(target);
  try{
-  const dest=join(tmp,'enterprise.sqlite'),source=new DatabaseSync(src,{readOnly:true});
-  try{check(source);await backup(source,dest);}finally{source.close();}
+  const dest=join(tmp,'enterprise.sqlite');
+  // Copy only the exact verified standalone bytes; never interpret source sidecars.
+  copyFileSync(src,dest,constants.COPYFILE_EXCL);
+  noSidecars(src);noSidecars(dest);
+  if(hash(dest)!==m.sha256||lstatSync(dest).size!==m.bytes)throw Error('copied snapshot digest mismatch');
   const db=new DatabaseSync(dest);let report;
   try{
    check(db);

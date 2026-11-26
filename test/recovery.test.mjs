@@ -39,3 +39,15 @@ test('digest tampering and non-enterprise paths rejected without restoring',asyn
  await createSnapshot(f.root,snapshot);appendFileSync(join(snapshot,'snapshot.sqlite'),'tampered');
  await assert.rejects(restoreIsolated(snapshot,target),/digest mismatch/);assert.equal(existsSync(target),false);
 });
+
+test('standalone snapshot rejects unexpected sidecars rather than interpreting unverified WAL bytes',async t=>{
+ const f=fixture(t),snapshot=join(f.dir,'snapshot'),target=join(f.dir,'restored');
+ await createSnapshot(f.root,snapshot);
+ for(const suffix of ['-wal','-shm','-journal']){
+  const sidecar=join(snapshot,'snapshot.sqlite'+suffix);
+  appendFileSync(sidecar,'unverified bytes');
+  await assert.rejects(restoreIsolated(snapshot,target),/sidecar rejected/);
+  assert.equal(existsSync(target),false);rmSync(sidecar);
+ }
+ const r=await restoreIsolated(snapshot,target);assert.equal(r.productionAuthorized,false);
+});
