@@ -310,3 +310,26 @@ test('V1 synthetic full delivery through scoped worker, real five-format render 
   assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
  }finally{await new Promise(ok=>server.close(ok));}
 });
+
+test('supervisor automatically queues approved package work and captures result for review',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{runLocalSupervisor,normalizeSupervisor}=await import('../src/local-supervisor.mjs'),{PACKAGE_WORKER_MARKER}=await import('../src/v1-package-worker.mjs');
+ const f=fixture(t);f.passSource();const b=f.flow.propose(f.owner,f.project.id,f.input),s=Object.fromEntries(f.approve(b).tasks.map(x=>[x.stage,x]));
+ f.complete(s.research);const p=f.complete(s.plan);f.flow.releasePlan(f.release,f.project.id,{projectVersion:1,artifactId:p.id,digest:p.digest,reason:'Synthetic release'});
+ for(const x of ['output-document','output-prototype','output-video','audit'])f.complete(s[x]);
+ const token=f.store.provision({id:'auto-package',workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,s.package.role,[s.package.id],f.clock);
+ const managementToken=f.store.provision({id:'auto-manager',workspace:'A',scopes:['management:operate']});
+ const root=join(f.root,'auto-package'),files=join(root,'files');mkdirSync(files,{recursive:true});writeFileSync(join(root,PACKAGE_WORKER_MARKER),'guinyoon-package-worker-v1');writeFileSync(join(files,'proposal.pdf'),syntheticPdf());
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ try{
+  const job={kind:'package',token,taskId:s.package.id,briefDigest:b.digest,stagingRoot:root,files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:null}]};
+  const cfg={origin:'http://127.0.0.1:'+server.address().port,managementToken,workerTokens:[],v1Jobs:[job],intervalMs:5000,maxCycles:2};
+  assert.throws(()=>normalizeSupervisor({...cfg,v1Jobs:[job,job]}));
+  assert.throws(()=>normalizeSupervisor({...cfg,v1Jobs:[{...job,kind:'model'}]}));
+  const report=await runLocalSupervisor(cfg,{sleep:async()=>f.advance(300001),clock:f.clock});
+  assert.equal(report.v1Results,1);assert.equal(report.cycles,2);assert.equal(report.externalAuthorized,false);
+  const run=f.store.db.prepare('SELECT id,status FROM run WHERE task_id=?').get(s.package.id);assert.equal(run.status,'result_ready');
+  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM draft_artifact WHERE run_id=?').get(run.id).n,1);
+  assert.equal(f.store.db.prepare('SELECT status FROM task WHERE id=?').get(s.package.id).status,'open');
+  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
+ }finally{await new Promise(ok=>server.close(ok));}
+});
