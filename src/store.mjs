@@ -21,6 +21,7 @@ import { EVIDENCE_SCHEMA } from './evidence-schema.mjs';
 import { REVALIDATION_SCHEMA } from './revalidation-schema.mjs';
 import { DEPENDENCY_SCHEMA } from './dependency-schema.mjs';
 import { RESEARCH_SCHEMA } from './research-schema.mjs';
+import { SPECIALIST_SCHEMA } from './specialist-schema.mjs';
 
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read']);
@@ -129,6 +130,7 @@ export class Store {
     this.db.exec(REVALIDATION_SCHEMA);
     this.db.exec(DEPENDENCY_SCHEMA);
     this.db.exec(RESEARCH_SCHEMA);
+    this.db.exec(SPECIALIST_SCHEMA);
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
