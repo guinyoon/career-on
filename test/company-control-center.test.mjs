@@ -37,6 +37,7 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  const fullToken=store.provision({id:'full-reader',workspace:'A',scopes:['work:read','work:review','work:approve','finance:read','knowledge:read','business:read','performance:read','research:read']});
  const work=new WorkStore(store),ops=new Ops(store),quality=new Quality(store),finance=new Finance(store),business=new Business(store),rec=new Reconciliation(store);
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic fixture project',kind:'internal',department:'H',status:'active'}});
+ work.createProject(owner,{requestKey:'v1-contest',project:{title:'Synthetic V1 contest',kind:'contest',department:'D',status:'intake',sourceUrl:'https://example.invalid/contest'}});
  const tasks=['Unknown work','Reviewable work','Decidable work'].map((title,i)=>work.createTask(owner,project.id,{requestKey:'t'+i,task:{title,department:'H',roleSlot:'H-R002',acceptance:'Synthetic output'}}));
  syntheticEmployee(store,new People(store),worker,'H-R002',tasks.map(t=>t.id));
  for(let i=0;i<tasks.length;i++){
@@ -66,6 +67,7 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  await evaluate("document.getElementById('token').value="+JSON.stringify(token)+"; document.getElementById('connect').requestSubmit();");
  await until(()=>evaluate("!document.getElementById('dashboard').hidden && document.getElementById('finance').textContent.includes('조회 권한 없음')"));
  const summary=await evaluate("({rows:document.querySelectorAll('#departments tbody tr').length,metrics:document.getElementById('metrics').textContent,tokenCleared:document.getElementById('token').value==='',local:localStorage.length,session:sessionStorage.length})");
+ assert.equal(await evaluate("document.getElementById('v1-projects').textContent.includes('Synthetic V1 contest')"),true);
  assert.equal(summary.rows,14);assert.match(summary.metrics,/163/);assert.equal(summary.tokenCleared,true);assert.equal(summary.local,0);assert.equal(summary.session,0);
  await evaluate("document.getElementById('logout').click()");
  assert.equal(await evaluate("document.getElementById('dashboard').hidden && document.getElementById('metrics').textContent==='' && document.getElementById('finance').textContent===''"),true);
@@ -74,6 +76,6 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  assert.equal(await evaluate("document.getElementById('incidents').textContent.includes('미확인') && document.getElementById('incidents').textContent.includes('미허용')"),true);
  assert.equal(await evaluate("document.querySelectorAll('#knowledge .metric').length===3"),true);
  await evaluate("document.getElementById('logout').click()");
- assert.equal(await evaluate("['incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
+ assert.equal(await evaluate("['v1-projects','incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
 
 });

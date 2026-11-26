@@ -30,3 +30,26 @@ test('readiness distinguishes registered roles, synthetic active records, actual
  assert.equal((await fetch(url,{headers:{Authorization:'Bearer '+worker.token}})).status,403);
  const response=await fetch(url,{headers:{Authorization:'Bearer '+reader.token}});assert.equal(response.status,200);assert.equal((await response.json()).productionReady,false);
 });
+
+test('V1 scope report separates intake, approved project stage readiness and V2 deferral, with workspace isolation',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'v1-report-')),store=new Store(join(root,'db'),{initialize:true});t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
+ const p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
+ const owner=p('owner-v1',['work:read','work:write']),other=p('other-v1',['work:read'],'B');
+ const report=new CompanyReadiness(store);
+ const {WorkStore}=await import('../src/work.mjs'),{DevelopmentWorkflow}=await import('../src/development-workflow.mjs');
+ const planner=p('v1-planner',['workflow:configure']),approver=p('v1-approver',['development:approve','work:write']),work=new WorkStore(store),flow=new DevelopmentWorkflow(store);
+ const contest=work.createProject(owner,{requestKey:'contest',project:{title:'Contest intake',kind:'contest',department:'D',status:'intake',sourceUrl:'https://example.invalid/contest'}});
+ const dev=work.createProject(owner,{requestKey:'dev',project:{title:'Development',kind:'development',department:'H',status:'active',sourceUrl:'https://github.com/example/fixture'}});
+ work.createProject(owner,{requestKey:'internal',project:{title:'V2 internal',kind:'internal',department:'I',status:'active'}});
+ const row=id=>report.report(owner).v1.projects.find(x=>x.id===id);
+ assert.equal(report.report(owner).v1.projectCount,2);assert.equal(row(contest.id).next,'verify_intake');assert.equal(row(contest.id).deadlineKst,null);
+ assert.equal(row(dev.id).next,'prepare_brief');
+ const brief=flow.propose(planner,dev.id,{projectVersion:1,repositories:[{url:dev.sourceUrl,baseCommit:'a'.repeat(40)}],goal:'Fixture',acceptance:'Fixture',constraints:'No remote',areas:['backend'],dueDay:null});
+ assert.equal(row(dev.id).next,'independent_scope_approval');
+ flow.approve(approver,dev.id,{projectVersion:1,digest:brief.digest,checks:{ownership:'PASS',scope:'PASS',baseline:'PASS',isolation:'PASS'},reason:'Synthetic approval'});
+ assert.deepEqual(row(dev.id).readyStages,['baseline']);assert.equal(row(dev.id).next,'assign_or_execute');
+ store.revoke(approver.id);assert.equal(row(dev.id).next,'recheck_approved_scope');assert.equal(row(dev.id).counts.ready,0);
+ assert.equal(report.report(other).v1.projectCount,0);
+ assert.equal(report.report(owner).v1.release,'V1');assert.equal(report.report(owner).v1.v2Deferred,true);
+ assert.equal(report.report(owner).gates.find(g=>g.id==='market_and_sales').state,'DEFERRED');
+});

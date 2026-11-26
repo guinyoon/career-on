@@ -8,6 +8,7 @@ import {expertiseIndex} from './department-expertise.mjs';
 import {SpecialistPractice} from './specialist-practice.mjs';
 import {Improvement} from './improvement.mjs';
 import {unknownCounts} from './reconciliation.mjs';
+import {v1Readiness} from './v1-readiness.mjs';
 export class CompanyReadiness{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;}
  report(p){
@@ -22,7 +23,7 @@ export class CompanyReadiness{
   const recent=!!cycle&&cycle.at<=now&&now-cycle.at<=600000;
   const providers=new ProviderReadiness(this.store,{clock:this.clock}).list(p),devices=new Resources(this.store,{clock:this.clock}).list(p);
   const liveModelsEnabled=false,externalAuthorized=false;
-  return {observedAt:now,organization:{roles:catalog.roles.length,manuals:catalog.manuals.length,departments,registered:employees.length,active:active.length,recordedTrainingComplete:trained.length,actualModelCompetenceVerified:null},
+  return {observedAt:now,v1:v1Readiness(this.db,w,now),organization:{roles:catalog.roles.length,manuals:catalog.manuals.length,departments,registered:employees.length,active:active.length,recordedTrainingComplete:trained.length,actualModelCompetenceVerified:null},
    operations:{lastManagementCycleAt:cycle?.at??null,recentCycleObserved:recent,queued:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status IN ('queued','retry_wait')"),running:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status='running'"),unresolvedUnknown:unknownCounts(this.db,w,'run').unresolved,unknownHistory:unknownCounts(this.db,w,'run'),openIssues:count("SELECT count(*) AS n FROM management_issue WHERE workspace=? AND state='open'"),acceptedArtifacts:count("SELECT count(*) AS n FROM artifact_decision WHERE workspace=? AND decision='accept'"),acceptedEvidenceRecords:count("SELECT count(*) AS n FROM knowledge_record k LEFT JOIN knowledge_quarantine q ON q.workspace=k.workspace AND q.artifact_id=k.artifact_id WHERE k.workspace=? AND k.final_outcome='accept' AND q.artifact_id IS NULL"),approvedSourceReviews:count("SELECT count(*) AS n FROM evidence_review r LEFT JOIN evidence_quarantine q ON q.workspace=r.workspace AND q.source_id=r.source_id WHERE r.workspace=? AND r.decision='PASS' AND q.source_id IS NULL")},
    growth:{studyUnits:expertiseIndex().departments.reduce((n,d)=>n+d.unitCount,0),practice:new SpecialistPractice(this.store,{clock:this.clock}).report(p),consultationRequests:count('SELECT count(*) AS n FROM consultation_request WHERE workspace=?'),consultationApprovals:count('SELECT count(*) AS n FROM consultation_approval WHERE workspace=?'),consultationDeliveries:count('SELECT count(*) AS n FROM consultation_delivery WHERE workspace=?'),improvement:new Improvement(this.store,{clock:this.clock}).report(p),actualImprovementVerified:null},
    providers:providers.map(x=>({provider:x.provider,assessment:x.assessment,version:x.version,liveEnabled:false})),
@@ -34,7 +35,8 @@ export class CompanyReadiness{
     {id:'management_cycle',state:recent?'OBSERVED':'UNVERIFIED',reason:'A recent recorded cycle is not proof of continuous operation'},
     {id:'provider_execution',state:'BLOCKED',reason:'Live external model transport disabled'},
     {id:'resource_enforcement',state:'BLOCKED',reason:'No verified workload enforcement or thermal controls'},
-    {id:'market_and_sales',state:'UNVERIFIED',reason:'No verified actual market experiments or commercial operation'},
+    {id:'v1_delivery',state:'RECORDED_ONLY',reason:'V1 development and contest stage records; actual model-driven delivery not verified'},
+    {id:'market_and_sales',state:'DEFERRED',reason:'V2 business expansion is not a V1 launch requirement'},
     {id:'independent_release',state:'BLOCKED',reason:'Integrated production review and authorized deployment not recorded by this report'}],
    productionReady:false,liveModelsEnabled,externalAuthorized,additionalSpendAuthorizedKrw:0,companyHealthIndex:null};
  }
