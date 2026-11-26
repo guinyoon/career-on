@@ -1,15 +1,18 @@
 // Fixed deterministic implementations; no filesystem, shell, model, external network or credentials.
 import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mjs';
 import {normalizeSchedule,analyzeSchedule} from './schedule-analysis.mjs';
+import {normalizeCashflow,forecastCashflow} from './cashflow-forecast.mjs';
 export const LOCAL_TOOLS=Object.freeze({
  'sample-summary':Object.freeze({version:'1',purpose:'Descriptive analysis of supplied numeric sample',unit:'input units'}),
  'unit-economics':Object.freeze({version:'1',purpose:'Hypothetical KRW pricing and break-even scenario',unit:'KRW'}),
+ 'cashflow-forecast':Object.freeze({version:'1',purpose:'Finance cash reserve and downside forecast from supplied monthly assumptions',unit:'hypothetical KRW'}),
  'project-schedule':Object.freeze({version:'1',purpose:'Critical-path and slack analysis of supplied task duration estimates',unit:'minutes'}),
  'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
 });
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeToolInput(tool,v){
+ if(tool==='cashflow-forecast')return normalizeCashflow(v);
  if(tool==='project-schedule'){const normalized=normalizeSchedule(v);analyzeSchedule(normalized);return normalized;}
  if(tool==='paper-investment'){const normalized=normalizePaperInput(v);simulatePaperInvestment(normalized);return normalized;}
  if(tool==='sample-summary'){
@@ -26,7 +29,8 @@ export function normalizeToolInput(tool,v){
 export function executeLocalTool(tool,version,input){
  if(!Object.hasOwn(LOCAL_TOOLS,tool)||LOCAL_TOOLS[tool].version!==version)throw Error('unknown tool version');
  const v=normalizeToolInput(tool,input);let result;
- if(tool==='project-schedule')result=analyzeSchedule(v);
+ if(tool==='cashflow-forecast')result=forecastCashflow(v);
+ else if(tool==='project-schedule')result=analyzeSchedule(v);
  else if(tool==='paper-investment')result=simulatePaperInvestment(v);
  else if(tool==='sample-summary'){
   const sorted=[...v.values].sort((a,b)=>a-b),n=sorted.length,sum=sorted.reduce((s,x)=>s+x,0);

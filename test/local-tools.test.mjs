@@ -139,3 +139,17 @@ test('operations schedule tool is independently approved and executed through ex
  assert.equal(result.result.estimatedDurationMinutes,60);assert.equal(result.inputDigest,plan.digest);
  assert.equal(result.inputVerified,false);
 });
+
+test('finance cashflow forecast runs through approved tool and preserves actual ledger separation',t=>{
+ const f=fixture(t),task=f.work.createTask(f.owner.p,f.project.id,{requestKey:'cashflow',task:{title:'Synthetic cashflow forecast',department:'I',roleSlot:'I-R005',acceptance:'Separate assumptions and actual cash'}});
+ const worker=f.store.authenticate(f.store.provision({id:'cashflow-worker',workspace:'A',scopes:['runtime:worker']}));
+ syntheticEmployee(f.store,new People(f.store),worker,'I-R005',[task.id]);
+ const input={initialCashKrw:1000000,reserveKrw:500000,months:[{month:1,receiptsKrw:0,operatingPaymentsKrw:600000,oneTimePaymentsKrw:0}],revenueReductionBps:0,costIncreaseBps:1000};
+ const plan=f.tools.configure(f.owner.p,{taskId:task.id,taskVersion:1,tool:'cashflow-forecast',input});
+ f.tools.approve(f.approver.p,{taskId:task.id,taskVersion:1,digest:plan.digest});
+ const run=f.ops.enqueue(f.owner.p,{taskId:task.id,expectedVersion:1}),cl=f.ops.claim(worker,{toolOnly:true});
+ assert.equal(cl.run.id,run.id);f.tools.execute(worker,run.id,{generation:cl.run.generation});
+ const a=f.quality.capture(f.owner.p,run.id),r=JSON.parse(a.body);
+ assert.equal(r.result.base.reserveGapKrw,100000);assert.equal(r.result.stress.reserveGapKrw,160000);assert.equal(r.result.actualBalanceVerified,false);
+ assert.equal(r.externalAuthorized,false);assert.equal(r.inputDigest,plan.digest);
+});
