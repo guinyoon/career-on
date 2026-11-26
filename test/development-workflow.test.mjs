@@ -54,7 +54,7 @@ function fixture(t){
   quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  }
- return {store,owner,approver,reviewer,final,other,work,flow,ops,project,input,approval,complete};
+ return {root,repo,workspaceFolder,store,owner,approver,reviewer,final,other,inspector,quality,work,flow,ops,project,input,approval,complete};
 }
 test('approved development scope creates selected engineering stages and independently accepted dependencies',t=>{
  const f=fixture(t);
@@ -95,4 +95,24 @@ test('development worker receives scoped repository assertions and accepted dire
   assert.equal(ref.artifactId,baseline.id);assert.equal(f.ops.stageHandoff(worker,claim.run.id,args).body,baseline.body);
   assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,artifactId:'ART-foreign'}),{status:404});
  });
+});
+
+test('actual fixed baseline worker subprocess produces a draft, then separate live inspection and final review',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{runBaselineOnce}=await import('../src/v1-baseline-worker.mjs'),f=fixture(t);
+ const stages=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input))).tasks,baseline=stages.find(s=>s.stage==='baseline'),design=stages.find(s=>s.stage==='design');
+ const token=f.store.provision({id:'real-baseline-worker',workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);syntheticEmployee(f.store,new People(f.store),worker,baseline.role,[baseline.id]);
+ const staging=join(f.root,'worker-staging');mkdirSync(staging);writeFileSync(join(staging,STAGING_MARKER),'guinyoon-dev-staging-v1');renameSync(f.repo,join(staging,'source'));
+ const run=f.ops.enqueue(f.owner,{taskId:baseline.id,expectedVersion:1});
+ const server=makeServer(f.store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
+ const config={origin:'http://127.0.0.1:'+server.address().port,token,taskId:baseline.id,stagingRoot:staging,repositories:[{directory:'source',...f.input.repositories[0]}]};
+ assert.equal((await runBaselineOnce({...config,taskId:design.id})).status,'idle');
+ const result=await runBaselineOnce(config);assert.equal(result.status,'result_ready');assert.equal(result.runId,run.id);
+ assert.equal(developmentStageGate(f.store.db,'A',design.id),false);
+ const a=f.quality.capture(f.owner,run.id),b=JSON.parse(a.body);assert.match(b.summary,/Local Git baseline probe passed/);assert.deepEqual(b.repositories,config.repositories);
+ const folder=join(f.workspaceFolder,a.id);mkdirSync(folder);writeFileSync(join(folder,STAGING_MARKER),'guinyoon-dev-staging-v1');renameSync(join(staging,'source'),join(folder,'source'));
+ assert.equal(f.quality.inspectRepository(f.inspector,a.id,{digest:a.digest}).pass,true);
+ f.quality.review(f.reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Local synthetic fixture independently inspected'});
+ f.quality.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Fixture acceptance'});
+ assert.equal(developmentStageGate(f.store.db,'A',design.id),true);
+ assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
 });
