@@ -21,6 +21,7 @@ import { Creative } from './creative.mjs';
 import { LocalTools } from './local-tools.mjs';
 import { ReviewInbox } from './pipeline.mjs';
 import { Professional } from './professional.mjs';
+import { Evidence } from './evidence.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -34,7 +35,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store),professional=new Professional(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -73,6 +74,16 @@ export function makeServer(store){
       if(req.method==='GET'&&u.pathname==='/api/knowledge')return reply(200,{records:knowledge.list(p,u.searchParams.get('projectId'))});
       const quarantine=/^\/api\/knowledge\/([A-Za-z0-9_-]{1,80})\/quarantine$/.exec(u.pathname);
       if(req.method==='POST'&&quarantine)return reply(200,knowledge.quarantine(p,quarantine[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/evidence')return reply(200,{sources:evidence.list(p,u.searchParams.get('projectId'))});
+      if(req.method==='POST'&&u.pathname==='/api/evidence')return reply(201,evidence.record(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/evidence/grants')return reply(201,evidence.grant(p,await json(req)));
+      const sourceRoute=/^\/api\/evidence\/([A-Za-z0-9_-]{1,80})(?:\/(review|quarantine))?$/.exec(u.pathname);
+      if(req.method==='GET'&&sourceRoute&&!sourceRoute[2])return reply(200,evidence.inspect(p,sourceRoute[1]));
+      if(req.method==='POST'&&sourceRoute?.[2])return reply(200,sourceRoute[2]==='review'?evidence.review(p,sourceRoute[1],await json(req)):evidence.quarantine(p,sourceRoute[1],await json(req)));
+      const sourceGrant=/^\/api\/evidence\/grants\/([A-Za-z0-9_-]{1,80})\/revoke$/.exec(u.pathname);
+      if(req.method==='POST'&&sourceGrant)return reply(200,evidence.revoke(p,sourceGrant[1]));
+      const runSources=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/sources$/.exec(u.pathname);
+      if(req.method==='POST'&&runSources)return reply(200,evidence.forRun(p,runSources[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/professional')return reply(200,professional.index(p));
       const professionalRole=/^\/api\/professional\/roles\/([A-N]-R\d{3})$/.exec(u.pathname);
       if(req.method==='GET'&&professionalRole)return reply(200,professional.role(p,professionalRole[1]));
