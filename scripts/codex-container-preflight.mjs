@@ -1,0 +1,1 @@
+import {containerPreflight} from '../src/codex-container-preflight.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(await containerPreflight()));}catch{console.error('Container preflight failed; no model called.');process.exitCode=1;}
