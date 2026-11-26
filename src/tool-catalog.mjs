@@ -3,9 +3,11 @@ import {createHash} from 'node:crypto';
 import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mjs';
 import {normalizeSchedule,analyzeSchedule} from './schedule-analysis.mjs';
 import {normalizeCashflow,forecastCashflow} from './cashflow-forecast.mjs';
+import {normalizeConversion,compareConversions} from './conversion-analysis.mjs';
 export const LOCAL_TOOLS=Object.freeze({
  'sample-summary':Object.freeze({version:'1',purpose:'Descriptive analysis of supplied numeric sample',unit:'input units'}),
  'unit-economics':Object.freeze({version:'1',purpose:'Hypothetical KRW pricing and break-even scenario',unit:'KRW'}),
+ 'conversion-analysis':Object.freeze({version:'1',purpose:'Compare supplied conversion counts with approximate uncertainty intervals',unit:'proportion'}),
  'cashflow-forecast':Object.freeze({version:'1',purpose:'Finance cash reserve and downside forecast from supplied monthly assumptions',unit:'hypothetical KRW'}),
  'project-schedule':Object.freeze({version:'1',purpose:'Critical-path and slack analysis of supplied task duration estimates',unit:'minutes'}),
  'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
@@ -13,6 +15,7 @@ export const LOCAL_TOOLS=Object.freeze({
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeToolInput(tool,v){
+ if(tool==='conversion-analysis')return normalizeConversion(v);
  if(tool==='cashflow-forecast')return normalizeCashflow(v);
  if(tool==='project-schedule'){const normalized=normalizeSchedule(v);analyzeSchedule(normalized);return normalized;}
  if(tool==='paper-investment'){const normalized=normalizePaperInput(v);simulatePaperInvestment(normalized);return normalized;}
@@ -30,7 +33,8 @@ export function normalizeToolInput(tool,v){
 export function executeLocalTool(tool,version,input){
  if(!Object.hasOwn(LOCAL_TOOLS,tool)||LOCAL_TOOLS[tool].version!==version)throw Error('unknown tool version');
  const v=normalizeToolInput(tool,input);let result;
- if(tool==='cashflow-forecast')result=forecastCashflow(v);
+ if(tool==='conversion-analysis')result=compareConversions(v);
+ else if(tool==='cashflow-forecast')result=forecastCashflow(v);
  else if(tool==='project-schedule')result=analyzeSchedule(v);
  else if(tool==='paper-investment')result=simulatePaperInvestment(v);
  else if(tool==='sample-summary'){
@@ -49,7 +53,7 @@ export function toolPlanValid(plan,taskData){
   if(!plan||!Object.hasOwn(LOCAL_TOOLS,plan.tool)||LOCAL_TOOLS[plan.tool].version!==plan.version)return false;
   const value=normalizeToolInput(plan.tool,JSON.parse(plan.input));
   if(JSON.stringify(value)!==plan.input)return false;
-  if(plan.tool==='paper-investment'&&taskData.roleSlot!=='I-R006'||plan.tool==='cashflow-forecast'&&taskData.department!=='I'||plan.tool==='project-schedule'&&taskData.department!=='B')return false;
+  if(plan.tool==='conversion-analysis'&&!['C','E','F','K'].includes(taskData.department)||plan.tool==='paper-investment'&&taskData.roleSlot!=='I-R006'||plan.tool==='cashflow-forecast'&&taskData.department!=='I'||plan.tool==='project-schedule'&&taskData.department!=='B')return false;
   return plan.digest===sha(JSON.stringify([plan.tool,plan.version,plan.input,plan.task_id,plan.task_version,plan.project_version]));
  }catch{return false;}
 }

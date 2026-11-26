@@ -179,3 +179,17 @@ test('post-review tool approver revocation prevents final acceptance',t=>{
  f.store.revoke(f.approver.p.id);
  assert.throws(()=>f.quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic'}),/tool evidence no longer valid/);
 });
+
+test('marketing conversion analysis produces independently approved reproducible result without customer or market claims',t=>{
+ const f=fixture(t),input={baseline:{visitors:200,conversions:10},candidate:{visitors:200,conversions:20}};
+ const blocked=f.work.createTask(f.owner.p,f.project.id,{requestKey:'conversion-wrong',task:{title:'Wrong department',department:'I',roleSlot:'I-R006',acceptance:'Synthetic'}});
+ assert.throws(()=>f.tools.configure(f.owner.p,{taskId:blocked.id,taskVersion:1,tool:'conversion-analysis',input}),{status:403});
+ const task=f.work.createTask(f.owner.p,f.project.id,{requestKey:'conversion',task:{title:'Synthetic conversion study',department:'K',roleSlot:'K-R003',acceptance:'Rates and uncertainty'}});
+ const worker=f.store.authenticate(f.store.provision({id:'conversion-worker',workspace:'A',scopes:['runtime:worker']}));
+ syntheticEmployee(f.store,new People(f.store),worker,'K-R003',[task.id]);
+ const plan=f.tools.configure(f.owner.p,{taskId:task.id,taskVersion:1,tool:'conversion-analysis',input});f.tools.approve(f.approver.p,{taskId:task.id,taskVersion:1,digest:plan.digest});
+ const run=f.ops.enqueue(f.owner.p,{taskId:task.id,expectedVersion:1}),cl=f.ops.claim(worker,{toolOnly:true});
+ assert.equal(cl.run.id,run.id);f.tools.execute(worker,run.id,{generation:cl.run.generation});
+ const a=f.quality.capture(f.owner.p,run.id),r=JSON.parse(a.body);
+ assert.equal(r.result.candidate.rate,.1);assert.equal(r.result.direction,'inconclusive');assert.equal(r.result.causalEffectVerified,false);assert.equal(r.inputVerified,false);
+});
