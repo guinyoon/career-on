@@ -200,6 +200,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='GET'&&u.pathname==='/api/tools')return reply(200,localTools.list(p));
       if(req.method==='POST'&&u.pathname==='/api/tools/plan')return reply(201,localTools.configure(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/tools/approve')return reply(200,localTools.approve(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/runs/claim-v1')return reply(200,{claim:ops.claim(p,{v1Only:true})});
       if(req.method==='POST'&&u.pathname==='/api/runs/claim-tool')return reply(200,{claim:ops.claim(p,{toolOnly:true})});
       const toolRun=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/execute-tool$/.exec(u.pathname);
       if(req.method==='POST'&&toolRun)return reply(200,localTools.execute(p,toolRun[1],await json(req)));

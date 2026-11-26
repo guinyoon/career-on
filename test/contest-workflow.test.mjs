@@ -125,3 +125,50 @@ test('contest claim includes approved requirements and exact direct stage handof
   assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{generation:claim.run.generation,artifactId:research.id,digest:research.digest}),{status:404});
  });
 });
+
+test('V1 worker transport collects actual scoped official evidence and predecessor across loopback API',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{WorkerClient}=await import('../src/worker-client.mjs');
+ const f=fixture(t);f.passSource();const a=f.approve(f.flow.propose(f.owner,f.project.id,f.input)),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const client=(stage)=>{
+  const token=f.store.provision({id:'http-'+stage.stage,workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);
+  const {grants}=syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,stage.role,[stage.id],f.clock);
+  return {client:new WorkerClient({origin,token}),worker,grant:grants[0]};
+ };
+ const research=client(s.research),plan=client(s.plan);
+ const grantor=f.store.authenticate(f.store.provision({id:'http-grantor',workspace:'A',scopes:['evidence:grant']}));
+ f.evidence.grant(grantor,{sourceId:f.source.id,taskGrantId:research.grant.id,expiresAt:f.clock()+120000,reason:'Synthetic exact source permission'});
+ const r=f.ops.enqueue(f.owner,{taskId:s.research.id,expectedVersion:1});
+ let called=0;
+ assert.equal((await research.client.runV1Once(packet=>{
+  called++;assert.equal(packet.stage,'research');assert.equal(packet.professionalContract.id,s.research.role);
+  assert.equal(packet.sources.length,1);assert.equal(packet.sources[0].digest,f.source.digest);assert.deepEqual(packet.missingOfficialSourceIds,[]);
+  assert.equal(packet.sources[0].verifiedClaim,false);assert.equal(Object.isFrozen(packet.sources[0]),true);
+  assert.equal(JSON.stringify(packet).includes(research.client.token),false);
+  return {outcome:'result',result:'Synthetic HTTP research transport'};
+ })).status,'result_ready');
+ assert.equal(called,1);const artifact=f.quality.capture(f.owner,r.id);
+ f.quality.review(f.reviewer,artifact.id,{digest:artifact.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic transport'});
+ f.quality.decide(f.final,artifact.id,{digest:artifact.digest,expectedVersion:1,decision:'accept',reason:'Synthetic transport'});
+ f.ops.enqueue(f.owner,{taskId:s.plan.id,expectedVersion:1});
+ const result=await plan.client.runV1Once(packet=>{
+  assert.equal(packet.stage,'plan');assert.deepEqual(packet.sources,[]);assert.deepEqual(packet.missingOfficialSourceIds,[f.source.id]);
+  assert.equal(packet.predecessors[0].body,artifact.body);assert.equal(packet.predecessors[0].digest,artifact.digest);
+  return {outcome:'result',result:'Synthetic HTTP planning transport'};
+ });
+ assert.equal(result.status,'result_ready');assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
+ assert.equal(f.store.db.prepare("SELECT count(*) AS n FROM run_log WHERE action='stage_handoff'").get().n,1);
+ assert.equal((await plan.client.runV1Once(()=>{throw Error('Unexpected call');})).status,'idle');
+});
+test('V1 research without official source access does not invoke adapter or silently fabricate research',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{WorkerClient}=await import('../src/worker-client.mjs');
+ const f=fixture(t);f.passSource();const s=f.approve(f.flow.propose(f.owner,f.project.id,f.input)).tasks[0];
+ const token=f.store.provision({id:'no-source-worker',workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);
+ syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,s.role,[s.id],f.clock);
+ f.ops.enqueue(f.owner,{taskId:s.id,expectedVersion:1});
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
+ const client=new WorkerClient({origin:'http://127.0.0.1:'+server.address().port,token});let called=false;
+ const r=await client.runV1Once(()=>{called=true;return {outcome:'result',result:'Must not run'};});
+ assert.equal(r.status,'retry_wait');assert.equal(called,false);assert.equal(f.store.db.prepare('SELECT result FROM run WHERE id=?').get(r.runId).result,null);
+});

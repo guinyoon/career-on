@@ -110,7 +110,7 @@ export class Ops {
    return count;
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false,toolOnly=false}={}){
+ claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false}={}){
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
@@ -122,6 +122,7 @@ export class Ops {
     const project=t?JSON.parse(t.project_data):null;
     const toolPlan=toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id);
       if(toolOnly!==(toolPlan!==null)||toolPlan===false)continue;
+      if(v1Only&&(!t||!['contest','development'].includes(project?.kind)||!this.db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? UNION ALL SELECT 1 FROM development_stage WHERE workspace=? AND task_id=?').get(p.workspace,r.task_id,p.workspace,r.task_id)))continue;
       if(syntheticOnly&&(!t||project?.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||JSON.parse(t.data).title!=='SYNTHETIC PACKET CHECK'))continue;
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
      this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
