@@ -1,0 +1,1 @@
+import {verifyOfflineCodex} from '../src/codex-container.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(await verifyOfflineCodex()));}catch{console.error('Offline diagnostic failed; model remains disabled.');process.exitCode=1;}
