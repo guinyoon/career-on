@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {inspectPdfStructure} from '../src/pdf-structure-preflight.mjs';
 const enabled=process.env.GUINYOON_PDF_TEST==='1';
 test('actual PDF page count and source excerpt extraction with exact byte digest', {skip:!enabled},t=>{
  const root=mkdtempSync(join(tmpdir(),'v1-pdf-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
@@ -24,7 +25,7 @@ w.write(sys.argv[1])
 `;
  const path=join(root,'notice.pdf'),created=spawnSync('python',['-I','-B','-c',fixture,path],{timeout:10000,encoding:'utf8',windowsHide:true});
  assert.equal(created.status,0,created.stderr);
- const bytes=readFileSync(path),hash=createHash('sha256').update(bytes).digest('hex');
+ const bytes=readFileSync(path),hash=createHash('sha256').update(bytes).digest('hex');assert.equal(inspectPdfStructure(bytes).pass,true);
  const plan={name:'notice.pdf',sha256:hash,maxPages:2,pages:[1,2]};
  const invoke=p=>spawnSync('python',['-I','-B','scripts/pdf-notice-preflight.py',root],{input:JSON.stringify(p),timeout:10000,maxBuffer:65536,encoding:'utf8',windowsHide:true});
  const r=invoke(plan);assert.equal(r.status,0,r.stderr);const data=JSON.parse(r.stdout);

@@ -13,6 +13,7 @@ import {Quality} from '../src/quality.mjs';
 import {People} from '../src/people.mjs';
 import {ContestWorkflow,contestStageGate} from '../src/contest-workflow.mjs';
 import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
+import {syntheticPdf} from '../test-support/pdf-fixture.mjs';
 function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'contest-flow-')),store=new Store(join(root,'db'),{initialize:true});
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
@@ -36,7 +37,7 @@ function fixture(t){
   assert.equal(claim.run.id,run.id);onClaim(worker,claim);
   if(stage.stage==='research')assert.equal(evidence.forRun(worker,run.id,{generation:claim.run.generation}).sources.length,1);
   for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});
-  const bytes=Buffer.from('%PDF-1.7\nSynthetic header-only test fixture\n'),hash=createHash('sha256').update(bytes).digest('hex');
+  const bytes=syntheticPdf(),hash=createHash('sha256').update(bytes).digest('hex');
   const result=stage.stage==='package'?JSON.stringify({summary:'Synthetic package inventory',files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:hash}]}):'Synthetic '+stage.stage+' deliverable';
   ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result});
   const a=quality.capture(owner,run.id);
@@ -182,7 +183,7 @@ test('fixed local package worker hashes exact staged files and requires independ
  for(const x of ['output-document','output-prototype','output-video','audit'])f.complete(s[x]);
  const token=f.store.provision({id:'real-package-worker',workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,s.package.role,[s.package.id],f.clock);
  const root=join(f.root,'package-worker'),files=join(root,'files');mkdirSync(files,{recursive:true});writeFileSync(join(root,PACKAGE_WORKER_MARKER),'guinyoon-package-worker-v1');
- const bytes=Buffer.from('%PDF-1.7\nSynthetic header only\n');writeFileSync(join(files,'proposal.pdf'),bytes);
+ const bytes=syntheticPdf();writeFileSync(join(files,'proposal.pdf'),bytes);
  const run=f.ops.enqueue(f.owner,{taskId:s.package.id,expectedVersion:1});
  const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
  const cfg={origin:'http://127.0.0.1:'+server.address().port,token,taskId:s.package.id,briefDigest:b.digest,stagingRoot:root,files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:null}]};
