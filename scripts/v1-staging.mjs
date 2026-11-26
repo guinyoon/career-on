@@ -1,8 +1,11 @@
-import {initializeV1Staging,checkV1Staging,prepareV1ArtifactDirectory,openV1Staging} from '../src/v1-staging.mjs';
+import {initializeV1Staging,checkV1Staging,prepareV1ArtifactDirectory,renderV1CurrentDraft,openV1Staging} from '../src/v1-staging.mjs';
 try{
  const [command,root,...rest]=process.argv.slice(2);
- if(!root||!['init','check','prepare','serve'].includes(command))throw Error('use init/check/prepare/serve and explicit isolated root');
- if(command==='prepare'){
+ if(!root||!['init','check','prepare','render-preview','serve'].includes(command))throw Error('use init/check/prepare/serve and explicit isolated root');
+ if(command==='render-preview'){
+  if(rest.length!==2)throw Error('workspace and artifact ID required');
+  console.log(JSON.stringify(renderV1CurrentDraft(root,{workspace:rest[0],artifactId:rest[1]})));
+ }else if(command==='prepare'){
   if(rest.length!==2)throw Error('workspace and artifact ID required');
   console.log(JSON.stringify(prepareV1ArtifactDirectory(root,{workspace:rest[0],artifactId:rest[1]})));
  }else if(command==='serve'){

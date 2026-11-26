@@ -9,6 +9,7 @@ import {PACKAGE_ROOT_MARKER} from './package-inspection.mjs';
 import {REPOSITORY_ROOT_MARKER} from './repository-inspection.mjs';
 import {STAGING_MARKER} from './repository-preflight.mjs';
 import {stageContext} from './stage-handoff.mjs';
+import {normalizeDraft,renderDraftPreview} from './v1-draft-render.mjs';
 import {OptimizationWatch} from './optimization-watch.mjs';
 import {readWatchSnapshot} from './resource-watch-snapshot.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -93,4 +94,26 @@ export function openV1Staging(input,{watchWorkspace=null,watchMode='foreground'}
   if(watch&&watchMode==='foreground'){server.once('listening',()=>watch.start());server.once('close',()=>watch.stop());}
   return {store,server,watch};
  }catch(e){store.close();throw e;}
+}
+
+// Local operator preview of a current contest output artifact; never records acceptance.
+export function readV1DraftPreviewPlan(input,{workspace,artifactId}){
+ assert(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace)&&typeof artifactId==='string'&&/^ART-[a-f0-9-]{36}$/.test(artifactId),'exact workspace and artifact required');
+ return readDb(input,db=>{
+  const a=db.prepare('SELECT a.*,t.version AS current_version,t.status AS task_status,c.project_version AS bound_project_version FROM draft_artifact a JOIN task t ON t.workspace=a.workspace AND t.id=a.task_id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id LEFT JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id WHERE a.workspace=? AND a.id=? AND d.artifact_id IS NULL').get(workspace,artifactId);
+  assert(a&&a.task_version===a.current_version&&['open','in_progress','rework'].includes(a.task_status)&&sha(a.body)===a.digest,'current undecided output draft required');
+  const c=stageContext(db,workspace,a.task_id,Date.now());
+  assert(c?.kind==='contest'&&c.projectVersion===a.bound_project_version&&['output-document','output-presentation','output-data','output-design','output-video'].includes(c.stage),'approved contest output stage required');
+  const plan=normalizeDraft(JSON.parse(a.body));
+  assert(c.stage==='output-'+plan.kind,'draft format must match approved stage');
+  return {artifactId,artifactDigest:a.digest,taskId:a.task_id,taskVersion:a.task_version,projectId:c.projectId,projectVersion:c.projectVersion,briefDigest:c.briefDigest,plan};
+ });
+}
+export function renderV1CurrentDraft(input,args){
+ // The actual renderer is restricted to the existing dedicated local company staging root.
+ assert(same(resolve(input),resolve('.enterprise-staging')),'explicit company staging root required');
+ const before=readV1DraftPreviewPlan(input,args),receipt=renderDraftPreview(before.plan),after=readV1DraftPreviewPlan(input,args);
+ assert(JSON.stringify(before)===JSON.stringify(after),'draft changed during render; preview is unapproved');
+ const {plan,...binding}=before;
+ return {...binding,...receipt,approvalAuthorized:false,externalAuthorized:false};
 }
