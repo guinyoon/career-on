@@ -5,6 +5,9 @@ $Root=[IO.Path]::GetFullPath($Root)
 $script=Join-Path $PSScriptRoot 'v1-company-cycle.mjs'
 $node='C:\Program Files\nodejs\node.exe'
 $sealed=Join-Path $Root 'v1-management-credential.dpapi'
+$rosterFile=Join-Path $Root 'v1-worker-roster.dpapi'
+$rosterEntropy=[Text.Encoding]::UTF8.GetBytes('GUINYOON-V1-LOCAL-WORKERS:'+ $Workspace)
+$rosterRaw=$null
 $entropy=[Text.Encoding]::UTF8.GetBytes('GUINYOON-V1-LOCAL-MANAGEMENT:'+ $Workspace)
 $raw=$null
 try {
@@ -23,7 +26,16 @@ try {
   $raw=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($sealed),$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser)
   $token=[Text.Encoding]::ASCII.GetString($raw)
   if($token -notmatch '^[A-Za-z0-9_-]{43}$'){throw 'invalid token'}
-  $token | & $node $script run $Root $Workspace
+  if(Test-Path -LiteralPath $rosterFile){
+   $rosterInfo=Get-Item -LiteralPath $rosterFile
+   if($rosterInfo.PSIsContainer -or ($rosterInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $rosterInfo.Length -lt 1 -or $rosterInfo.Length -gt 8192){throw 'invalid sealed worker roster'}
+   $rosterRaw=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($rosterFile),$rosterEntropy,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+   $rosterJson=[Text.Encoding]::UTF8.GetString($rosterRaw)
+   $envelope='{"token":"'+$token+'","workerTokens":'+$rosterJson+'}'
+   $envelope | & $node $script run $Root $Workspace
+  }else{
+   $token | & $node $script run $Root $Workspace
+  }
   if($LASTEXITCODE -ne 0){throw 'management cycle failed'}
  }
-}finally{if($null -ne $raw){[Array]::Clear($raw,0,$raw.Length)};Remove-Variable token -ErrorAction SilentlyContinue}
+}finally{if($null -ne $raw){[Array]::Clear($raw,0,$raw.Length)};if($null -ne $rosterRaw){[Array]::Clear($rosterRaw,0,$rosterRaw.Length)};Remove-Variable token,rosterJson,envelope -ErrorAction SilentlyContinue}

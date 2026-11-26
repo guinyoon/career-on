@@ -1,4 +1,8 @@
 import {Management} from './management.mjs';
+import {Ops} from './ops.mjs';
+import {LocalTools} from './local-tools.mjs';
+import {People} from './people.mjs';
+import {DomainError} from './store.mjs';
 import {openV1StagingStore,readV1StagingManagementStatus} from './v1-staging.mjs';
 export const MANAGEMENT_ID='v1-local-management';
 const check=(v,m)=>{if(!v)throw Error(m);};
@@ -14,7 +18,10 @@ export function provisionV1Management(root,workspace){
  try{checkWorkspace(store,workspace);return store.provision({workspace,id:MANAGEMENT_ID,scopes:['management:operate']});}
  finally{store.close();}
 }
-export function runV1ManagementCycle(root,{workspace,token,clock=Date.now}){
+const automaticTools=Object.freeze(['sample-summary','project-schedule']);
+const validToken=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
+export function runV1ManagementCycle(root,{workspace,token,workerTokens=[],clock=Date.now}){
+ check(Array.isArray(workerTokens)&&workerTokens.length<=8&&workerTokens.every(validToken)&&new Set([token,...workerTokens]).size===workerTokens.length+1,'bounded distinct worker roster required');
  const store=openV1StagingStore(root);
  try{
   checkWorkspace(store,workspace);
@@ -22,7 +29,31 @@ export function runV1ManagementCycle(root,{workspace,token,clock=Date.now}){
   check(p.id===MANAGEMENT_ID&&p.workspace===workspace&&p.scopes==='["management:operate"]','exact management principal required');
   const r=new Management(store,{clock,v1Only:true}).tick(p);
   check(r.externalAuthorized===false&&r.paidBudget===0&&r.business.created===0,'unexpected management contract');
-  return {workspace,at:clock(),replayed:r.replayed===true,queued:r.queued.length,recovered:r.recovered,openIssues:r.openIssues,pipeline:r.pipeline,modelCalled:false,externalAuthorized:false,paidBudget:0,productionAuthorized:false};
+  const dispatch={configured:workerTokens.length,available:0,unavailable:0,status:r.replayed?'same_cycle':'idle',resultReady:0};
+  if(!r.replayed){
+   const people=new People(store,{clock}),ops=new Ops(store,{clock}),tools=new LocalTools(store,{clock}),workers=[];
+   for(const credential of workerTokens){
+    try{const w=store.authenticate(credential);check(w.workspace===workspace&&w.scopes==='["runtime:worker"]','worker scope mismatch');people.worker(w);workers.push(w);}
+    catch{dispatch.unavailable++;}
+   }
+   dispatch.available=workers.length;
+   // Stable rotation avoids permanently preferring the first worker. At most one approved light task per bucket.
+   const shift=Math.floor(clock()/300000)%Math.max(workers.length,1);
+   for(let i=0;i<workers.length;i++){
+    const w=workers[(shift+i)%workers.length];
+    let claim;
+    try{claim=ops.claim(w,{toolOnly:true,toolNames:automaticTools});}
+    catch(e){if(e instanceof DomainError&&[401,403,409].includes(e.status)){dispatch.status='worker_unavailable';continue;}throw e;}
+    if(!claim)continue;
+    try{
+     const result=tools.execute(w,claim.run.id,{generation:claim.run.generation});
+     check(result.status==='result_ready'&&result.externalAuthorized===false,'unexpected result contract');
+     dispatch.status='result_ready';dispatch.resultReady=1;
+    }catch{dispatch.status='reconciliation_required';}
+    break;
+   }
+  }
+  return {workspace,at:clock(),replayed:r.replayed===true,queued:r.queued.length,recovered:r.recovered,openIssues:r.openIssues,pipeline:r.pipeline,dispatch,modelCalled:false,externalAuthorized:false,paidBudget:0,productionAuthorized:false};
  }finally{store.close();}
 }
 export function readV1CompanyCycle(root,workspace){

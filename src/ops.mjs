@@ -111,7 +111,8 @@ export class Ops {
    return count;
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null}={}){
+ claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null,toolNames=null}={}){
+  if(toolNames!==null&&(!toolOnly||!Array.isArray(toolNames)||!toolNames.length||toolNames.some(n=>!['sample-summary','project-schedule'].includes(n))))bad('invalid automatic tool selection');
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
@@ -123,6 +124,7 @@ export class Ops {
     const project=t?JSON.parse(t.project_data):null;
     const toolPlan=toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id);
       if(toolOnly!==(toolPlan!==null)||toolPlan===false)continue;
+      if(toolNames!==null&&!toolNames.includes(this.db.prepare('SELECT tool FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version)?.tool))continue;
       if(baselineTaskId!==null&&(r.task_id!==id(baselineTaskId)||!this.db.prepare("SELECT 1 FROM development_stage WHERE workspace=? AND task_id=? AND stage='baseline'").get(p.workspace,r.task_id)))continue;
       if(packageTaskId!==null&&(r.task_id!==id(packageTaskId)||!this.db.prepare("SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND stage='package'").get(p.workspace,r.task_id)))continue;
       if(v1Only&&(!t||!['contest','development'].includes(project?.kind)||!this.db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? UNION ALL SELECT 1 FROM development_stage WHERE workspace=? AND task_id=?').get(p.workspace,r.task_id,p.workspace,r.task_id)))continue;
