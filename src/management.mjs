@@ -12,11 +12,12 @@ import {reconcileResearch} from './research-execution.mjs';
 import {advancePipeline} from './pipeline.mjs';
 import {dispositionCurrent,unknownCounts} from './reconciliation.mjs';
 import {contestStageGate} from './contest-workflow.mjs';
+import {developmentStageGate} from './development-workflow.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J',business_evidence_blocked:'J',contest_stage_blocked:'D'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J',business_evidence_blocked:'J',contest_stage_blocked:'D',development_stage_blocked:'H'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -74,11 +75,13 @@ export class Management{
     if(creativeLimit&&!byTask.has(key))add('creative_limit',key);
     const toolBlocked=toolAdmission(this.db,p.workspace,t.id,t.version)===false;
     if(toolBlocked)add('tool_blocked',key);
+    const developmentGate=developmentStageGate(this.db,p.workspace,t.id);
+    if(developmentGate===false)add('development_stage_blocked',key);
     const contestGate=contestStageGate(this.db,p.workspace,t.id,now);
     if(contestGate===false)add('contest_stage_blocked',key);
     const dependencyBlocked=dependencyGate(this.db,p.workspace,t.id,t.version)===false;
     if(dependencyBlocked)add('dependency_blocked',key);
-    if(authorized&&businessGate!==false&&!dependencyBlocked&&!toolBlocked&&!creativeLimit&&(project.kind==='internal'||project.kind==='contest'&&contestGate===true)&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
+    if(authorized&&businessGate!==false&&!dependencyBlocked&&!toolBlocked&&!creativeLimit&&(project.kind==='internal'||project.kind==='contest'&&contestGate===true||project.kind==='development'&&developmentGate===true)&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
    }
    for(const c of this.db.prepare('SELECT id,data FROM calendar WHERE workspace=?').all(p.workspace)){
     const e=JSON.parse(c.data);

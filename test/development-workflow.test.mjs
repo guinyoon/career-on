@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {WorkStore} from '../src/work.mjs';
+import {Ops} from '../src/ops.mjs';
+import {Quality} from '../src/quality.mjs';
+import {People} from '../src/people.mjs';
+import {DevelopmentWorkflow,developmentStageGate} from '../src/development-workflow.mjs';
+import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
+function fixture(t){
+ const root=mkdtempSync(join(tmpdir(),'development-flow-')),store=new Store(join(root,'db'),{initialize:true});
+ t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
+ const clock=()=>Date.now(),p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
+ const owner=p('owner',['work:write','work:read','workflow:configure','development:approve']),approver=p('scope-approver',['development:approve','work:write']),reviewer=p('reviewer',['work:review']),final=p('final',['work:approve']),other=p('other',['work:read','workflow:configure'],'B');
+ const work=new WorkStore(store),flow=new DevelopmentWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock});
+ const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic development project',kind:'development',department:'H',sourceUrl:'https://github.com/example/synthetic',status:'active'}});
+ const input={projectVersion:1,repositories:[{url:project.sourceUrl,baseCommit:'a'.repeat(40)}],goal:'Synthetic goal',acceptance:'Synthetic acceptance',constraints:'No external action',areas:['backend','frontend'],dueDay:null};
+ const checks={ownership:'PASS',scope:'PASS',baseline:'PASS',isolation:'PASS'};
+ const approval=b=>({projectVersion:1,digest:b.digest,checks,reason:'Synthetic approval'});
+ const workers=new Map();
+ function complete(stage){
+  let worker=workers.get(stage.role);
+  if(!worker){worker=p('worker-'+stage.role,['runtime:worker']);syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);workers.set(stage.role,worker);}
+  else{
+   const employee=store.db.prepare('SELECT id FROM employee WHERE workspace=? AND principal_id=?').get('A',worker.id);
+   const grantor=store.authenticate(store.provision({id:'extra-grant-'+stage.stage,workspace:'A',scopes:['people:grant']}));
+   new People(store,{clock}).grant(grantor,employee.id,{taskId:stage.id,expectedVersion:1,expiresAt:clock()+600000,evidence:'Synthetic stage grant'});
+  }
+  const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
+  assert.equal(claim.run.id,run.id);ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
+  const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
+  return a;
+ }
+ return {store,owner,approver,reviewer,final,other,work,flow,ops,project,input,approval,complete};
+}
+test('approved development scope creates selected engineering stages and independently accepted dependencies',t=>{
+ const f=fixture(t);
+ assert.throws(()=>f.flow.propose(f.owner,f.project.id,{...f.input,repositories:[{url:'https://github.com/sunwoo162/chwippo.git',baseCommit:'a'.repeat(40)}]}),{status:400});
+ assert.throws(()=>f.flow.propose(f.other,f.project.id,f.input),{status:404});
+ const b=f.flow.propose(f.owner,f.project.id,f.input);
+ assert.equal(b.repositoryVerifiedBySystem,false);assert.throws(()=>f.flow.approve(f.owner,f.project.id,f.approval(b)),{status:403});
+ const a=f.flow.approve(f.approver,f.project.id,f.approval(b)),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ assert.equal(a.tasks.length,7);assert.equal(a.mergeAuthorized,false);assert.equal(a.deploymentAuthorized,false);
+ assert.equal(developmentStageGate(f.store.db,'A',s.baseline.id),true);
+ assert.throws(()=>f.ops.enqueue(f.owner,{taskId:s.design.id,expectedVersion:1}),/development stage/);
+ f.complete(s.baseline);f.complete(s.design);
+ assert.equal(developmentStageGate(f.store.db,'A',s['build-frontend'].id),true);
+ f.complete(s['build-frontend']);assert.equal(developmentStageGate(f.store.db,'A',s.integration.id),false);
+ f.complete(s['build-backend']);f.complete(s.integration);f.complete(s.audit);f.complete(s.handoff);
+ const r=f.flow.list(f.owner,f.project.id);assert.equal(r.briefs[0].tasks.filter(x=>x.status==='completed').length,7);assert.equal(r.deploymentAuthorized,false);
+});
+test('revoked scope approval and stale project version block work without touching other repositories',t=>{
+ const f=fixture(t),a=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input)));
+ f.store.revoke(f.approver.id);assert.equal(developmentStageGate(f.store.db,'A',a.tasks[0].id),false);assert.throws(()=>f.ops.enqueue(f.owner,{taskId:a.tasks[0].id,expectedVersion:1}),{status:409});
+ const g=fixture(t),b=g.flow.approve(g.approver,g.project.id,g.approval(g.flow.propose(g.owner,g.project.id,g.input)));
+ const pr=g.work.getProject(g.owner,g.project.id);g.work.updateProject(g.owner,pr.id,pr.version,{title:pr.title,kind:pr.kind,department:pr.department,sourceUrl:pr.sourceUrl,status:'active',notes:'Changed scope'});
+ assert.equal(developmentStageGate(g.store.db,'A',b.tasks[0].id),false);
+});
