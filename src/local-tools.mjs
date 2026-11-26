@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {Ops} from './ops.mjs';
-import {LOCAL_TOOLS,normalizeToolInput,executeLocalTool,toolPlanValid} from './tool-catalog.mjs';
+import {LOCAL_TOOLS,normalizeToolInput,executeLocalTool,toolPlanValid,roleMayConfigureTool} from './tool-catalog.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -19,10 +19,7 @@ export class LocalTools{
   let value;try{value=normalizeToolInput(input.tool,input.input);}catch{fail(400,'invalid local tool input');}
   return this.ops.tx(()=>{
    const t=this.task(p,input.taskId,input.taskVersion),serialized=JSON.stringify(value),version=LOCAL_TOOLS[input.tool].version;
-   if(input.tool==='conversion-analysis'&&!['C','E','F','K'].includes(JSON.parse(t.data).department))fail(403,'conversion analysis belongs to research, trend, business or marketing');
-   if(input.tool==='cashflow-forecast'&&JSON.parse(t.data).department!=='I')fail(403,'cashflow forecasting belongs to finance department I');
-   if(input.tool==='project-schedule'&&JSON.parse(t.data).department!=='B')fail(403,'schedule analysis belongs to operations department B');
-   if(input.tool==='paper-investment'&&JSON.parse(t.data).roleSlot!=='I-R006')fail(403,'investment analysis belongs to finance role I-R006');
+   if(!roleMayConfigureTool(input.tool,JSON.parse(t.data)))fail(403,'tool not permitted for assigned role');
    const digest=sha(JSON.stringify([input.tool,version,serialized,t.id,t.version,t.pv]));
    if(this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,t.id,t.version))fail(409,'immutable tool plan');
    this.db.prepare('INSERT INTO tool_plan VALUES(?,?,?,?,?,?,?,?,?,?)').run(p.workspace,t.id,t.version,t.pv,input.tool,version,serialized,digest,p.id,this.clock());

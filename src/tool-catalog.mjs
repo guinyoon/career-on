@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {roleSlot} from './roster.mjs';
 // Fixed deterministic implementations; no filesystem, shell, model, external network or credentials.
 import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mjs';
 import {normalizeSchedule,analyzeSchedule} from './schedule-analysis.mjs';
@@ -12,6 +13,27 @@ export const LOCAL_TOOLS=Object.freeze({
  'project-schedule':Object.freeze({version:'1',purpose:'Critical-path and slack analysis of supplied task duration estimates',unit:'minutes'}),
  'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
 });
+// Shared policy for discovery, configuration, approval, admission and result verification.
+// A candidate is a learning/selection hint, never an execution grant.
+const TOOL_POLICY=Object.freeze({
+ 'sample-summary':{departments:null,role:null,optionalProject:false},
+ 'unit-economics':{departments:null,role:null,optionalProject:false},
+ 'conversion-analysis':{departments:['C','E','F','K'],role:null,optionalProject:false},
+ 'cashflow-forecast':{departments:['I'],role:null,optionalProject:false},
+ 'project-schedule':{departments:['B'],role:null,optionalProject:false},
+ 'paper-investment':{departments:['I'],role:'I-R006',optionalProject:true}
+});
+if(Object.keys(LOCAL_TOOLS).sort().join(',')!==Object.keys(TOOL_POLICY).sort().join(','))throw Error('tool policy catalog mismatch');
+export function roleMayConfigureTool(tool,task){
+ if(typeof tool!=='string'||!Object.hasOwn(TOOL_POLICY,tool)||!task)return false;
+ const role=roleSlot(task.roleSlot),rule=TOOL_POLICY[tool];
+ return !!(role&&role.department===task.department&&(!rule.departments||rule.departments.includes(role.department))&&(!rule.role||rule.role===role.id));
+}
+export function toolCandidatesForRole(id){
+ const role=roleSlot(id);if(!role)return [];
+ return Object.entries(LOCAL_TOOLS).filter(([tool])=>roleMayConfigureTool(tool,{department:role.department,roleSlot:role.id})).map(([tool,meta])=>({tool,...meta,optionalProject:TOOL_POLICY[tool].optionalProject,requiresApprovedPlan:true,requiresCurrentGrant:true,executionAuthorized:false,competenceVerified:false}));
+}
+
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeToolInput(tool,v){
@@ -53,7 +75,7 @@ export function toolPlanValid(plan,taskData){
   if(!plan||!Object.hasOwn(LOCAL_TOOLS,plan.tool)||LOCAL_TOOLS[plan.tool].version!==plan.version)return false;
   const value=normalizeToolInput(plan.tool,JSON.parse(plan.input));
   if(JSON.stringify(value)!==plan.input)return false;
-  if(plan.tool==='conversion-analysis'&&!['C','E','F','K'].includes(taskData.department)||plan.tool==='paper-investment'&&taskData.roleSlot!=='I-R006'||plan.tool==='cashflow-forecast'&&taskData.department!=='I'||plan.tool==='project-schedule'&&taskData.department!=='B')return false;
+  if(!roleMayConfigureTool(plan.tool,taskData))return false;
   return plan.digest===sha(JSON.stringify([plan.tool,plan.version,plan.input,plan.task_id,plan.task_version,plan.project_version]));
  }catch{return false;}
 }

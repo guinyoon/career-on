@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {DomainError} from './store.mjs';
 import {roleSlot} from './roster.mjs';
+import {toolCandidatesForRole} from './tool-catalog.mjs';
 import {departmentExpertise,expertiseIndex,consultationGuide} from './department-expertise.mjs';
 const catalog=JSON.parse(readFileSync(new URL('./professional-contracts.json',import.meta.url),'utf8'));
 const roles=new Map(catalog.roles.map(r=>[r.id,Object.freeze(r)]));
@@ -12,7 +13,7 @@ for(const r of roles.values()){
 for(const m of manuals.values())if(!roles.get(m.owner)?.ownership.includes(m.id)||!['procedure','stopRule','outputFields','reviewBoundary','acceptanceTest','maintenance'].every(k=>typeof m[k]==='string'&&m[k]))throw Error('manual contract mismatch');
 export function roleContract(id){
  const r=roles.get(id);if(!r)return null;
- return {...r,source:catalog.sources.roles,departmentStudy:departmentExpertise(id[0]),practiceCandidates:[...manuals.values()].filter(m=>m.id[0]===id[0]).map(m=>({id:m.id,title:m.title,owner:m.owner,version:m.version,owned:m.owner===id})),verifiedCompetence:false,toolAuthority:false};
+ return {...r,source:catalog.sources.roles,departmentStudy:departmentExpertise(id[0]),toolCandidates:toolCandidatesForRole(id),practiceCandidates:[...manuals.values()].filter(m=>m.id[0]===id[0]).map(m=>({id:m.id,title:m.title,owner:m.owner,version:m.version,owned:m.owner===id})),verifiedCompetence:false,toolAuthority:false};
 }
 export function practiceContract(id){
  const m=manuals.get(id);return m?{...m,source:catalog.sources.manuals,verifiedPractice:false,toolAuthority:false}:null;

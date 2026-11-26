@@ -35,3 +35,20 @@ test('academy provides scoped department practice only after common stages',t=>{
  const packet=a.packet(worker);assert.equal(packet.nextStage,5);assert.equal(packet.professionalContract.id,'I-R006');assert.ok(packet.professionalContract.knowledge);
  assert.ok(a.practice(worker,'I-P01').procedure);assert.throws(()=>a.practice(worker,'A-P01'),{status:404});
 });
+
+test('role-specific tool discovery shares admission policy across all 163 roles without authorizing work',async()=>{
+ const {roleSlots}=await import('../src/roster.mjs'),{LOCAL_TOOLS,roleMayConfigureTool,toolCandidatesForRole}=await import('../src/tool-catalog.mjs');
+ for(const r of roleSlots()){
+  const contract=roleContract(r.id),tools=contract.toolCandidates;
+  assert.deepEqual(tools,toolCandidatesForRole(r.id));
+  for(const tool of Object.keys(LOCAL_TOOLS))assert.equal(tools.some(x=>x.tool===tool),roleMayConfigureTool(tool,{department:r.department,roleSlot:r.id}));
+  assert.ok(tools.every(x=>x.executionAuthorized===false&&x.competenceVerified===false&&x.requiresCurrentGrant&&x.requiresApprovedPlan));
+  assert.equal(tools.some(x=>x.tool==='project-schedule'),r.department==='B');
+  assert.equal(tools.some(x=>x.tool==='cashflow-forecast'),r.department==='I');
+  assert.equal(tools.some(x=>x.tool==='conversion-analysis'),['C','E','F','K'].includes(r.department));
+  assert.equal(tools.some(x=>x.optionalProject),r.id==='I-R006');
+ }
+ assert.deepEqual(toolCandidatesForRole('Z-R001'),[]);
+ assert.equal(roleMayConfigureTool('sample-summary',{department:'B',roleSlot:'I-R006'}),false);
+ assert.equal(roleMayConfigureTool('unknown',{department:'I',roleSlot:'I-R006'}),false);
+});
