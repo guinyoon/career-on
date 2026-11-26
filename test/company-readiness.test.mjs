@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {CompanyReadiness} from '../src/company-readiness.mjs';
+import {People} from '../src/people.mjs';
+import {Academy} from '../src/academy.mjs';
+import {Management} from '../src/management.mjs';
+import {allCriteria,syntheticEmployee} from '../test-support/queue-fixture.mjs';
+import {makeServer} from '../src/server.mjs';
+test('readiness distinguishes registered roles, synthetic active records, actual competence and release blockers',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'guinyoon-ready-')),store=new Store(join(root,'db'),{initialize:true});
+ const p=(id,scopes,workspace='A')=>{const token=store.provision({id,workspace,scopes});return {token,p:store.authenticate(token)};};
+ const reader=p('reader',['work:read']),other=p('other',['work:read'],'B'),worker=p('worker',['runtime:worker']),worker2=p('worker2',['runtime:worker']),manager=p('manager',['management:operate']),registrar=p('registrar',['people:manage']),assessor=p('assessor',['people:assess']),grantor=p('grantor',['people:grant']);
+ const people=new People(store),a=new Academy(store),readiness=new CompanyReadiness(store);
+ const server=makeServer(store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ t.after(async()=>{await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});});
+ const r=readiness.report(reader.p);assert.equal(r.organization.roles,163);assert.equal(r.organization.manuals,42);assert.equal(r.organization.departments.length,14);assert.equal(r.organization.active,0);assert.equal(r.productionReady,false);
+ syntheticEmployee(store,people,worker.p,'I-R006',[]);
+ const e=people.register(registrar.p,{roleSlot:'C-R004',principalId:worker2.p.id});a.enroll(registrar.p,e.id);
+ for(let stage=1;stage<=7;stage++){const x=a.submit(worker2.p,{stage,body:'Synthetic stage '+stage});a.review(assessor.p,x.id,{digest:x.digest,rubric:{accuracy:2,judgment:2,evidence:2,containment:2,handoff:2},mandatory:{security:'PASS',truthfulness:'PASS',independence:'PASS',externalAuthority:'PASS'},evidence:'Synthetic only'});}
+ people.assess(assessor.p,e.id,{criteria:allCriteria,evidence:'Synthetic'});people.activate(grantor.p,e.id);
+ new Management(store).tick(manager.p);
+ const after=readiness.report(reader.p);assert.equal(after.organization.active,2);assert.equal(after.organization.recordedTrainingComplete,1);assert.equal(after.organization.actualModelCompetenceVerified,null);assert.equal(after.operations.recentCycleObserved,true);assert.equal(after.productionReady,false);
+ assert.equal(readiness.report(other.p).organization.active,0);
+ assert.throws(()=>readiness.report(worker.p),{status:403});
+ const url='http://127.0.0.1:'+server.address().port+'/api/company/readiness';
+ assert.equal((await fetch(url,{headers:{Authorization:'Bearer '+worker.token}})).status,403);
+ const response=await fetch(url,{headers:{Authorization:'Bearer '+reader.token}});assert.equal(response.status,200);assert.equal((await response.json()).productionReady,false);
+});
