@@ -1,6 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-export const SCHEMA_VERSION=1;
+export const SCHEMA_VERSION=2;
+const V1_DIGEST='d672e685240a2af0c1c94f1899e9f7f488dcdcd95cb41136afec2ea4f7ae37f5';
 const base=`
 CREATE TABLE IF NOT EXISTS principal(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, scopes TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS calendar(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, start_day TEXT, end_day TEXT, updated_at TEXT NOT NULL);
@@ -23,7 +24,7 @@ export function schemaManifest(schemas){
 export function inspectSchema(db,schemas){
  const {expected,digest,version}=schemaManifest(schemas),current=db.prepare('PRAGMA user_version').get().user_version,actual=objects(db);
  if(!Number.isInteger(current)||current<0||current>version)throw Error('unsupported database version');
- validate(actual,expected,{allowMissing:current===0});
+ if(current===1){const previous=schemaManifest(schemas.slice(0,-1));if(previous.digest!==V1_DIGEST)throw Error('v1 migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
  return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
 }
 export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true}={}){

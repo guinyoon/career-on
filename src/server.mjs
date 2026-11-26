@@ -74,6 +74,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}
       if(req.method==='GET'&&researchJob&&!researchJob[2])return reply(200,research.inspect(p,researchJob[1]));
       if(req.method==='POST'&&researchJob?.[2])return reply(200,researchJob[2]==='approve'?research.approve(p,researchJob[1],await json(req)):research.adopt(p,researchJob[1]));
       if(req.method==='GET'&&u.pathname==='/api/business/signals')return reply(200,{signals:business.signals(p)});
+      if(req.method==='POST'&&u.pathname==='/api/business/signals/from-evidence')return reply(201,business.signalFromEvidence(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/business/signals')return reply(201,business.signal(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/business/hypotheses')return reply(200,{hypotheses:business.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/business/hypotheses')return reply(201,business.propose(p,await json(req)));

@@ -74,3 +74,19 @@ test('legacy online snapshot restores as migrated but inert isolated copy; origi
   assert.equal(restored.prepare('SELECT active FROM principal').get().active,0);assert.equal(restored.prepare('SELECT status FROM run').get().status,'stale');
  }finally{source.close();restored.close();}
 });
+
+test('pinned version 1 schema migrates only with explicit authorization and preserves records',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ try{
+  for(const schema of ENTERPRISE_SCHEMAS.slice(0,-1))db.exec(schema);
+  db.exec('PRAGMA user_version=1');
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).version,1);
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,1);
+ }finally{db.close();}
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const s=new Store(f.root,{allowLegacyMigration:true});try{
+  assert.equal(s.migration.from,1);assert.equal(s.migration.to,2);
+  assert.deepEqual(s.db.prepare('SELECT * FROM project').all(),f.before.project);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM business_signal_source').get().n,0);
+ }finally{s.close();}
+});

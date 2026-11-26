@@ -15,6 +15,21 @@ function freshSignals(db,w,ids,now){
  if(new Set(rows.map(r=>new URL(r.source_url).hostname.replace(/^www\./,''))).size<2)fail(409,'at least two distinct source hosts required');
  return rows;
 }
+const sourceHash=s=>sha(JSON.stringify([s.project_id,s.source_url,s.title,s.excerpt,s.observed_at,s.limitations]));
+function sourceRecord(db,w,id,now){
+ const s=db.prepare("SELECT s.*,r.actor AS reviewer,r.decision,r.checks,r.at AS reviewed_at,p.version AS project_version,p.data AS project_data FROM evidence_source s JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id JOIN project p ON p.workspace=s.workspace AND p.id=s.project_id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE s.workspace=? AND s.id=? AND q.source_id IS NULL").get(w,id);
+ if(!s||s.decision!=='PASS'||s.actor===s.reviewer||!active(db,w,s.actor)||!active(db,w,s.reviewer)||s.observed_at<0||s.observed_at>now||now-s.observed_at>FRESH||s.reviewed_at>now||sourceHash(s)!==s.digest)return null;
+ try{const p=JSON.parse(s.project_data),checks=JSON.parse(s.checks),u=new URL(s.source_url);if(!['internal','research'].includes(p.kind)||p.status!=='active'||u.protocol!=='https:'||u.username||u.password||u.search||u.hash||!['provenance','usageRights','privacy'].every(k=>checks[k]==='PASS'))return null;}catch{return null;}
+ return s;
+}
+function signalLineage(db,w,s,now){
+ const l=db.prepare('SELECT * FROM business_signal_source WHERE workspace=? AND signal_id=?').get(w,s.id);
+ if(!l||l.actor!==s.actor||!active(db,w,l.actor))return null;
+ const source=sourceRecord(db,w,l.source_id,now);
+ if(!source||source.digest!==l.source_digest||source.project_version!==l.project_version||source.source_url!==s.source_url||source.observed_at!==s.observed_at||source.excerpt!==s.claim||source.limitations!==s.limitations||[source.actor,source.reviewer].includes(l.actor))return null;
+ return {sourceId:source.id,sourceDigest:source.digest,actors:[source.actor,source.reviewer,l.actor]};
+}
+function lineageFor(db,w,rows,now){return rows.map(s=>signalLineage(db,w,s,now));}
 export class Business{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
  signal(p,input){
@@ -27,6 +42,23 @@ export class Business{
    if(old){if(old.source_kind!==kind||old.observed_at!==observed||old.limitations!==limitations||old.actor!==p.id)fail(409,'signal immutable');return {id:old.id,replayed:true,verified:false};}
    const id='SIG-'+randomUUID();this.db.prepare('INSERT INTO market_signal VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,id,source,kind,observed,now,claim,limitations,p.id);
    return {id,verified:false};
+  });
+ }
+ signalFromEvidence(p,input){
+  p=this.store.require(p,'business:research');this.store.require(p,'evidence:read');exact(input,['sourceId','digest','sourceKind']);
+  const id=text(input.sourceId,80,'source id');
+  if(!['official','research','market','community'].includes(input.sourceKind))fail(400,'invalid source kind');
+  return this.people.tx(()=>{
+   const w=p.workspace,now=this.clock(),s=sourceRecord(this.db,w,id,now);
+   if(!s||s.digest!==input.digest)fail(409,'current reviewed evidence required');
+   if([s.actor,s.reviewer].includes(p.id))fail(403,'independent evidence adoption required');
+   const prior=this.db.prepare('SELECT l.*,s.source_kind FROM business_signal_source l JOIN market_signal s ON s.workspace=l.workspace AND s.id=l.signal_id WHERE l.workspace=? AND l.source_id=?').get(w,id);
+   if(prior){if(prior.actor!==p.id||prior.source_kind!==input.sourceKind||prior.source_digest!==s.digest||prior.project_version!==s.project_version)fail(409,'source adoption immutable');return {id:prior.signal_id,replayed:true,verified:false,lineageRecorded:true};}
+   if(this.db.prepare('SELECT 1 FROM market_signal WHERE workspace=? AND source_url=? AND claim=?').get(w,s.source_url,s.excerpt))fail(409,'existing signal cannot be silently promoted');
+   const signalId='SIG-'+randomUUID();
+   this.db.prepare('INSERT INTO market_signal VALUES(?,?,?,?,?,?,?,?,?)').run(w,signalId,s.source_url,input.sourceKind,s.observed_at,now,s.excerpt,s.limitations,p.id);
+   this.db.prepare('INSERT INTO business_signal_source VALUES(?,?,?,?,?,?,?)').run(w,signalId,s.id,s.digest,s.project_version,p.id,now);
+   return {id:signalId,verified:false,lineageRecorded:true};
   });
  }
  propose(p,input){
@@ -49,10 +81,11 @@ export class Business{
   const evidence=text(input.evidence,3000,'review evidence');
   return this.people.tx(()=>{
    const h=this.row(p,id),body=JSON.parse(h.body),sources=freshSignals(this.db,p.workspace,body.signalIds,this.clock());
-   if(h.actor===p.id||sources.some(s=>s.actor===p.id))fail(403,'independent research reviewer required');
+   const lineage=lineageFor(this.db,p.workspace,sources,this.clock());
+   if(h.actor===p.id||sources.some(s=>s.actor===p.id)||lineage.some(l=>l?.actors.includes(p.id)))fail(403,'independent research reviewer required');
    if(sha(h.body)!==input.digest)fail(409,'hypothesis digest mismatch');
    if(this.db.prepare('SELECT 1 FROM business_review WHERE workspace=? AND hypothesis_id=?').get(p.workspace,id))fail(409,'review immutable');
-   const decision=criteria.every(k=>input.checks[k]==='PASS')?'PASS':'BLOCKED';
+   const decision=criteria.every(k=>input.checks[k]==='PASS')&&lineage.every(Boolean)?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO business_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(input.checks),evidence,this.clock());
    return {id,decision,externalAuthorized:false};
   });
@@ -63,9 +96,10 @@ export class Business{
   return this.people.tx(()=>{
    const h=this.row(p,id),r=this.db.prepare('SELECT * FROM business_review WHERE workspace=? AND hypothesis_id=?').get(p.workspace,id),sources=freshSignals(this.db,p.workspace,JSON.parse(h.body).signalIds,this.clock());
    if(!r)fail(409,'review required');
-   if([h.actor,r.actor,...sources.map(s=>s.actor)].includes(p.id))fail(403,'independent portfolio approver required');
+   const lineage=lineageFor(this.db,p.workspace,sources,this.clock());
+   if([h.actor,r.actor,...sources.map(s=>s.actor),...lineage.flatMap(l=>l?.actors??[])].includes(p.id))fail(403,'independent portfolio approver required');
    if(sha(h.body)!==input.digest)fail(409,'hypothesis digest mismatch');
-   if(input.decision==='experiment'&&(r.decision!=='PASS'||!active(this.db,p.workspace,r.actor)))fail(409,'current passing review required');
+   if(input.decision==='experiment'&&(r.decision!=='PASS'||!active(this.db,p.workspace,r.actor)||!lineage.every(Boolean)||!active(this.db,p.workspace,h.actor)))fail(409,'current passing review required');
    if(this.db.prepare('SELECT 1 FROM business_approval WHERE workspace=? AND hypothesis_id=?').get(p.workspace,id))fail(409,'approval immutable');
    this.db.prepare('INSERT INTO business_approval VALUES(?,?,?,?,?,?)').run(p.workspace,id,p.id,input.decision,reason,this.clock());
    return {id,decision:input.decision,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
@@ -77,7 +111,7 @@ export class Business{
  }
  signals(p){
   p=this.store.require(p,'business:read');
-  return this.db.prepare('SELECT id,source_url,source_kind,observed_at,claim,limitations FROM market_signal WHERE workspace=? ORDER BY recorded_at DESC,id LIMIT 200').all(p.workspace).map(r=>({...r,verified:false}));
+  return this.db.prepare('SELECT * FROM market_signal WHERE workspace=? ORDER BY recorded_at DESC,id LIMIT 200').all(p.workspace).map(r=>{const l=signalLineage(this.db,p.workspace,r,this.clock()),linked=!!this.db.prepare('SELECT 1 FROM business_signal_source WHERE workspace=? AND signal_id=?').get(p.workspace,r.id);return {id:r.id,source_url:linked&&!l?null:r.source_url,source_kind:r.source_kind,observed_at:r.observed_at,claim:linked&&!l?null:r.claim,limitations:linked&&!l?null:r.limitations,verified:false,lineageCurrent:!!l,sourceId:l?.sourceId??null};});
  }
 }
 // Existing management transaction only. Creates one bounded intake project, not execution or external effects.
@@ -90,7 +124,8 @@ export function advanceBusiness(store,p,now){
   if(now-h.approved_at>FRESH||now-h.reviewed_at>FRESH||!active(db,p.workspace,h.actor)||!active(db,p.workspace,h.reviewer)||!active(db,p.workspace,h.approver))continue;
   const b=JSON.parse(h.body);let sources;
   try{sources=freshSignals(db,p.workspace,b.signalIds,now);}catch(e){if(e.status===409)continue;throw e;}
-  if(b.additionalSpendKrw!==0||sources.some(s=>!active(db,p.workspace,s.actor)))continue;
+  const lineage=lineageFor(db,p.workspace,sources,now);
+  if(b.additionalSpendKrw!==0||!lineage.every(Boolean)||sources.some(s=>!active(db,p.workspace,s.actor))||lineage.some(l=>l.actors.includes(h.reviewer)||l.actors.includes(h.approver)))continue;
   const id='PRJ-'+randomUUID();
   work.insertProject(p,id,projectData({title:b.title,kind:'business',department:'F',status:'intake',notes:'Internal hypothesis validation only; source '+h.id+'; no external effects or spending.'}));
   const task=(title,department,roleSlot,description,acceptance)=>work.insertTask(p,'TASK-'+randomUUID(),id,{title,department,roleSlot,description,acceptance,dueDay:null,status:'open',blockReason:null,submittedBy:null,evidence:null,review:null});
