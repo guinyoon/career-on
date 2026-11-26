@@ -1,0 +1,90 @@
+import {createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {resolve,join,dirname} from 'node:path';
+import {lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {Store,ENTERPRISE_SCHEMAS} from './store.mjs';
+import {inspectSchema,SCHEMA_VERSION} from './schema-migration.mjs';
+import {makeServer} from './server.mjs';
+import {PACKAGE_ROOT_MARKER} from './package-inspection.mjs';
+import {REPOSITORY_ROOT_MARKER} from './repository-inspection.mjs';
+import {STAGING_MARKER} from './repository-preflight.mjs';
+import {stageContext} from './stage-handoff.mjs';
+const sha=v=>createHash('sha256').update(v).digest('hex');
+const same=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+const marker='GUINYOON-V1-STAGING', markerValue='guinyoon-v1-staging-v1';
+function ordinary(p,dir){
+ try{const s=lstatSync(p);return !s.isSymbolicLink()&&(dir?s.isDirectory():s.isFile()&&s.nlink===1)&&same(realpathSync(p),p);}catch{return false;}
+}
+const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
+function marked(root,name,value){
+ const p=join(root,name);
+ return ordinary(root,true)&&ordinary(p,false)&&lstatSync(p).size<=64&&readFileSync(p,'utf8').trim()===value;
+}
+function writeMarker(root,name,value){writeFileSync(join(root,name),value+'\n',{flag:'wx',mode:0o600});}
+function paths(input){
+ assert(typeof input==='string'&&input.trim()&&input.length<=500,'explicit staging root required');
+ const root=resolve(input);
+ return {root,db:join(root,'db'),packages:join(root,'packages'),repositories:join(root,'repositories')};
+}
+function validate(input){
+ const p=paths(input),path=join(p.db,'enterprise.sqlite');
+ assert(marked(p.root,marker,markerValue)&&marked(p.db,'ENTERPRISE','careeron-enterprise-v1')&&marked(p.packages,PACKAGE_ROOT_MARKER,'guinyoon-package-staging-v1')&&marked(p.repositories,REPOSITORY_ROOT_MARKER,'guinyoon-repository-staging-v1')&&ordinary(path,false),'dedicated V1 staging root required');
+ for(const suffix of ['-wal','-shm','-journal']){
+  try{lstatSync(path+suffix);assert(ordinary(path+suffix,false),'linked database sidecar');}catch(e){if(e.code!=='ENOENT')throw e;}
+ }
+ return {...p,path};
+}
+function readDb(input,fn){
+ const p=validate(input),db=new DatabaseSync(p.path,{readOnly:true});
+ try{
+  db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=3000; BEGIN');
+  const schema=inspectSchema(db,ENTERPRISE_SCHEMAS);
+  assert(schema.version===SCHEMA_VERSION&&schema.missingObjects===0,'current staging schema required; no automatic migration');
+  const result=fn(db,p,schema);db.exec('COMMIT');return result;
+ }finally{db.close();}
+}
+export function checkV1Staging(input){
+ return readDb(input,(db,p,schema)=>{
+  assert(db.prepare('PRAGMA quick_check').all().every(x=>Object.values(x)[0]==='ok')&&!db.prepare('PRAGMA foreign_key_check').get(),'staging integrity failed');
+  const counts=Object.fromEntries(['principal','project','task','run','employee'].map(t=>[t,db.prepare('SELECT count(*) AS n FROM '+t).get().n]));
+  return {staging:true,schema,integrity:true,counts,inspectionRootsConfigured:true,liveModelEnabled:false,externalResearchEnabled:false,productionAuthorized:false,credentialsPrinted:false};
+ });
+}
+export function initializeV1Staging(input){
+ const p=paths(input);
+ assert(ordinary(dirname(p.root),true),'ordinary existing parent required');
+ // mkdir without recursive or overwrite. An incomplete initialization is never auto-deleted or reused.
+ mkdirSync(p.root,{mode:0o700});
+ const s=new Store(p.db,{initialize:true});s.close();
+ for(const [dir,name,value] of [[p.packages,PACKAGE_ROOT_MARKER,'guinyoon-package-staging-v1'],[p.repositories,REPOSITORY_ROOT_MARKER,'guinyoon-repository-staging-v1']]){
+  mkdirSync(dir,{mode:0o700});writeMarker(dir,name,value);
+ }
+ writeMarker(p.root,marker,markerValue);
+ return checkV1Staging(p.root);
+}
+// Local filesystem operator only. Does not grant DB permissions, copy files or accept artifacts.
+export function prepareV1ArtifactDirectory(input,{workspace,artifactId}){
+ assert(typeof workspace==='string'&&workspace.length>=1&&workspace.length<=80&&typeof artifactId==='string'&&/^ART-[a-f0-9-]{36}$/.test(artifactId),'exact workspace and artifact required');
+ const target=readDb(input,(db,p)=>{
+  const a=db.prepare('SELECT a.*,t.version AS current_version,t.status AS task_status,c.project_version AS bound_project_version FROM draft_artifact a JOIN task t ON t.workspace=a.workspace AND t.id=a.task_id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id LEFT JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id WHERE a.workspace=? AND a.id=? AND d.artifact_id IS NULL').get(workspace,artifactId);
+  assert(a&&a.task_version===a.current_version&&['open','in_progress','rework'].includes(a.task_status)&&sha(a.body)===a.digest,'current undecided artifact required');
+  const c=stageContext(db,workspace,a.task_id,Date.now());
+  const isPackage=c?.kind==='contest'&&c.stage==='package',isRepository=c?.kind==='development'&&c.stage==='baseline';
+  assert((isPackage||isRepository)&&c.projectVersion===a.bound_project_version,'current package or baseline artifact required');
+  return {root:isPackage?p.packages:p.repositories,isRepository};
+ });
+ const folder=join(target.root,sha(workspace));
+ try{mkdirSync(folder,{mode:0o700});}catch(e){if(e.code!=='EEXIST')throw e;}
+ assert(ordinary(folder,true),'ordinary workspace staging required');
+ const dir=join(folder,artifactId);mkdirSync(dir,{mode:0o700});
+ if(target.isRepository)writeMarker(dir,STAGING_MARKER,'guinyoon-dev-staging-v1');
+ return {directory:dir,artifactId,kind:target.isRepository?'repository':'package',filesCopied:false,approvalAuthorized:false};
+}
+export function openV1Staging(input){
+ checkV1Staging(input);const p=validate(input),store=new Store(p.db);
+ // No public research traffic from this isolated rehearsal runtime.
+ try{
+  const server=makeServer(store,{inspectionRoot:p.packages,repositoryRoot:p.repositories,researchFetcher:async()=>{throw Error('external research disabled in V1 staging');}});
+  return {store,server};
+ }catch(e){store.close();throw e;}
+}
