@@ -39,16 +39,31 @@ export function contestStages(outputs){
  return list;
 }
 const stageId=(project,version,stage)=>'CST-'+sha(JSON.stringify([project,version,stage])).slice(0,36);
-function currentBrief(db,w,project,version,now){
+function currentBrief(db,w,project,version,now,{allowElapsed=false}={}){
  const p=db.prepare('SELECT * FROM project WHERE workspace=? AND id=?').get(w,project);
  if(!p||p.version!==version)return null;
  const pd=JSON.parse(p.data);if(pd.kind!=='contest'||pd.status!=='active'||pd.duplicateCandidate)return null;
  const r=db.prepare('SELECT b.*,a.actor AS approver,a.digest AS approval_digest FROM contest_brief b JOIN contest_brief_approval a ON a.workspace=b.workspace AND a.project_id=b.project_id AND a.project_version=b.project_version WHERE b.workspace=? AND b.project_id=? AND b.project_version=?').get(w,project,version);
  if(!r||r.actor===r.approver||![r.actor,r.approver].every(x=>active(db,w,x))||r.digest!==r.approval_digest||pDigest(project,version,r.body)!==r.digest)return null;
- try{const b=JSON.parse(r.body);if(JSON.stringify(normalize(b))!==r.body||Date.parse(b.deadlineKst)<=now)return null;
+ try{const b=JSON.parse(r.body);if(JSON.stringify(normalize(b))!==r.body||(!allowElapsed&&Date.parse(b.deadlineKst)<=now))return null;
  const s=sources(db,w,project,b,now);if(!s||s.some(x=>[x.actor,x.reviewer].includes(r.approver)))return null;
- return {row:r,body:b,stages:contestStages(b.outputs)};
+ return {row:r,body:b,sources:s,stages:contestStages(b.outputs)};
  }catch{return null;}
+}
+// Calendar projection only: elapsed deadlines remain visible while the same brief is current.
+// Never relax the execution gate or mutate independently entered calendar records.
+export function contestCalendarProjection(db,w,month,now){
+ const rows=db.prepare("SELECT p.id,p.version,p.data FROM project p JOIN contest_brief_approval a ON a.workspace=p.workspace AND a.project_id=p.id AND a.project_version=p.version WHERE p.workspace=? AND json_extract(p.data,'$.kind')='contest' AND json_extract(p.data,'$.status')='active' ORDER BY p.id").all(w);
+ const events=[],supersededProjects=[];
+ for(const p of rows){
+  const b=currentBrief(db,w,p.id,p.version,now,{allowElapsed:true});if(!b)continue;
+  const date=b.body.deadlineKst.slice(0,10),instant=new Date(b.body.deadlineKst).toISOString();
+  supersededProjects.push(p.id);
+  if(date.slice(0,7)!==month)continue;
+  const evidence=b.sources.map(s=>({sourceId:s.id,sourceUrl:s.source_url,digest:s.digest}));
+  events.push({id:'CBR-'+sha(JSON.stringify([p.id,p.version,b.row.digest])).slice(0,36),projectId:p.id,version:p.version,title:JSON.parse(p.data).title,kind:'application_deadline',dateKind:'time',start:instant,end:instant,startDay:date,endDay:date,sourceType:'official',sourceUrl:evidence.length===1?evidence[0].sourceUrl:null,condition:'none',attendance:'not_required',status:'confirmed',origin:'contest_brief',briefDigest:b.row.digest,sourceReferences:evidence,deadlineElapsed:Date.parse(instant)<=now,officialFactsVerifiedBySystem:false,submissionAuthorized:false});
+ }
+ return {events,supersededProjects};
 }
 function acceptedStage(db,w,project,version,taskId){
  const a=db.prepare("SELECT a.id AS artifact_id,a.run_id,a.generation,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);

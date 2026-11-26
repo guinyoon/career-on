@@ -218,3 +218,24 @@ test('direct finish cannot bypass exact official source access; revoked grant an
  f.store.db.prepare("DELETE FROM run_log WHERE workspace='A' AND run_id=? AND action='official_source_access'").run(run.id);
  assert.throws(()=>f.quality.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'}),/required official source access/);
 });
+
+test('approved current contest deadline is projected into calendar with KST time; revoked source removes projection without changing history',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),f=fixture(t);
+ const token=f.store.provision({id:'calendar-reader',workspace:'A',scopes:['calendar:read','work:read']}),reader=f.store.authenticate(token);
+ const calendarOnly=f.store.provision({id:'calendar-only',workspace:'A',scopes:['calendar:read']});
+ const writer=f.store.authenticate(f.store.provision({id:'calendar-writer',workspace:'A',scopes:['calendar:write']}));
+ const other=f.store.provision({id:'calendar-other',workspace:'B',scopes:['calendar:read','work:read']});
+ const month=f.input.deadlineKst.slice(0,7),original=f.store.create(writer,{projectId:f.project.id,title:'Portal estimate',kind:'application_deadline',dateKind:'unknown',sourceType:'portal',sourceUrl:'https://example.invalid/portal',status:'tentative'});
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
+ const get=async credential=>{const res=await fetch('http://127.0.0.1:'+server.address().port+'/api/calendar?month='+month,{headers:{Authorization:'Bearer '+credential}});assert.equal(res.status,200);return (await res.json()).events;};
+ assert.equal((await get(token)).some(e=>e.origin==='contest_brief'),false);
+ f.passSource();const brief=f.flow.propose(f.owner,f.project.id,f.input);f.approve(brief);
+ const all=await get(token),event=all.find(e=>e.origin==='contest_brief');
+ assert.equal(event.start,new Date(f.input.deadlineKst).toISOString());assert.equal(event.startDay,f.input.deadlineKst.slice(0,10));assert.equal(event.status,'confirmed');assert.equal(event.officialFactsVerifiedBySystem,false);assert.equal(event.briefDigest,brief.digest);assert.equal(event.sourceReferences[0].sourceId,f.source.id);
+ assert.equal(all.find(e=>e.id===original.id).supersededByApprovedBrief,true);
+ assert.equal((await get(calendarOnly)).some(e=>e.origin==='contest_brief'),false);assert.deepEqual(await get(other),[]);
+ f.advance(86400000*11);assert.equal((await get(token)).find(e=>e.origin==='contest_brief').deadlineElapsed,true);
+ f.evidence.quarantine(f.sourceReviewer,f.source.id,{reason:'Synthetic correction'});
+ const after=await get(token);assert.equal(after.some(e=>e.origin==='contest_brief'),false);assert.equal(after.find(e=>e.id===original.id).supersededByApprovedBrief,undefined);
+ assert.equal(f.store.history(reader,original.id).length,1);assert.equal(f.store.history(reader,original.id)[0].data.status,'tentative');
+});

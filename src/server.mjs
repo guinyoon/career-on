@@ -30,7 +30,7 @@ import { SpecialistPractice } from './specialist-practice.mjs';
 import { Consultation } from './consultation.mjs';
 import { Improvement } from './improvement.mjs';
 import { Reconciliation } from './reconciliation.mjs';
-import { ContestWorkflow } from './contest-workflow.mjs';
+import { ContestWorkflow,contestCalendarProjection } from './contest-workflow.mjs';
 import { DevelopmentWorkflow } from './development-workflow.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
@@ -233,8 +233,11 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='GET'&&u.pathname==='/api/calendar'){
         const month=u.searchParams.get('month'),events=store.list(p,month);
         // The projection is derived from task deadlines, never duplicated as editable events.
-        let deadlines=[];try{deadlines=work.deadlines(p,month);}catch(e){if(!(e instanceof DomainError)||e.status!==403)throw e;}
-        return reply(200,{events:[...events,...deadlines]});
+        let deadlines=[],projection={events:[],supersededProjects:[]};try{deadlines=work.deadlines(p,month);projection=contestCalendarProjection(store.db,p.workspace,month,clock());}catch(e){if(!(e instanceof DomainError)||e.status!==403)throw e;}
+        const current=new Set(projection.supersededProjects);
+        // Keep original portal records editable/auditable, label them rather than removing or rewriting them.
+        const recorded=events.map(e=>current.has(e.projectId)&&e.kind==='application_deadline'&&e.sourceType==='portal'&&e.status==='tentative'?{...e,supersededByApprovedBrief:true}:e);
+        return reply(200,{events:[...recorded,...deadlines,...projection.events]});
       }
       if(req.method==='POST'&&u.pathname==='/api/calendar') return reply(201,store.create(p,await json(req)));
       const match=/^\/api\/calendar\/([0-9a-f-]{36})(\/history)?$/.exec(u.pathname);

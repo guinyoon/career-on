@@ -13,6 +13,12 @@ function card(e){
  const fmt=v=>new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Seoul'}).format(new Date(v));
  const when=e.dateKind==='unknown'?'날짜 미정':e.dateKind==='day'?(e.start===e.end?e.start:e.start+' ~ '+e.end):(e.start===e.end?fmt(e.start):fmt(e.start)+' ~ '+fmt(e.end));
  box.append(el('p',when+' · '+state+condition));
+ if(e.supersededByApprovedBrief)box.append(el('p','잠정 포털 기록 · 현재 승인된 공고 마감을 우선 확인하세요.'));
+ if(e.origin==='contest_brief'){
+  box.append(el('p','검수·승인된 공고 계획에서 연결된 마감 · '+(e.deadlineElapsed?'마감 경과':'진행 중')+' · 자동 사실 확인 아님'));
+  for(const r of e.sourceReferences??[]){const a=el('a','검수 출처 '+r.sourceId);a.href=r.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';box.append(a);}
+  const b=el('button','프로젝트 업무 열기');b.type='button';b.addEventListener('click',()=>work.openProject(e.projectId).catch(err=>{$('status').textContent=err.message;}));box.append(b);return box;
+ }
  if(e.venue)box.append(el('p','장소: '+e.venue));
  if(e.travelNote)box.append(el('p','이동: '+e.travelNote));
  box.append(el('p','참석: '+({pending:'확인 대기',accepted:'참석 예정',declined:'불참',attended:'참석 완료',not_required:'해당 없음'}[e.attendance]??e.attendance)));
@@ -28,7 +34,7 @@ function render(events){
  for(let i=0;i<first.getUTCDay();i++)$('grid').append(el('div',null,'blank'));
  for(let d=1;d<=days;d++){
    const date=current+'-'+String(d).padStart(2,'0'),cell=el('div',null,'day');cell.append(el('span',String(d),'number'));
-   for(const e of events.filter(e=>e.startDay&&e.startDay<=date&&e.endDay>=date)) cell.append(el('div',summary(e)+(e.condition==='finalist'?' (조건부)':'')+(e.status==='confirmed'?'':e.status==='cancelled'?' (취소)':' (미확정)'),e.status==='confirmed'?'chip':'chip tentative'));
+   for(const e of events.filter(e=>e.startDay&&e.startDay<=date&&e.endDay>=date)) cell.append(el('div',summary(e)+(e.supersededByApprovedBrief?' (이전 잠정 기록)':'')+(e.condition==='finalist'?' (조건부)':'')+(e.status==='confirmed'?'':e.status==='cancelled'?' (취소)':' (미확정)'),e.status==='confirmed'?'chip':'chip tentative'));
    $('grid').append(cell);
  }
  const pending=events.filter(e=>e.dateKind==='unknown'||e.status==='tentative');
