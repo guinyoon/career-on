@@ -3,6 +3,7 @@ import {ROLE_CAPACITY} from './staff.mjs';
 import {CURRICULUM,academyGate} from './academy.mjs';
 import {ProviderReadiness} from './provider-readiness.mjs';
 import {Resources} from './resources.mjs';
+import {MODEL_PILOT} from './offline-model.mjs';
 export class CompanyReadiness{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;}
  report(p){
@@ -20,6 +21,8 @@ export class CompanyReadiness{
   return {observedAt:now,organization:{roles:catalog.roles.length,manuals:catalog.manuals.length,departments,registered:employees.length,active:active.length,recordedTrainingComplete:trained.length,actualModelCompetenceVerified:null},
    operations:{lastManagementCycleAt:cycle?.at??null,recentCycleObserved:recent,queued:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status IN ('queued','retry_wait')"),running:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status='running'"),unresolvedUnknown:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status='blocked_unknown'"),openIssues:count("SELECT count(*) AS n FROM management_issue WHERE workspace=? AND state='open'"),acceptedArtifacts:count("SELECT count(*) AS n FROM artifact_decision WHERE workspace=? AND decision='accept'"),acceptedEvidenceRecords:count("SELECT count(*) AS n FROM knowledge_record k LEFT JOIN knowledge_quarantine q ON q.workspace=k.workspace AND q.artifact_id=k.artifact_id WHERE k.workspace=? AND k.final_outcome='accept' AND q.artifact_id IS NULL"),approvedSourceReviews:count("SELECT count(*) AS n FROM evidence_review r LEFT JOIN evidence_quarantine q ON q.workspace=r.workspace AND q.source_id=r.source_id WHERE r.workspace=? AND r.decision='PASS' AND q.source_id IS NULL")},
    providers:providers.map(x=>({provider:x.provider,assessment:x.assessment,version:x.version,liveEnabled:false})),
+   offlineModelCandidate:{id:MODEL_PILOT.id,license:MODEL_PILOT.license,inferenceVerified:false,enabled:false},
+   research:{recordedJobs:count('SELECT count(*) AS n FROM research_job WHERE workspace=?'),capturedSources:count('SELECT count(*) AS n FROM research_capture WHERE workspace=?'),adoptedSources:count('SELECT count(*) AS n FROM research_adoption WHERE workspace=?'),unknown:count("SELECT count(*) AS n FROM research_job WHERE workspace=? AND status='blocked_unknown'"),marketValidated:false},
    resources:{reportingDevices:devices.length,freshDevices:devices.filter(x=>!x.stale).length,heavyWorkAuthorized:false},
    gates:[{id:'organization_contracts',state:'IMPLEMENTED',reason:'163 source-linked role contracts; 42 manuals'},
     {id:'employee_training',state:trained.length?'RECORDED_ONLY':'BLOCKED',reason:'Recorded assessments are not actual model competence evidence'},

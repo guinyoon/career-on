@@ -1,5 +1,6 @@
 node_modules/
 .enterprise-data/
+.enterprise-models/
 .env
 .env.*
 *.sqlite

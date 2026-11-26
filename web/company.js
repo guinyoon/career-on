@@ -7,7 +7,7 @@ const gateNames={organization_contracts:'직무 계약',employee_training:'교�
 const states={IMPLEMENTED:'구현됨',RECORDED_ONLY:'기록만 확인',BLOCKED:'차단',UNVERIFIED:'미검증',OBSERVED:'관측됨',missing:'미등록',expired:'만료',reviewer_revoked:'검수 권한 철회',assessor_revoked:'평가 권한 철회',pending_review:'검수 대기',reviewed:'검수 기록 있음',PASS:'통과 기록',FAIL:'실패',experiment:'실험 승인',hold:'보류',reject:'거절'};
 const state=v=>states[v]??fmt(v);
 let token='',epoch=0,controller=null;
-function clear(){for(const id of ['release','metrics','gates','departments','issues','providers','tools','resources','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
+function clear(){for(const id of ['release','metrics','gates','departments','issues','providers','tools','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
 function logout(){epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
 function empty(id,message){$(id).replaceChildren(el('p',message,'empty'));}
 function table(id,headers,rows){
@@ -25,12 +25,14 @@ function renderBase(s){
  metrics('metrics',[['설계 직무',s.organization.roles],['활성 등록',s.organization.active],['교육 이수 기록',s.organization.recordedTrainingComplete],['실제 모델 전문성',s.organization.actualModelCompetenceVerified],['대기 업무',s.operations.queued],['실행 중',s.operations.running],['미해결 문제',s.operations.openIssues],['수락 산출물 기록',s.operations.acceptedArtifacts]]);
  table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
  table('departments',['부서','직무 수','등록','활성','교육 이수 기록'],s.organization.departments.map(d=>[d.department+' '+depNames[d.department],d.slots,d.registered,d.active,d.recordedTrainingComplete]));
- table('providers',['모델/도구','버전','준비 기록','실행'],s.providers.map(p=>[p.provider,p.version,state(p.assessment),p.liveEnabled?'활성':'차단']));
+ table('providers',['모델/도구','버전','준비 기록','실행'],[...s.providers.map(p=>[p.provider,p.version,state(p.assessment),p.liveEnabled?'활성':'차단']),[s.offlineModelCandidate.id,'고정 파일 후보','실제 추론 미검증','차단']]);
+ metrics('research',[['수집 계획',s.research.recordedJobs],['원본 수집 기록',s.research.capturedSources],['출처 등록 기록',s.research.adoptedSources],['결과 불명',s.research.unknown]]);
 }
 const panels=[
  ['issues','/api/management',r=>r.issues.length?table('issues',['부서','문제','대상','발견 시각'],r.issues.map(i=>[depNames[i.department]??i.department,i.kind,i.entity_id,at(i.first_at)])):empty('issues','등록된 미해결 문제 없음. 상시 실행 확인과는 별개입니다.')],
  ['tools','/api/tools',r=>table('tools',['실행 도구','버전','목적'],Object.entries(r.catalog).map(([id,t])=>[id,t.version,t.purpose]))],
  ['resources','/api/resources',r=>r.devices.length?table('resources',['장치','시료 상태','CPU %','GPU %','여유 RAM MiB','CPU °C','GPU °C','실행'],r.devices.map(d=>[d.device,d.stale?'오래됨':'최근',d.sample.cpuPercent,d.sample.gpuPercent,d.sample.ramFreeMiB,d.sample.cpuTempC,d.sample.gpuTempC,d.executionAuthorized?'허용':'미허용'])):empty('resources','수집된 장치 정보 없음. 미관측값을 0으로 처리하지 않습니다.')],
+ ['research-jobs','/api/research/jobs',r=>r.jobs.length?table('research-jobs',['공개 자료','상태','원본 등록'],r.jobs.map(j=>[j.source_key,state(j.status),j.source_id?'등록 기록 있음':'미등록'])):empty('research-jobs','등록된 연구 수집 계획 없음.')],
  ['business','/api/business/hypotheses',r=>r.hypotheses.length?table('business',['사업 가설','검수','결정','시장 검증'],r.hypotheses.map(h=>[h.title,state(h.reviewDecision),state(h.approvalDecision),h.marketValidated?'검증됨':'미검증'])):empty('business','등록된 사업 가설 없음.')],
  ['finance','/api/finance/report',r=>metrics('finance',[['검수 수입 (원)',r.reviewedInflowKrw],['검수 지출 (원)',r.reviewedOutflowKrw],['관측 순액 (원)',r.observedNetKrw],['별도 추정액 (원)',r.reviewedEstimateKrw]])],
  ['knowledge','/api/knowledge/report',r=>metrics('knowledge',[['수락 지식 기록',r.accepted],['재작업 기록',r.rework],['격리',r.quarantined]])],

@@ -15,7 +15,7 @@ export function containerArgs(image,name){
  return ['run','--rm','--pull','never','--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','128m','--memory-swap','128m','--cpus','0.5','--user','65534:65534','--entrypoint','node','-i',image,'--permission','-e',payload];
 }
 // Local Docker CLI is trusted infrastructure; it does not receive worker tokens or task credentials.
-function callDocker(args,{input='',timeout=20000,signal,maxOutput=16384}={}){
+export function callDocker(args,{input='',timeout=20000,signal,maxOutput=16384}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted)return reject(Error('cancelled'));
   const child=spawn('docker',args,{shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
