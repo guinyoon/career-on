@@ -121,3 +121,21 @@ test('corrupt receipt is isolated without inventing evidence or repeatedly block
  now+=300001;assert.equal(m.tick(f.manager.p).pipeline.blocked,0);
  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM pipeline_block').get().n,1);
 });
+
+test('operations schedule tool is independently approved and executed through existing worker receipts',t=>{
+ const f=fixture(t);
+ const input={tasks:[{id:'research',durationMinutes:30,predecessors:[]},{id:'design',durationMinutes:20,predecessors:['research']},{id:'review',durationMinutes:10,predecessors:['design']}]};
+ const unauthorized=f.work.createTask(f.owner.p,f.project.id,{requestKey:'wrong-dept',task:{title:'Wrong department',department:'I',roleSlot:'I-R006',acceptance:'Estimate'}});
+ assert.throws(()=>f.tools.configure(f.owner.p,{taskId:unauthorized.id,taskVersion:1,tool:'project-schedule',input}),{status:403});
+ const task=f.work.createTask(f.owner.p,f.project.id,{requestKey:'schedule',task:{title:'Synthetic schedule estimate',department:'B',roleSlot:'B-R002',acceptance:'Explicit estimated critical path'}});
+ const worker=f.store.authenticate(f.store.provision({id:'schedule-worker',workspace:'A',scopes:['runtime:worker']}));
+ syntheticEmployee(f.store,new People(f.store),worker,'B-R002',[task.id]);
+ const plan=f.tools.configure(f.owner.p,{taskId:task.id,taskVersion:1,tool:'project-schedule',input});
+ f.tools.approve(f.approver.p,{taskId:task.id,taskVersion:1,digest:plan.digest});
+ const run=f.ops.enqueue(f.owner.p,{taskId:task.id,expectedVersion:1}),claim=f.ops.claim(worker,{toolOnly:true});
+ assert.equal(claim.run.id,run.id);
+ f.tools.execute(worker,run.id,{generation:claim.run.generation});
+ const artifact=f.quality.capture(f.owner.p,run.id),result=JSON.parse(artifact.body);
+ assert.equal(result.result.estimatedDurationMinutes,60);assert.equal(result.inputDigest,plan.digest);
+ assert.equal(result.inputVerified,false);
+});

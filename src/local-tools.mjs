@@ -19,6 +19,7 @@ export class LocalTools{
   let value;try{value=normalizeToolInput(input.tool,input.input);}catch{fail(400,'invalid local tool input');}
   return this.ops.tx(()=>{
    const t=this.task(p,input.taskId,input.taskVersion),serialized=JSON.stringify(value),version=LOCAL_TOOLS[input.tool].version;
+   if(input.tool==='project-schedule'&&JSON.parse(t.data).department!=='B')fail(403,'schedule analysis belongs to operations department B');
    if(input.tool==='paper-investment'&&JSON.parse(t.data).roleSlot!=='I-R006')fail(403,'investment analysis belongs to finance role I-R006');
    const digest=sha(JSON.stringify([input.tool,version,serialized,t.id,t.version,t.pv]));
    if(this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,t.id,t.version))fail(409,'immutable tool plan');
