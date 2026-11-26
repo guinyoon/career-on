@@ -2,6 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, day, text } from './store.mjs';
 import { People } from './people.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
+import {dependencyGate} from './dependencies.mjs';
 import {roleContract} from './professional.mjs';
 import { readFileSync } from 'node:fs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
@@ -80,6 +81,7 @@ export class Ops {
    const project=JSON.parse(task.project_data);
    if(['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&tid!=='INTAKE-'+task.project_id+'-VERIFY')conflict('project blocked');
    const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;
+   if(dependencyGate(this.db,p.workspace,tid,v)===false)conflict('workflow dependency not ready');
    if(toolAdmission(this.db,p.workspace,tid,v)===false)conflict('tool plan not approved or stale');
    if(this.db.prepare('SELECT 1 FROM creative_brief WHERE workspace=? AND task_id=?').get(p.workspace,tid)&&this.db.prepare('SELECT count(*) AS n FROM run WHERE workspace=? AND task_id=?').get(p.workspace,tid).n>=3)conflict('creative iteration limit; independent planning review required');
    const rid='RUN-'+randomUUID(),n=this.clock();
@@ -116,6 +118,7 @@ export class Ops {
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
      this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
     }
+    if(dependencyGate(this.db,p.workspace,r.task_id,r.task_version)===false)continue;
     const grant=this.people.findGrant(p,r.task_id,r.task_version);if(!grant)continue;
     this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
     this.people.bindRun(p,r.id,r.generation+1,grant.id);
@@ -130,6 +133,7 @@ export class Ops {
   const t=this.db.prepare('SELECT t.version,t.status,t.project_id,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
   const project=t?JSON.parse(t.project_data):null;
   if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&r.task_id!=='INTAKE-'+t.project_id+'-VERIFY')conflict('task or project changed');
+  if(dependencyGate(this.db,p.workspace,r.task_id,r.task_version)===false)conflict('workflow dependency not ready');
   if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');
   return r;
  }

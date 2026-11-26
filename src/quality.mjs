@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { DomainError, text } from './store.mjs';
 import { WorkStore } from './work.mjs';
 import { creativeGate } from './creative.mjs';
+import {dependencyGate} from './dependencies.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
@@ -65,6 +66,7 @@ export class Quality {
    const t=this.boundCurrent(p,a);
    if(decision==='accept'&&(r.decision!=='PASS'||!checks.every(k=>JSON.parse(r.checks)[k]==='PASS')))fail(409,'mandatory review not passed');
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
+   if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
    if(decision==='accept')creativeGate(this.db,p,a,t);
    const at=new Date().toISOString(),data=JSON.parse(t.data);
    data.status=decision==='accept'?'completed':'rework';
