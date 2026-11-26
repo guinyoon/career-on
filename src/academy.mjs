@@ -3,6 +3,7 @@ import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
 import {roleSlot} from './roster.mjs';
 import {roleContract,practiceContract} from './professional.mjs';
+import {departmentExpertise,consultationGuide} from './department-expertise.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -56,8 +57,9 @@ export class Academy{
  }
  packet(p){
   const e=this.candidate(p),s=this.state(p,e.id),slot=roleSlot(e.role_slot);
-  return {...s,stages:STAGES,stageBrief:s.nextStage===null?null:STAGE_BRIEFS[s.nextStage-1],exercise:s.nextStage===5||s.nextStage===6?slot.exercise:null,professionalContract:s.nextStage!==null&&s.nextStage>=5?roleContract(e.role_slot):null,externalAuthorized:false};
+  return {...s,stages:STAGES,stageBrief:s.nextStage===null?null:STAGE_BRIEFS[s.nextStage-1],exercise:s.nextStage===5||s.nextStage===6?slot.exercise:null,professionalContract:s.nextStage!==null&&s.nextStage>=5?roleContract(e.role_slot):null,collaborationStudy:s.nextStage===3?departmentExpertise(e.role_slot[0]).handoff:null,externalAuthorized:false};
  }
+ consultation(p,to){const e=this.candidate(p),s=this.state(p,e.id);if(s.nextStage===null||s.nextStage<3)fail(404,'collaboration study not available');const guide=consultationGuide(e.role_slot[0],to);if(!guide)fail(404,'consultation route not found');return guide;}
  practice(p,id){
   const e=this.candidate(p),s=this.state(p,e.id),m=practiceContract(id);
   if(s.nextStage===null||s.nextStage<5||!m||m.id[0]!==e.role_slot[0])fail(404,'practice not available');

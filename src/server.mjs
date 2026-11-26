@@ -97,6 +97,9 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}
       if(req.method==='POST'&&sourceGrant)return reply(200,evidence.revoke(p,sourceGrant[1]));
       const runSources=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/sources$/.exec(u.pathname);
       if(req.method==='POST'&&runSources)return reply(200,evidence.forRun(p,runSources[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/professional/expertise')return reply(200,professional.expertise(p,u.searchParams.get('department')));
+      if(req.method==='GET'&&u.pathname==='/api/professional/consultation')return reply(200,professional.consultation(p,u.searchParams.get('from'),u.searchParams.get('to')));
+      if(req.method==='GET'&&u.pathname==='/api/academy/consultation')return reply(200,academy.consultation(p,u.searchParams.get('to')));
       if(req.method==='GET'&&u.pathname==='/api/professional')return reply(200,professional.index(p));
       const professionalRole=/^\/api\/professional\/roles\/([A-N]-R\d{3})$/.exec(u.pathname);
       if(req.method==='GET'&&professionalRole)return reply(200,professional.role(p,professionalRole[1]));

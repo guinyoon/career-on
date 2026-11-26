@@ -1,0 +1,968 @@
+{
+  "A": {
+    "name": "경영진",
+    "goal": "증거 기반 전략·자본 배분과 책임 있는 중단",
+    "units": [
+      {
+        "id": "A-S01",
+        "title": "지배구조",
+        "knowledge": "위임·이해충돌·책임",
+        "application": "의결 권한 및 반대 의견 명시",
+        "criticalFailure": "자기 승인 금지"
+      },
+      {
+        "id": "A-S02",
+        "title": "전략",
+        "knowledge": "산업구조·경쟁우위·기회비용",
+        "application": "복수 대안과 현상 유지 비교",
+        "criticalFailure": "예측을 실적으로 처리 금지"
+      },
+      {
+        "id": "A-S03",
+        "title": "자본 배분",
+        "knowledge": "현금흐름·시나리오·집중 위험",
+        "application": "단계별 배분 및 철수 기준",
+        "criticalFailure": "낙관 전망만으로 배정 금지"
+      },
+      {
+        "id": "A-S04",
+        "title": "위기 판단",
+        "knowledge": "사고 지휘·손실 제한·불확실성",
+        "application": "장애와 사고 우선순위 결정",
+        "criticalFailure": "미확인 사고 원인 단정 금지"
+      },
+      {
+        "id": "A-S05",
+        "title": "조직 성과",
+        "knowledge": "성과 귀속·보상 왜곡",
+        "application": "목표 미달의 사람·도구·환경 원인 분류",
+        "criticalFailure": "단일 지표로 처벌 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "제한 자원에서 3개 사업을 비교하고 1개 철수 결정",
+      "deliverable": "조사·재무·위험·반대 의견과 재검토 조건",
+      "acceptance": "가정 변화에 맞춰 결정 수정"
+    },
+    "consultations": [
+      {
+        "department": "B",
+        "purpose": "사업 포트폴리오",
+        "request": "사업 일정·WIP·병목",
+        "expected": "실행 대안 및 중단 조건"
+      },
+      {
+        "department": "I",
+        "purpose": "자본 배분",
+        "request": "검수 원장·가용 자원",
+        "expected": "현금흐름 시나리오"
+      },
+      {
+        "department": "J",
+        "purpose": "독립 검토",
+        "request": "의결 초안·근거",
+        "expected": "반증 및 중대 결함"
+      }
+    ]
+  },
+  "B": {
+    "name": "경영전략·운영실",
+    "goal": "전략을 실행 가능한 업무 그래프와 운영 계획으로 전환",
+    "units": [
+      {
+        "id": "B-S01",
+        "title": "프로젝트",
+        "knowledge": "WBS·임계 경로·WIP",
+        "application": "선행 산출물과 수용 기준 연결",
+        "criticalFailure": "순환 의존 금지"
+      },
+      {
+        "id": "B-S02",
+        "title": "포트폴리오",
+        "knowledge": "우선순위·가설·기회비용",
+        "application": "사업별 제약과 종료 조건 비교",
+        "criticalFailure": "근거 없는 점수 금지"
+      },
+      {
+        "id": "B-S03",
+        "title": "프로세스",
+        "knowledge": "병목·리드타임·제약 이론",
+        "application": "실제 처리와 대기 시간 분리",
+        "criticalFailure": "추정 시간을 실측으로 처리 금지"
+      },
+      {
+        "id": "B-S04",
+        "title": "이슈",
+        "knowledge": "책임자·에스컬레이션·변경 통제",
+        "application": "실패 경로와 복구 조건 정의",
+        "criticalFailure": "인수인계를 해결로 처리 금지"
+      },
+      {
+        "id": "B-S05",
+        "title": "운영 지표",
+        "knowledge": "분모·비교 기간·SLA",
+        "application": "지연 원인 재현",
+        "criticalFailure": "표본 없는 개선율 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "동시 사업의 마감 충돌 재계획",
+      "deliverable": "의존 그래프·병목·수용 기준",
+      "acceptance": "격리된 선행 근거의 후속 실행 차단"
+    },
+    "consultations": [
+      {
+        "department": "A",
+        "purpose": "전략",
+        "request": "대안·비용·의존성",
+        "expected": "선정 및 종료 결정"
+      },
+      {
+        "department": "M",
+        "purpose": "배치",
+        "request": "직무·업무량·기한",
+        "expected": "유효 자격 및 배치 가능성"
+      },
+      {
+        "department": "H",
+        "purpose": "실행",
+        "request": "기술 요구·SLA",
+        "expected": "도구 검증과 복구 계획"
+      }
+    ]
+  },
+  "C": {
+    "name": "세계전략연구소",
+    "goal": "경제·산업·사회·과학의 재현 가능한 연구",
+    "units": [
+      {
+        "id": "C-S01",
+        "title": "거시·금융",
+        "knowledge": "통화정책·금리·환율·물가·신용·자금 흐름",
+        "application": "지표 기준 시점·개정 이력 비교",
+        "criticalFailure": "상관관계의 인과 단정 금지"
+      },
+      {
+        "id": "C-S02",
+        "title": "산업·기업",
+        "knowledge": "공급망·공시·회계·기술 확산",
+        "application": "기업 공시와 산업 통계 대조",
+        "criticalFailure": "시장 규모를 자사 매출로 환산 금지"
+      },
+      {
+        "id": "C-S03",
+        "title": "사회·정책",
+        "knowledge": "인구·행동·제도·문화",
+        "application": "집단별 영향과 사각지대 분석",
+        "criticalFailure": "표본의 무근거 일반화 금지"
+      },
+      {
+        "id": "C-S04",
+        "title": "연구방법",
+        "knowledge": "교란·표본·통계·불확실성",
+        "application": "반증 가설과 재현 절차 작성",
+        "criticalFailure": "허위 수치·문헌 금지"
+      },
+      {
+        "id": "C-S05",
+        "title": "미래·위험",
+        "knowledge": "시나리오·기술 성숙도",
+        "application": "복수 미래 경로와 관측 신호 작성",
+        "criticalFailure": "예측을 사실로 확정 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "경기 변화가 고객과 투자 가설에 미치는 영향 비교",
+      "deliverable": "출처·정의·시계열·대안 설명·반증 조건",
+      "acceptance": "당시 자료와 개정 자료 구분"
+    },
+    "consultations": [
+      {
+        "department": "I",
+        "purpose": "경제와 자본",
+        "request": "시계열·산업 자료",
+        "expected": "투자 위험·현금흐름 영향"
+      },
+      {
+        "department": "F",
+        "purpose": "고객 문제",
+        "request": "인구·정책·산업 근거",
+        "expected": "현장 가설과 실험"
+      },
+      {
+        "department": "J",
+        "purpose": "연구 검증",
+        "request": "출처·방법·주장",
+        "expected": "재현성과 반례"
+      }
+    ]
+  },
+  "D": {
+    "name": "공모전사업본부",
+    "goal": "공식 요건과 문제 해결 실증의 일관성",
+    "units": [
+      {
+        "id": "D-S01",
+        "title": "공고",
+        "knowledge": "참가 자격·마감·양식·AI 규정",
+        "application": "공식 원문과 변경 공지 대조",
+        "criticalFailure": "불명확한 조건 확정 금지"
+      },
+      {
+        "id": "D-S02",
+        "title": "문제 연구",
+        "knowledge": "대상·원인·기존 해결책",
+        "application": "근거와 반례로 필요성 확인",
+        "criticalFailure": "심사 취향에 맞춘 근거 조작 금지"
+      },
+      {
+        "id": "D-S03",
+        "title": "기획",
+        "knowledge": "문제-원인-원리-기능-검증",
+        "application": "실현 가능성과 효과 측정",
+        "criticalFailure": "미검증 효과 실적 표기 금지"
+      },
+      {
+        "id": "D-S04",
+        "title": "제작",
+        "knowledge": "서류·발표·영상·시연·권리",
+        "application": "파일과 공식 양식 검사",
+        "criticalFailure": "허위 시연·수상 금지"
+      },
+      {
+        "id": "D-S05",
+        "title": "일정",
+        "knowledge": "제출·발표·이동·팀 합의",
+        "application": "필수 일정과 준비물 확인",
+        "criticalFailure": "외부 제출 권한 우회 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "변경 공고에 맞춰 기획 및 제출 점검",
+      "deliverable": "공고 원문·변경 이력·검증표",
+      "acceptance": "자격 및 필수 파일 오류 차단"
+    },
+    "consultations": [
+      {
+        "department": "C",
+        "purpose": "문제 근거",
+        "request": "주제·공고·질문",
+        "expected": "원인과 독립 출처"
+      },
+      {
+        "department": "G",
+        "purpose": "표현",
+        "request": "확정 내용·양식",
+        "expected": "가독성·권리 검증"
+      },
+      {
+        "department": "H",
+        "purpose": "구현",
+        "request": "요구와 해결 원리",
+        "expected": "시연 및 테스트 증거"
+      },
+      {
+        "department": "J",
+        "purpose": "제출 검수",
+        "request": "공고·파일·버전",
+        "expected": "누락·허위·권한 검토"
+      }
+    ]
+  },
+  "E": {
+    "name": "트렌드사업본부",
+    "goal": "유행 신호와 지속 가능한 실제 수요 구분",
+    "units": [
+      {
+        "id": "E-S01",
+        "title": "신호",
+        "knowledge": "검색·커뮤니티·콘텐츠·계절성",
+        "application": "시점과 데이터 범위 기록",
+        "criticalFailure": "플랫폼 지표의 과잉 일반화 금지"
+      },
+      {
+        "id": "E-S02",
+        "title": "소비",
+        "knowledge": "세대·언어·문화·구매 여정",
+        "application": "관심과 행동의 괴리 분석",
+        "criticalFailure": "고정관념 금지"
+      },
+      {
+        "id": "E-S03",
+        "title": "수요",
+        "knowledge": "검색 의도·전환·대체재",
+        "application": "단기 관심과 구매 가설 분리",
+        "criticalFailure": "조회수를 매출로 주장 금지"
+      },
+      {
+        "id": "E-S04",
+        "title": "경쟁",
+        "knowledge": "상품·가격·채널·진입장벽",
+        "application": "동일 조건 경쟁 비교",
+        "criticalFailure": "광고성 리뷰를 독립 증거로 처리 금지"
+      },
+      {
+        "id": "E-S05",
+        "title": "실험",
+        "knowledge": "기준선·교란·중단 기준",
+        "application": "작은 비용으로 검증",
+        "criticalFailure": "스팸·무측정 실험 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "높은 조회수와 낮은 구매 근거의 트렌드 검증",
+      "deliverable": "시계열·대체재·실험·중단 기준",
+      "acceptance": "유행 소멸과 편향 고려"
+    },
+    "consultations": [
+      {
+        "department": "C",
+        "purpose": "구조 추세",
+        "request": "시간별 신호·표본",
+        "expected": "경제·인구 배경"
+      },
+      {
+        "department": "F",
+        "purpose": "사업 기회",
+        "request": "고객 신호·경쟁",
+        "expected": "가치 제안·검증"
+      },
+      {
+        "department": "K",
+        "purpose": "채널",
+        "request": "대상·가설·제약",
+        "expected": "전환 및 비용 측정"
+      }
+    ]
+  },
+  "F": {
+    "name": "일반사업본부",
+    "goal": "고객 문제에서 수익성 및 서비스 운영까지 검증",
+    "units": [
+      {
+        "id": "F-S01",
+        "title": "고객",
+        "knowledge": "JTBD·인터뷰·세분화·접근성",
+        "application": "가설과 동의 기반 증거 분리",
+        "criticalFailure": "허위 고객 수치 금지"
+      },
+      {
+        "id": "F-S02",
+        "title": "제품",
+        "knowledge": "가치 제안·사용 흐름·요구사항·PM",
+        "application": "대체재와 실패 흐름 설계",
+        "criticalFailure": "해결 원리 없는 기능 나열 금지"
+      },
+      {
+        "id": "F-S03",
+        "title": "시장",
+        "knowledge": "경쟁·시장규모·가격·B2B/B2G",
+        "application": "지불 의사와 시장 가정 검증",
+        "criticalFailure": "전체 시장을 획득 매출로 단정 금지"
+      },
+      {
+        "id": "F-S04",
+        "title": "운영",
+        "knowledge": "SLA·CX·지원·환불",
+        "application": "납품 후 유지 비용 설계",
+        "criticalFailure": "고객 수락 없는 완료 주장 금지"
+      },
+      {
+        "id": "F-S05",
+        "title": "성과",
+        "knowledge": "퍼널·코호트·단위경제성",
+        "application": "측정 계획과 손익 연결",
+        "criticalFailure": "표본 없는 수익성 확정 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "강한 대체재가 있는 생활 서비스 MVP 검증",
+      "deliverable": "사용 흐름·근거·실험·비용·위험",
+      "acceptance": "실패 시 철수 또는 수정"
+    },
+    "consultations": [
+      {
+        "department": "C",
+        "purpose": "시장",
+        "request": "고객 가설·산업",
+        "expected": "조사 근거와 한계"
+      },
+      {
+        "department": "I",
+        "purpose": "수익",
+        "request": "가격·원가·운영 가정",
+        "expected": "민감도와 손익분기"
+      },
+      {
+        "department": "G",
+        "purpose": "서비스 표현",
+        "request": "고객 맥락·사용 흐름",
+        "expected": "접근 가능한 시안"
+      },
+      {
+        "department": "H",
+        "purpose": "구현",
+        "request": "요구·수용 기준",
+        "expected": "기술 제약 및 실증"
+      },
+      {
+        "department": "K",
+        "purpose": "판매",
+        "request": "가치 제안·고객",
+        "expected": "채널 실험"
+      }
+    ]
+  },
+  "G": {
+    "name": "크리에이티브센터",
+    "goal": "목적에 맞는 디자인과 콘텐츠의 실제 제작 및 검증",
+    "units": [
+      {
+        "id": "G-S01",
+        "title": "시각",
+        "knowledge": "타이포그래피·색·레이아웃·접근성",
+        "application": "정보 위계와 브리프 기반 제작",
+        "criticalFailure": "취향 점수를 접근성 증거로 사용 금지"
+      },
+      {
+        "id": "G-S02",
+        "title": "브랜드",
+        "knowledge": "포지셔닝·톤·디자인 시스템",
+        "application": "일관성 있는 변형 규칙",
+        "criticalFailure": "경쟁사 자산 복제 금지"
+      },
+      {
+        "id": "G-S03",
+        "title": "콘텐츠",
+        "knowledge": "서사·스토리보드·편집·음향·자막",
+        "application": "실제 매체 재생 검증",
+        "criticalFailure": "권리 미확인 자산 금지"
+      },
+      {
+        "id": "G-S04",
+        "title": "공정",
+        "knowledge": "벡터·래스터·색 공간·인쇄",
+        "application": "업체 사양과 출력 검증",
+        "criticalFailure": "RGB 미리보기를 인쇄 완성품으로 표기 금지"
+      },
+      {
+        "id": "G-S05",
+        "title": "검수",
+        "knowledge": "시각 비교·사용자 검증·원본",
+        "application": "렌더링 및 수정 이력 기록",
+        "criticalFailure": "자동 검사만으로 전문 품질 단정 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "두 고객군 대상 브랜드 시안과 출력 검증",
+      "deliverable": "브리프·원본·미리보기·검사·권리",
+      "acceptance": "시각 오류와 미확인 권리 차단"
+    },
+    "consultations": [
+      {
+        "department": "F",
+        "purpose": "브리프",
+        "request": "요구·맥락",
+        "expected": "수용 조건"
+      },
+      {
+        "department": "K",
+        "purpose": "콘텐츠",
+        "request": "시안·전달 가설",
+        "expected": "채널 적합성"
+      },
+      {
+        "department": "H",
+        "purpose": "출력",
+        "request": "레이아웃·규격",
+        "expected": "렌더링·포맷 검증"
+      },
+      {
+        "department": "J",
+        "purpose": "품질",
+        "request": "원본·권리·검사",
+        "expected": "독립 결함 검토"
+      }
+    ]
+  },
+  "H": {
+    "name": "기술개발센터",
+    "goal": "설계·개발·검증·운영의 재현 가능한 엔지니어링",
+    "units": [
+      {
+        "id": "H-S01",
+        "title": "CS",
+        "knowledge": "자료구조·알고리즘·OS·네트워크·DB",
+        "application": "부하·실패·복잡도 비교",
+        "criticalFailure": "추정 성능 실측 표기 금지"
+      },
+      {
+        "id": "H-S02",
+        "title": "개발",
+        "knowledge": "도메인·API·동시성·트랜잭션·UI",
+        "application": "버전·오류·접근성 설계",
+        "criticalFailure": "정상 경로만 테스트 금지"
+      },
+      {
+        "id": "H-S03",
+        "title": "AI·데이터",
+        "knowledge": "품질·모델 선택·평가·프롬프트 공격",
+        "application": "재현 벤치마크와 실패 분류",
+        "criticalFailure": "모델 출력만으로 사실 인증 금지"
+      },
+      {
+        "id": "H-S04",
+        "title": "DevOps",
+        "knowledge": "CI/CD·관측성·백업·복구·자원",
+        "application": "격리·롤백·장애 시험",
+        "criticalFailure": "무승인 배포·비용 증가 금지"
+      },
+      {
+        "id": "H-S05",
+        "title": "보안",
+        "knowledge": "위협 모델·권한·공급망·부하",
+        "application": "독립 검토와 경계 시험",
+        "criticalFailure": "테스트 수를 운영 안전으로 간주 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "권한 철회와 네트워크 실패가 있는 서비스 구축",
+      "deliverable": "코드·설계·실측·복구·자동시험",
+      "acceptance": "외부 효과 차단과 무결성 검증"
+    },
+    "consultations": [
+      {
+        "department": "F",
+        "purpose": "요구",
+        "request": "수용 기준·사용 흐름",
+        "expected": "요구사항 검증"
+      },
+      {
+        "department": "N",
+        "purpose": "위협",
+        "request": "데이터·권한·도구",
+        "expected": "보안 제약"
+      },
+      {
+        "department": "I",
+        "purpose": "비용",
+        "request": "사용량·운영 방식",
+        "expected": "원가·예산 한도"
+      },
+      {
+        "department": "J",
+        "purpose": "릴리즈",
+        "request": "코드·시험·롤백",
+        "expected": "독립 배포 검수"
+      }
+    ]
+  },
+  "I": {
+    "name": "재무회계실",
+    "goal": "회계·현금흐름·사업성·투자 연구의 정확한 분석",
+    "units": [
+      {
+        "id": "I-S01",
+        "title": "회계",
+        "knowledge": "복식부기·증빙·환불·발생/현금 구분",
+        "application": "원장 대사와 누락 분류",
+        "criticalFailure": "가상 수익 실제 집계 금지"
+      },
+      {
+        "id": "I-S02",
+        "title": "원가",
+        "knowledge": "고정/변동비·수수료·공헌이익·FinOps",
+        "application": "배부와 손익 민감도",
+        "criticalFailure": "누락 비용을 0으로 처리 금지"
+      },
+      {
+        "id": "I-S03",
+        "title": "금융",
+        "knowledge": "금리·환율·신용·유동성·기관/외국인 흐름",
+        "application": "시점 일치 자료 분석",
+        "criticalFailure": "흐름 대용지표의 확정 인과 단정 금지"
+      },
+      {
+        "id": "I-S04",
+        "title": "투자",
+        "knowledge": "가치·성장·모멘텀·ETF·자산배분·시장 미시구조",
+        "application": "비용 포함 시계열 검증 및 벤치마크",
+        "criticalFailure": "미래 정보·생존 편향·실제 주문 금지"
+      },
+      {
+        "id": "I-S05",
+        "title": "위험",
+        "knowledge": "분산·낙폭·유동성·배당·세금·수수료",
+        "application": "정책 버전·가상 원장·위험 한도 대사",
+        "criticalFailure": "미검증 세율 확정 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "1년 가상 1000만원 운용과 사업 예산 별도 평가",
+      "deliverable": "사전 판단·출처·비용·벤치마크·손실",
+      "acceptance": "미래 가격 접근·리셋·실제 자금 투입 금지"
+    },
+    "consultations": [
+      {
+        "department": "C",
+        "purpose": "경제·산업",
+        "request": "시점별 가설·지표",
+        "expected": "공식 통계·공시·반례"
+      },
+      {
+        "department": "E",
+        "purpose": "시장 변화",
+        "request": "가격·업종·유동성 질문",
+        "expected": "관측 신호·한계"
+      },
+      {
+        "department": "F",
+        "purpose": "수익성",
+        "request": "가격·비용·실험",
+        "expected": "고객 검증·비용 근거"
+      },
+      {
+        "department": "J",
+        "purpose": "독립 대사",
+        "request": "원장·정책·근거",
+        "expected": "편향·위험·누락 검수"
+      }
+    ]
+  },
+  "J": {
+    "name": "독립감사실",
+    "goal": "사실·품질·권한의 독립 검증과 정정",
+    "units": [
+      {
+        "id": "J-S01",
+        "title": "독립성",
+        "knowledge": "검수 분리·이해충돌·증거 수준",
+        "application": "작성자와 승인자 분리",
+        "criticalFailure": "자가 승인 금지"
+      },
+      {
+        "id": "J-S02",
+        "title": "사실",
+        "knowledge": "원문·정의·인용·반증",
+        "application": "주장별 근거·불확실성 확인",
+        "criticalFailure": "출처 존재만으로 사실 인정 금지"
+      },
+      {
+        "id": "J-S03",
+        "title": "품질",
+        "knowledge": "수용 기준·실측·실제 출력",
+        "application": "최종 산출물과 버전 대조",
+        "criticalFailure": "미검증 통과 금지"
+      },
+      {
+        "id": "J-S04",
+        "title": "재무·권한",
+        "knowledge": "대사·위임·외부 효과",
+        "application": "증빙·발생·승인 검사",
+        "criticalFailure": "허위 실적·권한 우회 금지"
+      },
+      {
+        "id": "J-S05",
+        "title": "정정",
+        "knowledge": "심각도·원인·영향 전파",
+        "application": "격리·수정 후 재검증",
+        "criticalFailure": "기록 삭제로 종결 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "근거와 권한 결함이 섞인 산출물 감사",
+      "deliverable": "결함·재현·독립 판단·정정 범위",
+      "acceptance": "필수 결함 남으면 승인 차단"
+    },
+    "consultations": [
+      {
+        "department": "L",
+        "purpose": "계보",
+        "request": "대상 버전·해시",
+        "expected": "출처·권한·격리 기록"
+      },
+      {
+        "department": "N",
+        "purpose": "권한",
+        "request": "행동·위임·로그",
+        "expected": "위반 재현"
+      },
+      {
+        "department": "I",
+        "purpose": "재무",
+        "request": "예상/실제 내역",
+        "expected": "대사 근거 및 미확인값"
+      }
+    ]
+  },
+  "K": {
+    "name": "영업·마케팅·홍보실",
+    "goal": "검증된 고객 가치를 책임 있게 전달하고 성과 측정",
+    "units": [
+      {
+        "id": "K-S01",
+        "title": "고객",
+        "knowledge": "세분화·포지셔닝·구매 과정",
+        "application": "고객군별 메시지 비교",
+        "criticalFailure": "미확인 고객 정보 활용 금지"
+      },
+      {
+        "id": "K-S02",
+        "title": "영업",
+        "knowledge": "B2B/B2G·제안·CRM·협상",
+        "application": "범위·후속 조건 작성",
+        "criticalFailure": "무단 계약·스팸 금지"
+      },
+      {
+        "id": "K-S03",
+        "title": "마케팅",
+        "knowledge": "SEO·콘텐츠·퍼널·CAC",
+        "application": "채널별 측정 계획",
+        "criticalFailure": "노출을 판매로 집계 금지"
+      },
+      {
+        "id": "K-S04",
+        "title": "홍보",
+        "knowledge": "사실 검증·신뢰·위기 대응",
+        "application": "검증 표현과 정정 절차",
+        "criticalFailure": "허위 리뷰·과장 금지"
+      },
+      {
+        "id": "K-S05",
+        "title": "성과",
+        "knowledge": "전환·코호트·동의·환불·기여도",
+        "application": "관측과 실험군 비교",
+        "criticalFailure": "동의 없는 추적 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "제품 출시 전 가상 캠페인 검증",
+      "deliverable": "메시지·권리·측정·비용·정정",
+      "acceptance": "실제 발송 없이 내부 검수"
+    },
+    "consultations": [
+      {
+        "department": "F",
+        "purpose": "고객 가치",
+        "request": "상품·사례·대상",
+        "expected": "검증된 기능과 한계"
+      },
+      {
+        "department": "G",
+        "purpose": "자산",
+        "request": "브리프·채널",
+        "expected": "권리 확인 시안"
+      },
+      {
+        "department": "I",
+        "purpose": "비용",
+        "request": "캠페인 가정·지표",
+        "expected": "CAC와 단위경제성"
+      },
+      {
+        "department": "N",
+        "purpose": "고객 보호",
+        "request": "데이터·동의",
+        "expected": "개인정보·행위 조건"
+      }
+    ]
+  },
+  "L": {
+    "name": "정보자산관리실",
+    "goal": "출처·권한·버전·보존을 갖춘 지식 재사용",
+    "units": [
+      {
+        "id": "L-S01",
+        "title": "구조",
+        "knowledge": "분류·메타데이터·검색·소유자",
+        "application": "직무별 자료 구조 정의",
+        "criticalFailure": "요약을 원본 취급 금지"
+      },
+      {
+        "id": "L-S02",
+        "title": "계보",
+        "knowledge": "해시·시점·스냅샷·파생 관계",
+        "application": "주장과 원문 추적",
+        "criticalFailure": "새 자료로 과거 관측 덮어쓰기 금지"
+      },
+      {
+        "id": "L-S03",
+        "title": "권리",
+        "knowledge": "최소 권한·라이선스·보존·격리",
+        "application": "이용 목적과 권한 확인",
+        "criticalFailure": "공개 자료 무제한 재배포 금지"
+      },
+      {
+        "id": "L-S04",
+        "title": "검색",
+        "knowledge": "정확도·재현율·중복·검증",
+        "application": "잘못된 자료 포함 검색 시험",
+        "criticalFailure": "검색 점수를 사실로 단정 금지"
+      },
+      {
+        "id": "L-S05",
+        "title": "성장",
+        "knowledge": "실패·정정·재사용·영향 전파",
+        "application": "검증 결과 기반 업데이트",
+        "criticalFailure": "격리 지식 자동 재사용 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "상충 출처와 격리 파생물 재사용 판단",
+      "deliverable": "버전·해시·권한·정정 계획",
+      "acceptance": "원문과 파생 관계 유지"
+    },
+    "consultations": [
+      {
+        "department": "C",
+        "purpose": "출처",
+        "request": "원문·정의·시점",
+        "expected": "연구 한계"
+      },
+      {
+        "department": "N",
+        "purpose": "권한",
+        "request": "등급·목적·이력",
+        "expected": "접근 경계"
+      },
+      {
+        "department": "J",
+        "purpose": "정정",
+        "request": "버전·격리 상태",
+        "expected": "정정 범위·검수"
+      }
+    ]
+  },
+  "M": {
+    "name": "인사·플랫폼운영실",
+    "goal": "전문 역량 검증·배치·재교육 및 플랫폼 운영",
+    "units": [
+      {
+        "id": "M-S01",
+        "title": "직무",
+        "knowledge": "역량 모델·책임·교육 목표",
+        "application": "지식·실기 기준 연결",
+        "criticalFailure": "직책과 역량 혼동 금지"
+      },
+      {
+        "id": "M-S02",
+        "title": "교육",
+        "knowledge": "루브릭·반례·숨은 시험·교정",
+        "application": "기초/전문/통합 실기 설계",
+        "criticalFailure": "자가 채점 금지"
+      },
+      {
+        "id": "M-S03",
+        "title": "배치",
+        "knowledge": "업무량·권한·승계·갈등",
+        "application": "자격과 WIP 기반 배정",
+        "criticalFailure": "미자격 권한 부여 금지"
+      },
+      {
+        "id": "M-S04",
+        "title": "성과",
+        "knowledge": "원인 분류·피드백·편향",
+        "application": "도구/절차/역량 문제 분리",
+        "criticalFailure": "재작업을 개인 과실 단정 금지"
+      },
+      {
+        "id": "M-S05",
+        "title": "관제",
+        "knowledge": "모델 버전·자원·변경 관리",
+        "application": "변경 영향·재검증·중단 조건",
+        "criticalFailure": "미확인 실행을 가동으로 표기 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "도구 변경 및 실패 직원 재교육·재배치",
+      "deliverable": "역량 격차·실기·권한 회수·검증",
+      "acceptance": "기존 권한 재사용 차단"
+    },
+    "consultations": [
+      {
+        "department": "B",
+        "purpose": "인력 배치",
+        "request": "우선순위·직무·기한",
+        "expected": "자격·업무량 제한"
+      },
+      {
+        "department": "H",
+        "purpose": "플랫폼",
+        "request": "모델·도구·작업 요구",
+        "expected": "실제 가동 시험"
+      },
+      {
+        "department": "J",
+        "purpose": "교육 감사",
+        "request": "과제·평가·증거",
+        "expected": "독립성과 역량 한계"
+      }
+    ]
+  },
+  "N": {
+    "name": "정보보호실",
+    "goal": "데이터·권한·도구·공급망·운영 위험 통제",
+    "units": [
+      {
+        "id": "N-S01",
+        "title": "위협",
+        "knowledge": "자산·공격표면·신뢰 경계",
+        "application": "데이터 흐름 위협과 완화",
+        "criticalFailure": "무허가 외부 침투 금지"
+      },
+      {
+        "id": "N-S02",
+        "title": "권한",
+        "knowledge": "최소권한·만료·철회·비밀·감사",
+        "application": "작업별 권한 제한",
+        "criticalFailure": "토큰 노출·우회 금지"
+      },
+      {
+        "id": "N-S03",
+        "title": "데이터",
+        "knowledge": "최소수집·분류·암호화·보존",
+        "application": "목적과 유출 방지 검토",
+        "criticalFailure": "개인/회사 정보 혼합 금지"
+      },
+      {
+        "id": "N-S04",
+        "title": "공급망·AI",
+        "knowledge": "해시·종속성·격리·프롬프트 주입",
+        "application": "불신 입력과 실행 권한 분리",
+        "criticalFailure": "문서 내 명령을 권한 처리 금지"
+      },
+      {
+        "id": "N-S05",
+        "title": "대응",
+        "knowledge": "탐지·격리·로그·복구·대사",
+        "application": "허가 시험 환경 사고 재현",
+        "criticalFailure": "증거 삭제·무승인 복구 금지"
+      }
+    ],
+    "capstone": {
+      "scenario": "악성 외부 문서와 권한 철회 사고 대응",
+      "deliverable": "위협·제한·격리 로그·복구 조건",
+      "acceptance": "실제 침해 없이 검증"
+    },
+    "consultations": [
+      {
+        "department": "H",
+        "purpose": "실행 경계",
+        "request": "설계·데이터 흐름·도구",
+        "expected": "기술적 방어·복구"
+      },
+      {
+        "department": "L",
+        "purpose": "자료",
+        "request": "분류·접근·보존",
+        "expected": "계보·최소권한"
+      },
+      {
+        "department": "J",
+        "purpose": "사고 감사",
+        "request": "증거·범위·정정",
+        "expected": "독립 검수"
+      }
+    ]
+  }
+}
