@@ -117,3 +117,20 @@ export function renderV1CurrentDraft(input,args){
  const {plan,...binding}=before;
  return {...binding,...receipt,approvalAuthorized:false,externalAuthorized:false};
 }
+
+export function openV1StagingStore(input){
+ checkV1Staging(input);return new Store(validate(input).db);
+}
+export function readV1StagingManagementStatus(input,workspace){
+ assert(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace),'explicit workspace required');
+ return readDb(input,db=>{
+  assert(db.prepare('SELECT 1 FROM project WHERE workspace=? LIMIT 1').get(workspace),'existing V1 workspace required');
+  const last=db.prepare('SELECT bucket,at,result FROM management_cycle WHERE workspace=? ORDER BY bucket DESC LIMIT 1').get(workspace);
+  const result=last?JSON.parse(last.result):null;
+  const groups=db.prepare("SELECT department,kind,count(*) AS count FROM management_issue WHERE workspace=? AND state='open' GROUP BY department,kind ORDER BY department,kind").all(workspace);
+  const runs=db.prepare('SELECT status,count(*) AS count FROM run WHERE workspace=? GROUP BY status ORDER BY status').all(workspace);
+  const counts=Object.fromEntries(['project','task','employee'].map(t=>[t,db.prepare('SELECT count(*) AS n FROM '+t+' WHERE workspace=?').get(workspace).n]));
+  const activeManager=!!db.prepare("SELECT 1 FROM principal WHERE workspace=? AND id='v1-local-management' AND active=1 AND scopes='[\"management:operate\"]'").get(workspace);
+  return {workspace,counts,activeManager,lastCycleAt:last?.at??null,cycleCount:db.prepare('SELECT count(*) AS n FROM management_cycle WHERE workspace=?').get(workspace).n,latest:result?{queued:result.queued.length,recovered:result.recovered,openIssues:result.openIssues,pipeline:result.pipeline}:null,issues:groups,runs,modelEnabled:false,externalAuthorized:false,productionAuthorized:false};
+ });
+}

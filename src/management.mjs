@@ -19,7 +19,7 @@ const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
 const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J',business_evidence_blocked:'J',contest_stage_blocked:'D',development_stage_blocked:'H'});
 export class Management{
- constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
+ constructor(store,{clock=()=>Date.now(),v1Only=false}={}){this.store=store;this.db=store.db;this.clock=clock;this.v1Only=v1Only===true;this.ops=new Ops(store,{clock});}
  dashboard(p){
   p=this.store.require(p,'work:read');
   const cycles=this.db.prepare('SELECT bucket,at,result FROM management_cycle WHERE workspace=? ORDER BY bucket DESC LIMIT 1').get(p.workspace);
@@ -101,7 +101,7 @@ export class Management{
    const handoffs=routeStalledIssues(this.db,p,now);
    const knowledge=captureKnowledge(this.db,p.workspace,now);
    const performance=settlePerformance(this.db,p.workspace,now);
-   const business=advanceBusiness(this.store,p,now);
+   const business=this.v1Only?{created:0,reason:"v2_deferred"}:advanceBusiness(this.store,p,now);
    const result={recovered,queued,openIssues:issues.size,handoffs,knowledge,performance,business,research:{recovered:research.recovered,unknown:unknownCounts(this.db,p.workspace,'research').unresolved,unknownTotal:research.unknown.length},pipeline:{captured:pipeline.captured,blocked:pipeline.blocked,awaitingReview:pipeline.waiting.filter(x=>!x.reviewed).length,awaitingApproval:pipeline.waiting.filter(x=>x.reviewed).length},founderNotificationSent:false,externalAuthorized:false,paidBudget:0};
    this.db.prepare('INSERT INTO management_cycle VALUES(?,?,?,?,?)').run(p.workspace,bucket,p.id,now,JSON.stringify(result));
    return result;
