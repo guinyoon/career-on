@@ -3,8 +3,8 @@ export function codexUsageGate(u,now=Date.now()){
  const blockers=[];
  const time=Number.isSafeInteger(now)&&Number.isSafeInteger(u?.observedAt)&&u.observedAt<=now&&now-u.observedAt<=30000;
  if(!time)blockers.push('usage_stale');
- if(u?.usageKnown!==true||!Array.isArray(u.windows)||u.windows.length!==2||!u.windows.every(w=>Number.isFinite(w.usedPercent)&&w.usedPercent>=0&&w.usedPercent<=100&&Number.isSafeInteger(w.windowDurationMins)&&Number.isSafeInteger(w.resetsAt)&&w.resetsAt*1000>now)||new Set(u.windows.map(w=>w.windowDurationMins)).size!==2||!u.windows.some(w=>w.windowDurationMins===300)||!u.windows.some(w=>w.windowDurationMins===10080))blockers.push('usage_unknown');
- if(u?.ordinaryUsageAllowed!==true||u?.exhausted!==false||u?.windows?.some?.(w=>w.usedPercent>=100))blockers.push('quota_unavailable');
+ if(u?.usageKnown!==true||!Array.isArray(u.windows)||u.windows.length!==2||!u.windows.every(w=>w!=null&&Number.isFinite(w.usedPercent)&&w.usedPercent>=0&&w.usedPercent<=100&&Number.isSafeInteger(w.windowDurationMins)&&Number.isSafeInteger(w.resetsAt)&&w.resetsAt*1000>now)||new Set(u.windows.map(w=>w.windowDurationMins)).size!==2||!u.windows.some(w=>w.windowDurationMins===300)||!u.windows.some(w=>w.windowDurationMins===10080))blockers.push('usage_unknown');
+ if(u?.ordinaryUsageAllowed!==true||u?.exhausted!==false||(Array.isArray(u?.windows)&&u.windows.some(w=>w?.usedPercent>=100)))blockers.push('quota_unavailable');
  if(u?.zeroCreditVerified!==true||u?.additionalSpendAuthorizedKrw!==0)blockers.push('billing_unverified');
  if(u?.modelCalled!==false||u?.executionAuthorized!==false)blockers.push('invalid_observation');
  return {eligibleForReview:blockers.length===0,blockers,executionAuthorized:false};

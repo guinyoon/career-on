@@ -1,0 +1,1 @@
+import {CodexAvailability} from '../src/codex-availability.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(await new CodexAvailability().check()));}catch{console.error('Observation unavailable; model remains disabled.');process.exitCode=1;}
