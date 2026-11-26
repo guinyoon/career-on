@@ -50,6 +50,7 @@ test('V1 scope report separates intake, approved project stage readiness and V2 
  assert.deepEqual(row(dev.id).readyStages,['baseline']);assert.equal(row(dev.id).next,'assign_or_execute');
  store.revoke(approver.id);assert.equal(row(dev.id).next,'recheck_approved_scope');assert.equal(row(dev.id).counts.ready,0);
  assert.equal(report.report(other).v1.projectCount,0);
+ assert.equal(report.report(owner).resources.optimizationTeam.id,'H-resource-optimization');assert.equal(report.report(owner).resources.optimizationTeam.automaticDeletion,false);
  assert.equal(report.report(owner).v1.release,'V1');assert.equal(report.report(owner).v1.v2Deferred,true);
  assert.equal(report.report(owner).gates.find(g=>g.id==='market_and_sales').state,'DEFERRED');
 });

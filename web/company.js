@@ -7,7 +7,7 @@ const gateNames={organization_contracts:'직무 계약',employee_training:'교�
 const states={DEFERRED:'후속 버전',IMPLEMENTED:'구현됨',RECORDED_ONLY:'기록만 확인',BLOCKED:'차단',UNVERIFIED:'미검증',OBSERVED:'관측됨',missing:'미등록',expired:'만료',reviewer_revoked:'검수 권한 철회',assessor_revoked:'평가 권한 철회',pending_review:'검수 대기',reviewed:'검수 기록 있음',PASS:'통과 기록',FAIL:'실패',experiment:'실험 승인',hold:'보류',reject:'거절'};
 const state=v=>states[v]??fmt(v);
 let token='',epoch=0,controller=null;
-function clear(){for(const id of ['release','metrics','gates','v1-projects','growth','growth-departments','improvement','departments','issues','incidents','review-inbox','approval-inbox','providers','tools','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
+function clear(){for(const id of ['release','metrics','gates','v1-projects','growth','growth-departments','improvement','departments','issues','incidents','review-inbox','approval-inbox','providers','tools','resource-team','resources','research','research-jobs','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
 function logout(){epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
 function empty(id,message){$(id).replaceChildren(el('p',message,'empty'));}
 function table(id,headers,rows){
@@ -26,6 +26,8 @@ function renderBase(s){
  table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
  const next={closed:'종료',resolve_duplicate:'중복 확인',review_hold:'보류 검토',verify_intake:'공고·저장소 확인',prepare_brief:'수행 계획 작성',verify_ai_permission:'AI 사용·제작 허용 범위 확인',independent_scope_approval:'독립 범위 승인 대기',recheck_approved_scope:'승인·근거 재검토',independent_delivery_review:'최종 결과물 독립 확인',founder_plan_release:'창립자 기획 승인 필요',assign_or_execute:'업무 배정·실행 검토',inspect_work_or_dependencies:'작업 상태·선행 업무 확인'};
  if(s.v1.projects.length)table('v1-projects',['프로젝트','유형','상태','완료 단계','진입 가능','다음 조치','승인 마감(KST)'],s.v1.projects.map(p=>[p.title,p.kind==='contest'?'공모전':'개발',p.status,p.counts.completed+' / '+p.counts.total,p.readyStages.join(', ')||'없음',next[p.next]??p.next,p.deadlineKst??'미확인']));else empty('v1-projects','등록된 V1 프로젝트 없음.');
+ const team=s.resources.optimizationTeam;
+ if(team) $('resource-team').replaceChildren(el('h3',team.name),el('p','책임 '+team.lead+' · 협업 '+team.members.join(', ')+' · 독립 검토 '+team.independentReviewer),el('p','읽기 전용 자문 · 자동 삭제 및 종료 금지'));
  const candidates=s.v1.projects.filter(p=>p.intakeCandidate);
  if(candidates.length){
   const seen=new Set(),area=$('v1-projects');area.append(el('h3','공고 재조사 후보 · 독립 승인 전 · 최신 여부 재확인 필요'));

@@ -3,6 +3,7 @@ import {ROLE_CAPACITY} from './staff.mjs';
 import {CURRICULUM,academyGate} from './academy.mjs';
 import {ProviderReadiness} from './provider-readiness.mjs';
 import {Resources} from './resources.mjs';
+import {RESOURCE_OPTIMIZATION_TEAM} from './resource-optimization.mjs';
 import {MODEL_PILOT} from './offline-model.mjs';
 import {expertiseIndex} from './department-expertise.mjs';
 import {SpecialistPractice} from './specialist-practice.mjs';
@@ -29,7 +30,7 @@ export class CompanyReadiness{
    providers:providers.map(x=>({provider:x.provider,assessment:x.assessment,version:x.version,liveEnabled:false})),
    offlineModelCandidate:{id:MODEL_PILOT.id,license:MODEL_PILOT.license,inferenceVerified:false,enabled:false},
    research:{recordedJobs:count('SELECT count(*) AS n FROM research_job WHERE workspace=?'),capturedSources:count('SELECT count(*) AS n FROM research_capture WHERE workspace=?'),adoptedSources:count('SELECT count(*) AS n FROM research_adoption WHERE workspace=?'),unknown:unknownCounts(this.db,w,'research').unresolved,unknownHistory:unknownCounts(this.db,w,'research'),marketValidated:false},
-   resources:{reportingDevices:devices.length,freshDevices:devices.filter(x=>!x.stale).length,heavyWorkAuthorized:false},
+   resources:{optimizationTeam:RESOURCE_OPTIMIZATION_TEAM,reportingDevices:devices.length,freshDevices:devices.filter(x=>!x.stale).length,heavyWorkAuthorized:false},
    gates:[{id:'organization_contracts',state:'IMPLEMENTED',reason:'163 source-linked role contracts; 42 manuals'},
     {id:'employee_training',state:trained.length?'RECORDED_ONLY':'BLOCKED',reason:'Recorded assessments are not actual model competence evidence'},
     {id:'management_cycle',state:recent?'OBSERVED':'UNVERIFIED',reason:'A recent recorded cycle is not proof of continuous operation'},
