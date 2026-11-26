@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync,renameSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {STAGING_MARKER} from '../src/repository-preflight.mjs';
+import {REPOSITORY_ROOT_MARKER} from '../src/repository-inspection.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Store} from '../src/store.mjs';
@@ -15,9 +19,13 @@ function fixture(t){
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
  const clock=()=>Date.now(),p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
  const owner=p('owner',['work:write','work:read','workflow:configure','development:approve']),approver=p('scope-approver',['development:approve','work:write']),reviewer=p('reviewer',['work:review']),final=p('final',['work:approve']),other=p('other',['work:read','workflow:configure'],'B');
- const work=new WorkStore(store),flow=new DevelopmentWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock});
+ const inspector=p('repository-inspector',['development:inspect','work:review','work:approve']),repositoryRoot=join(root,'repositories'),workspaceFolder=join(repositoryRoot,createHash('sha256').update('A').digest('hex'));
+ mkdirSync(workspaceFolder,{recursive:true});writeFileSync(join(repositoryRoot,REPOSITORY_ROOT_MARKER),'guinyoon-repository-staging-v1');
+ const repo=join(root,'fixture-repo');mkdirSync(repo);const git=(...args)=>{const r=spawnSync('git',args,{cwd:repo,encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
+ git('init','-b','main');writeFileSync(join(repo,'README.md'),'Synthetic fixture\n');git('add','README.md');git('-c','user.name=Fixture','-c','user.email=fixture@local.invalid','-c','commit.gpgsign=false','commit','-m','fixture');git('remote','add','origin','https://github.com/example/synthetic');const baseCommit=git('rev-parse','HEAD');
+ const work=new WorkStore(store),flow=new DevelopmentWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock,repositoryRoot});
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic development project',kind:'development',department:'H',sourceUrl:'https://github.com/example/synthetic',status:'active'}});
- const input={projectVersion:1,repositories:[{url:project.sourceUrl,baseCommit:'a'.repeat(40)}],goal:'Synthetic goal',acceptance:'Synthetic acceptance',constraints:'No external action',areas:['backend','frontend'],dueDay:null};
+ const input={projectVersion:1,repositories:[{url:project.sourceUrl,baseCommit}],goal:'Synthetic goal',acceptance:'Synthetic acceptance',constraints:'No external action',areas:['backend','frontend'],dueDay:null};
  const checks={ownership:'PASS',scope:'PASS',baseline:'PASS',isolation:'PASS'};
  const approval=b=>({projectVersion:1,digest:b.digest,checks,reason:'Synthetic approval'});
  const workers=new Map();
@@ -30,8 +38,20 @@ function fixture(t){
    new People(store,{clock}).grant(grantor,employee.id,{taskId:stage.id,expectedVersion:1,expiresAt:clock()+600000,evidence:'Synthetic stage grant'});
   }
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
-  assert.equal(claim.run.id,run.id);onClaim(worker,claim);for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
-  const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
+  assert.equal(claim.run.id,run.id);onClaim(worker,claim);for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:stage.stage==='baseline'?JSON.stringify({summary:'Synthetic baseline',repositories:[{directory:'source',url:project.sourceUrl,baseCommit}]}):'Synthetic '+stage.stage+' artifact'});
+  const a=quality.capture(owner,run.id);
+  if(stage.stage==='baseline'){
+   const folder=join(workspaceFolder,a.id);mkdirSync(folder);writeFileSync(join(folder,STAGING_MARKER),'guinyoon-dev-staging-v1');renameSync(repo,join(folder,'source'));
+   const file=join(folder,'source','README.md'),reviewInput={digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'},approvalInput={digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'};
+   assert.throws(()=>quality.review(reviewer,a.id,reviewInput),/current independent repository inspection/);
+   assert.throws(()=>quality.inspectRepository(owner,a.id,{digest:a.digest}),{status:403});
+   writeFileSync(file,'Dirty fixture');assert.equal(quality.inspectRepository(inspector,a.id,{digest:a.digest}).pass,false);
+   writeFileSync(file,'Synthetic fixture\n');const r=quality.inspectRepository(inspector,a.id,{digest:a.digest});assert.equal(r.pass,true,JSON.stringify(r));assert.equal(r.report.remoteContacted,false);assert.equal(r.report.ownershipVerified,false);
+   quality.review(reviewer,a.id,reviewInput);assert.throws(()=>quality.decide(inspector,a.id,approvalInput),/current independent repository inspection/);
+   writeFileSync(file,'Changed after review');assert.throws(()=>quality.decide(final,a.id,approvalInput),/current independent repository inspection/);
+   writeFileSync(file,'Synthetic fixture\n');quality.decide(final,a.id,approvalInput);return a;
+  }
+  quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  }
  return {store,owner,approver,reviewer,final,other,work,flow,ops,project,input,approval,complete};

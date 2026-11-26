@@ -1,6 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-export const SCHEMA_VERSION=6;
+export const SCHEMA_VERSION=7;
+const V6_DIGEST='a8bf603555c09689b818537f159eaf7fcea6da21ded5841299d1e6b339f6877a';
 const V5_DIGEST='194fee9aefeda081fb5e2915c523853f1a5a9791965395c9d42027e75a5ad56a';
 const V4_DIGEST='751d0cb55a1be158b860551c1663582bef1ca534aa87bee241ef064f242b9845';
 const V3_DIGEST='03d04f42f92b92381e2bae02d482eb8944363e3e011e802cfdd87a05cda2dc43';
@@ -28,7 +29,7 @@ export function schemaManifest(schemas){
 export function inspectSchema(db,schemas){
  const {expected,digest,version}=schemaManifest(schemas),current=db.prepare('PRAGMA user_version').get().user_version,actual=objects(db);
  if(!Number.isInteger(current)||current<0||current>version)throw Error('unsupported database version');
- if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
+ if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST,6:V6_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
  return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
 }
 export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true}={}){
