@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {DomainError,text,day} from './store.mjs';
 import {WorkStore} from './work.mjs';
 import {captureLineageValid} from './research-lineage.mjs';
+import {officialResearchAccessComplete} from './official-source-access.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
@@ -50,7 +51,7 @@ function currentBrief(db,w,project,version,now){
  }catch{return null;}
 }
 function acceptedStage(db,w,project,version,taskId){
- const a=db.prepare("SELECT a.id AS artifact_id,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
+ const a=db.prepare("SELECT a.id AS artifact_id,a.run_id,a.generation,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
  return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS')?a:null;
 }
 export function contestStageGate(db,w,taskId,now){
@@ -68,6 +69,7 @@ export function contestStageGate(db,w,taskId,now){
   const binding=db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND project_id=? AND project_version=? AND stage=?').get(w,tid,row.project_id,row.project_version,stage);
    const a=acceptedStage(db,w,row.project_id,row.project_version,tid);
   if(!node||!binding||!a)return false;
+  if(stage==='research'&&!officialResearchAccessComplete(db,w,a.run_id,a.generation,tid,a.created_by,now,{historical:true}))return false;
   if(stage==='plan'){
    const r=db.prepare('SELECT * FROM contest_plan_release WHERE workspace=? AND project_id=? AND project_version=?').get(w,row.project_id,row.project_version);
    if(!r||!active(db,w,r.actor)||[a.created_by,a.reviewer].includes(r.actor)||r.artifact_id!==a.artifact_id||r.digest!==a.digest)return false;

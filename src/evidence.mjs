@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text,url} from './store.mjs';
 import {Ops} from './ops.mjs';
 import {captureLineageValid} from './research-lineage.mjs';
+import {officialSourceAccessDetail} from './official-source-access.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -86,8 +87,11 @@ export class Evidence{
    const run=this.ops.lease(p,runId,input.generation),now=this.clock();
    const binding=this.db.prepare('SELECT grant_id FROM run_authorization WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,run.id,run.generation);
    if(!binding)fail(409,'run grant missing');
-   const rows=this.db.prepare("SELECT s.*,g.grantor,r.actor AS reviewer,r.decision,r.checks FROM evidence_grant g JOIN evidence_source s ON s.workspace=g.workspace AND s.id=g.source_id JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE g.workspace=? AND g.task_grant_id=? AND g.revoked_at IS NULL AND g.expires_at>? AND q.source_id IS NULL ORDER BY s.id LIMIT 5").all(p.workspace,binding.grant_id,now);
-   return {sources:rows.filter(r=>validReview(r)&&active(this.db,p.workspace,r.reviewer)&&active(this.db,p.workspace,r.grantor)&&hash(r)===r.digest&&captureLineageValid(this.db,p.workspace,r,now)).map(r=>({id:r.id,sourceUrl:r.source_url,title:r.title,excerpt:r.excerpt,observedAt:r.observed_at,limitations:r.limitations,digest:r.digest,untrustedData:true,verifiedClaim:false})),externalAuthorized:false};
+   const rows=this.db.prepare("SELECT s.*,g.id AS evidence_grant_id,g.grantor,r.actor AS reviewer,r.decision,r.checks FROM evidence_grant g JOIN evidence_source s ON s.workspace=g.workspace AND s.id=g.source_id JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE g.workspace=? AND g.task_grant_id=? AND g.revoked_at IS NULL AND g.expires_at>? AND q.source_id IS NULL ORDER BY s.id LIMIT 5").all(p.workspace,binding.grant_id,now);
+   const visible=rows.filter(r=>validReview(r)&&active(this.db,p.workspace,r.reviewer)&&active(this.db,p.workspace,r.grantor)&&hash(r)===r.digest&&captureLineageValid(this.db,p.workspace,r,now));
+   const stage=this.db.prepare("SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND stage='research'").get(p.workspace,run.task_id);
+   if(stage)for(const r of visible){const detail=officialSourceAccessDetail(run.generation,r.id,r.digest,r.evidence_grant_id);if(!this.db.prepare("SELECT 1 FROM run_log WHERE workspace=? AND run_id=? AND actor=? AND action='official_source_access' AND detail=?").get(p.workspace,run.id,p.id,detail))this.ops.log(p,run.id,'official_source_access',detail);}
+   return {sources:visible.map(r=>({id:r.id,sourceUrl:r.source_url,title:r.title,excerpt:r.excerpt,observedAt:r.observed_at,limitations:r.limitations,digest:r.digest,untrustedData:true,verifiedClaim:false})),externalAuthorized:false};
   });
  }
 }

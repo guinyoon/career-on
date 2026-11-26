@@ -30,9 +30,11 @@ function fixture(t){
  const approve=(brief)=>flow.approve(approver,project.id,{projectVersion:1,digest:brief.digest,checks,reason:'Synthetic independent official requirements review'});
  const complete=(stage,onClaim=()=>{},onPackage=()=>{})=>{
   const worker=p('worker-'+stage.stage,['runtime:worker']);
-  syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);
+  const {grants}=syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);
+  if(stage.stage==='research'){const grantor=p('fixture-evidence-grantor',['evidence:grant']);evidence.grant(grantor,{sourceId:source.id,taskGrantId:grants[0].id,expiresAt:clock()+120000,reason:'Synthetic official access'});}
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
   assert.equal(claim.run.id,run.id);onClaim(worker,claim);
+  if(stage.stage==='research')assert.equal(evidence.forRun(worker,run.id,{generation:claim.run.generation}).sources.length,1);
   for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});
   const bytes=Buffer.from('%PDF-1.7\nSynthetic header-only test fixture\n'),hash=createHash('sha256').update(bytes).digest('hex');
   const result=stage.stage==='package'?JSON.stringify({summary:'Synthetic package inventory',files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:hash}]}):'Synthetic '+stage.stage+' deliverable';
@@ -195,4 +197,24 @@ test('fixed local package worker hashes exact staged files and requires independ
  f.quality.review(f.reviewer,a.id,review);f.quality.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
  assert.equal(f.flow.list(f.owner,f.project.id).submissionAuthorized,false);
  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
+});
+
+test('direct finish cannot bypass exact official source access; revoked grant and erased receipt block approval',t=>{
+ const f=fixture(t);f.passSource();const s=f.approve(f.flow.propose(f.owner,f.project.id,f.input)).tasks[0];
+ const p=(id,scopes)=>f.store.authenticate(f.store.provision({id,workspace:'A',scopes}));
+ const worker=p('receipt-worker',['runtime:worker']),grantor=p('receipt-grantor',['evidence:grant']);
+ const {grants}=syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,s.role,[s.id],f.clock);
+ const run=f.ops.enqueue(f.owner,{taskId:s.id,expectedVersion:1}),claim=f.ops.claim(worker),args={generation:claim.run.generation,outcome:'result',result:'Synthetic research'};
+ assert.throws(()=>f.ops.finish(worker,run.id,args),/required official source access/);
+ const grant=()=>f.evidence.grant(grantor,{sourceId:f.source.id,taskGrantId:grants[0].id,expiresAt:f.clock()+120000,reason:'Synthetic source permission'});
+ const g=grant();assert.throws(()=>f.ops.finish(worker,run.id,args),/required official source access/);
+ f.evidence.forRun(worker,run.id,{generation:args.generation});f.evidence.forRun(worker,run.id,{generation:args.generation});
+ assert.equal(f.store.db.prepare("SELECT count(*) AS n FROM run_log WHERE action='official_source_access'").get().n,1);
+ f.evidence.revoke(grantor,g.id);assert.throws(()=>f.ops.finish(worker,run.id,args),/required official source access/);
+ grant();assert.throws(()=>f.ops.finish(worker,run.id,args),/required official source access/);
+ f.evidence.forRun(worker,run.id,{generation:args.generation});assert.equal(f.ops.finish(worker,run.id,args).status,'result_ready');
+ f.advance(120001);const a=f.quality.capture(f.owner,run.id); // Historical permission, expiry after successful finish is not retroactive.
+ f.quality.review(f.reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
+ f.store.db.prepare("DELETE FROM run_log WHERE workspace='A' AND run_id=? AND action='official_source_access'").run(run.id);
+ assert.throws(()=>f.quality.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'}),/required official source access/);
 });

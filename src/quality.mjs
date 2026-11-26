@@ -8,6 +8,7 @@ import {contestStageGate} from './contest-workflow.mjs';
 import {developmentStageGate} from './development-workflow.mjs';
 import {verifyToolResult} from './tool-catalog.mjs';
 import {stageHandoffsComplete} from './stage-handoff.mjs';
+import {officialResearchAccessComplete} from './official-source-access.mjs';
 import {inspectPackageArtifact,packageInspectionCurrent} from './package-inspection.mjs';
 import {inspectRepositoryArtifact,repositoryInspectionCurrent} from './repository-inspection.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
@@ -41,6 +42,7 @@ export class Quality {
 
    const author=this.db.prepare("SELECT actor FROM run_log WHERE workspace=? AND run_id=? AND action='claimed' ORDER BY seq DESC LIMIT 1").get(p.workspace,r.id);
    if(!author)fail(409,'missing run author evidence');
+   if(!officialResearchAccessComplete(this.db,p.workspace,r.id,r.generation,r.task_id,author.actor,this.clock(),{historical:true}))fail(409,'required official source access missing or stale');
    if(!stageHandoffsComplete(this.db,p.workspace,r.id,r.generation,r.task_id,author.actor,this.clock()))fail(409,'required predecessor handoffs missing or stale');
    if(!verifyToolResult(this.db,p.workspace,r.id,r.generation,r.task_id,r.task_version,r.result,author.actor))fail(409,'missing or mismatched deterministic tool receipt');
    if(old){if(old.body!==r.result||old.digest!==digest(r.result)||old.created_by!==author.actor)fail(409,'stored artifact mismatch');return old;}
@@ -93,6 +95,7 @@ export class Quality {
    const t=this.boundCurrent(p,a);
    if(decision==='accept'&&(r.decision!=='PASS'||!checks.every(k=>JSON.parse(r.checks)[k]==='PASS')))fail(409,'mandatory review not passed');
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
+   if(decision==='accept'&&!officialResearchAccessComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock(),{historical:true}))fail(409,'required official source access missing or stale');
    if(decision==='accept'&&!stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock()))fail(409,'required predecessor handoffs missing or stale');
    if(decision==='accept'&&developmentStageGate(this.db,p.workspace,a.task_id)===false)fail(409,'development stage prerequisites not ready');
    if(decision==='accept'&&contestStageGate(this.db,p.workspace,a.task_id,this.clock())===false)fail(409,'contest requirements or stage prerequisites not ready');
@@ -124,7 +127,7 @@ export class Quality {
    if(this.db.prepare('SELECT 1 FROM artifact_review WHERE workspace=? AND artifact_id=?').get(p.workspace,id))fail(409,'immutable review already recorded');
    if(checks.every(k=>c[k]==='PASS')&&!packageInspectionCurrent(this.db,p.workspace,a,this.inspectionRoot,{now:this.clock()}))fail(409,'current independent package inspection required');
    if(checks.every(k=>c[k]==='PASS')&&!repositoryInspectionCurrent(this.db,p.workspace,a,this.repositoryRoot,{now:this.clock()}))fail(409,'current independent repository inspection required');
-   const decision=checks.every(k=>c[k]==='PASS')&&stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock())&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
+   const decision=checks.every(k=>c[k]==='PASS')&&officialResearchAccessComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock(),{historical:true})&&stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock())&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO artifact_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),reason,new Date().toISOString());
    return {id,decision,checks:c,externalAuthorized:false};
   });

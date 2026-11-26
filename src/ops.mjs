@@ -9,6 +9,7 @@ import {developmentStageGate} from './development-workflow.mjs';
 import {roleContract} from './professional.mjs';
 import {stageContext,stageContextMetadata,stageHandoffDetail,stageHandoffsComplete} from './stage-handoff.mjs';
 import { readFileSync } from 'node:fs';
+import {officialResearchAccessComplete} from './official-source-access.mjs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
 const bad=m=>{throw new DomainError(400,m);};
 const conflict=m=>{throw new DomainError(409,m);};
@@ -181,7 +182,8 @@ export class Ops {
   const result=text(input.result,8000,'result');
   return this.tx(()=>{
    const r=this.lease(p,rid,g),n=this.clock();
-   if(outcome==='result'&&!stageHandoffsComplete(this.db,p.workspace,r.id,g,r.task_id,p.id,n))conflict('required predecessor handoffs missing or stale');
+   if(outcome==='result'&&!officialResearchAccessComplete(this.db,p.workspace,r.id,g,r.task_id,p.id,n))conflict('required official source access missing or stale');
+     if(outcome==='result'&&!stageHandoffsComplete(this.db,p.workspace,r.id,g,r.task_id,p.id,n))conflict('required predecessor handoffs missing or stale');
    if(outcome==='result'&&this.db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version))conflict('configured tool requires server-generated receipt');
      // A result is a draft artifact, never a task approval or external action receipt.
    const reserved=this.db.prepare("SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=? AND state='reserved'").get(p.workspace,rid,g);
