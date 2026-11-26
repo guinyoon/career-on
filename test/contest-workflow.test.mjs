@@ -25,7 +25,7 @@ function fixture(t){
  const work=new WorkStore(store),evidence=new Evidence(store,{clock}),flow=new ContestWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock,inspectionRoot});
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic contest',kind:'contest',department:'D',sourceUrl:'https://example.invalid/contest',status:'active'}});
  const source=evidence.record(sourceActor,{projectId:project.id,sourceUrl:'https://example.invalid/official',title:'Synthetic official notice',excerpt:'Synthetic fixture only',observedAt:now,limitations:'Not an actual contest'});
- const input={projectVersion:1,officialSourceIds:[source.id],deadlineKst:new Date(now+86400000*10+32400000).toISOString().slice(0,16)+'+09:00',eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted AI use',submissionFormat:'Synthetic PDF and video',requirements:'Synthetic requirements',outputs:['document','prototype','video'],participationNotes:'Synthetic finals and travel; no actual booking'};
+ const input={projectVersion:1,officialSourceIds:[source.id],deadlineKst:new Date(now+86400000*10+32400000).toISOString().slice(0,16)+'+09:00',eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted AI use',submissionFormat:'Synthetic PDF and video',requirements:'Synthetic requirements',outputs:['document','prototype','video'],participationNotes:'Synthetic finals and travel; no actual booking',productionPolicy:{aiUse:'application_allowed',deferredOutputs:[],notes:'Synthetic permission for these application deliverables only'}};
  const checks={officialRequirements:'PASS',eligibility:'PASS',aiRules:'PASS',deadline:'PASS',submissionFormat:'PASS'};
  const passSource=()=>evidence.review(sourceReviewer,source.id,{digest:source.digest,checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic review'});
  const approve=(brief)=>flow.approve(approver,project.id,{projectVersion:1,digest:brief.digest,checks,reason:'Synthetic independent official requirements review'});
@@ -239,4 +239,21 @@ test('approved current contest deadline is projected into calendar with KST time
  f.evidence.quarantine(f.sourceReviewer,f.source.id,{reason:'Synthetic correction'});
  const after=await get(token);assert.equal(after.some(e=>e.origin==='contest_brief'),false);assert.equal(after.find(e=>e.id===original.id).supersededByApprovedBrief,undefined);
  assert.equal(f.store.history(reader,original.id).length,1);assert.equal(f.store.history(reader,original.id)[0].data.status,'tentative');
+});
+
+test('application production scope excludes on-site-only work and fails closed for unknown or prohibited AI assistance',t=>{
+ const f=fixture(t);f.passSource();
+ const {productionPolicy,...legacy}=f.input;
+ assert.throws(()=>f.flow.propose(f.owner,f.project.id,legacy),{status:400});
+ assert.throws(()=>f.flow.propose(f.owner,f.project.id,{...f.input,productionPolicy:{aiUse:'application_allowed_with_limits',deferredOutputs:['prototype'],notes:'On-site only'}}),{status:400});
+ const b=f.flow.propose(f.owner,f.project.id,{...f.input,outputs:['document'],productionPolicy:{aiUse:'application_allowed_with_limits',deferredOutputs:['prototype','video'],notes:'Synthetic: only application document allowed; prototype and video deferred'}});
+ assert.deepEqual(b.deferredOutputs,['prototype','video']);assert.equal(b.productionBlocked,false);
+ const a=f.approve(b);assert.deepEqual(a.tasks.map(x=>x.stage),['research','plan','output-document','audit','package']);
+ assert.deepEqual(a.deferredOutputs,['prototype','video']);assert.equal(a.submissionAuthorized,false);
+ for(const aiUse of ['unknown','application_prohibited']){
+  const g=fixture(t);g.passSource();const proposed=g.flow.propose(g.owner,g.project.id,{...g.input,productionPolicy:{aiUse,deferredOutputs:[],notes:'Synthetic restriction unresolved or prohibited'}});
+  assert.equal(proposed.productionBlocked,true);assert.deepEqual(proposed.stages,[]);
+  assert.throws(()=>g.approve(proposed),/application AI assistance not established/);
+  assert.equal(g.work.listTasks(g.owner,g.project.id).length,0);
+ }
 });

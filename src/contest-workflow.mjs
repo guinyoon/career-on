@@ -12,12 +12,15 @@ const checkKeys=['officialRequirements','eligibility','aiRules','deadline','subm
 const outputKinds=['document','prototype','presentation','video','design','data'];
 const pDigest=(project,version,body)=>sha(JSON.stringify([project,version,body]));
 function normalize(input){
- if(!exact(input,['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes'])||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
+ if(!exact(input,['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes','productionPolicy'])||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
  if(typeof input.deadlineKst!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d\+09:00$/.test(input.deadlineKst))fail(400,'exact confirmed KST deadline required');
+ const policy=input.productionPolicy;
+ if(!exact(policy,['aiUse','deferredOutputs','notes'])||!['application_allowed','application_allowed_with_limits','unknown','application_prohibited'].includes(policy.aiUse)||!Array.isArray(policy.deferredOutputs)||policy.deferredOutputs.length>6||new Set(policy.deferredOutputs).size!==policy.deferredOutputs.length||!policy.deferredOutputs.every(x=>outputKinds.includes(x)&&!input.outputs.includes(x)))fail(400,'explicit production restrictions required; application and deferred outputs must be disjoint');
  const date=input.deadlineKst.slice(0,10);day(date);
  if(!Number.isFinite(Date.parse(input.deadlineKst)))fail(400,'invalid deadline');
- return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes')};
+ return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')}};
 }
+const productionAllowed=b=>['application_allowed','application_allowed_with_limits'].includes(b.productionPolicy?.aiUse);
 function sources(db,w,project,body,now){
  const result=[];
  for(const id of body.officialSourceIds){
@@ -45,7 +48,7 @@ function currentBrief(db,w,project,version,now,{allowElapsed=false}={}){
  const pd=JSON.parse(p.data);if(pd.kind!=='contest'||pd.status!=='active'||pd.duplicateCandidate)return null;
  const r=db.prepare('SELECT b.*,a.actor AS approver,a.digest AS approval_digest FROM contest_brief b JOIN contest_brief_approval a ON a.workspace=b.workspace AND a.project_id=b.project_id AND a.project_version=b.project_version WHERE b.workspace=? AND b.project_id=? AND b.project_version=?').get(w,project,version);
  if(!r||r.actor===r.approver||![r.actor,r.approver].every(x=>active(db,w,x))||r.digest!==r.approval_digest||pDigest(project,version,r.body)!==r.digest)return null;
- try{const b=JSON.parse(r.body);if(JSON.stringify(normalize(b))!==r.body||(!allowElapsed&&Date.parse(b.deadlineKst)<=now))return null;
+ try{const b=JSON.parse(r.body);if(JSON.stringify(normalize(b))!==r.body||!productionAllowed(b)||(!allowElapsed&&Date.parse(b.deadlineKst)<=now))return null;
  const s=sources(db,w,project,b,now);if(!s||s.some(x=>[x.actor,x.reviewer].includes(r.approver)))return null;
  return {row:r,body:b,sources:s,stages:contestStages(b.outputs)};
  }catch{return null;}
@@ -118,7 +121,7 @@ export class ContestWorkflow{
    if(this.db.prepare('SELECT 1 FROM contest_brief WHERE workspace=? AND project_id=? AND project_version=?').get(p.workspace,project,row.version))fail(409,'immutable contest brief');
    const body=JSON.stringify(b),digest=pDigest(project,row.version,body);
    this.db.prepare('INSERT INTO contest_brief VALUES(?,?,?,?,?,?,?)').run(p.workspace,project,row.version,body,digest,p.id,now);
-   return {projectId:project,projectVersion:row.version,digest,approved:false,stages:contestStages(b.outputs),submissionAuthorized:false};
+   return {projectId:project,projectVersion:row.version,digest,approved:false,stages:productionAllowed(b)?contestStages(b.outputs):[],productionBlocked:!productionAllowed(b),deferredOutputs:b.productionPolicy.deferredOutputs,submissionAuthorized:false};
   });
  }
  approve(p,project,input){
@@ -130,6 +133,7 @@ export class ContestWorkflow{
    if(!r||!active(this.db,w,r.actor)||r.digest!==input.digest||pDigest(project,r.project_version,r.body)!==r.digest)fail(409,'current brief required');
    if(r.actor===p.id)fail(403,'independent brief approval required');
    const b=normalize(JSON.parse(r.body)),s=sources(this.db,w,project,b,this.clock());
+   if(!productionAllowed(b))fail(409,'application AI assistance not established; no production authorized');
    if(!s)fail(409,'current source records required');
    if(s.some(x=>[x.actor,x.reviewer].includes(p.id)))fail(403,'independent official requirements approver required');
    if(this.db.prepare('SELECT 1 FROM contest_brief_approval WHERE workspace=? AND project_id=? AND project_version=?').get(w,project,r.project_version))fail(409,'immutable brief approval');
@@ -141,7 +145,7 @@ export class ContestWorkflow{
     this.db.prepare('INSERT INTO contest_stage VALUES(?,?,?,?,?)').run(w,id,project,r.project_version,s.stage);
     return {id:task.id,stage:s.stage,role:s.role,depends:s.depends};
    });
-   return {projectId:project,projectVersion:r.project_version,approved:true,tasks,submissionAuthorized:false,externalAuthorized:false};
+   return {projectId:project,projectVersion:r.project_version,approved:true,tasks,deferredOutputs:b.productionPolicy.deferredOutputs,submissionAuthorized:false,externalAuthorized:false};
   });
  }
  releasePlan(p,project,input){
