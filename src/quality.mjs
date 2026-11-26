@@ -7,6 +7,7 @@ import {businessProjectGate} from './business.mjs';
 import {contestStageGate} from './contest-workflow.mjs';
 import {developmentStageGate} from './development-workflow.mjs';
 import {verifyToolResult} from './tool-catalog.mjs';
+import {stageHandoffsComplete} from './stage-handoff.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
@@ -38,6 +39,7 @@ export class Quality {
 
    const author=this.db.prepare("SELECT actor FROM run_log WHERE workspace=? AND run_id=? AND action='claimed' ORDER BY seq DESC LIMIT 1").get(p.workspace,r.id);
    if(!author)fail(409,'missing run author evidence');
+   if(!stageHandoffsComplete(this.db,p.workspace,r.id,r.generation,r.task_id,author.actor,this.clock()))fail(409,'required predecessor handoffs missing or stale');
    if(!verifyToolResult(this.db,p.workspace,r.id,r.generation,r.task_id,r.task_version,r.result,author.actor))fail(409,'missing or mismatched deterministic tool receipt');
    if(old){if(old.body!==r.result||old.digest!==digest(r.result)||old.created_by!==author.actor)fail(409,'stored artifact mismatch');return old;}
    const id='ART-'+randomUUID();
@@ -71,6 +73,7 @@ export class Quality {
    const t=this.boundCurrent(p,a);
    if(decision==='accept'&&(r.decision!=='PASS'||!checks.every(k=>JSON.parse(r.checks)[k]==='PASS')))fail(409,'mandatory review not passed');
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
+   if(decision==='accept'&&!stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock()))fail(409,'required predecessor handoffs missing or stale');
    if(decision==='accept'&&developmentStageGate(this.db,p.workspace,a.task_id)===false)fail(409,'development stage prerequisites not ready');
    if(decision==='accept'&&contestStageGate(this.db,p.workspace,a.task_id,this.clock())===false)fail(409,'contest requirements or stage prerequisites not ready');
    if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
@@ -97,7 +100,7 @@ export class Quality {
    if(a.created_by===p.id||this.db.prepare("SELECT 1 FROM run_log WHERE workspace=? AND run_id=? AND actor=? AND action='claimed'").get(p.workspace,a.run_id,p.id))fail(403,'self review forbidden');
    if(input.digest!==a.digest||digest(a.body)!==a.digest)fail(409,'artifact digest mismatch');
    if(this.db.prepare('SELECT 1 FROM artifact_review WHERE workspace=? AND artifact_id=?').get(p.workspace,id))fail(409,'immutable review already recorded');
-   const decision=checks.every(k=>c[k]==='PASS')&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
+   const decision=checks.every(k=>c[k]==='PASS')&&stageHandoffsComplete(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.created_by,this.clock())&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO artifact_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),reason,new Date().toISOString());
    return {id,decision,checks:c,externalAuthorized:false};
   });

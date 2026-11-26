@@ -30,7 +30,7 @@ function fixture(t){
    new People(store,{clock}).grant(grantor,employee.id,{taskId:stage.id,expectedVersion:1,expiresAt:clock()+600000,evidence:'Synthetic stage grant'});
   }
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
-  assert.equal(claim.run.id,run.id);onClaim(worker,claim);ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
+  assert.equal(claim.run.id,run.id);onClaim(worker,claim);for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
   const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  }
@@ -49,7 +49,11 @@ test('approved development scope creates selected engineering stages and indepen
  f.complete(s.baseline);f.complete(s.design);
  assert.equal(developmentStageGate(f.store.db,'A',s['build-frontend'].id),true);
  f.complete(s['build-frontend']);assert.equal(developmentStageGate(f.store.db,'A',s.integration.id),false);
- f.complete(s['build-backend']);f.complete(s.integration);f.complete(s.audit);f.complete(s.handoff);
+ f.complete(s['build-backend']);f.complete(s.integration,(worker,claim)=>{
+  const refs=claim.stageContext.predecessors;assert.equal(refs.length,2);
+  f.ops.stageHandoff(worker,claim.run.id,{generation:claim.run.generation,artifactId:refs[0].artifactId,digest:refs[0].digest});
+  assert.throws(()=>f.ops.finish(worker,claim.run.id,{generation:claim.run.generation,outcome:'result',result:'Incomplete integration'}),/required predecessor handoffs/);
+ });f.complete(s.audit);f.complete(s.handoff);
  const r=f.flow.list(f.owner,f.project.id);assert.equal(r.briefs[0].tasks.filter(x=>x.status==='completed').length,7);assert.equal(r.deploymentAuthorized,false);
 });
 test('revoked scope approval and stale project version block work without touching other repositories',t=>{

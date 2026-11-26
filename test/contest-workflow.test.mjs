@@ -29,6 +29,7 @@ function fixture(t){
   syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
   assert.equal(claim.run.id,run.id);onClaim(worker,claim);
+  for(const a of claim.stageContext?.predecessors??[])ops.stageHandoff(worker,run.id,{generation:claim.run.generation,artifactId:a.artifactId,digest:a.digest});
   ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' deliverable'});
   const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
   quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
@@ -90,6 +91,7 @@ test('contest claim includes approved requirements and exact direct stage handof
   assert.throws(()=>f.ops.stageHandoff(f.owner,claim.run.id,args),{status:403});
   assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,generation:args.generation+1}),{status:409});
   assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,digest:'0'.repeat(64)}),{status:404});
+  assert.throws(()=>f.ops.finish(worker,claim.run.id,{generation:args.generation,outcome:'result',result:'Premature synthetic plan'}),/required predecessor handoffs/);
   const hand=f.ops.stageHandoff(worker,claim.run.id,args);
   assert.equal(hand.body,research.body);assert.equal(hand.verifiedClaim,false);assert.equal(hand.untrustedData,true);
   assert.deepEqual(f.ops.stageHandoff(worker,claim.run.id,args),hand);
