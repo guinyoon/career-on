@@ -1,6 +1,7 @@
 import {contestStageGate} from './contest-workflow.mjs';
 import {developmentStageGate} from './development-workflow.mjs';
 import {intakeCandidate} from './v1-intake-candidates.mjs';
+import {stageExecutionPreparation} from './v1-stage-routing.mjs';
 // Bounded read-only workspace view. Never expose credentials, source bodies or local paths.
 export function v1Readiness(db,w,now){
  const filter="workspace=? AND json_extract(data,'$.kind') IN ('contest','development')";
@@ -31,7 +32,7 @@ export function v1Readiness(db,w,now){
   else if(contest&&!release&&stages.some(t=>t.stage==='plan'&&t.status==='completed'))next='founder_plan_release';
   else if(ready.length)next='assign_or_execute';
   else next='inspect_work_or_dependencies';
-  return {id:p.id,version:p.version,title:d.title,kind:d.kind,status:d.status,deadlineKst,intakeCandidate:contest?intakeCandidate(p.id,d.sourceUrl):null,briefApproved:!!brief?.approver,current,counts,readyStages:ready.map(t=>t.stage),next};
+  return {id:p.id,version:p.version,title:d.title,kind:d.kind,status:d.status,deadlineKst,intakeCandidate:contest?intakeCandidate(p.id,d.sourceUrl):null,briefApproved:!!brief?.approver,current,counts,readyStages:ready.map(t=>t.stage),executionPreparation:ready.map(t=>stageExecutionPreparation(d.kind,t.stage)).filter(Boolean),next};
  });
  return {release:'V1',scope:['software_development','contest_delivery'],v2Deferred:true,projectCount:total,displayed:entries.length,truncated:total>entries.length,projects:entries,actualModelExecutionVerified:false,externalAuthorized:false,productionReady:false};
 }

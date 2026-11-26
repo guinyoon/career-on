@@ -27,6 +27,8 @@ function renderBase(s){
  table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
  const next={closed:'종료',resolve_duplicate:'중복 확인',review_hold:'보류 검토',verify_intake:'공고·저장소 확인',prepare_brief:'수행 계획 작성',verify_ai_permission:'AI 사용·제작 허용 범위 확인',independent_scope_approval:'독립 범위 승인 대기',recheck_approved_scope:'승인·근거 재검토',independent_delivery_review:'최종 결과물 독립 확인',founder_plan_release:'창립자 기획 승인 필요',assign_or_execute:'업무 배정·실행 검토',inspect_work_or_dependencies:'작업 상태·선행 업무 확인'};
  if(s.v1.projects.length)table('v1-projects',['프로젝트','유형','상태','완료 단계','진입 가능','다음 조치','승인 마감(KST)'],s.v1.projects.map(p=>[p.title,p.kind==='contest'?'공모전':'개발',p.status,p.counts.completed+' / '+p.counts.total,p.readyStages.join(', ')||'없음',next[p.next]??p.next,p.deadlineKst??'미확인']));else empty('v1-projects','등록된 V1 프로젝트 없음.');
+ const routeRows=s.v1.projects.flatMap(p=>(p.executionPreparation??[]).map(r=>[p.title,r.stage,r.provider,r.toolCandidates.join(', ')||'없음','사용량 검증 대기']));
+ if(routeRows.length){const a=el('div');a.append(el('h3','진입 가능 단계의 AI·제작 도구 배정 후보'));for(const r of routeRows)a.append(el('p',r.join(' · ')));$('v1-projects').append(a);}
  const team=s.resources.optimizationTeam;
  if(team) $('resource-team').replaceChildren(el('h3',team.name),el('p','책임 '+team.lead+' · 협업 '+team.members.join(', ')+' · 독립 검토 '+team.independentReviewer),el('p','읽기 전용 자문 · 자동 삭제 및 종료 금지'));
  const candidates=s.v1.projects.filter(p=>p.intakeCandidate);
@@ -43,6 +45,7 @@ function renderBase(s){
  if(s.growth.improvement.cases.length)table('improvement',['개선 대상','검토 상태','수정 전 실행 ms','수정 후 실행 ms','현재 근거'],s.growth.improvement.cases.map(c=>[c.task_id,c.decision??'검토 대기',c.comparison?.baselineExecutionMs,c.comparison?.candidateExecutionMs,c.currentlySupported?'기록 확인':'미확인']));else empty('improvement','등록된 개선 비교 기록 없음. 단일 사례는 인과적 개선을 증명하지 않습니다.');
  table('departments',['부서','직무 수','등록','활성','교육 이수 기록'],s.organization.departments.map(d=>[d.department+' '+depNames[d.department],d.slots,d.registered,d.active,d.recordedTrainingComplete]));
  table('providers',['모델/도구','버전','준비 기록','실행'],[...s.providers.map(p=>[p.provider,p.version,state(p.assessment),p.liveEnabled?'활성':'차단']),[s.offlineModelCandidate.id,'고정 파일 후보','실제 추론 미검증','차단']]);
+ if(s.productionTools)$('providers').append(el('p','제작 도구 후보: '+s.productionTools.map(t=>t.id+' '+t.version).join(' · ')+' (실제 산출물 제작 미검증)'));
  if(s.modelRouting)$('providers').append(el('p','GPT 우선 · 개발 Codex · 추가 비용 0원 · 사용량 미확인 또는 소진 시 대기 · 실제 모델 실행 미승인'));
  metrics('research',[['수집 계획',s.research.recordedJobs],['원본 수집 기록',s.research.capturedSources],['출처 등록 기록',s.research.adoptedSources],['결과 불명',s.research.unknown],['결과 불명·감사 처리',s.research.unknownHistory?.reviewed],['결과 불명 누적',s.research.unknownHistory?.total]]);
 }
