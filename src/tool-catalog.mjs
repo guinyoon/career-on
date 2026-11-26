@@ -1,11 +1,14 @@
 // Fixed deterministic implementations; no filesystem, shell, model, external network or credentials.
+import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mjs';
 export const LOCAL_TOOLS=Object.freeze({
  'sample-summary':Object.freeze({version:'1',purpose:'Descriptive analysis of supplied numeric sample',unit:'input units'}),
- 'unit-economics':Object.freeze({version:'1',purpose:'Hypothetical KRW pricing and break-even scenario',unit:'KRW'})
+ 'unit-economics':Object.freeze({version:'1',purpose:'Hypothetical KRW pricing and break-even scenario',unit:'KRW'}),
+ 'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
 });
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeToolInput(tool,v){
+ if(tool==='paper-investment'){const normalized=normalizePaperInput(v);simulatePaperInvestment(normalized);return normalized;}
  if(tool==='sample-summary'){
   if(!exact(v,['values'])||!Array.isArray(v.values)||v.values.length<1||v.values.length>1000||!v.values.every(n=>integer(n,-1000000000,1000000000)))throw Error('bounded integer sample required');
   return {values:[...v.values]};
@@ -20,7 +23,8 @@ export function normalizeToolInput(tool,v){
 export function executeLocalTool(tool,version,input){
  if(!Object.hasOwn(LOCAL_TOOLS,tool)||LOCAL_TOOLS[tool].version!==version)throw Error('unknown tool version');
  const v=normalizeToolInput(tool,input);let result;
- if(tool==='sample-summary'){
+ if(tool==='paper-investment')result=simulatePaperInvestment(v);
+ else if(tool==='sample-summary'){
   const sorted=[...v.values].sort((a,b)=>a-b),n=sorted.length,sum=sorted.reduce((s,x)=>s+x,0);
   result={count:n,sum,min:sorted[0],max:sorted[n-1],mean:sum/n,median:(sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2};
  }else{
