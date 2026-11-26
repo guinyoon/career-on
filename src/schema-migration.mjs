@@ -26,11 +26,12 @@ export function inspectSchema(db,schemas){
  validate(actual,expected,{allowMissing:current===0});
  return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
 }
-export function migrateSchema(db,schemas,{initialize=false}={}){
+export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true}={}){
  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
  try{
   const before=inspectSchema(db,schemas);
   if(!initialize&&before.existingObjects===0)throw Error('existing enterprise database is empty');
+  if(!initialize&&!allowLegacyMigration&&before.version!==SCHEMA_VERSION)throw Error('explicit reviewed migration required before normal startup');
   if(db.prepare('PRAGMA foreign_key_check').get())throw Error('foreign key integrity failed');
   db.exec(base);for(const s of schemas)db.exec(s);
   const {expected,digest}=schemaManifest(schemas);

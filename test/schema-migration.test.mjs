@@ -31,7 +31,9 @@ function fixture(t){
 test('legacy calendar/work/queue schema migrates atomically without altering old rows or creating authority',t=>{
  const f=fixture(t),read=new DatabaseSync(f.path,{readOnly:true});
  try{const r=inspectSchema(read,ENTERPRISE_SCHEMAS);assert.equal(r.version,0);assert.ok(r.missingObjects>0);}finally{read.close();}
- const s=new Store(f.root);
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const stillLegacy=new DatabaseSync(f.path,{readOnly:true});try{assert.equal(inspectSchema(stillLegacy,ENTERPRISE_SCHEMAS).version,0);}finally{stillLegacy.close();}
+ const s=new Store(f.root,{allowLegacyMigration:true});
  try{
   assert.equal(s.migration.from,0);assert.equal(s.migration.to,SCHEMA_VERSION);assert.ok(s.migration.addedObjects>0);
   for(const [table,rows] of Object.entries(f.before))assert.deepEqual(s.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all(),rows);
@@ -54,7 +56,7 @@ test('incompatible schema and future version fail without partial mutation',t=>{
  assert.throws(()=>new Store(f.root),/unsupported database version/);
 });
 test('current version missing schema object cannot be silently repaired',t=>{
- const f=fixture(t),s=new Store(f.root);s.db.exec('DROP TABLE improvement_review');s.close();
+ const f=fixture(t),s=new Store(f.root,{allowLegacyMigration:true});s.db.exec('DROP TABLE improvement_review');s.close();
  assert.throws(()=>new Store(f.root),/schema objects missing/);
  const db=new DatabaseSync(f.path,{readOnly:true});try{assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='improvement_review'").get().n,0);}finally{db.close();}
 });

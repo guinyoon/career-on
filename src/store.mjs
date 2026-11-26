@@ -107,9 +107,9 @@ function pathFor(root, create) {
   return join(p,'enterprise.sqlite');
 }
 export class Store {
-  constructor(root,{initialize=false}={}) {
+  constructor(root,{initialize=false,allowLegacyMigration=false}={}) {
     this.db=new DatabaseSync(pathFor(root,initialize));
-    try{this.migration=migrateSchema(this.db,ENTERPRISE_SCHEMAS,{initialize});this.db.exec('PRAGMA journal_mode=WAL');}catch(e){this.db.close();throw e;}
+    try{this.migration=migrateSchema(this.db,ENTERPRISE_SCHEMAS,{initialize,allowLegacyMigration});this.db.exec('PRAGMA journal_mode=WAL');}catch(e){this.db.close();throw e;}
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
