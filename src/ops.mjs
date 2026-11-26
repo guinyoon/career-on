@@ -141,7 +141,8 @@ export class Ops {
   const businessGate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());
    if(businessGate===false||businessGate===true&&project.status!=='active')conflict('business evidence or activation required');
    if(dependencyGate(this.db,p.workspace,r.task_id,r.task_version)===false)conflict('workflow dependency not ready');
-  if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');
+  if(toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id)===false)conflict('tool plan not approved or stale');
+   if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');
   return r;
  }
  heartbeat(p,rid,input){

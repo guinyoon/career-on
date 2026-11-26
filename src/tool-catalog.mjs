@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 // Fixed deterministic implementations; no filesystem, shell, model, external network or credentials.
 import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mjs';
 import {normalizeSchedule,analyzeSchedule} from './schedule-analysis.mjs';
@@ -42,11 +43,32 @@ export function executeLocalTool(tool,version,input){
  return {kind:'deterministic_tool_result',tool,version,result,inputVerified:false,marketValidated:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
 
+const sha=s=>createHash('sha256').update(s).digest('hex');
+export function toolPlanValid(plan,taskData){
+ try{
+  if(!plan||!Object.hasOwn(LOCAL_TOOLS,plan.tool)||LOCAL_TOOLS[plan.tool].version!==plan.version)return false;
+  const value=normalizeToolInput(plan.tool,JSON.parse(plan.input));
+  if(JSON.stringify(value)!==plan.input)return false;
+  if(plan.tool==='paper-investment'&&taskData.roleSlot!=='I-R006'||plan.tool==='cashflow-forecast'&&taskData.department!=='I'||plan.tool==='project-schedule'&&taskData.department!=='B')return false;
+  return plan.digest===sha(JSON.stringify([plan.tool,plan.version,plan.input,plan.task_id,plan.task_version,plan.project_version]));
+ }catch{return false;}
+}
+export function verifyToolResult(db,w,runId,generation,taskId,taskVersion,body,author){
+ const admission=toolAdmission(db,w,taskId,taskVersion,author);
+ if(admission===null)return true;
+ if(!admission)return false;
+ const plan=db.prepare('SELECT * FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(w,taskId,taskVersion);
+ const receipt=db.prepare('SELECT * FROM tool_receipt WHERE workspace=? AND run_id=? AND generation=?').get(w,runId,generation);
+ const claim=db.prepare("SELECT actor FROM run_log WHERE workspace=? AND run_id=? AND action='claimed' ORDER BY seq DESC LIMIT 1").get(w,runId);
+ if(!plan||!receipt||!claim||claim.actor!==author||receipt.actor!==author||receipt.tool!==plan.tool||receipt.version!==plan.version||receipt.input_digest!==plan.digest||receipt.result_digest!==sha(body))return false;
+ try{return JSON.stringify({...executeLocalTool(plan.tool,plan.version,JSON.parse(plan.input)),inputDigest:plan.digest})===body;}catch{return false;}
+}
+
 // Returns null for ordinary tasks, false for a configured but ineligible tool task.
 // No result or source content is exposed by this admission check.
 export function toolAdmission(db,w,taskId,taskVersion,actor=null){
- const plan=db.prepare("SELECT p.*,a.actor AS approver,pr.version AS pv,pr.data AS pd,pp.active AS proposer_active,ap.active AS approver_active FROM tool_plan p JOIN task t ON t.workspace=p.workspace AND t.id=p.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id LEFT JOIN tool_approval a ON a.workspace=p.workspace AND a.task_id=p.task_id AND a.task_version=p.task_version LEFT JOIN principal pp ON pp.workspace=p.workspace AND pp.id=p.actor LEFT JOIN principal ap ON ap.workspace=p.workspace AND ap.id=a.actor WHERE p.workspace=? AND p.task_id=? AND p.task_version=?").get(w,taskId,taskVersion);
+ const plan=db.prepare("SELECT p.*,a.actor AS approver,pr.version AS pv,pr.data AS pd,t.data AS td,pp.active AS proposer_active,ap.active AS approver_active FROM tool_plan p JOIN task t ON t.workspace=p.workspace AND t.id=p.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id LEFT JOIN tool_approval a ON a.workspace=p.workspace AND a.task_id=p.task_id AND a.task_version=p.task_version LEFT JOIN principal pp ON pp.workspace=p.workspace AND pp.id=p.actor LEFT JOIN principal ap ON ap.workspace=p.workspace AND ap.id=a.actor WHERE p.workspace=? AND p.task_id=? AND p.task_version=?").get(w,taskId,taskVersion);
  if(!plan)return db.prepare('SELECT 1 FROM tool_plan WHERE workspace=? AND task_id=?').get(w,taskId)?false:null;
- const project=JSON.parse(plan.pd);
- return !!(plan.approver&&plan.proposer_active===1&&plan.approver_active===1&&plan.actor!==plan.approver&&plan.project_version===plan.pv&&project.kind==='internal'&&project.status==='active'&&Object.hasOwn(LOCAL_TOOLS,plan.tool)&&LOCAL_TOOLS[plan.tool].version===plan.version&&(!actor||![plan.actor,plan.approver].includes(actor)));
+ let project,task;try{project=JSON.parse(plan.pd);task=JSON.parse(plan.td);}catch{return false;}
+ return !!(toolPlanValid(plan,task)&&plan.approver&&plan.proposer_active===1&&plan.approver_active===1&&plan.actor!==plan.approver&&plan.project_version===plan.pv&&project.kind==='internal'&&project.status==='active'&&Object.hasOwn(LOCAL_TOOLS,plan.tool)&&LOCAL_TOOLS[plan.tool].version===plan.version&&(!actor||![plan.actor,plan.approver].includes(actor)));
 }

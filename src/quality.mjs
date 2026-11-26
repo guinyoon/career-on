@@ -4,6 +4,7 @@ import { WorkStore } from './work.mjs';
 import { creativeGate } from './creative.mjs';
 import {dependencyGate} from './dependencies.mjs';
 import {businessProjectGate} from './business.mjs';
+import {verifyToolResult} from './tool-catalog.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
@@ -28,14 +29,15 @@ export class Quality {
    if(!r)fail(404,'run not found');
    if(r.status!=='result_ready'||typeof r.result!=='string')fail(409,'run result not ready');
    const task=this.current(p,r);
-   const toolPlan=this.db.prepare('SELECT digest,tool,version FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version);
-   if(toolPlan){const receipt=this.db.prepare('SELECT * FROM tool_receipt WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,r.id,r.generation);if(!receipt||receipt.input_digest!==toolPlan.digest||receipt.result_digest!==digest(r.result)||receipt.tool!==toolPlan.tool||receipt.version!==toolPlan.version)fail(409,'missing or mismatched deterministic tool receipt');}
+
    const binding=this.db.prepare('SELECT g.id,g.project_version FROM run_authorization ra JOIN task_grant g ON g.workspace=ra.workspace AND g.id=ra.grant_id WHERE ra.workspace=? AND ra.run_id=? AND ra.generation=? AND g.task_id=? AND g.task_version=?').get(p.workspace,r.id,r.generation,r.task_id,r.task_version);
    if(!binding||binding.project_version!==task.project_version)fail(409,'missing or stale execution authorization');
    const old=this.db.prepare('SELECT * FROM draft_artifact WHERE workspace=? AND run_id=?').get(p.workspace,r.id);
-   if(old)return old;
+
    const author=this.db.prepare("SELECT actor FROM run_log WHERE workspace=? AND run_id=? AND action='claimed' ORDER BY seq DESC LIMIT 1").get(p.workspace,r.id);
    if(!author)fail(409,'missing run author evidence');
+   if(!verifyToolResult(this.db,p.workspace,r.id,r.generation,r.task_id,r.task_version,r.result,author.actor))fail(409,'missing or mismatched deterministic tool receipt');
+   if(old){if(old.body!==r.result||old.digest!==digest(r.result)||old.created_by!==author.actor)fail(409,'stored artifact mismatch');return old;}
    const id='ART-'+randomUUID();
    this.db.prepare('INSERT INTO draft_artifact VALUES(?,?,?,?,?,?,?,?,?,?)').run(p.workspace,id,r.id,r.task_id,r.task_version,r.generation,digest(r.result),r.result,author.actor,new Date().toISOString());
    this.db.prepare('INSERT INTO artifact_context VALUES(?,?,?,?)').run(p.workspace,id,binding.id,binding.project_version);
@@ -69,7 +71,8 @@ export class Quality {
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
    if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
    if(decision==='accept'){const gate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());if(gate===false||gate===true&&JSON.parse(t.project_data).status!=='active')fail(409,'business evidence or activation required');}
-    if(decision==='accept')creativeGate(this.db,p,a,t);
+    if(decision==='accept'&&!verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by))fail(409,'deterministic tool evidence no longer valid');
+   if(decision==='accept')creativeGate(this.db,p,a,t);
    const at=new Date().toISOString(),data=JSON.parse(t.data);
    data.status=decision==='accept'?'completed':'rework';
    data.evidence='artifact:'+a.id+' sha256:'+a.digest;data.submittedBy=a.created_by;data.blockReason=null;
@@ -90,7 +93,7 @@ export class Quality {
    if(a.created_by===p.id||this.db.prepare("SELECT 1 FROM run_log WHERE workspace=? AND run_id=? AND actor=? AND action='claimed'").get(p.workspace,a.run_id,p.id))fail(403,'self review forbidden');
    if(input.digest!==a.digest||digest(a.body)!==a.digest)fail(409,'artifact digest mismatch');
    if(this.db.prepare('SELECT 1 FROM artifact_review WHERE workspace=? AND artifact_id=?').get(p.workspace,id))fail(409,'immutable review already recorded');
-   const decision=checks.every(k=>c[k]==='PASS')?'PASS':'BLOCKED';
+   const decision=checks.every(k=>c[k]==='PASS')&&verifyToolResult(this.db,p.workspace,a.run_id,a.generation,a.task_id,a.task_version,a.body,a.created_by)?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO artifact_review VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),reason,new Date().toISOString());
    return {id,decision,checks:c,externalAuthorized:false};
   });

@@ -153,3 +153,29 @@ test('finance cashflow forecast runs through approved tool and preserves actual 
  assert.equal(r.result.base.reserveGapKrw,100000);assert.equal(r.result.stress.reserveGapKrw,160000);assert.equal(r.result.actualBalanceVerified,false);
  assert.equal(r.externalAuthorized,false);assert.equal(r.inputDigest,plan.digest);
 });
+
+test('tool plan integrity checked before approval and queue admission',t=>{
+ const f=fixture(t);
+ f.store.db.prepare('UPDATE tool_plan SET input=? WHERE workspace=? AND task_id=?').run(JSON.stringify({...scenario,units:999}),'A',f.task.id);
+ assert.throws(()=>f.tools.approve(f.approver.p,f.approval),{status:409});
+ assert.throws(()=>f.ops.enqueue(f.owner.p,{taskId:f.task.id,expectedVersion:1}),{status:409});
+});
+test('tool receipt re-execution detects fabricated calculation even when stored result hash agrees',async t=>{
+ const {createHash}=await import('node:crypto'),f=fixture(t);f.tools.approve(f.approver.p,f.approval);
+ const run=f.ops.enqueue(f.owner.p,{taskId:f.task.id,expectedVersion:1}),cl=f.ops.claim(f.worker.p,{toolOnly:true});
+ f.tools.execute(f.worker.p,run.id,{generation:cl.run.generation});
+ const fake=JSON.stringify({...executeLocalTool('unit-economics','1',scenario),result:{scenarioNetKrw:999999},inputDigest:f.approval.digest});
+ f.store.db.prepare('UPDATE run SET result=? WHERE workspace=? AND id=?').run(fake,'A',run.id);
+ f.store.db.prepare('UPDATE tool_receipt SET result_digest=? WHERE workspace=? AND run_id=?').run(createHash('sha256').update(fake).digest('hex'),'A',run.id);
+ assert.throws(()=>f.quality.capture(f.owner.p,run.id),/deterministic tool receipt/);
+});
+test('post-review tool approver revocation prevents final acceptance',t=>{
+ const f=fixture(t);f.tools.approve(f.approver.p,f.approval);
+ const run=f.ops.enqueue(f.owner.p,{taskId:f.task.id,expectedVersion:1}),cl=f.ops.claim(f.worker.p,{toolOnly:true});
+ f.tools.execute(f.worker.p,run.id,{generation:cl.run.generation});const a=f.quality.capture(f.owner.p,run.id);
+ const reviewer=f.store.authenticate(f.store.provision({id:'integrity-reviewer',workspace:'A',scopes:['work:review']}));
+ const final=f.store.authenticate(f.store.provision({id:'integrity-final',workspace:'A',scopes:['work:approve']}));
+ f.quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
+ f.store.revoke(f.approver.p.id);
+ assert.throws(()=>f.quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic'}),/tool evidence no longer valid/);
+});

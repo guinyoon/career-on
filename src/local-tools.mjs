@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {Ops} from './ops.mjs';
-import {LOCAL_TOOLS,normalizeToolInput,executeLocalTool} from './tool-catalog.mjs';
+import {LOCAL_TOOLS,normalizeToolInput,executeLocalTool,toolPlanValid} from './tool-catalog.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -32,7 +32,7 @@ export class LocalTools{
   p=this.store.require(p,'tool:approve');exact(input,['taskId','taskVersion','digest']);
   return this.ops.tx(()=>{
    const t=this.task(p,input.taskId,input.taskVersion),plan=this.db.prepare('SELECT * FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,t.id,t.version);
-   if(!plan||plan.digest!==input.digest||plan.project_version!==t.pv||!active(this.db,p.workspace,plan.actor))fail(409,'current plan required');
+   if(!toolPlanValid(plan,JSON.parse(t.data))||plan.digest!==input.digest||plan.project_version!==t.pv||!active(this.db,p.workspace,plan.actor))fail(409,'current plan required');
    if(plan.actor===p.id)fail(403,'independent tool approval required');
    if(this.db.prepare('SELECT 1 FROM tool_approval WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,t.id,t.version))fail(409,'approval immutable');
    this.db.prepare('INSERT INTO tool_approval VALUES(?,?,?,?,?)').run(p.workspace,t.id,t.version,p.id,this.clock());
