@@ -24,11 +24,11 @@ function fixture(t){
  const checks={officialRequirements:'PASS',eligibility:'PASS',aiRules:'PASS',deadline:'PASS',submissionFormat:'PASS'};
  const passSource=()=>evidence.review(sourceReviewer,source.id,{digest:source.digest,checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic review'});
  const approve=(brief)=>flow.approve(approver,project.id,{projectVersion:1,digest:brief.digest,checks,reason:'Synthetic independent official requirements review'});
- const complete=(stage)=>{
+ const complete=(stage,onClaim=()=>{})=>{
   const worker=p('worker-'+stage.stage,['runtime:worker']);
   syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
-  assert.equal(claim.run.id,run.id);
+  assert.equal(claim.run.id,run.id);onClaim(worker,claim);
   ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' deliverable'});
   const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
   quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
@@ -69,4 +69,36 @@ test('source quarantine and deadline expire generated task authorization without
  const g=fixture(t);g.passSource();const x=g.approve(g.flow.propose(g.owner,g.project.id,g.input));g.advance(86400000*11);
  assert.equal(contestStageGate(g.store.db,'A',x.tasks[0].id,g.clock()),false);
  assert.equal(g.flow.list(g.owner,g.project.id).briefs[0].current,false);
+});
+
+test('contest claim includes approved requirements and exact direct stage handoff only',t=>{
+ const f=fixture(t);f.passSource();const a=f.approve(f.flow.propose(f.owner,f.project.id,f.input)),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ const research=f.complete(s.research,(worker,claim)=>{
+  assert.equal(claim.stageContext.brief.requirements,f.input.requirements);
+  assert.equal(claim.stageContext.brief.deadlineKst,f.input.deadlineKst);
+  assert.equal(claim.stageContext.sourceExcerptAccessRequiresGrant,true);
+  assert.deepEqual(claim.stageContext.predecessors,[]);
+  assert.equal(claim.stageContext.officialFactsVerifiedBySystem,false);
+  assert.equal(JSON.stringify(claim.stageContext).includes('Synthetic fixture only'),false);
+ });
+ let claimed;
+ const plan=f.complete(s.plan,(worker,claim)=>{
+  claimed={worker,claim};
+  const c=claim.stageContext,ref=c.predecessors[0];
+  assert.equal(ref.artifactId,research.id);assert.equal(ref.digest,research.digest);assert.equal(Object.hasOwn(ref,'body'),false);
+  const args={generation:claim.run.generation,artifactId:ref.artifactId,digest:ref.digest};
+  assert.throws(()=>f.ops.stageHandoff(f.owner,claim.run.id,args),{status:403});
+  assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,generation:args.generation+1}),{status:409});
+  assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,digest:'0'.repeat(64)}),{status:404});
+  const hand=f.ops.stageHandoff(worker,claim.run.id,args);
+  assert.equal(hand.body,research.body);assert.equal(hand.verifiedClaim,false);assert.equal(hand.untrustedData,true);
+  assert.deepEqual(f.ops.stageHandoff(worker,claim.run.id,args),hand);
+  assert.equal(f.store.db.prepare("SELECT count(*) AS n FROM run_log WHERE workspace='A' AND run_id=? AND action='stage_handoff'").get(claim.run.id).n,1);
+ });
+ assert.throws(()=>f.ops.stageHandoff(claimed.worker,claimed.claim.run.id,{generation:claimed.claim.run.generation,artifactId:research.id,digest:research.digest}),{status:409});
+ f.flow.releasePlan(f.release,f.project.id,{projectVersion:1,artifactId:plan.id,digest:plan.digest,reason:'Synthetic release'});
+ f.complete(s['output-document'],(worker,claim)=>{
+  assert.deepEqual(claim.stageContext.predecessors.map(x=>x.artifactId),[plan.id]);
+  assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{generation:claim.run.generation,artifactId:research.id,digest:research.digest}),{status:404});
+ });
 });

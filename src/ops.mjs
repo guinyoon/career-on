@@ -7,6 +7,7 @@ import {businessProjectGate} from './business.mjs';
 import {contestStageGate} from './contest-workflow.mjs';
 import {developmentStageGate} from './development-workflow.mjs';
 import {roleContract} from './professional.mjs';
+import {stageContext,stageContextMetadata} from './stage-handoff.mjs';
 import { readFileSync } from 'node:fs';
 const contestPolicy=readFileSync(new URL('../docs/contest-research-policy.md',import.meta.url),'utf8');
 const bad=m=>{throw new DomainError(400,m);};
@@ -133,7 +134,7 @@ export class Ops {
     const grant=this.people.findGrant(p,r.task_id,r.task_version);if(!grant)continue;
     this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
     this.people.bindRun(p,r.id,r.generation+1,grant.id);
-    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project,policy:project.kind==='contest'?contestPolicy:null,professionalContract:roleContract(JSON.parse(t.data).roleSlot)};
+    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project,policy:project.kind==='contest'?contestPolicy:null,professionalContract:roleContract(JSON.parse(t.data).roleSlot),stageContext:stageContextMetadata(stageContext(this.db,p.workspace,t.id,n))};
    }
    return null;
   });
@@ -152,6 +153,20 @@ export class Ops {
   if(toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id)===false)conflict('tool plan not approved or stale');
    if(!this.people.validLease(p,r))conflict('worker authorization revoked, expired or stale');
   return r;
+ }
+ stageHandoff(p,rid,input){
+  p=this.require(p,'runtime:worker');safe(input,['generation','artifactId','digest']);
+  const g=version(input.generation),artifactId=id(input.artifactId);
+  if(typeof input.digest!=='string'||!/^[a-f0-9]{64}$/.test(input.digest))bad('artifact digest required');
+  return this.tx(()=>{
+   const r=this.lease(p,rid,g),c=stageContext(this.db,p.workspace,r.task_id,this.clock());
+   const a=c?.predecessors.find(x=>x.artifactId===artifactId&&x.digest===input.digest);
+   if(!a)nf();
+   if(typeof a.body!=='string'||Buffer.byteLength(a.body,'utf8')>32768)conflict('handoff size limit');
+   const detail=JSON.stringify({generation:g,artifactId:a.artifactId,digest:a.digest});
+   if(!this.db.prepare("SELECT 1 FROM run_log WHERE workspace=? AND run_id=? AND actor=? AND action='stage_handoff' AND detail=?").get(p.workspace,r.id,p.id,detail))this.log(p,r.id,'stage_handoff',detail);
+   return {...a,projectId:c.projectId,projectVersion:c.projectVersion,taskVersion:r.task_version,untrustedData:true,acceptedRecord:true,verifiedClaim:false,externalAuthorized:false};
+  });
  }
  heartbeat(p,rid,input){
   p=this.require(p,'runtime:worker');safe(input,['generation','checkpoint']);const g=version(input.generation),checkpoint=text(input.checkpoint,4000,'checkpoint',true);

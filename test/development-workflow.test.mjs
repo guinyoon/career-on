@@ -21,7 +21,7 @@ function fixture(t){
  const checks={ownership:'PASS',scope:'PASS',baseline:'PASS',isolation:'PASS'};
  const approval=b=>({projectVersion:1,digest:b.digest,checks,reason:'Synthetic approval'});
  const workers=new Map();
- function complete(stage){
+ function complete(stage,onClaim=()=>{}){
   let worker=workers.get(stage.role);
   if(!worker){worker=p('worker-'+stage.role,['runtime:worker']);syntheticEmployee(store,new People(store,{clock}),worker,stage.role,[stage.id],clock);workers.set(stage.role,worker);}
   else{
@@ -30,7 +30,7 @@ function fixture(t){
    new People(store,{clock}).grant(grantor,employee.id,{taskId:stage.id,expectedVersion:1,expiresAt:clock()+600000,evidence:'Synthetic stage grant'});
   }
   const run=ops.enqueue(owner,{taskId:stage.id,expectedVersion:1}),claim=ops.claim(worker);
-  assert.equal(claim.run.id,run.id);ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
+  assert.equal(claim.run.id,run.id);onClaim(worker,claim);ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic '+stage.stage+' artifact'});
   const a=quality.capture(owner,run.id);quality.review(reviewer,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  }
@@ -58,4 +58,17 @@ test('revoked scope approval and stale project version block work without touchi
  const g=fixture(t),b=g.flow.approve(g.approver,g.project.id,g.approval(g.flow.propose(g.owner,g.project.id,g.input)));
  const pr=g.work.getProject(g.owner,g.project.id);g.work.updateProject(g.owner,pr.id,pr.version,{title:pr.title,kind:pr.kind,department:pr.department,sourceUrl:pr.sourceUrl,status:'active',notes:'Changed scope'});
  assert.equal(developmentStageGate(g.store.db,'A',b.tasks[0].id),false);
+});
+
+test('development worker receives scoped repository assertions and accepted direct predecessor',t=>{
+ const f=fixture(t),a=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input))),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ const baseline=f.complete(s.baseline,(worker,claim)=>{
+  assert.equal(claim.stageContext.kind,'development');assert.deepEqual(claim.stageContext.brief.repositories,f.input.repositories);
+  assert.equal(claim.stageContext.repositoryVerifiedBySystem,false);assert.deepEqual(claim.stageContext.predecessors,[]);
+ });
+ f.complete(s.design,(worker,claim)=>{
+  const ref=claim.stageContext.predecessors[0],args={generation:claim.run.generation,artifactId:ref.artifactId,digest:ref.digest};
+  assert.equal(ref.artifactId,baseline.id);assert.equal(f.ops.stageHandoff(worker,claim.run.id,args).body,baseline.body);
+  assert.throws(()=>f.ops.stageHandoff(worker,claim.run.id,{...args,artifactId:'ART-foreign'}),{status:404});
+ });
 });

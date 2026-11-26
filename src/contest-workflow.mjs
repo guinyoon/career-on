@@ -50,8 +50,8 @@ function currentBrief(db,w,project,version,now){
  }catch{return null;}
 }
 function acceptedStage(db,w,project,version,taskId){
- const a=db.prepare("SELECT a.id AS artifact_id,a.body,a.digest,a.created_by,r.actor AS reviewer,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
- return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))?a:null;
+ const a=db.prepare("SELECT a.id AS artifact_id,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
+ return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS')?a:null;
 }
 export function contestStageGate(db,w,taskId,now){
  const row=db.prepare('SELECT * FROM contest_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
@@ -75,6 +75,18 @@ export function contestStageGate(db,w,taskId,now){
   return node.depends.every(ok);
  }
  return s.depends.every(ok);
+}
+// Scope-bound handoff metadata and direct predecessor records only. Never fetch raw source excerpts.
+export function contestStageContext(db,w,taskId,now){
+ const row=db.prepare('SELECT * FROM contest_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
+ if(contestStageGate(db,w,taskId,now)!==true)fail(409,'contest stage context no longer current');
+ const b=currentBrief(db,w,row.project_id,row.project_version,now),s=b.stages.find(x=>x.stage===row.stage);
+ const predecessors=s.depends.map(stage=>{
+  const id=stageId(row.project_id,row.project_version,stage),a=acceptedStage(db,w,row.project_id,row.project_version,id);
+  if(!a)fail(409,'predecessor no longer current');
+  return {stage,taskId:id,artifactId:a.artifact_id,digest:a.digest,body:a.body};
+ });
+ return {kind:'contest',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:b.row.digest,brief:b.body,predecessors,officialFactsVerifiedBySystem:false};
 }
 export class ContestWorkflow{
  constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;this.work=new WorkStore(store);}

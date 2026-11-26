@@ -30,7 +30,7 @@ function current(db,w,p,v){
  const pd=JSON.parse(pr.data);if(pd.kind!=='development'||pd.status!=='active'||pd.duplicateCandidate)return null;
  const r=db.prepare('SELECT b.*,a.actor AS approver,a.digest AS approved_digest FROM development_brief b JOIN development_approval a ON a.workspace=b.workspace AND a.project_id=b.project_id AND a.project_version=b.project_version WHERE b.workspace=? AND b.project_id=? AND b.project_version=?').get(w,p,v);
  if(!r||r.actor===r.approver||![r.actor,r.approver].every(x=>active(db,w,x))||r.digest!==r.approved_digest||digest(p,v,r.body)!==r.digest)return null;
- try{const b=normalize(JSON.parse(r.body));return JSON.stringify(b)===r.body?{b,stages:developmentStages(b)}:null;}catch{return null;}
+ try{const b=normalize(JSON.parse(r.body));return JSON.stringify(b)===r.body?{b,digest:r.digest,stages:developmentStages(b)}:null;}catch{return null;}
 }
 function matchingTask(db,w,p,v,s){
  const id=stageId(p,v,s.key),row=db.prepare('SELECT t.* FROM development_stage b JOIN task t ON t.workspace=b.workspace AND t.id=b.task_id WHERE b.workspace=? AND b.project_id=? AND b.project_version=? AND b.stage=? AND b.task_id=? AND t.project_id=?').get(w,p,v,s.key,id,p);
@@ -40,7 +40,7 @@ function matchingTask(db,w,p,v,s){
 function accepted(db,w,p,v,s){
  const t=matchingTask(db,w,p,v,s);if(!t||t.status!=='completed')return false;
  const a=db.prepare("SELECT a.*,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS approved_digest FROM draft_artifact a JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=? AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE a.workspace=? AND a.task_id=? AND a.task_version=? AND q.artifact_id IS NULL").get(v,t.version,w,t.id,t.version-1);
- return !!a&&sha(a.body)===a.digest&&a.approved_digest===a.digest&&JSON.parse(t.data).evidence==='artifact:'+a.id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS');
+ return !!a&&sha(a.body)===a.digest&&a.approved_digest===a.digest&&JSON.parse(t.data).evidence==='artifact:'+a.id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS')?a:null;
 }
 export function developmentStageGate(db,w,id){
  const row=db.prepare('SELECT * FROM development_stage WHERE workspace=? AND task_id=?').get(w,id);if(!row)return null;
@@ -50,6 +50,17 @@ export function developmentStageGate(db,w,id){
  const seen=new Set();
  function ready(k){if(seen.has(k))return true;const n=c.stages.find(x=>x.key===k);if(!n||!accepted(db,w,p,v,n)||!n.depends.every(ready))return false;seen.add(k);return true;}
  return s.depends.every(ready);
+}
+export function developmentStageContext(db,w,taskId){
+ const row=db.prepare('SELECT * FROM development_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
+ if(developmentStageGate(db,w,taskId)!==true)fail(409,'development stage context no longer current');
+ const c=current(db,w,row.project_id,row.project_version),s=c.stages.find(x=>x.key===row.stage);
+ const predecessors=s.depends.map(key=>{
+  const n=c.stages.find(x=>x.key===key),a=accepted(db,w,row.project_id,row.project_version,n);
+  if(!a)fail(409,'predecessor no longer current');
+  return {stage:key,taskId:a.task_id,artifactId:a.id,digest:a.digest,body:a.body};
+ });
+ return {kind:'development',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:c.digest,brief:c.b,predecessors,repositoryVerifiedBySystem:false};
 }
 export class DevelopmentWorkflow{
  constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;this.work=new WorkStore(store);}

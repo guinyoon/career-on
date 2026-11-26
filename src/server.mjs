@@ -120,6 +120,8 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch}={}
       if(req.method==='POST'&&u.pathname==='/api/consultations')return reply(201,consultation.plan(p,await json(req)));
       const consultationApproval=/^\/api\/consultations\/([A-Za-z0-9_-]{1,80})\/approve$/.exec(u.pathname);
       if(req.method==='POST'&&consultationApproval)return reply(200,consultation.approve(p,consultationApproval[1],await json(req)));
+      const stageHandoff=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/stage-handoff$/.exec(u.pathname);
+      if(req.method==='POST'&&stageHandoff)return reply(200,ops.stageHandoff(p,stageHandoff[1],await json(req)));
       const runConsultations=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/consultations$/.exec(u.pathname);
       if(req.method==='POST'&&runConsultations)return reply(200,consultation.forRun(p,runConsultations[1],await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/specialist/start')return reply(200,specialist.start(p));
