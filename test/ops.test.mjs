@@ -116,3 +116,29 @@ test('HTTP runs, reminder and source endpoints do not grant worker privilege',as
  assert.equal((await call(f.a,'/api/reminders/ack','POST',{key:reminders.reminders[0].key})).status,200);
  assert.equal((await call(f.c,'/api/runs')).status,403);
 });
+
+test('unknown run can be independently reviewed and abandoned without erasing uncertainty or granting retry',async t=>{
+ const {Reconciliation}=await import('../src/reconciliation.mjs'),{Management}=await import('../src/management.mjs'),{CompanyReadiness}=await import('../src/company-readiness.mjs'),f=fixture(t);
+ const principal=(id,scopes,workspace='A')=>f.store.authenticate(f.store.provision({id,workspace,scopes}));
+ const reviewer=principal('incident-reviewer',['work:review','work:approve']),final=principal('incident-final',['work:approve']),manager=principal('incident-manager',['management:operate']),other=principal('incident-other',['work:read','work:review','work:approve'],'B');
+ const rec=new Reconciliation(f.store,{clock:f.now}),m=new Management(f.store,{clock:f.now});
+ const r=queue(f,first),cl=f.ops.claim(f.w.p);
+ assert.throws(()=>rec.propose(reviewer,'run',r.id,{reason:'Running'}),{status:409});
+ f.ops.finish(f.w.p,r.id,{generation:cl.run.generation,outcome:'unknown',result:'Synthetic unknown result'});
+ assert.equal(rec.list(f.a.p).run.unresolved,1);
+ assert.equal(m.tick(manager).openIssues>0,true);assert.ok(m.dashboard(f.a.p).issues.some(i=>i.kind==='unknown_outcome'&&i.entity_id===r.id));
+ assert.throws(()=>rec.propose(f.w.p,'run',r.id,{reason:'Worker review'}),{status:403});
+ assert.throws(()=>rec.propose(other,'run',r.id,{reason:'Foreign incident'}),{status:409});
+ const review=rec.propose(reviewer,'run',r.id,{reason:'No usable result; retain unknown outcome'});
+ assert.throws(()=>rec.approve(reviewer,'run',r.id,{digest:review.digest,reason:'Self'}),{status:403});
+ assert.throws(()=>rec.approve(final,'run',r.id,{digest:'wrong',reason:'Wrong hash'}),{status:409});
+ const result=rec.approve(final,'run',r.id,{digest:review.digest,reason:'Abandon only; no retry'});
+ assert.equal(result.retryAuthorized,false);assert.equal(result.outcomeVerified,false);
+ assert.deepEqual(rec.list(f.a.p).run,{total:1,reviewed:1,unresolved:0});
+ assert.equal(rec.list(other).incidents.length,0);assert.equal(f.ops.runRow(f.a.p,r.id).status,'blocked_unknown');
+ assert.equal(f.ops.claim(f.w2.p),null);assert.throws(()=>f.ops.finish(f.w.p,r.id,{generation:1,outcome:'result',result:'Late draft'}),{status:409});
+ f.advance(300001);m.tick(manager);assert.ok(!m.dashboard(f.a.p).issues.some(i=>i.kind==='unknown_outcome'&&i.entity_id===r.id));
+ const readiness=new CompanyReadiness(f.store,{clock:f.now}).report(f.a.p);assert.equal(readiness.operations.unresolvedUnknown,0);assert.equal(readiness.operations.unknownHistory.total,1);
+ f.store.revoke(final.id);assert.equal(rec.list(f.a.p).run.unresolved,1);
+ f.advance(300001);m.tick(manager);assert.ok(m.dashboard(f.a.p).issues.some(i=>i.kind==='unknown_outcome'&&i.entity_id===r.id));
+});

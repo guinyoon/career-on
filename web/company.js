@@ -29,7 +29,7 @@ function renderBase(s){
  if(s.growth.improvement.cases.length)table('improvement',['개선 대상','검토 상태','수정 전 실행 ms','수정 후 실행 ms','현재 근거'],s.growth.improvement.cases.map(c=>[c.task_id,c.decision??'검토 대기',c.comparison?.baselineExecutionMs,c.comparison?.candidateExecutionMs,c.currentlySupported?'기록 확인':'미확인']));else empty('improvement','등록된 개선 비교 기록 없음. 단일 사례는 인과적 개선을 증명하지 않습니다.');
  table('departments',['부서','직무 수','등록','활성','교육 이수 기록'],s.organization.departments.map(d=>[d.department+' '+depNames[d.department],d.slots,d.registered,d.active,d.recordedTrainingComplete]));
  table('providers',['모델/도구','버전','준비 기록','실행'],[...s.providers.map(p=>[p.provider,p.version,state(p.assessment),p.liveEnabled?'활성':'차단']),[s.offlineModelCandidate.id,'고정 파일 후보','실제 추론 미검증','차단']]);
- metrics('research',[['수집 계획',s.research.recordedJobs],['원본 수집 기록',s.research.capturedSources],['출처 등록 기록',s.research.adoptedSources],['결과 불명',s.research.unknown]]);
+ metrics('research',[['수집 계획',s.research.recordedJobs],['원본 수집 기록',s.research.capturedSources],['출처 등록 기록',s.research.adoptedSources],['결과 불명',s.research.unknown],['결과 불명·감사 처리',s.research.unknownHistory?.reviewed],['결과 불명 누적',s.research.unknownHistory?.total]]);
 }
 const panels=[
  ['issues','/api/management',r=>r.issues.length?table('issues',['부서','문제','대상','발견 시각'],r.issues.map(i=>[depNames[i.department]??i.department,i.kind,i.entity_id,at(i.first_at)])):empty('issues','등록된 미해결 문제 없음. 상시 실행 확인과는 별개입니다.')],

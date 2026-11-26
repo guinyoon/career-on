@@ -92,3 +92,22 @@ test('adopted raw capture corruption invalidates evidence reuse and business sig
  const blocked=biz.signals(actor).find(x=>x.id===sig.id);
  assert.equal(blocked.lineageCurrent,false);assert.equal(blocked.claim,null);
 });
+
+test('unknown research disposition preserves consumed daily reservation and refuses late adoption',async t=>{
+ const {Reconciliation}=await import('../src/reconciliation.mjs'),f=fixture(t,{fetcher:async()=>{throw Error('Synthetic transport failure');}});
+ const j=f.plan();f.r.approve(f.approver.p,j.id,{digest:j.digest});
+ assert.equal((await f.r.executeNext(f.executor.p)).status,'blocked_unknown');
+ const principal=(id,scopes)=>f.store.authenticate(f.store.provision({id,workspace:'A',scopes}));
+ const reviewer=principal('research-incident-reviewer',['work:review','work:approve']),final=principal('research-incident-final',['work:approve']),rec=new Reconciliation(f.store,{clock:f.clock});
+ const a=rec.propose(reviewer,'research',j.id,{reason:'Synthetic collection failed; do not infer source values'});
+ const d=rec.approve(final,'research',j.id,{digest:a.digest,reason:'Abandon request and retain reservation'});
+ assert.equal(d.outcomeVerified,false);assert.equal(d.retryAuthorized,false);
+ assert.deepEqual(rec.list(f.planner.p).research,{total:1,reviewed:1,unresolved:0});
+ assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM research_execution').get().n,1);
+ assert.throws(()=>f.r.adopt(f.adopter.p,j.id),{status:409});
+ const second=f.plan();f.r.approve(f.approver.p,second.id,{digest:second.digest});
+ assert.equal((await f.r.executeNext(f.executor.p)).status,'idle');assert.equal(f.calls(),1);
+ const m=new Management(f.store,{clock:f.clock});m.tick(f.manager.p);assert.ok(!m.dashboard(f.planner.p).issues.some(i=>i.kind==='research_unknown'));
+ f.store.db.prepare('UPDATE research_execution SET finished_at=finished_at+1 WHERE workspace=? AND job_id=?').run('A',j.id);
+ assert.equal(rec.list(f.planner.p).research.unresolved,1);
+});

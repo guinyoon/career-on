@@ -25,9 +25,10 @@ import { SPECIALIST_SCHEMA } from './specialist-schema.mjs';
 import { CONSULTATION_SCHEMA } from './consultation-schema.mjs';
 import { IMPROVEMENT_SCHEMA } from './improvement-schema.mjs';
 import { BUSINESS_LINEAGE_SCHEMA } from './business-lineage-schema.mjs';
+import { RECONCILIATION_SCHEMA } from './reconciliation-schema.mjs';
 import { migrateSchema } from './schema-migration.mjs';
 
-export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA]);
+export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA,RECONCILIATION_SCHEMA]);
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
