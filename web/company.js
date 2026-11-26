@@ -24,8 +24,17 @@ function renderBase(s){
  $('release').textContent=s.productionReady===true?'운영 승인 기록 확인 필요':'운영 전 단계 · 실제 모델과 상업 실행은 미승인 상태';
  metrics('metrics',[['설계 직무',s.organization.roles],['활성 등록',s.organization.active],['교육 이수 기록',s.organization.recordedTrainingComplete],['실제 모델 전문성',s.organization.actualModelCompetenceVerified],['대기 업무',s.operations.queued],['실행 중',s.operations.running],['미해결 문제',s.operations.openIssues],['결과 불명·미처리',s.operations.unresolvedUnknown],['결과 불명·감사 처리',s.operations.unknownHistory?.reviewed],['수락 산출물 기록',s.operations.acceptedArtifacts]]);
  table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
- const next={closed:'종료',resolve_duplicate:'중복 확인',review_hold:'보류 검토',verify_intake:'공고·저장소 확인',prepare_brief:'수행 계획 작성',independent_scope_approval:'독립 범위 승인 대기',recheck_approved_scope:'승인·근거 재검토',independent_delivery_review:'최종 결과물 독립 확인',founder_plan_release:'창립자 기획 승인 필요',assign_or_execute:'업무 배정·실행 검토',inspect_work_or_dependencies:'작업 상태·선행 업무 확인'};
- if(s.v1.projects.length)table('v1-projects',['프로젝트','유형','상태','완료 단계','진입 가능','다음 조치','공식 마감(KST)'],s.v1.projects.map(p=>[p.title,p.kind==='contest'?'공모전':'개발',p.status,p.counts.completed+' / '+p.counts.total,p.readyStages.join(', ')||'없음',next[p.next]??p.next,p.deadlineKst??'미확인']));else empty('v1-projects','등록된 V1 프로젝트 없음.');
+ const next={closed:'종료',resolve_duplicate:'중복 확인',review_hold:'보류 검토',verify_intake:'공고·저장소 확인',prepare_brief:'수행 계획 작성',verify_ai_permission:'AI 사용·제작 허용 범위 확인',independent_scope_approval:'독립 범위 승인 대기',recheck_approved_scope:'승인·근거 재검토',independent_delivery_review:'최종 결과물 독립 확인',founder_plan_release:'창립자 기획 승인 필요',assign_or_execute:'업무 배정·실행 검토',inspect_work_or_dependencies:'작업 상태·선행 업무 확인'};
+ if(s.v1.projects.length)table('v1-projects',['프로젝트','유형','상태','완료 단계','진입 가능','다음 조치','승인 마감(KST)'],s.v1.projects.map(p=>[p.title,p.kind==='contest'?'공모전':'개발',p.status,p.counts.completed+' / '+p.counts.total,p.readyStages.join(', ')||'없음',next[p.next]??p.next,p.deadlineKst??'미확인']));else empty('v1-projects','등록된 V1 프로젝트 없음.');
+ const candidates=s.v1.projects.filter(p=>p.intakeCandidate);
+ if(candidates.length){
+  const seen=new Set(),area=$('v1-projects');area.append(el('h3','공고 재조사 후보 · 독립 승인 전 · 최신 여부 재확인 필요'));
+  for(const p of candidates){const c=p.intakeCandidate,k=c.projectIds.join(',');if(seen.has(k))continue;seen.add(k);
+   const box=el('article');box.append(el('strong',c.title+' ('+c.projectIds.join(', ')+')'),el('p',c.observedDay+' 관찰 · '+(c.deadlineKst??c.deadlineDay+' 시각 미확인')+' · 승인 마감 아님'),el('p',c.notes),el('p','미확인: '+c.missing.join(', ')));
+   for(const url of [...c.officialUrls,...c.otherUrls,...c.portalUrls]){const a=el('a',url);a.href=url;a.target='_blank';a.rel='noopener noreferrer';const line=el('p');line.append(a);box.append(line);}
+   area.append(box);
+  }
+ }
  metrics('growth',[['심화 단원',s.growth.studyUnits],['연습 완료 기록',s.growth.practice.completedAttempts],['전문 협업 요청',s.growth.consultationRequests],['전문 협업 전달 기록',s.growth.consultationDeliveries],['실제 역량 향상',s.growth.actualImprovementVerified]]);
  table('growth-departments',['부서','참여 인원','연습 수','정답 / 문항','복습 필요 단원'],s.growth.practice.departments.map(d=>[d.department+' '+depNames[d.department],d.participants,d.completedAttempts,d.total?d.correct+' / '+d.total:'미측정',Object.entries(d.revisitUnits).map(([u,n])=>u+' ('+n+')').join(', ')||'기록 없음']));
  if(s.growth.improvement.cases.length)table('improvement',['개선 대상','검토 상태','수정 전 실행 ms','수정 후 실행 ms','현재 근거'],s.growth.improvement.cases.map(c=>[c.task_id,c.decision??'검토 대기',c.comparison?.baselineExecutionMs,c.comparison?.candidateExecutionMs,c.currentlySupported?'기록 확인':'미확인']));else empty('improvement','등록된 개선 비교 기록 없음. 단일 사례는 인과적 개선을 증명하지 않습니다.');

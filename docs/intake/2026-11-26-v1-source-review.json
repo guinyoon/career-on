@@ -1,0 +1,217 @@
+{
+  "observedDay": "2026-11-26",
+  "basis": "Manual web review; candidate observations only; no independent workflow approval, no captured source bytes, no application or attendance authorization.",
+  "entries": [
+    {
+      "projectIds": [
+        "IN-003",
+        "IN-005"
+      ],
+      "title": "2026 대국민 재정교육 아이디어 공모전",
+      "organizer": "기획예산처",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/89641",
+        "https://linkareer.com/activity/361051"
+      ],
+      "officialUrls": [
+        "https://www.mpb.go.kr/web/main/bbs/b_0001/3125"
+      ],
+      "otherUrls": [
+        "https://eiec.kdi.re.kr/policy/materialView.do?num=288838&pg=1&pp=20&topic=C"
+      ],
+      "deadlineDay": "2026-11-27",
+      "deadlineKst": null,
+      "reportedTime": "18:00 (포털 명시)",
+      "notes": "두 접수 기록은 주최·명칭·기간 일치. 개인/팀 국민 대상. 포털은 A4 3쪽 이내 HWP/PDF 및 18시 마감을 안내. 공식 보도자료 첨부 원문·AI 규정 확인 필요. 중복 접수 금지 여부 및 건수는 원문 확인.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_attachment",
+        "official_deadline_time",
+        "ai_policy",
+        "original_form"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-009"
+      ],
+      "title": "2026 서울관광 프롬프톤",
+      "organizer": "서울관광재단",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/90152"
+      ],
+      "officialUrls": [
+        "https://prompt2026.sto.or.kr/"
+      ],
+      "otherUrls": [],
+      "deadlineDay": "2026-11-29",
+      "deadlineKst": "2026-11-29T23:59+09:00",
+      "reportedTime": null,
+      "notes": "신청 PDF 이메일 접수. 1~3인 팀, 서류 선발. 본선 12/11 16:00~12/12 16:00 서울관광플라자. 핵심 기능·코드는 현장 개발 원칙, 완성된 기존 프로젝트 사용 불가. 참가 연령 및 무박 참석 가능성, 권리 양도 조건 별도 확인. 본선 AI 활용과 사전 신청서 AI 활용 허용 범위를 구분.",
+      "deferredOutputs": [
+        "prototype"
+      ],
+      "missing": [
+        "age_eligibility",
+        "application_ai_policy",
+        "attendance_confirmation",
+        "rights_terms"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-008"
+      ],
+      "title": "제2회 Nitto Open Innovation Challenge",
+      "organizer": "한국닛또덴꼬",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/89761"
+      ],
+      "officialUrls": [],
+      "otherUrls": [
+        "https://inno.hongik.ac.kr/career/boardview/12/6359",
+        "https://biz.kookmin.ac.kr/community/notice/5962"
+      ],
+      "deadlineDay": "2026-11-30",
+      "deadlineKst": null,
+      "reportedTime": null,
+      "notes": "점착 기술 아이디어 또는 사업화 응용 분야. 공식 블로그 링크는 확인됐으나 원문 접근 실패. 대학 재게시 자료상 개인 또는 최대 3인 팀 가능. 양식 ZIP·권리 조건·마감 시각 미검증.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_notice",
+        "official_deadline_time",
+        "ai_policy",
+        "original_form",
+        "rights_terms"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-007"
+      ],
+      "title": "한국체육산업개발 공공데이터 활용 경진대회",
+      "organizer": "한국체육산업개발",
+      "portalUrls": [
+        "https://linkareer.com/activity/362183"
+      ],
+      "officialUrls": [
+        "https://www.ksponco.or.kr/contestParticipation/62?mid=a10201030000"
+      ],
+      "otherUrls": [],
+      "deadlineDay": "2026-12-01",
+      "deadlineKst": "2026-12-01T18:00+09:00",
+      "reportedTime": null,
+      "notes": "국민 대상. 기관 공개 데이터 최소 1종 활용. 신청서·기획서·개인정보 동의서 이메일 접수. 12월 심사, 말 개별 결과 통보, 발표 심사 가능. 기존 수상작·타인 권리 침해 제한. 원본 HWP 및 AI 규정 확인 필요.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_attachment",
+        "ai_policy",
+        "original_form",
+        "finals_confirmation"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-010"
+      ],
+      "title": "2026 FiPA 3S 아이디어 공모전",
+      "organizer": "한국어촌어항공단",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/90601"
+      ],
+      "officialUrls": [
+        "https://www.fipa.or.kr/fipa/bbs/i-326/detail.do?ntt_sn=9444"
+      ],
+      "otherUrls": [],
+      "deadlineDay": "2026-12-03",
+      "deadlineKst": null,
+      "reportedTime": null,
+      "notes": "공식 본문 접수 시작 11/18로 포털 본문 11/20과 불일치. 국민 개인 또는 3인 이내 팀, 분야별 1건 최대 3건. 원본 제안서 양식 구글폼 첨부. 결과 12월 말 예정. 마감 시각·AI 규정·심사 제외 기준은 첨부 확인.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_attachment",
+        "official_deadline_time",
+        "ai_policy",
+        "original_form"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-004"
+      ],
+      "title": "2026 힐링충남 관광 정책 아이디어 공모전",
+      "organizer": "충청남도",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/90395"
+      ],
+      "officialUrls": [
+        "https://tour.chungnam.go.kr/bbs/BBSMSTR_000000000197/view.do?nttId=B000000151645Ut7uF0"
+      ],
+      "otherUrls": [],
+      "deadlineDay": "2026-12-04",
+      "deadlineKst": "2026-12-04T18:00+09:00",
+      "reportedTime": null,
+      "notes": "힐링·야간관광 분야. 공식 안내 국민 대상. 포털의 개인 1건 및 제안서 3쪽·서약 관련 상세 조건은 원본 재검토. 순수창작·기제출 제한 가능성 때문에 AI 활용 여부 확인 전 제작 보류.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_full_rules",
+        "ai_policy",
+        "original_form",
+        "originality_terms"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-006"
+      ],
+      "title": "2026 국가시범도시 AI 아이디어·기술 공모전",
+      "organizer": "국토교통부",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/90386"
+      ],
+      "officialUrls": [
+        "https://smartcity-ai.kr/notice"
+      ],
+      "otherUrls": [],
+      "deadlineDay": "2026-12-14",
+      "deadlineKst": "2026-12-14T18:00+09:00",
+      "reportedTime": null,
+      "notes": "개인 참가 Track 01 기준. 제안서는 홈페이지 직접 입력 6개 항목, 글자 수는 접수 화면 확인. 선택 첨부 25MB/파일 최대 10개. AI 도구 활용 내역 공개 항목, 제안서 개인정보 기재 금지. Track 02 기관 요건으로 개인과 구분. 중복지원 서약 필요.",
+      "deferredOutputs": [],
+      "missing": [
+        "application_ai_policy_details",
+        "field_length_limits",
+        "original_form",
+        "awards_attendance"
+      ]
+    },
+    {
+      "projectIds": [
+        "IN-002"
+      ],
+      "title": "사랑의열매 배분사업 아이디어 공모전",
+      "organizer": "사회복지공동모금회",
+      "portalUrls": [
+        "https://www.allforyoung.com/posts/90407"
+      ],
+      "officialUrls": [
+        "https://www.chest-contest.co.kr/"
+      ],
+      "otherUrls": [
+        "https://www.chest-contest.co.kr/view.asp?boardcode=notice&field=&go=&idx=8&keyword=&page="
+      ],
+      "deadlineDay": "2027-01-15",
+      "deadlineKst": null,
+      "reportedTime": null,
+      "notes": "공식 공지 존재 확인, 첨부 HWP 미확인. 포털상 국민 개인/팀(5인 이내)/기관, A4 2매 제안서·동의서, 2027년 3월 결과. 정확한 시각 및 양식·AI 이용·권리 조건 확인 전 제작 보류.",
+      "deferredOutputs": [],
+      "missing": [
+        "official_attachment",
+        "official_deadline_day",
+        "official_deadline_time",
+        "ai_policy",
+        "original_form"
+      ]
+    }
+  ]
+}

@@ -53,3 +53,15 @@ test('V1 scope report separates intake, approved project stage readiness and V2 
  assert.equal(report.report(owner).v1.release,'V1');assert.equal(report.report(owner).v1.v2Deferred,true);
  assert.equal(report.report(owner).gates.find(g=>g.id==='market_and_sales').state,'DEFERRED');
 });
+
+test('source candidate attaches only to matching existing project and is not an approved deadline',async t=>{
+ const {WorkStore}=await import('../src/work.mjs'),{INITIAL_INTAKE}=await import('../src/intake.mjs');
+ const root=mkdtempSync(join(tmpdir(),'v1-candidate-')),store=new Store(join(root,'db'),{initialize:true});t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
+ const p=store.authenticate(store.provision({workspace:'A',id:'reader',scopes:['work:read','work:write','calendar:write']}));
+ new WorkStore(store).importIntake(p,INITIAL_INTAKE);
+ const r=new CompanyReadiness(store).report(p).v1;
+ const seoul=r.projects.find(x=>x.id==='IN-009');
+ assert.equal(seoul.deadlineKst,null);assert.equal(seoul.next,'verify_intake');assert.equal(seoul.intakeCandidate.deadlineKst,'2026-11-29T23:59+09:00');assert.equal(seoul.intakeCandidate.productionAuthorized,false);
+ const other=store.authenticate(store.provision({workspace:'B',id:'other',scopes:['work:read']}));
+ assert.equal(new CompanyReadiness(store).report(other).v1.projectCount,0);
+});
