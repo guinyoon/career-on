@@ -56,7 +56,7 @@ function fixture(t){
   quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
   return a;
  };
- return {store,clock,quality,inspector,advance:ms=>now+=ms,owner,reviewer,final,sourceReviewer,approver,release,other,work,evidence,flow,ops,project,source,input,checks,passSource,approve,complete};
+ return {root,workspaceFolder,store,clock,quality,inspector,advance:ms=>now+=ms,owner,reviewer,final,sourceReviewer,approver,release,other,work,evidence,flow,ops,project,source,input,checks,passSource,approve,complete};
 }
 test('contest workflow generates only selected deliverables and requires source review, sequential evidence and authorized plan release',t=>{
  const f=fixture(t);
@@ -171,4 +171,28 @@ test('V1 research without official source access does not invoke adapter or sile
  const client=new WorkerClient({origin:'http://127.0.0.1:'+server.address().port,token});let called=false;
  const r=await client.runV1Once(()=>{called=true;return {outcome:'result',result:'Must not run'};});
  assert.equal(r.status,'retry_wait');assert.equal(called,false);assert.equal(f.store.db.prepare('SELECT result FROM run WHERE id=?').get(r.runId).result,null);
+});
+
+test('fixed local package worker hashes exact staged files and requires independent inspection',async t=>{
+ const {makeServer}=await import('../src/server.mjs'),{runPackageOnce,PACKAGE_WORKER_MARKER}=await import('../src/v1-package-worker.mjs'),f=fixture(t);
+ f.passSource();const b=f.flow.propose(f.owner,f.project.id,f.input),stages=f.approve(b).tasks,s=Object.fromEntries(stages.map(x=>[x.stage,x]));
+ f.complete(s.research);const plan=f.complete(s.plan);f.flow.releasePlan(f.release,f.project.id,{projectVersion:1,artifactId:plan.id,digest:plan.digest,reason:'Synthetic release'});
+ for(const x of ['output-document','output-prototype','output-video','audit'])f.complete(s[x]);
+ const token=f.store.provision({id:'real-package-worker',workspace:'A',scopes:['runtime:worker']}),worker=f.store.authenticate(token);syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,s.package.role,[s.package.id],f.clock);
+ const root=join(f.root,'package-worker'),files=join(root,'files');mkdirSync(files,{recursive:true});writeFileSync(join(root,PACKAGE_WORKER_MARKER),'guinyoon-package-worker-v1');
+ const bytes=Buffer.from('%PDF-1.7\nSynthetic header only\n');writeFileSync(join(files,'proposal.pdf'),bytes);
+ const run=f.ops.enqueue(f.owner,{taskId:s.package.id,expectedVersion:1});
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
+ const cfg={origin:'http://127.0.0.1:'+server.address().port,token,taskId:s.package.id,briefDigest:b.digest,stagingRoot:root,files:[{name:'proposal.pdf',format:'pdf',maxBytes:1024,expectedSha256:null}]};
+ assert.equal((await runPackageOnce({...cfg,taskId:s.audit.id})).status,'idle');
+ assert.equal((await runPackageOnce(cfg)).status,'result_ready');
+ const a=f.quality.capture(f.owner,run.id),body=JSON.parse(a.body);
+ assert.equal(body.files[0].expectedSha256,createHash('sha256').update(bytes).digest('hex'));
+ const review={digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'};
+ assert.throws(()=>f.quality.review(f.reviewer,a.id,review),/current independent package inspection/);
+ const folder=join(f.workspaceFolder,a.id);mkdirSync(folder);writeFileSync(join(folder,'proposal.pdf'),bytes);
+ assert.equal(f.quality.inspectPackage(f.inspector,a.id,{digest:a.digest}).pass,true);
+ f.quality.review(f.reviewer,a.id,review);f.quality.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic final'});
+ assert.equal(f.flow.list(f.owner,f.project.id).submissionAuthorized,false);
+ assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
 });

@@ -9,7 +9,7 @@ export class WorkerClient {
   this.origin=u.origin;this.token=token;
  }
  async post(path,body={}){
-  if(!/^\/api\/runs\/(?:claim-synthetic|claim-tool|claim-v1|claim-v1-baseline|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish|reserve|execute-tool|stage-handoff|sources))$/.test(path))throw Error('worker endpoint forbidden');
+  if(!/^\/api\/runs\/(?:claim-synthetic|claim-tool|claim-v1|claim-v1-baseline|claim-v1-package|[A-Za-z0-9_-]{1,80}\/(?:heartbeat|finish|reserve|execute-tool|stage-handoff|sources))$/.test(path))throw Error('worker endpoint forbidden');
   const r=await fetch(this.origin+path,{method:'POST',headers:{Authorization:'Bearer '+this.token,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error('worker request rejected: '+r.status);
   return r.json();
@@ -23,11 +23,12 @@ export class WorkerClient {
  }
 
  // Trusted in-process adapter only. No default adapter, no provider reservation or automatic execution.
- async runV1Once(execute,{timeoutMs=35000,heartbeatMs=10000,baselineTaskId=null}={}){
+ async runV1Once(execute,{timeoutMs=35000,heartbeatMs=10000,baselineTaskId=null,packageTaskId=null}={}){
   if(typeof execute!=='function')throw Error('explicit trusted V1 adapter required');
   if(!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>35000||!Number.isInteger(heartbeatMs)||heartbeatMs<1||heartbeatMs>10000)throw Error('invalid execution limits');
   if(baselineTaskId!==null&&(typeof baselineTaskId!=='string'||!/^DEV-[a-f0-9]{36}$/.test(baselineTaskId)))throw Error('exact baseline task required');
-  const {claim}=baselineTaskId===null?await this.post('/api/runs/claim-v1'):await this.post('/api/runs/claim-v1-baseline',{taskId:baselineTaskId});
+  if(packageTaskId!==null&&(baselineTaskId!==null||typeof packageTaskId!=='string'||!/^CST-[a-f0-9]{36}$/.test(packageTaskId)))throw Error('exact package task required');
+  const {claim}=packageTaskId!==null?await this.post('/api/runs/claim-v1-package',{taskId:packageTaskId}):baselineTaskId===null?await this.post('/api/runs/claim-v1'):await this.post('/api/runs/claim-v1-baseline',{taskId:baselineTaskId});
   if(!claim)return {status:'idle'};
   const {run}=claim;
   if(!run||!/^[A-Za-z0-9_-]{1,80}$/.test(run.id)||!Number.isSafeInteger(run.generation)||run.generation<1)throw Error('invalid run; reconciliation required');

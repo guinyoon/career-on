@@ -201,6 +201,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='POST'&&u.pathname==='/api/tools/plan')return reply(201,localTools.configure(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/tools/approve')return reply(200,localTools.approve(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/runs/claim-v1-baseline'){const b=await json(req);if(!b||Object.keys(b).length!==1||typeof b.taskId!=='string'||!/^DEV-[a-f0-9]{36}$/.test(b.taskId))throw new DomainError(400,'exact baseline task required');return reply(200,{claim:ops.claim(p,{v1Only:true,baselineTaskId:b.taskId})});}
+      if(req.method==='POST'&&u.pathname==='/api/runs/claim-v1-package'){const b=await json(req);if(!b||Object.keys(b).length!==1||typeof b.taskId!=='string'||!/^CST-[a-f0-9]{36}$/.test(b.taskId))throw new DomainError(400,'exact package task required');return reply(200,{claim:ops.claim(p,{v1Only:true,packageTaskId:b.taskId})});}
       if(req.method==='POST'&&u.pathname==='/api/runs/claim-v1')return reply(200,{claim:ops.claim(p,{v1Only:true})});
       if(req.method==='POST'&&u.pathname==='/api/runs/claim-tool')return reply(200,{claim:ops.claim(p,{toolOnly:true})});
       const toolRun=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/execute-tool$/.exec(u.pathname);

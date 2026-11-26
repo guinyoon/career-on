@@ -110,7 +110,7 @@ export class Ops {
    return count;
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null}={}){
+ claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null}={}){
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
@@ -123,6 +123,7 @@ export class Ops {
     const toolPlan=toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id);
       if(toolOnly!==(toolPlan!==null)||toolPlan===false)continue;
       if(baselineTaskId!==null&&(r.task_id!==id(baselineTaskId)||!this.db.prepare("SELECT 1 FROM development_stage WHERE workspace=? AND task_id=? AND stage='baseline'").get(p.workspace,r.task_id)))continue;
+      if(packageTaskId!==null&&(r.task_id!==id(packageTaskId)||!this.db.prepare("SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND stage='package'").get(p.workspace,r.task_id)))continue;
       if(v1Only&&(!t||!['contest','development'].includes(project?.kind)||!this.db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? UNION ALL SELECT 1 FROM development_stage WHERE workspace=? AND task_id=?').get(p.workspace,r.task_id,p.workspace,r.task_id)))continue;
       if(syntheticOnly&&(!t||project?.kind!=='internal'||project.title!=='SYNTHETIC WORKER PILOT'||JSON.parse(t.data).title!=='SYNTHETIC PACKET CHECK'))continue;
     if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
