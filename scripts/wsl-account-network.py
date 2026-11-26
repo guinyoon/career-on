@@ -175,8 +175,7 @@ def run_pilot(env):
     if pilot_feature_state(env):raise RuntimeError("tool feature restrictions not verified")
     # Fresh account observation in the same egress namespace immediately before inference.
     if not pilot_usage_ok(usage(env)):raise RuntimeError("included quota or billing not verified")
-    schema=BASE+"/work/pilot-schema.json"
-    if json.load(open(schema))!=PILOT_SCHEMA:raise RuntimeError("pilot schema changed")
+    schema=verify_pilot_schema()
     args=[BIN,*pilot_flags(),"exec","--ephemeral","--skip-git-repo-check","--color","never","--json","--output-schema",schema,"-"]
     # No --ignore-user-config, sandbox override, API key, fast tier or shell command.
     p=subprocess.Popen(args,env=env,cwd=BASE+"/work",stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
@@ -210,8 +209,28 @@ def check_pilot_release():
     # Consume authorization before any inference. Do not restore it after failure.
     os.rename(p,BASE+"/pilot-release-consumed-"+str(time.time_ns())+".json")
 
-def inner(path,mode):
+MANAGED_REQUIREMENTS=b"[features]\nunified_exec = false\nshell_tool = false\n"
+def mount_managed_policy(directory):
+    # Caller is already in a fresh private mount namespace. Do not touch host /etc.
+    if subprocess.check_output(["/usr/bin/findmnt","-n","-o","PROPAGATION","/"],text=True).strip()!="private":raise RuntimeError("private mount namespace required")
+    if os.path.lexists("/etc/codex"):raise RuntimeError("existing managed policy; do not replace")
+    os.mkdir(directory+"/upper",0o755);os.mkdir(directory+"/ovwork",0o700)
+    subprocess.run(["/usr/bin/mount","-t","overlay","overlay","-o","lowerdir=/etc,upperdir="+directory+"/upper,workdir="+directory+"/ovwork","/etc"],check=True)
+    os.mkdir("/etc/codex",0o755)
+    fd=os.open("/etc/codex/requirements.toml",os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o444)
+    with os.fdopen(fd,"wb") as f:f.write(MANAGED_REQUIREMENTS)
+def verify_pilot_schema():
+    p=BASE+"/work/pilot-schema.json"
+    s=os.lstat(p)
+    if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o444 or s.st_nlink!=1 or s.st_size>4096:raise RuntimeError("pilot schema metadata mismatch")
+    if json.load(open(p))!=PILOT_SCHEMA:raise RuntimeError("pilot schema changed")
+    return p
+
+def inner(path,mode,managed_dir=None):
     if os.getuid()!=0:raise RuntimeError("namespace setup requires operator")
+    if mode in ("pilot","pilot-check"):
+        if not managed_dir:raise RuntimeError("managed policy directory required")
+        mount_managed_policy(managed_dir)
     subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
     if open("/proc/net/route").read().strip().splitlines()[1:]:raise RuntimeError("unexpected IPv4 route")
     if {x["ifname"] for x in json.loads(subprocess.check_output(["/usr/sbin/ip","-j","link","show"]))}!={"lo"}:raise RuntimeError("unexpected network interface")
@@ -242,6 +261,13 @@ def inner(path,mode):
             print(json.dumps({"profilePrepared":True,"chatgptLogin":p.returncode==0 and "logged in using chatgpt" in (p.stdout+p.stderr).lower(),"credentialsPrinted":False,"modelCalled":False,"executionAuthorized":False}),flush=True)
         elif mode=="usage":
             print(json.dumps(usage(env)),flush=True)
+        elif mode=="pilot-check":
+            verify_pilot_schema()
+            missing=pilot_feature_state(env)
+            if missing:raise RuntimeError("managed features still enabled")
+            u=usage(env)
+            if not pilot_usage_ok(u):raise RuntimeError("included quota or billing not verified")
+            print(json.dumps({**r,"managedFeaturesVerified":len(PILOT_FEATURES),"usageEligible":True,"schemaVerified":True,"managedPolicyPresent":True,"modelCalled":False,"executionAuthorized":False,"independentReleaseRecorded":False}),flush=True)
         elif mode=="pilot":
             print(json.dumps(run_pilot(env)),flush=True)
         elif mode=="login":
@@ -249,8 +275,9 @@ def inner(path,mode):
         else:raise RuntimeError("unsupported mode")
 def main():
     if len(sys.argv)==3 and sys.argv[1]=="outer":return outer(sys.argv[2])
-    if len(sys.argv)==4 and sys.argv[1]=="inner" and sys.argv[3] in ("probe","login","usage","status","pilot"):return inner(sys.argv[2],sys.argv[3])
-    if len(sys.argv)!=2 or sys.argv[1] not in ("probe","login","usage","status","pilot") or os.getuid()!=0:raise RuntimeError("explicit operator mode")
+    if len(sys.argv)==4 and sys.argv[1]=="inner" and sys.argv[3] in ("probe","login","usage","status"):return inner(sys.argv[2],sys.argv[3])
+    if len(sys.argv)==5 and sys.argv[1]=="inner" and sys.argv[3] in ("pilot","pilot-check"):return inner(sys.argv[2],sys.argv[3],sys.argv[4])
+    if len(sys.argv)!=2 or sys.argv[1] not in ("probe","login","usage","status","pilot","pilot-check") or os.getuid()!=0:raise RuntimeError("explicit operator mode")
     mode=sys.argv[1]
     if mode=="login" and not sys.stdin.isatty():raise RuntimeError("interactive login only")
     if open(BASE+"/GUINYOON_RUNTIME").read().strip()!="guinyoon-wsl-runtime-v1":raise RuntimeError("dedicated runtime missing")
@@ -267,6 +294,7 @@ def main():
     if mode=="pilot":check_pilot_release()
     root=tempfile.mkdtemp(prefix="guinyoon-egress-",dir="/run")
     relay=None
+    managed=None
     try:
         # Private ephemeral socket path; unprivileged relay, no persistent network change.
         os.chown(root,u.pw_uid,u.pw_gid);os.chmod(root,0o700)
@@ -277,13 +305,20 @@ def main():
             if relay.poll() is not None:raise RuntimeError("relay failed")
             time.sleep(.1)
         if not os.path.exists(path):raise RuntimeError("relay unavailable")
-        subprocess.run(["/usr/bin/unshare","--net","--fork","--kill-child",PY,"-I","-B",script,"inner",path,mode],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=600 if mode=="login" else 110)
+        args=["/usr/bin/unshare","--net","--fork","--kill-child"]
+        suffix=[]
+        if mode in ("pilot","pilot-check"):
+            managed=tempfile.mkdtemp(prefix="guinyoon-managed-run-",dir="/var/tmp")
+            args+=["--mount","--propagation","private"]
+            suffix=[managed]
+        subprocess.run([*args,PY,"-I","-B",script,"inner",path,mode,*suffix],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=600 if mode=="login" else 110)
     finally:
         if relay:
             relay.terminate()
             try:relay.wait(timeout=3)
             except subprocess.TimeoutExpired:relay.kill();relay.wait()
         shutil.rmtree(root)
+        if managed:shutil.rmtree(managed)
 if __name__=="__main__":
     try:main()
     except Exception as e:
