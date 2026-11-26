@@ -1,0 +1,48 @@
+const $=id=>document.getElementById(id);
+const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined&&value!==null)n.textContent=String(value);if(cls)n.className=cls;return n;};
+const fmt=v=>v===null||v===undefined?'미확인':typeof v==='number'?v.toLocaleString('ko-KR'):String(v);
+const at=v=>v==null?'기록 없음':new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Seoul'}).format(new Date(v));
+const depNames={A:'경영진',B:'경영전략·운영실',C:'세계전략연구소',D:'공모전사업본부',E:'트렌드사업본부',F:'일반사업본부',G:'크리에이티브센터',H:'기술개발센터',I:'재무회계실',J:'독립감사실',K:'영업·마케팅·홍보실',L:'정보자산관리실',M:'인사·플랫폼운영실',N:'정보보호실'};
+const gateNames={organization_contracts:'직무 계약',employee_training:'교육 검증',management_cycle:'경영 주기',provider_execution:'모델 실행',resource_enforcement:'자원 제어',market_and_sales:'시장 및 판매',independent_release:'독립 운영 승인'};
+const states={IMPLEMENTED:'구현됨',RECORDED_ONLY:'기록만 확인',BLOCKED:'차단',UNVERIFIED:'미검증',OBSERVED:'관측됨',missing:'미등록',expired:'만료',reviewer_revoked:'검수 권한 철회',assessor_revoked:'평가 권한 철회',pending_review:'검수 대기',reviewed:'검수 기록 있음',PASS:'통과 기록',FAIL:'실패',experiment:'실험 승인',hold:'보류',reject:'거절'};
+const state=v=>states[v]??fmt(v);
+let token='',epoch=0,controller=null;
+function clear(){for(const id of ['release','metrics','gates','departments','issues','providers','tools','resources','business','finance','knowledge','performance'])$(id).replaceChildren();$('observed-at').textContent='';$('dashboard').hidden=true;}
+function logout(){epoch++;controller?.abort();controller=null;token='';clear();$('token').value='';$('refresh').disabled=true;$('logout').disabled=true;$('connection-status').textContent='연결 해제됨. 조회 데이터 제거 완료.';}
+function empty(id,message){$(id).replaceChildren(el('p',message,'empty'));}
+function table(id,headers,rows){
+ const outer=el('div',null,'scroll'),t=el('table'),head=el('thead'),tr=el('tr');for(const h of headers){const th=el('th',h);th.scope='col';tr.append(th);}head.append(tr);t.append(head);const body=el('tbody');
+ for(const row of rows){const tr=el('tr');for(const v of row)tr.append(el('td',fmt(v)));body.append(tr);}t.append(body);outer.append(t);$(id).replaceChildren(outer);
+}
+function metrics(id,items){const root=$(id);root.replaceChildren();const grid=el('div',null,'metrics');for(const [name,value] of items){const item=el('div',null,'metric');item.append(el('strong',fmt(value)),el('span',name));grid.append(item);}root.append(grid);}
+async function api(path,credential,signal){
+ const r=await fetch(path,{headers:{Authorization:'Bearer '+credential},cache:'no-store',redirect:'error',signal});
+ if(!r.ok)throw Object.assign(Error('조회 실패'),{status:r.status});return r.json();
+}
+function renderBase(s){
+ $('observed-at').textContent=at(s.observedAt)+' KST';
+ $('release').textContent=s.productionReady===true?'운영 승인 기록 확인 필요':'운영 전 단계 · 실제 모델과 상업 실행은 미승인 상태';
+ metrics('metrics',[['설계 직무',s.organization.roles],['활성 등록',s.organization.active],['교육 이수 기록',s.organization.recordedTrainingComplete],['실제 모델 전문성',s.organization.actualModelCompetenceVerified],['대기 업무',s.operations.queued],['실행 중',s.operations.running],['미해결 문제',s.operations.openIssues],['수락 산출물 기록',s.operations.acceptedArtifacts]]);
+ table('gates',['항목','상태','근거'],s.gates.map(g=>[gateNames[g.id]??g.id,state(g.state),g.reason]));
+ table('departments',['부서','직무 수','등록','활성','교육 이수 기록'],s.organization.departments.map(d=>[d.department+' '+depNames[d.department],d.slots,d.registered,d.active,d.recordedTrainingComplete]));
+ table('providers',['모델/도구','버전','준비 기록','실행'],s.providers.map(p=>[p.provider,p.version,state(p.assessment),p.liveEnabled?'활성':'차단']));
+}
+const panels=[
+ ['issues','/api/management',r=>r.issues.length?table('issues',['부서','문제','대상','발견 시각'],r.issues.map(i=>[depNames[i.department]??i.department,i.kind,i.entity_id,at(i.first_at)])):empty('issues','등록된 미해결 문제 없음. 상시 실행 확인과는 별개입니다.')],
+ ['tools','/api/tools',r=>table('tools',['실행 도구','버전','목적'],Object.entries(r.catalog).map(([id,t])=>[id,t.version,t.purpose]))],
+ ['resources','/api/resources',r=>r.devices.length?table('resources',['장치','시료 상태','CPU %','GPU %','여유 RAM MiB','CPU °C','GPU °C','실행'],r.devices.map(d=>[d.device,d.stale?'오래됨':'최근',d.sample.cpuPercent,d.sample.gpuPercent,d.sample.ramFreeMiB,d.sample.cpuTempC,d.sample.gpuTempC,d.executionAuthorized?'허용':'미허용'])):empty('resources','수집된 장치 정보 없음. 미관측값을 0으로 처리하지 않습니다.')],
+ ['business','/api/business/hypotheses',r=>r.hypotheses.length?table('business',['사업 가설','검수','결정','시장 검증'],r.hypotheses.map(h=>[h.title,state(h.reviewDecision),state(h.approvalDecision),h.marketValidated?'검증됨':'미검증'])):empty('business','등록된 사업 가설 없음.')],
+ ['finance','/api/finance/report',r=>metrics('finance',[['검수 수입 (원)',r.reviewedInflowKrw],['검수 지출 (원)',r.reviewedOutflowKrw],['관측 순액 (원)',r.observedNetKrw],['별도 추정액 (원)',r.reviewedEstimateKrw]])],
+ ['knowledge','/api/knowledge/report',r=>metrics('knowledge',[['수락 지식 기록',r.accepted],['재작업 기록',r.rework],['격리',r.quarantined]])],
+ ['performance','/api/performance',r=>r.employees.length?table('performance',['직무','가상 보상 C','학습 사례','성과 점수'],r.employees.map(e=>[e.role_slot,e.points,e.learning_cases,e.performanceScore])):empty('performance','등록된 성과 기록 없음.')]
+];
+async function refresh(){
+ const g=++epoch;controller?.abort();controller=new AbortController();const {signal}=controller,credential=token;clear();$('connection-status').textContent='조회 중';$('refresh').disabled=true;
+ try{const data=await api('/api/company/readiness',credential,signal);if(g!==epoch)return;renderBase(data);$('dashboard').hidden=false;$('connection-status').textContent='관측 기록 조회 완료 · 실시간 가동을 보증하지 않습니다.';
+ await Promise.all(panels.map(async([id,path,render])=>{try{const r=await api(path,credential,signal);if(g===epoch)render(r);}catch(e){if(g===epoch)empty(id,e.status===403?'이 항목에 대한 조회 권한 없음.':e.status===401?'연결 만료 또는 인증 실패.':'조회 실패 · 상태 미확인.');}}));
+ }catch(e){if(g===epoch){clear();$('connection-status').textContent=e.status===401||e.status===403?'인증 실패 또는 회사 조회 권한 없음.':'관제 데이터 조회 실패.';}}
+ finally{if(g===epoch){$('refresh').disabled=false;$('logout').disabled=false;}}
+}
+$('connect').addEventListener('submit',e=>{e.preventDefault();token=$('token').value.trim();$('token').value='';$('logout').disabled=false;refresh();});
+$('refresh').addEventListener('click',refresh);$('logout').addEventListener('click',logout);
+window.addEventListener('pagehide',logout);

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GUINYOON | 경영 관제</title><link rel="stylesheet" href="/company.css"><script type="module" src="/company.js"></script></head>
+<body><header><div><span class="eyebrow">GUINYOON / ENTERPRISE</span><h1>경영 관제 센터</h1></div><a href="/">프로젝트 · 일정</a></header>
+<main><section class="connection"><form id="connect"><label for="token">기업 전용 열람 토큰</label><input id="token" type="password" autocomplete="off" required><button>연결</button></form><div class="actions"><button id="refresh" disabled>새로고침</button><button id="logout" disabled>연결 해제</button></div><p id="connection-status" role="status" aria-live="polite">토큰은 현재 페이지 메모리에만 보관됩니다.</p></section>
+<div id="dashboard" hidden>
+<section class="overview"><div class="section-head"><div><span class="eyebrow">OPERATIONS OVERVIEW</span><h2>회사 가동 현황</h2></div><span id="observed-at"></span></div><div id="release" class="notice"></div><div id="metrics" class="metrics"></div></section>
+<section><h2>가동 조건 및 미충족 항목</h2><div id="gates"></div></section>
+<section><h2>14개 부서 조직 현황</h2><p>활성 등록과 교육 이수는 실제 AI 전문성 인증과 다릅니다.</p><div id="departments" class="scroll"></div></section>
+<section><h2>업무 관제 및 미해결 문제</h2><div id="issues"></div></section>
+<section><h2>AI 모델 · 실행 도구</h2><div id="providers"></div><div id="tools"></div></section>
+<section><h2>컴퓨팅 자원</h2><div id="resources"></div></section>
+<section><h2>사업 후보 및 검증 상태</h2><div id="business"></div></section>
+<section><h2>재무 · 지식 · 성장</h2><div id="finance"></div><div id="knowledge"></div><div id="performance"></div></section>
+</div><footer>조회 전용 관제 화면 · 외부 실행과 결제 권한을 부여하지 않습니다.</footer></main></body></html>
