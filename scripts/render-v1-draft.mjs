@@ -1,0 +1,2 @@
+import {renderDraftPreview} from '../src/v1-draft-render.mjs';
+try{if(process.argv.length!==2)throw Error('no args');const b=[];let n=0;for await(const c of process.stdin){n+=c.length;if(n>32768)throw Error('input limit');b.push(c);}console.log(JSON.stringify(renderDraftPreview(JSON.parse(Buffer.concat(b).toString('utf8')))));}catch{console.error('Draft preview failed; not a submission artifact.');process.exitCode=1;}
