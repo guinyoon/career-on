@@ -13,6 +13,7 @@ const common=['--pull','never','--read-only','--cap-drop','ALL','--security-opt'
 const mount=['--mount','type=volume,src='+PROFILE_VOLUME+',dst=/profile,volume-nocopy'];
 const user=['--user','65534:65534','--env','HOME=/profile/home','--env','CODEX_HOME=/profile/home'];
 const marker='guinyoon-codex-auth-v1';
+const nativeWrapper="const fs=require('node:fs'),tls=require('node:tls'),cp=require('node:child_process');const bundle='/tmp/guinyoon-ca.pem';if(tls.rootCertificates.length<50)process.exit(2);fs.writeFileSync(bundle,tls.rootCertificates.join('\\n')+'\\n',{flag:'wx',mode:384});const env={...process.env,SSL_CERT_FILE:bundle,CODEX_CA_CERTIFICATE:bundle};const c=cp.spawn('/opt/codex/vendor/x86_64-unknown-linux-musl/bin/codex',process.argv.slice(1),{env,stdio:'inherit'});c.on('error',()=>{process.exitCode=1});c.on('exit',code=>{process.exitCode=code??1});";
 const initCode="const fs=require('node:fs');if(fs.readdirSync('/profile').length)throw Error('nonempty volume');fs.mkdirSync('/profile/home',{mode:448});fs.writeFileSync('/profile/home/config.toml',"+JSON.stringify(CONFIG)+",{flag:'wx',mode:384});fs.chownSync('/profile/home/config.toml',65534,65534);fs.chownSync('/profile/home',65534,65534);fs.writeFileSync('/profile/GUINYOON_AUTH',"+JSON.stringify(marker)+",{flag:'wx',mode:292});console.log('PREPARED')";
 const checkCode="const fs=require('node:fs');const p='/profile/home/config.toml';if(fs.readFileSync('/profile/GUINYOON_AUTH','utf8')!=="+JSON.stringify(marker)+"||fs.lstatSync('/profile/home').isSymbolicLink()||fs.lstatSync(p).isSymbolicLink()||fs.statSync('/profile/home').uid!==65534||fs.statSync('/profile/home').mode%512!==448||fs.readFileSync(p,'utf8')!=="+JSON.stringify(CONFIG)+")process.exit(2);console.log('PROFILE_OK')";
 const statusCode="const cp=require('node:child_process');const r=cp.spawnSync('/opt/codex/vendor/x86_64-unknown-linux-musl/bin/codex',['login','status'],{encoding:'utf8',timeout:8000,maxBuffer:8192});console.log(JSON.stringify({profilePrepared:true,chatgptLogin:r.status===0&&/logged in using ChatGPT/i.test((r.stdout??'')+(r.stderr??'')),credentialsPrinted:false,modelCalled:false,executionAuthorized:false}))";
@@ -41,8 +42,8 @@ export async function accountStatus(){
  return {profilePrepared:true,chatgptLogin:r.chatgptLogin===true,credentialsPrinted:false,modelCalled:false,executionAuthorized:false};
 }
 export function accountRunArgs({mode,name,network,proxy}){
- if(!['login','usage'].includes(mode)||!/^guinyoon-account-[a-f0-9-]{36}$/.test(name)||!/^guinyoon-account-in-[a-f0-9-]{36}$/.test(network)||!/^http:\/\/(?:\d{1,3}\.){3}\d{1,3}:8080$/.test(proxy))throw Error('fixed account operation required');
- return ['--context','desktop-linux','run','--rm',...(mode==='login'?['-it']:['-i']),'--name',name,...common,'--network',network,'--dns','127.0.0.1',...user,...mount,...['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy'].flatMap(k=>['--env',k+'='+proxy]),'--env','NO_PROXY=','--env','no_proxy=',CODEX_LINUX_IMAGE,...(mode==='login'?['login','--device-auth']:['app-server','--listen','stdio://'])];
+ if(!['login','usage','diagnose'].includes(mode)||!/^guinyoon-account-[a-f0-9-]{36}$/.test(name)||!/^guinyoon-account-in-[a-f0-9-]{36}$/.test(network)||!/^http:\/\/(?:\d{1,3}\.){3}\d{1,3}:8080$/.test(proxy))throw Error('fixed account operation required');
+ return ['--context','desktop-linux','run','--rm',...(mode==='login'?['-it']:['-i']),'--name',name,...common,'--network',network,'--dns','127.0.0.1',...user,...mount,...['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy'].flatMap(k=>['--env',k+'='+proxy]),'--env','NO_PROXY=','--env','no_proxy=','--entrypoint','node',CODEX_LINUX_IMAGE,'-e',nativeWrapper,...(mode==='login'?['login','--device-auth']:mode==='diagnose'?['doctor','--network-only','--json']:['app-server','--listen','stdio://'])];
 }
 async function accountSession(mode,operation){
  await checkVolume();
@@ -84,3 +85,5 @@ export async function readContainerUsage(){
   send({id:1,method:'initialize',params:{clientInfo:{name:'guinyoon-local-account',version:'0.1.0'},capabilities:{experimentalApi:false}}});
  }));
 }
+
+export async function diagnoseContainerNetwork(){return accountSession('diagnose',async args=>{const raw=await callDocker(args,{timeout:35000,maxOutput:65536});const r=JSON.parse(raw),c=r.checks??{};return {codexVersion:r.codexVersion,configLoaded:c['config.load']?.status==='ok',networkEnvironmentOk:c['network.env']?.status==='ok',providerHttpsReachable:c['network.provider_reachability']?.status==='ok',websocketReachable:c['network.websocket_reachability']?.status==='ok',deviceLoginVerified:false,modelCalled:false,executionAuthorized:false};});}
