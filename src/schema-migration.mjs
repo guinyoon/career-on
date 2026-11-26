@@ -1,0 +1,42 @@
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+export const SCHEMA_VERSION=1;
+const base=`
+CREATE TABLE IF NOT EXISTS principal(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, scopes TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS calendar(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, start_day TEXT, end_day TEXT, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS calendar_range ON calendar(workspace,start_day,end_day);
+CREATE TABLE IF NOT EXISTS calendar_history(event_id TEXT NOT NULL, workspace TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(event_id,version), FOREIGN KEY(event_id) REFERENCES calendar(id));
+`;
+export const BASE_SCHEMA=base;
+const objects=db=>db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all().map(r=>({...r,sql:r.sql?.trim()??null}));
+const normalize=s=>s?.replace(/\s+/g,' ').trim()??null;
+const signature=r=>JSON.stringify([r.type,r.name,r.tbl_name,normalize(r.sql)]);
+const validate=(actual,expected,{allowMissing=false}={})=>{
+ const known=new Map(expected.map(x=>[x.name,signature(x)])),seen=new Set();
+ for(const r of actual){if(known.get(r.name)!==signature(r))throw Error('unexpected or incompatible schema object: '+r.name);seen.add(r.name);}
+ if(!allowMissing&&expected.some(r=>!seen.has(r.name)))throw Error('schema objects missing');
+};
+export function schemaManifest(schemas){
+ const db=new DatabaseSync(':memory:');
+ try{db.exec(base);for(const schema of schemas)db.exec(schema);const expected=objects(db);return {version:SCHEMA_VERSION,expected,digest:createHash('sha256').update(JSON.stringify(expected.map(signature))).digest('hex')};}finally{db.close();}
+}
+export function inspectSchema(db,schemas){
+ const {expected,digest,version}=schemaManifest(schemas),current=db.prepare('PRAGMA user_version').get().user_version,actual=objects(db);
+ if(!Number.isInteger(current)||current<0||current>version)throw Error('unsupported database version');
+ validate(actual,expected,{allowMissing:current===0});
+ return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
+}
+export function migrateSchema(db,schemas,{initialize=false}={}){
+ db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
+ try{
+  const before=inspectSchema(db,schemas);
+  if(!initialize&&before.existingObjects===0)throw Error('existing enterprise database is empty');
+  if(db.prepare('PRAGMA foreign_key_check').get())throw Error('foreign key integrity failed');
+  db.exec(base);for(const s of schemas)db.exec(s);
+  const {expected,digest}=schemaManifest(schemas);
+  validate(objects(db),expected);
+  if(db.prepare('PRAGMA foreign_key_check').get())throw Error('foreign key integrity failed');
+  db.exec('PRAGMA user_version='+SCHEMA_VERSION+'; COMMIT');
+  return {from:before.version,to:SCHEMA_VERSION,schemaDigest:digest,addedObjects:before.missingObjects};
+ }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
+}

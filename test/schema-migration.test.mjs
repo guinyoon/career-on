@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {Store,ENTERPRISE_SCHEMAS,hash} from '../src/store.mjs';
+import {BASE_SCHEMA,inspectSchema,migrateSchema,SCHEMA_VERSION} from '../src/schema-migration.mjs';
+import {WORK_SCHEMA} from '../src/work-schema.mjs';
+import {OPS_SCHEMA} from '../src/ops-schema.mjs';
+import {WorkStore} from '../src/work.mjs';
+import {Ops} from '../src/ops.mjs';
+import {CompanyReadiness} from '../src/company-readiness.mjs';
+function fixture(t){
+ const dir=mkdtempSync(join(tmpdir(),'release-migration-')),root=join(dir,'legacy'),path=join(root,'enterprise.sqlite');
+ mkdirSync(root);writeFileSync(join(root,'ENTERPRISE'),'careeron-enterprise-v1\n');
+ const db=new DatabaseSync(path);db.exec(BASE_SCHEMA);db.exec(WORK_SCHEMA);db.exec(OPS_SCHEMA);
+ const token='A'.repeat(43);db.prepare('INSERT INTO principal VALUES(?,?,?,?,1)').run('legacy-founder','legacy',hash(token),JSON.stringify(['work:read','work:write','calendar:read','calendar:write','work:review']));
+ const fakeStore={db,require(p,scope){if(!JSON.parse(p.scopes).includes(scope))throw Error('scope');return p;}};
+ const actor={id:'legacy-founder',workspace:'legacy',scopes:JSON.stringify(['work:read','work:write','calendar:read','calendar:write','work:review'])};
+ const work=new WorkStore(fakeStore);
+ const project=work.createProject(actor,{requestKey:'p',project:{title:'Legacy synthetic contest',sourceUrl:'https://example.invalid/contest',kind:'contest',department:'D',status:'active'}});
+ const task=work.createTask(actor,project.id,{requestKey:'t',task:{title:'Legacy synthetic research',department:'D',roleSlot:'D-R004',acceptance:'Official source required'}});
+ const now=Date.now();db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?, 'queued',50,?,?,?)").run('legacy','legacy-run',task.id,1,now,now,now);
+ const baseline=()=>Object.fromEntries(['principal','project','task','run','work_history','work_outbox','work_request'].map(name=>[name,db.prepare('SELECT * FROM '+name+' ORDER BY rowid').all()]));
+ const before=baseline();db.close();
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ return {root,path,token,before,project,task};
+}
+test('legacy calendar/work/queue schema migrates atomically without altering old rows or creating authority',t=>{
+ const f=fixture(t),read=new DatabaseSync(f.path,{readOnly:true});
+ try{const r=inspectSchema(read,ENTERPRISE_SCHEMAS);assert.equal(r.version,0);assert.ok(r.missingObjects>0);}finally{read.close();}
+ const s=new Store(f.root);
+ try{
+  assert.equal(s.migration.from,0);assert.equal(s.migration.to,SCHEMA_VERSION);assert.ok(s.migration.addedObjects>0);
+  for(const [table,rows] of Object.entries(f.before))assert.deepEqual(s.db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all(),rows);
+  const p=s.authenticate(f.token),r=new CompanyReadiness(s).report(p);
+  assert.equal(r.organization.active,0);assert.equal(r.operations.queued,1);assert.equal(r.productionReady,false);
+  assert.throws(()=>s.require(p,'management:operate'),{status:403});
+  const worker=s.authenticate(s.provision({id:'untrained',workspace:'legacy',scopes:['runtime:worker']}));
+  assert.throws(()=>new Ops(s).claim(worker),/active employee required/);
+ }finally{s.close();}
+ const again=new Store(f.root);try{assert.equal(again.migration.from,SCHEMA_VERSION);assert.equal(again.migration.addedObjects,0);}finally{again.close();}
+});
+test('incompatible schema and future version fail without partial mutation',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ db.exec('ALTER TABLE run ADD COLUMN rogue TEXT');
+ const before=db.prepare("SELECT name,sql FROM sqlite_master ORDER BY name").all();
+ assert.throws(()=>migrateSchema(db,ENTERPRISE_SCHEMAS),/incompatible/);
+ assert.deepEqual(db.prepare("SELECT name,sql FROM sqlite_master ORDER BY name").all(),before);
+ assert.equal(db.prepare('PRAGMA user_version').get().user_version,0);
+ db.exec('PRAGMA user_version=999');db.close();
+ assert.throws(()=>new Store(f.root),/unsupported database version/);
+});
+test('current version missing schema object cannot be silently repaired',t=>{
+ const f=fixture(t),s=new Store(f.root);s.db.exec('DROP TABLE improvement_review');s.close();
+ assert.throws(()=>new Store(f.root),/schema objects missing/);
+ const db=new DatabaseSync(f.path,{readOnly:true});try{assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='improvement_review'").get().n,0);}finally{db.close();}
+});

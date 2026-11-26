@@ -24,7 +24,9 @@ import { RESEARCH_SCHEMA } from './research-schema.mjs';
 import { SPECIALIST_SCHEMA } from './specialist-schema.mjs';
 import { CONSULTATION_SCHEMA } from './consultation-schema.mjs';
 import { IMPROVEMENT_SCHEMA } from './improvement-schema.mjs';
+import { migrateSchema } from './schema-migration.mjs';
 
+export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA]);
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
@@ -107,34 +109,7 @@ function pathFor(root, create) {
 export class Store {
   constructor(root,{initialize=false}={}) {
     this.db=new DatabaseSync(pathFor(root,initialize));
-    this.db.exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS principal(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, scopes TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
-      CREATE TABLE IF NOT EXISTS calendar(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, start_day TEXT, end_day TEXT, updated_at TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS calendar_range ON calendar(workspace,start_day,end_day);
-      CREATE TABLE IF NOT EXISTS calendar_history(event_id TEXT NOT NULL, workspace TEXT NOT NULL, version INTEGER NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(event_id,version), FOREIGN KEY(event_id) REFERENCES calendar(id));
-    `);
-    this.db.exec(WORK_SCHEMA);
-    this.db.exec(OPS_SCHEMA);
-    this.db.exec(QUALITY_SCHEMA);
-    this.db.exec(PEOPLE_SCHEMA);
-    this.db.exec(PROVIDER_SCHEMA);
-    this.db.exec(RESOURCE_SCHEMA);
-    this.db.exec(MANAGEMENT_SCHEMA);
-    this.db.exec(COORDINATION_SCHEMA);
-    this.db.exec(ACADEMY_SCHEMA);
-    this.db.exec(KNOWLEDGE_SCHEMA);
-    this.db.exec(FINANCE_SCHEMA);
-    this.db.exec(BUSINESS_SCHEMA);
-    this.db.exec(CREATIVE_SCHEMA);
-    this.db.exec(TOOL_SCHEMA);
-    this.db.exec(PIPELINE_SCHEMA);
-    this.db.exec(EVIDENCE_SCHEMA);
-    this.db.exec(REVALIDATION_SCHEMA);
-    this.db.exec(DEPENDENCY_SCHEMA);
-    this.db.exec(RESEARCH_SCHEMA);
-    this.db.exec(SPECIALIST_SCHEMA);
-    this.db.exec(CONSULTATION_SCHEMA);
-    this.db.exec(IMPROVEMENT_SCHEMA);
+    try{this.migration=migrateSchema(this.db,ENTERPRISE_SCHEMAS,{initialize});this.db.exec('PRAGMA journal_mode=WAL');}catch(e){this.db.close();throw e;}
   }
   close(){this.db.close();}
   provision({workspace,id,scopes}) {
