@@ -102,3 +102,36 @@ test('dependency alone does not authorize consultation body access; revoked cons
  assert.deepEqual(con.forRun(f.worker2,r.id,{generation:cl.run.generation}).consultations,[]);
  assert.equal(con.list(f.owner)[0].deliveries,0);
 });
+
+test('triaged rework improvement plan precedes correction and compares recorded run times without causal claims',async t=>{
+ const {Improvement}=await import('../src/improvement.mjs'),{Revalidation}=await import('../src/revalidation.mjs'),f=fixture(t),im=new Improvement(f.store,{clock:f.clock});
+ const principal=(id,scopes,workspace='A')=>f.store.authenticate(f.store.provision({id,workspace,scopes}));
+ const planner=principal('learning-planner',['people:assess']),judge=principal('learning-reviewer',['people:assess']),grantor=principal('learning-grantor',['people:grant']),foreign=principal('learning-foreign',['work:read'],'B');
+ const r=f.ops.enqueue(f.owner,{taskId:f.a.id,expectedVersion:1}),cl=f.ops.claim(f.worker);
+ f.advance(80);f.ops.finish(f.worker,r.id,{generation:cl.run.generation,outcome:'result',result:'Synthetic incomplete analysis'});
+ const a=f.q.capture(f.owner,r.id);
+ f.q.review(f.reviewer,a.id,{digest:a.digest,checks:{acceptance:'FAIL',evidence:'PASS',safety:'PASS'},reason:'Synthetic missing acceptance'});
+ f.q.decide(f.final,a.id,{digest:a.digest,expectedVersion:1,decision:'rework',reason:'Synthetic correction requested'});
+ f.m.tick(f.manager);
+ assert.throws(()=>im.plan(planner,a.id,{changePlan:'Add missing check'}),{status:409});
+ new Revalidation(f.store,{clock:f.clock}).triage(planner,a.id,{disposition:'process_issue',reason:'Synthetic process defect'});
+ const p=im.plan(planner,a.id,{changePlan:'Add missing check before resubmission'});
+ assert.equal(p.targetVersion,2);assert.equal(p.measuredEffect,null);
+ assert.throws(()=>im.plan(planner,a.id,{changePlan:'Overwrite plan'}),{status:409});
+ const emp=f.store.db.prepare('SELECT id FROM employee WHERE principal_id=?').get(f.worker.id);
+ f.people.grant(grantor,emp.id,{taskId:f.a.id,expectedVersion:2,expiresAt:f.clock()+600000,evidence:'Synthetic correction'});
+ const next=f.ops.enqueue(f.owner,{taskId:f.a.id,expectedVersion:2}),lease=f.ops.claim(f.worker);
+ f.advance(40);f.ops.finish(f.worker,next.id,{generation:lease.run.generation,outcome:'result',result:'Synthetic corrected analysis'});
+ const b=f.q.capture(f.owner,next.id);
+ f.q.review(f.reviewer,b.id,{digest:b.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic correction checked'});
+ f.q.decide(f.final,b.id,{digest:b.digest,expectedVersion:2,decision:'accept',reason:'Synthetic accepted correction'});
+ f.advance(300001);f.m.tick(f.manager);
+ const input={candidateId:b.id,digest:p.digest,decision:'CONFIRMED_CHANGE',reason:'Synthetic corrected output observed'};
+ assert.throws(()=>im.review(planner,a.id,input),{status:403});
+ const result=im.review(judge,a.id,input);
+ assert.deepEqual(result.comparison,{baselineOutcome:'BLOCKED',candidateOutcome:'PASS',baselineExecutionMs:80,candidateExecutionMs:40,executionDeltaMs:-40,causalImprovementVerified:null,samplePairs:1});
+ assert.equal(result.actualCompetenceVerified,false);assert.equal(im.report(f.owner).cases[0].currentlySupported,true);
+ assert.equal(im.report(foreign).cases.length,0);assert.throws(()=>im.review(judge,a.id,input),{status:409});
+ new Knowledge(f.store).quarantine(f.owner,b.id,{reason:'Synthetic later correction'});
+ assert.equal(im.report(f.owner).cases[0].currentlySupported,false);
+});
