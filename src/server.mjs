@@ -37,8 +37,8 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store),revalidation=new Revalidation(store),dependencies=new Dependencies(store),companyReadiness=new CompanyReadiness(store);
+export function makeServer(store,{clock=()=>Date.now()}={}){
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
