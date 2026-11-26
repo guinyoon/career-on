@@ -105,3 +105,40 @@ test('source digest mismatch and revoked source reviewer block new business appr
  const g=fixture(t),k=g.biz.propose(g.proposer,g.packet());g.biz.review(g.reviewer,k.id,review(k));g.store.revoke(g.sourceReviewer.id);
  assert.throws(()=>g.biz.approve(g.approver,k.id,approval(k)),{status:409});
 });
+
+test('linked business execution needs active project and live evidence at queue, lease, acceptance',async t=>{
+ const {Ops}=await import('../src/ops.mjs'),{People}=await import('../src/people.mjs'),{Quality}=await import('../src/quality.mjs'),{syntheticEmployee}=await import('../test-support/queue-fixture.mjs');
+ const f=fixture(t);approved(f,1);const {projectId}=f.m.tick(f.manager).business;
+ const owner=f.store.authenticate(f.store.provision({id:'business-owner',workspace:'A',scopes:['work:read','work:write','work:review']}));
+ const worker=f.store.authenticate(f.store.provision({id:'business-worker',workspace:'A',scopes:['runtime:worker']}));
+ const reviewActor=f.store.authenticate(f.store.provision({id:'artifact-reviewer',workspace:'A',scopes:['work:review']}));
+ const final=f.store.authenticate(f.store.provision({id:'artifact-approver',workspace:'A',scopes:['work:approve']}));
+ const ops=new Ops(f.store,{clock:f.clock}),quality=new Quality(f.store,{clock:f.clock});
+ const task=f.work.listTasks(owner,projectId).find(t=>t.roleSlot==='C-R004');
+ assert.throws(()=>ops.enqueue(owner,{taskId:task.id,expectedVersion:1}),/business evidence or activation/);
+ const project=f.work.getProject(owner,projectId);
+ f.work.updateProject(owner,project.id,project.version,{title:project.title,kind:project.kind,department:project.department,notes:project.notes,status:'active'});
+ syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,task.roleSlot,[task.id],f.clock);
+ const run=ops.enqueue(owner,{taskId:task.id,expectedVersion:1}),claim=ops.claim(worker);
+ assert.equal(claim.run.id,run.id);
+ ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic research draft'});
+ const a=quality.capture(owner,run.id);
+ quality.review(reviewActor,a.id,{digest:a.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
+ f.evidence.quarantine(f.sourceReviewer,f.a.sourceId,{reason:'Synthetic correction'});
+ assert.throws(()=>quality.decide(final,a.id,{digest:a.digest,expectedVersion:1,decision:'accept',reason:'Synthetic'}),/business evidence or activation/);
+ const other=f.work.listTasks(owner,projectId).find(t=>t.roleSlot==='I-R006');
+ assert.throws(()=>ops.enqueue(owner,{taskId:other.id,expectedVersion:1}),/business evidence or activation/);
+ f.advance(300001);f.m.tick(f.manager);
+ assert.ok(f.m.dashboard(f.reader).issues.some(i=>i.kind==='business_evidence_blocked'&&i.entity_id===projectId));
+});
+test('rotating business intake windows reach valid candidate behind fifty invalid ones',t=>{
+ const f=fixture(t),invalid=[];
+ for(let i=1;i<=50;i++){invalid.push(approved(f,i));f.advance(1);}
+ const a=f.signal('example.net',2),b=f.signal('example.edu',3);
+ const h=f.biz.propose(f.proposer,{...f.packet(51),signalIds:[a.id,b.id]});
+ f.biz.review(f.reviewer,h.id,review(h));f.biz.approve(f.approver,h.id,approval(h));
+ f.evidence.quarantine(f.sourceReviewer,f.a.sourceId,{reason:'Synthetic withdrawn source'});
+ let result=f.m.tick(f.manager).business;
+ if(!result.created){f.advance(300001);result=f.m.tick(f.manager).business;}
+ assert.equal(result.created,1);assert.equal(result.hypothesisId,h.id);
+});

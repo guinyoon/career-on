@@ -3,11 +3,12 @@ import { DomainError, text } from './store.mjs';
 import { WorkStore } from './work.mjs';
 import { creativeGate } from './creative.mjs';
 import {dependencyGate} from './dependencies.mjs';
+import {businessProjectGate} from './business.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const checks=['acceptance','evidence','safety'];
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
 export class Quality {
- constructor(store){this.store=store;this.db=store.db;}
+ constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;}
  tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
  current(p,a){
   const t=this.db.prepare('SELECT t.*,p.version AS project_version,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,a.task_id);
@@ -67,7 +68,8 @@ export class Quality {
    if(decision==='accept'&&(r.decision!=='PASS'||!checks.every(k=>JSON.parse(r.checks)[k]==='PASS')))fail(409,'mandatory review not passed');
    if(decision==='accept'&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,r.actor))fail(409,'reviewer no longer active');
    if(decision==='accept'&&dependencyGate(this.db,p.workspace,a.task_id,a.task_version)===false)fail(409,'workflow dependency not ready');
-   if(decision==='accept')creativeGate(this.db,p,a,t);
+   if(decision==='accept'){const gate=businessProjectGate(this.db,p.workspace,t.project_id,this.clock());if(gate===false||gate===true&&JSON.parse(t.project_data).status!=='active')fail(409,'business evidence or activation required');}
+    if(decision==='accept')creativeGate(this.db,p,a,t);
    const at=new Date().toISOString(),data=JSON.parse(t.data);
    data.status=decision==='accept'?'completed':'rework';
    data.evidence='artifact:'+a.id+' sha256:'+a.digest;data.submittedBy=a.created_by;data.blockReason=null;

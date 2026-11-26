@@ -4,7 +4,7 @@ import {Ops} from './ops.mjs';
 import {routeStalledIssues} from './coordination.mjs';
 import {captureKnowledge} from './knowledge.mjs';
 import {settlePerformance} from './finance.mjs';
-import {advanceBusiness} from './business.mjs';
+import {advanceBusiness,businessProjectGate} from './business.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
 import {dependencyGate} from './dependencies.mjs';
 import {academyGate} from './academy.mjs';
@@ -14,7 +14,7 @@ const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J',business_evidence_blocked:'J'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -61,6 +61,8 @@ export class Management{
     const project=JSON.parse(t.pd),data=JSON.parse(t.data);
     if(!executable.has(t.status)||held.has(project.status))continue;
     const key=t.id+':'+t.version;
+    const businessGate=businessProjectGate(this.db,p.workspace,t.project_id,now);
+    if(businessGate===false)add('business_evidence_blocked',t.project_id);
     const authorized=valid.has([t.id,t.version,t.pv,data.roleSlot].join(':'));
     if(!authorized)add('missing_grant',key);
     if(t.due_day&&t.due_day<day)add('expired_task',key);
@@ -72,7 +74,7 @@ export class Management{
     if(toolBlocked)add('tool_blocked',key);
     const dependencyBlocked=dependencyGate(this.db,p.workspace,t.id,t.version)===false;
     if(dependencyBlocked)add('dependency_blocked',key);
-    if(authorized&&!dependencyBlocked&&!toolBlocked&&!creativeLimit&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
+    if(authorized&&businessGate!==false&&!dependencyBlocked&&!toolBlocked&&!creativeLimit&&project.kind==='internal'&&project.status==='active'&&!byTask.has(key)&&(!t.due_day||t.due_day>=day))eligible.push(t);
    }
    for(const c of this.db.prepare('SELECT id,data FROM calendar WHERE workspace=?').all(p.workspace)){
     const e=JSON.parse(c.data);

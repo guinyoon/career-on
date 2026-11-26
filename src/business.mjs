@@ -31,6 +31,22 @@ function signalLineage(db,w,s,now){
  return {sourceId:source.id,sourceDigest:source.digest,actors:[source.actor,source.reviewer,l.actor]};
 }
 function lineageFor(db,w,rows,now){return rows.map(s=>signalLineage(db,w,s,now));}
+function eligibleBusiness(db,w,h,now){
+ try{
+  if(!h||h.approved_at>now||h.reviewed_at>now||now-h.approved_at>FRESH||now-h.reviewed_at>FRESH||new Set([h.actor,h.reviewer,h.approver]).size!==3||![h.actor,h.reviewer,h.approver].every(id=>active(db,w,id)))return false;
+  const b=JSON.parse(h.body),checks=JSON.parse(h.review_checks);
+  if(b.additionalSpendKrw!==0||!criteria.every(k=>checks[k]==='PASS')||!Array.isArray(b.signalIds)||b.signalIds.length<2||b.signalIds.length>8||new Set(b.signalIds).size!==b.signalIds.length)return false;
+  const sources=freshSignals(db,w,b.signalIds,now),lineage=lineageFor(db,w,sources,now);
+  return lineage.every(l=>l&&!l.actors.includes(h.reviewer)&&!l.actors.includes(h.approver));
+ }catch{return false;}
+}
+const candidateSelect="SELECT h.*,r.actor AS reviewer,r.at AS reviewed_at,r.checks AS review_checks,a.actor AS approver,a.at AS approved_at FROM business_hypothesis h JOIN business_review r ON r.workspace=h.workspace AND r.hypothesis_id=h.id AND r.decision='PASS' JOIN business_approval a ON a.workspace=h.workspace AND a.hypothesis_id=h.id AND a.decision='experiment'";
+export function businessProjectGate(db,w,projectId,now){
+ const i=db.prepare('SELECT hypothesis_id FROM business_intake WHERE workspace=? AND project_id=?').get(w,projectId);
+ if(!i)return null;
+ const h=db.prepare(candidateSelect+' WHERE h.workspace=? AND h.id=?').get(w,i.hypothesis_id);
+ return eligibleBusiness(db,w,h,now);
+}
 export class Business{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
  signal(p,input){
@@ -120,13 +136,15 @@ export function advanceBusiness(store,p,now){
  const db=store.db,work=new WorkStore(store);
  const open=db.prepare("SELECT count(*) AS n FROM project WHERE workspace=? AND json_extract(data,'$.kind')='business' AND json_extract(data,'$.status') IN ('intake','active','on_hold')").get(p.workspace).n;
  if(open>=2)return {created:0,reason:'business_wip_limit'};
- const candidates=db.prepare("SELECT h.*,r.actor AS reviewer,r.at AS reviewed_at,a.actor AS approver,a.at AS approved_at FROM business_hypothesis h JOIN business_review r ON r.workspace=h.workspace AND r.hypothesis_id=h.id AND r.decision='PASS' JOIN business_approval a ON a.workspace=h.workspace AND a.hypothesis_id=h.id AND a.decision='experiment' LEFT JOIN business_intake i ON i.workspace=h.workspace AND i.hypothesis_id=h.id WHERE h.workspace=? AND i.hypothesis_id IS NULL ORDER BY a.at,h.id LIMIT 50").all(p.workspace);
+ const filter=" LEFT JOIN business_intake i ON i.workspace=h.workspace AND i.hypothesis_id=h.id WHERE h.workspace=? AND i.hypothesis_id IS NULL AND a.at BETWEEN ? AND ? AND r.at BETWEEN ? AND ?";
+ const args=[p.workspace,now-FRESH,now,now-FRESH,now];
+ const n=db.prepare('SELECT count(*) AS n FROM ('+candidateSelect+filter+')').get(...args).n;
+ // Rotating bounded windows prevent permanently invalid first-page candidates starving later ones.
+ const page=Math.floor(now/300000)%Math.max(1,Math.ceil(n/50));
+ const candidates=db.prepare(candidateSelect+filter+' ORDER BY a.at,h.id LIMIT 50 OFFSET ?').all(...args,page*50);
  for(const h of candidates){
-  if(now-h.approved_at>FRESH||now-h.reviewed_at>FRESH||!active(db,p.workspace,h.actor)||!active(db,p.workspace,h.reviewer)||!active(db,p.workspace,h.approver))continue;
-  const b=JSON.parse(h.body);let sources;
-  try{sources=freshSignals(db,p.workspace,b.signalIds,now);}catch(e){if(e.status===409)continue;throw e;}
-  const lineage=lineageFor(db,p.workspace,sources,now);
-  if(b.additionalSpendKrw!==0||!lineage.every(Boolean)||sources.some(s=>!active(db,p.workspace,s.actor))||lineage.some(l=>l.actors.includes(h.reviewer)||l.actors.includes(h.approver)))continue;
+  if(!eligibleBusiness(db,p.workspace,h,now))continue;
+  const b=JSON.parse(h.body);
   const id='PRJ-'+randomUUID();
   work.insertProject(p,id,projectData({title:b.title,kind:'business',department:'F',status:'intake',notes:'Internal hypothesis validation only; source '+h.id+'; no external effects or spending.'}));
   const task=(title,department,roleSlot,description,acceptance)=>work.insertTask(p,'TASK-'+randomUUID(),id,{title,department,roleSlot,description,acceptance,dueDay:null,status:'open',blockReason:null,submittedBy:null,evidence:null,review:null});
