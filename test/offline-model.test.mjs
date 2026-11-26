@@ -13,3 +13,13 @@ test('pinned model container never downloads and uses a single fixed read-only f
  assert.equal(args[args.indexOf('-ngl')+1],'0');assert.equal(args[args.indexOf('-t')+1],'1');
  assert.throws(()=>offlineContainerArgs(name,'C:\\Users\\user'));assert.throws(()=>offlineContainerArgs('arbitrary',modelPathForPilot()));
 });
+
+test('offline preflight reports simultaneous resource and asset blockers, never authorizes inference',async()=>{
+ const {summarizeOfflinePreflight}=await import('../src/offline-model.mjs');
+ const r=summarizeOfflinePreflight({sample:{...sample,ac:false,cpuTempC:null,idleSeconds:0,ramFreeMiB:100},localEngine:false,localImage:false,localModel:false},now);
+ assert.deepEqual(r.blockers,['ac_required','cpu_temperature_unknown','low_capacity','user_active','local_engine_unavailable','pinned_image_unavailable','pinned_model_file_unavailable']);
+ assert.equal(r.prerequisitesSatisfied,false);assert.equal(r.canAttempt,false);assert.equal(r.modelCalled,false);
+ const good=summarizeOfflinePreflight({sample,localEngine:true,localImage:true,localModel:true},now);
+ assert.deepEqual(good.blockers,[]);assert.equal(good.prerequisitesSatisfied,true);assert.equal(good.modelDigestVerified,false);assert.equal(good.canAttempt,false);
+ assert.equal(offlineResourceGate(sample,NaN).allowed,false);
+});

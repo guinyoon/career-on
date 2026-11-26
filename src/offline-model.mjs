@@ -19,9 +19,15 @@ const path=fileURLToPath(new URL('../.enterprise-models/qwen2.5-0.5b-instruct-q4
 const endpoint='npipe:////./pipe/dockerDesktopLinuxEngine';
 const fixedPrompt='Complete the following sequence with one word: red, green, blue,';
 export function offlineResourceGate(input,now=Date.now()){
- let s;try{s=validateSample(input);}catch{return {allowed:false,reason:'invalid_telemetry'};}
- const reason=now-s.at>POLICY.maxAgeMs||s.at>now+1000?'stale_telemetry':s.ac!==true?'ac_required':s.cpuTempC===null?'cpu_temperature_unknown':s.cpuTempC>=75?'temperature_limit':s.cpuPercent===null||s.cpuPercent>=30?'cpu_busy':s.ramFreeMiB<4096||s.diskFreeMiB===null||s.diskFreeMiB<5120?'low_capacity':s.idleSeconds===null||s.idleSeconds<POLICY.idleSeconds?'user_active':null;
- return {allowed:reason===null,reason:reason??'bounded_cpu_pilot_only'};
+ let s;try{s=validateSample(input);}catch{return {allowed:false,reason:'invalid_telemetry',blockers:['invalid_telemetry']};}
+ const blockers=[];
+ if(!Number.isSafeInteger(now)||now-s.at>POLICY.maxAgeMs||s.at>now+1000)blockers.push('stale_telemetry');
+ if(s.ac!==true)blockers.push('ac_required');
+ if(s.cpuTempC===null)blockers.push('cpu_temperature_unknown');else if(s.cpuTempC>=75)blockers.push('temperature_limit');
+ if(s.cpuPercent===null||s.cpuPercent>=30)blockers.push('cpu_busy');
+ if(s.ramFreeMiB<4096||s.diskFreeMiB===null||s.diskFreeMiB<5120)blockers.push('low_capacity');
+ if(s.idleSeconds===null||s.idleSeconds<POLICY.idleSeconds)blockers.push('user_active');
+ return {allowed:blockers.length===0,reason:blockers[0]??'bounded_cpu_pilot_only',blockers};
 }
 function plainFile(p){return existsSync(p)&&lstatSync(p).isFile()&&!lstatSync(p).isSymbolicLink()&&realpathSync(p).toLowerCase()===p.toLowerCase();}
 function modelPresent(){
@@ -45,9 +51,16 @@ export function offlineContainerArgs(name,modelPath){
  return ['--context',MODEL_PILOT.context,'run','--rm','--pull','never','--platform',MODEL_PILOT.platform,'--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','1536m','--memory-swap','1536m','--cpus','0.5','--user','65534:65534','--mount','type=bind,src='+modelPath+',dst=/models/model.gguf,readonly','--entrypoint','/app/llama-completion',MODEL_PILOT.image,'-m','/models/model.gguf','-n','24','-c','512','-t','1','-tb','1','-ngl','0','-no-cnv','--no-display-prompt','--temp','0','--seed','42','-p',fixedPrompt];
 }
 export const modelPathForPilot=()=>path;
+export function summarizeOfflinePreflight({sample,localEngine,localImage,localModel},now=Date.now()){
+ const resource=offlineResourceGate(sample,now),blockers=[...resource.blockers];
+ if(localEngine!==true)blockers.push('local_engine_unavailable');
+ if(localImage!==true)blockers.push('pinned_image_unavailable');
+ if(localModel!==true)blockers.push('pinned_model_file_unavailable');
+ return {model:MODEL_PILOT.id,localEngine:localEngine===true,localImage:localImage===true,localModel:localModel===true,resource,blockers,prerequisitesSatisfied:blockers.length===0,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+}
 export async function offlinePreflight(){
- const telemetry=await collect(),resource=offlineResourceGate(telemetry.sample),localImage=await imagePresent(),localModel=modelPresent();
- return {model:MODEL_PILOT.id,localImage,localModel,resource,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+ const telemetry=await collect(),localEngine=await localDocker(),localImage=localEngine&&await imagePresent(),localModel=modelPresent();
+ return summarizeOfflinePreflight({sample:telemetry.sample,localEngine,localImage,localModel});
 }
 // Explicit local smoke run only, never invoked by management, provider or user task routes.
 export async function runOfflinePilot({signal}={}){
