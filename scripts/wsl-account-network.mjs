@@ -1,0 +1,1 @@
+import {runWslAccount} from '../src/wsl-account-network.mjs';try{if(process.argv.length!==3)throw Error('probe | status | usage | login');console.log(JSON.stringify(runWslAccount(process.argv[2])));}catch(e){console.error(e.message);process.exitCode=1;}
