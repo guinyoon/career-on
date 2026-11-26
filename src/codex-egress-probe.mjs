@@ -10,13 +10,13 @@ export async function verifyEgress(){
  const common=['--pull','never','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','256m','--memory-swap','256m','--cpus','0.5','--user','65534:65534'];
  const made=[];
  try{
-  await cmd(['network','create','--internal','--driver','bridge',inner]);made.push(['network','rm',inner]);
+  await cmd(['network','create','--internal','--driver','bridge','--opt','com.docker.network.bridge.gateway_mode_ipv4=isolated',inner]);made.push(['network','rm',inner]);
   await cmd(['network','create','--driver','bridge',outer]);made.push(['network','rm',outer]);
   await cmd(['run','-d','--name',relay,...common,'--network',outer,'--entrypoint','node',PILOT_IMAGE,'--input-type=module','-e',proxySource]);made.push(['rm','-f',relay]);
   await cmd(['network','connect',inner,relay]);
   const networks=JSON.parse(await cmd(['network','inspect',inner]));
-  if(networks.length!==1||networks[0].Internal!==true)throw Error('internal network required');
-  const result=JSON.parse(await cmd(['run','--rm','--name',probe,...common,'--network',inner,'--entrypoint','node',CODEX_LINUX_IMAGE,'-e',client,relay],{timeout:40000}));
+  if(networks.length!==1||networks[0].Internal!==true||networks[0].Options?.['com.docker.network.bridge.gateway_mode_ipv4']!=='isolated')throw Error('internal network required');
+  const result=JSON.parse(await cmd(['run','--rm','--name',probe,...common,'--network',inner,'--dns','127.0.0.1','--entrypoint','node',CODEX_LINUX_IMAGE,'-e',client,JSON.parse(await cmd(['inspect',relay]))[0].NetworkSettings.Networks[inner].IPAddress],{timeout:40000}));
   if(result.directPublicDenied!==true||result.unlistedDenied!==true||result.ipDenied!==true||result.apiDenied!==true||result.authTls!==true||result.chatgptTls!==true)throw Error('egress canary failed');
   return {...result,syntheticOnly:true,providerRuntimeVerified:false,credentialsUsed:false,modelCalled:false,executionAuthorized:false};
  }finally{
