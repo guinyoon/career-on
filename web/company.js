@@ -62,11 +62,12 @@ async function pollOptimization(g,credential,signal){
  if(g!==epoch||signal.aborted)return;
  try{if(!document.hidden){const r=await api('/api/resources/optimization',credential,signal);if(g!==epoch)return;
   if(!r.enabled){empty('optimization-live','실시간 점검 비활성화 · 격리 운영에서 명시적 실행 필요');return;}
-  const s=r.latest,root=$('optimization-live');root.replaceChildren(el('h3','실시간 자원 최적화'),el('p',r.stale?'측정 중단 또는 오래된 데이터':'최근 측정 '+at(s?.at)+' · 5초 간격'),el('p',s?'CPU '+fmt(s.cpuPercent)+'% · 가용 RAM '+fmt(s.ramFreeMiB)+' MiB · 여유 디스크 '+fmt(s.diskFreeMiB)+' MiB · '+({critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[s.level]??s.level):'측정 대기'));
+  const s=r.latest,root=$('optimization-live');root.replaceChildren(el('h3','실시간 자원 최적화'),el('p',r.stale?'측정 중단 또는 오래된 데이터':'최근 측정 '+at(s?.at)+' · 5초 간격'),el('p',s?'CPU '+fmt(s.cpuPercent)+'% · 가용 RAM '+fmt(s.ramFreeMiB)+' MiB · 여유 디스크 '+fmt(s.diskFreeMiB)+' MiB · '+({thermal_limit:'AI 실행 온도 제한',critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[s.level]??s.level):'측정 대기'));
+  if(s)root.append(el('p','CPU 온도 '+fmt(s.cpuTempC)+' °C (Package '+fmt(s.cpuPackageC)+' / Core Max '+fmt(s.coreMaxC)+') · 센서 '+at(s.sensorAt)));
   if(r.detail){root.append(el('p',(r.detailStale?'상세 보고 오래됨 · ':'상세 보고 · ')+at(r.detail.observedAt)));for(const p of r.detail.processes.filter(x=>x.category!=='protect').slice(0,5))root.append(el('p',p.name+' · '+fmt(p.workingSetMiB)+' MiB · '+(p.category==='close_if_unused'?'미사용 시 정상 종료 검토':'의존성 확인 우선')));for(const p of r.detail.software.filter(x=>x.risk!=='protect'))root.append(el('p',p.name+' · '+fmt(p.estimatedMiB)+' MiB · '+p.reason));}
   if(r.detail){for(const c of r.detail.cache)root.append(el('p',c.name+' · '+fmt(c.observedMiB)+' MiB · '+(!c.present?'경로 미발견':c.partial?'부분 측정':'관찰 완료')));}
-  for(const event of r.events.slice(-4).reverse())root.append(el('p','상태 변경 '+at(event.at)+' · '+({critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[event.level]??event.level)));
-  if(r.detailPending)root.append(el('p','상세 분석 진행 중'));if(r.detailError)root.append(el('p','상세 분석 실패 · 기존 기록은 최신 아님'));root.append(el('p','읽기 전용 · 온도·실제 회수량 미검증 · 자동 실행 및 삭제 없음'));
+  for(const event of r.events.slice(-4).reverse())root.append(el('p','상태 변경 '+at(event.at)+' · '+({thermal_limit:'AI 실행 온도 제한',critical_ram:'RAM 심각 부족',low_ram:'RAM 부족',low_disk:'디스크 부족',cpu_busy:'CPU 과부하',telemetry_incomplete:'측정 불완전',within_basic_limits:'기초 기준 정상'}[event.level]??event.level)));
+  if(r.detailPending)root.append(el('p','상세 분석 진행 중'));if(r.detailError)root.append(el('p','상세 분석 실패 · 기존 기록은 최신 아님'));root.append(el('p','읽기 전용 · 로컬 로그 온도 관측, 센서 정확도·실제 회수량 미검증 · 자동 실행 및 삭제 없음'));
  }}catch(e){if(g!==epoch)return;empty('optimization-live','실시간 조회 실패 · 현재 상태 미확인');if(e.status===401||e.status===403)return;}
  if(g===epoch&&!signal.aborted)watchTimer=setTimeout(()=>pollOptimization(g,credential,signal),5000);
 }

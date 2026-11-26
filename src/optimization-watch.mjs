@@ -5,6 +5,7 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {cpuDelta} from './resource-monitor.mjs';
 import {optimizeReport} from './resource-optimization.mjs';
+import {readLhmSensors} from './lhm-sensors.mjs';
 const exec=promisify(execFile);
 const mib=n=>Math.floor(n/1048576);
 const totals=()=>os.cpus().reduce((r,c)=>({idle:r.idle+c.times.idle,total:r.total+Object.values(c.times).reduce((a,b)=>a+b,0)}),{idle:0,total:0});
@@ -15,7 +16,8 @@ export function fastProbe({diskPath=process.cwd()}={}){
   const next=totals(),cpuPercent=cpuDelta(previous,next);previous=next;
   const total=mib(os.totalmem()),free=Math.min(total,mib(os.freemem()));
   let diskFreeMiB=null;try{const d=await statfs(diskPath);diskFreeMiB=mib(d.bavail*d.bsize);}catch{}
-  return {at:Date.now(),cpuPercent,ramTotalMiB:total,ramFreeMiB:free,diskFreeMiB};
+  const thermal=process.platform==='win32'?await readLhmSensors():{cpuTempC:null,cpuPackageC:null,coreMaxC:null,sensorAt:null};
+  return {at:Date.now(),cpuPercent,ramTotalMiB:total,ramFreeMiB:free,diskFreeMiB,cpuTempC:thermal.cpuTempC,cpuPackageC:thermal.cpuPackageC,coreMaxC:thermal.coreMaxC,sensorAt:thermal.sensorAt};
  };
 }
 export async function detailProbe(){
@@ -28,6 +30,7 @@ function valid(s,n){
  return s&&Number.isSafeInteger(s.at)&&s.at<=n&&n-s.at<=WATCH_POLICY.staleMs&&num(s.ramTotalMiB,1,1e9)&&num(s.ramFreeMiB,0,s.ramTotalMiB)&&(s.cpuPercent===null||num(s.cpuPercent,0,100))&&(s.diskFreeMiB===null||num(s.diskFreeMiB,0,1e12));
 }
 function pressure(s){
+ if(s.cpuTempC!=null&&s.cpuTempC>=75)return 'thermal_limit';
  if(s.ramFreeMiB<WATCH_POLICY.criticalRamMiB)return 'critical_ram';
  if(s.diskFreeMiB!==null&&s.diskFreeMiB<WATCH_POLICY.diskTargetMiB)return 'low_disk';
  if(s.ramFreeMiB<WATCH_POLICY.ramTargetMiB)return 'low_ram';
@@ -54,7 +57,7 @@ export class OptimizationWatch{
    this.latest={...s,level};this.history.push(this.latest);if(this.history.length>WATCH_POLICY.historyLimit)this.history.shift();
    this.failures=0;
    const elapsed=this.lastAttempt===null?Infinity:n-this.lastAttempt;
-   const urgent=['critical_ram','low_disk','low_ram','cpu_busy'].includes(level)&&this.pressureCount>=3&&elapsed>=WATCH_POLICY.pressureCooldownMs;
+   const urgent=['critical_ram','low_disk','low_ram','cpu_busy','thermal_limit'].includes(level)&&this.pressureCount>=3&&elapsed>=WATCH_POLICY.pressureCooldownMs;
    if(!this.pending&&(elapsed>=WATCH_POLICY.detailIntervalMs||urgent)){
     this.lastAttempt=n;this.detailError=false;
     this.pending=Promise.resolve().then(()=>this.detail()).then(r=>{

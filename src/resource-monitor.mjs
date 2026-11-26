@@ -5,6 +5,7 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {validateSample,recommend} from './resource-policy.mjs';
+import {readLhmSensors} from './lhm-sensors.mjs';
 const exec=promisify(execFile);
 const mib=n=>Math.floor(n/1048576);
 const totals=cpus=>cpus.reduce((r,c)=>({idle:r.idle+c.times.idle,total:r.total+Object.values(c.times).reduce((a,b)=>a+b,0)}),{idle:0,total:0});
@@ -22,8 +23,9 @@ export async function collect({diskPath=process.cwd(),intervalMs=500}={}){
  await delay(intervalMs);
  const b=totals(os.cpus()),cpuPercent=cpuDelta(a,b);
  const sensor=await probe;
+ const thermal=process.platform==='win32'?await readLhmSensors():{cpuTempC:null};
  let diskFreeMiB=null;try{const d=await statfs(diskPath);diskFreeMiB=mib(d.bavail*d.bsize);}catch{}
  const total=mib(os.totalmem()),free=mib(os.freemem());
- const sample=validateSample({at:startedAt,cpuPercent,ramTotalMiB:total,ramFreeMiB:Math.min(total,free),diskFreeMiB,gpuPercent:sensor.gpuPercent??null,cpuTempC:sensor.cpuTempC??null,gpuTempC:sensor.gpuTempC??null,idleSeconds:sensor.idleSeconds??null,ac:sensor.ac??null,batteryPercent:sensor.batteryPercent??null});
+ const sample=validateSample({at:startedAt,cpuPercent,ramTotalMiB:total,ramFreeMiB:Math.min(total,free),diskFreeMiB,gpuPercent:sensor.gpuPercent??null,cpuTempC:thermal.cpuTempC,gpuTempC:sensor.gpuTempC??null,idleSeconds:sensor.idleSeconds??null,ac:sensor.ac??null,batteryPercent:sensor.batteryPercent??null});
  return {inventory:{platform:process.platform,cpuModel:sensor.cpuModel??os.cpus()[0]?.model??null,physicalCores:sensor.physicalCores??null,logicalCores:sensor.logicalCores??os.cpus().length,gpuModels:sensor.gpuModels??[],ramTotalMiB:total},sample,recommendation:recommend(sample)};
 }
