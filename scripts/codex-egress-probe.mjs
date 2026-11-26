@@ -1,0 +1,1 @@
+import {verifyEgress} from '../src/codex-egress-probe.mjs';try{if(process.argv.length!==2)throw Error('no arguments');console.log(JSON.stringify(await verifyEgress()));}catch{console.error('Egress diagnostic failed; model and login remain disabled.');process.exitCode=1;}
