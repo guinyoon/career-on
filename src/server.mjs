@@ -22,6 +22,7 @@ import { LocalTools } from './local-tools.mjs';
 import { ReviewInbox } from './pipeline.mjs';
 import { Professional } from './professional.mjs';
 import { Evidence } from './evidence.mjs';
+import { Revalidation } from './revalidation.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -35,7 +36,7 @@ async function json(req) {
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
 export function makeServer(store){
-  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store);
+  const work=new WorkStore(store),ops=new Ops(store),staff=new Staff(store),quality=new Quality(store),people=new People(store),providers=new Providers(store),readiness=new ProviderReadiness(store),resources=new Resources(store),management=new Management(store),coordination=new Coordination(store),academy=new Academy(store),knowledge=new Knowledge(store),finance=new Finance(store),business=new Business(store),creative=new Creative(store),localTools=new LocalTools(store),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store),revalidation=new Revalidation(store);
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -97,6 +98,13 @@ export function makeServer(store){
       if(req.method==='POST'&&u.pathname==='/api/academy/submit')return reply(201,academy.submit(p,await json(req)));
       const edu=/^\/api\/academy\/([A-Za-z0-9_-]{1,80})\/(enroll|review)$/.exec(u.pathname);
       if(req.method==='POST'&&edu)return reply(200,edu[2]==='enroll'?academy.enroll(p,edu[1]):academy.review(p,edu[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/revalidation/report')return reply(200,revalidation.report(p));
+      if(req.method==='GET'&&u.pathname==='/api/revalidation/packet')return reply(200,revalidation.packet(p));
+      if(req.method==='GET'&&u.pathname==='/api/revalidation/pending')return reply(200,{attempts:revalidation.pending(p)});
+      if(req.method==='POST'&&u.pathname==='/api/revalidation/open')return reply(201,revalidation.open(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/revalidation/submit')return reply(201,revalidation.submit(p,await json(req)));
+      const rv=/^\/api\/revalidation\/([A-Za-z0-9_-]{1,80})\/(review|release|triage)$/.exec(u.pathname);
+      if(req.method==='POST'&&rv)return reply(200,rv[2]==='review'?revalidation.review(p,rv[1],await json(req)):rv[2]==='release'?revalidation.release(p,rv[1],await json(req)):revalidation.triage(p,rv[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/employees')return reply(200,{employees:people.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/employees')return reply(201,people.register(p,await json(req)));
       const employee=/^\/api\/employees\/([A-Za-z0-9_-]{1,80})\/(assess|activate|grant|suspend)$/.exec(u.pathname);

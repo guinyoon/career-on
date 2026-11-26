@@ -11,7 +11,7 @@ const fail=(status,message)=>{throw new DomainError(status,message);};
 const PERIOD=300000,MAX_WIP=2;
 const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
-const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J'});
+const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M'});
 export class Management{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.ops=new Ops(store,{clock});}
  dashboard(p){
@@ -34,8 +34,10 @@ export class Management{
    const runs=this.db.prepare('SELECT * FROM run WHERE workspace=? ORDER BY id').all(p.workspace);
    const byTask=new Map(runs.map(r=>[r.task_id+':'+r.task_version,r]));
    const issues=new Map(),add=(kind,entity)=>{const key=kind+':'+entity;issues.set(key,{kind,entity,department:route[kind]});};
-   const grants=this.db.prepare("SELECT g.task_id,g.task_version,g.project_version,e.role_slot FROM task_grant g JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='active' AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
+   const grants=this.db.prepare("SELECT g.task_id,g.task_version,g.project_version,e.role_slot FROM task_grant g JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='active' AND NOT EXISTS(SELECT 1 FROM revalidation_case rc WHERE rc.workspace=e.workspace AND rc.employee_id=e.id AND rc.state='open') AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
    const valid=new Set(grants.map(g=>[g.task_id,g.task_version,g.project_version,g.role_slot].join(':')));
+   for(const c of this.db.prepare("SELECT id FROM revalidation_case WHERE workspace=? AND state='open'").all(p.workspace))add('revalidation_required',c.id);
+   for(const c of this.db.prepare("SELECT l.artifact_id FROM learning_case l LEFT JOIN learning_triage t ON t.workspace=l.workspace AND t.artifact_id=l.artifact_id LEFT JOIN knowledge_quarantine q ON q.workspace=l.workspace AND q.artifact_id=l.artifact_id WHERE l.workspace=? AND t.artifact_id IS NULL AND q.artifact_id IS NULL").all(p.workspace))add('learning_triage',c.artifact_id);
    const activeProjects=new Set(),taskMap=new Map(tasks.map(t=>[t.id,t]));
    for(const r of runs){
     if(['queued','running','retry_wait'].includes(r.status)){

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DomainError,text } from './store.mjs';
 import { roleSlot } from './staff.mjs';
 import { academyGate } from './academy.mjs';
+import { requiresRevalidation } from './revalidation.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const identifier=v=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,80}$/.test(v))fail(400,'invalid identifier');return v;};
 const fields=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))fail(400,'invalid fields');};
@@ -61,6 +62,7 @@ export class People {
   return this.tx(()=>{
    const e=this.row(p,id);
    if(e.state!=='active'||e.principal_id===p.id)fail(403,'active independent employee required');
+   if(requiresRevalidation(this.db,p.workspace,id))fail(409,'employee revalidation required');
    const t=this.db.prepare('SELECT t.*,p.version AS pv,p.data AS pd FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,tid);
    if(!t)fail(404,'task not found');
    if(t.version!==v||JSON.parse(t.data).roleSlot!==e.role_slot||!['open','in_progress','rework'].includes(t.status))fail(409,'task version, role or status mismatch');
@@ -95,6 +97,7 @@ export class People {
  }
  findGrant(p,taskId,version,grantId=null){
   const e=this.worker(p);
+  if(requiresRevalidation(this.db,p.workspace,e.id))return null;
   return this.db.prepare("SELECT g.id FROM task_grant g JOIN task t ON t.workspace=g.workspace AND t.id=g.task_id JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id WHERE g.workspace=? AND g.employee_id=? AND g.task_id=? AND g.task_version=? AND t.version=g.task_version AND pr.version=g.project_version AND g.revoked_at IS NULL AND g.expires_at>? AND json_extract(t.data,'$.roleSlot')=? AND (? IS NULL OR g.id=?) ORDER BY g.expires_at DESC,g.id LIMIT 1").get(p.workspace,e.id,taskId,version,this.clock(),e.role_slot,grantId,grantId)??null;
  }
  bindRun(p,runId,generation,grantId){
