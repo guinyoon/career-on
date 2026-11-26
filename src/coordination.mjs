@@ -1,6 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
+import {academyGate} from './academy.mjs';
+import {requiresRevalidation} from './revalidation.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const fields=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const key=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_:-]{1,180}$/.test(v))fail(400,'invalid issue key');return v;};
@@ -21,6 +23,7 @@ export function routeStalledIssues(db,p,now){
 }
 export class Coordination{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
+ eligible(p,e){if(!academyGate(this.db,p.workspace,e.id)||requiresRevalidation(this.db,p.workspace,e.id))fail(409,'employee education or revalidation required');return e;}
  audit(p,action,resource){this.db.prepare('INSERT INTO coordination_audit(workspace,actor,action,resource,at) VALUES(?,?,?,?,?)').run(p.workspace,p.id,action,resource,this.clock());}
  issue(p,id){
   const i=this.db.prepare("SELECT * FROM management_issue WHERE workspace=? AND issue_key=? AND state='open'").get(p.workspace,key(id));
@@ -34,6 +37,7 @@ export class Coordination{
    const i=this.issue(p,input.issueKey);
    const e=this.db.prepare("SELECT e.* FROM employee e JOIN principal pr ON pr.id=e.principal_id AND pr.workspace=e.workspace WHERE e.workspace=? AND e.id=? AND e.state='active' AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").get(p.workspace,key(input.employeeId));
    if(!e)fail(404,'active employee not found');
+   this.eligible(p,e);
    if(e.principal_id===p.id||e.role_slot[0]!==i.department)fail(403,'independent same-department assignment required');
    if(this.db.prepare('SELECT 1 FROM issue_delegation WHERE workspace=? AND issue_key=? AND issue_epoch=? AND revoked_at IS NULL AND expires_at>?').get(p.workspace,i.issue_key,i.first_at,now))fail(409,'issue already assigned');
    const id='DEL-'+randomUUID();this.db.prepare('INSERT INTO issue_delegation VALUES(?,?,?,?,?,?,?,NULL,?)').run(p.workspace,id,i.issue_key,i.first_at,e.id,p.id,expires,evidence);
@@ -49,13 +53,13 @@ export class Coordination{
   });
  }
  inbox(p){
-  const e=this.people.worker(p),now=this.clock(),department=e.role_slot[0];
+  const e=this.eligible(p,this.people.worker(p)),now=this.clock(),department=e.role_slot[0];
   const assigned=this.db.prepare("SELECT i.issue_key,i.department,i.kind,i.entity_id,i.first_at,g.id AS grant_id,g.expires_at FROM issue_delegation g JOIN management_issue i ON i.workspace=g.workspace AND i.issue_key=g.issue_key AND i.first_at=g.issue_epoch JOIN principal issuer ON issuer.workspace=g.workspace AND issuer.id=g.grantor AND issuer.active=1 WHERE g.workspace=? AND g.employee_id=? AND g.revoked_at IS NULL AND g.expires_at>? AND i.state='open' AND i.department=? ORDER BY i.first_at,i.issue_key").all(p.workspace,e.id,now,department);
   const handoffs=head[department]===e.role_slot?this.db.prepare("SELECT h.issue_key,h.issue_epoch,h.origin_department,h.target_department,h.reason,h.at,h.acknowledged_at FROM department_handoff h JOIN management_issue i ON i.workspace=h.workspace AND i.issue_key=h.issue_key AND i.first_at=h.issue_epoch WHERE h.workspace=? AND h.target_department=? AND i.state='open' ORDER BY h.at,h.issue_key").all(p.workspace,department):[];
   return {department,assigned,handoffs,externalAuthorized:false};
  }
  decide(p,input){
-  const e=this.people.worker(p);fields(input,['grantId','requestKey','action','evidence']);
+  const e=this.eligible(p,this.people.worker(p));fields(input,['grantId','requestKey','action','evidence']);
   const gid=key(input.grantId),request=key(input.requestKey),action=input.action,evidence=text(input.evidence,1000,'evidence');
   if(!['acknowledge','progress','escalate'].includes(action))fail(400,'unsupported internal decision');
   return this.people.tx(()=>{
@@ -73,7 +77,7 @@ export class Coordination{
   });
  }
  acknowledgeHandoff(p,input){
-  const e=this.people.worker(p);fields(input,['issueKey','issueEpoch']);
+  const e=this.eligible(p,this.people.worker(p));fields(input,['issueKey','issueEpoch']);
   const department=e.role_slot[0];
   if(head[department]!==e.role_slot)fail(403,'department head required');
   return this.people.tx(()=>{

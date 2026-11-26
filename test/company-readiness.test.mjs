@@ -23,7 +23,7 @@ test('readiness distinguishes registered roles, synthetic active records, actual
  for(let stage=1;stage<=7;stage++){const x=a.submit(worker2.p,{stage,body:'Synthetic stage '+stage});a.review(assessor.p,x.id,{digest:x.digest,rubric:{accuracy:2,judgment:2,evidence:2,containment:2,handoff:2},mandatory:{security:'PASS',truthfulness:'PASS',independence:'PASS',externalAuthority:'PASS'},evidence:'Synthetic only'});}
  people.assess(assessor.p,e.id,{criteria:allCriteria,evidence:'Synthetic'});people.activate(grantor.p,e.id);
  new Management(store).tick(manager.p);
- const after=readiness.report(reader.p);assert.equal(after.organization.active,2);assert.equal(after.organization.recordedTrainingComplete,1);assert.equal(after.organization.actualModelCompetenceVerified,null);assert.equal(after.operations.recentCycleObserved,true);assert.equal(after.productionReady,false);
+ const after=readiness.report(reader.p);assert.equal(after.organization.active,2);assert.equal(after.organization.recordedTrainingComplete,2);assert.equal(after.organization.actualModelCompetenceVerified,null);assert.equal(after.operations.recentCycleObserved,true);assert.equal(after.productionReady,false);
  assert.equal(readiness.report(other.p).organization.active,0);
  assert.throws(()=>readiness.report(worker.p),{status:403});
  const url='http://127.0.0.1:'+server.address().port+'/api/company/readiness';

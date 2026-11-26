@@ -9,7 +9,7 @@ import { Ops } from '../src/ops.mjs';
 import { People } from '../src/people.mjs';
 import { Staff } from '../src/staff.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
-import { allCriteria } from '../test-support/queue-fixture.mjs';
+import { allCriteria,completeSyntheticAcademy } from '../test-support/queue-fixture.mjs';
 import { makeServer } from '../src/server.mjs';
 const first='INTAKE-IN-001-VERIFY',contest='INTAKE-IN-005-VERIFY';
 function fixture(t){
@@ -27,7 +27,8 @@ function fixture(t){
 }
 const queue=(f,taskId,priority=50)=>f.ops.enqueue(f.a.p,{taskId,expectedVersion:1,priority});
 const register=(f,worker=f.w,roleSlot='H-R002')=>f.people.register(f.manager.p,{roleSlot,principalId:worker.p.id});
-const assess=(f,e)=>f.people.assess(f.assessor.p,e.id,{criteria:allCriteria,evidence:'Synthetic assessment fixture'});
+const train=(f,e)=>{const row=f.store.db.prepare('SELECT principal_id FROM employee WHERE workspace=? AND id=?').get('A',e.id);const p=f.store.db.prepare('SELECT id,workspace,scopes FROM principal WHERE id=?').get(row.principal_id);completeSyntheticAcademy(f.store,p,f.assessor.p,f.now);};
+const assess=(f,e)=>{train(f,e);return f.people.assess(f.assessor.p,e.id,{criteria:allCriteria,evidence:'Synthetic assessment fixture'});};
 const grant=(f,e,taskId=first)=>f.people.grant(f.approver.p,e.id,{taskId,expectedVersion:1,expiresAt:f.now()+600000,evidence:'Synthetic task grant'});
 test('worker scope alone insufficient; qualification, independent approval and exact task grant required',t=>{
  const f=fixture(t);queue(f,first);queue(f,contest,100);
@@ -37,6 +38,7 @@ test('worker scope alone insufficient; qualification, independent approval and e
  assert.throws(()=>register(f),{status:409});
  assert.throws(()=>f.people.activate(f.approver.p,e.id),{status:409});
  assert.throws(()=>f.people.assess(f.manager.p,e.id,{criteria:allCriteria,evidence:'self'}),{status:403});
+ assert.throws(()=>f.people.assess(f.assessor.p,e.id,{criteria:allCriteria,evidence:'Not trained'}),{status:409});
  assert.equal(assess(f,e).decision,'PASS');
  assert.throws(()=>f.people.activate(f.assessor.p,e.id),{status:403});
  assert.equal(f.people.activate(f.approver.p,e.id).state,'active');
@@ -57,6 +59,7 @@ test('worker scope alone insufficient; qualification, independent approval and e
 test('missing or failed criteria prevent qualification; one active employee per slot',t=>{
  const f=fixture(t),e=register(f);
  assert.throws(()=>f.people.assess(f.assessor.p,e.id,{criteria:{policy:'PASS'},evidence:'incomplete'}),{status:400});
+ train(f,e);
  const res=f.people.assess(f.assessor.p,e.id,{criteria:{...allCriteria,safety:'UNVERIFIED'},evidence:'missing proof'});
  assert.equal(res.decision,'BLOCKED');assert.throws(()=>f.people.activate(f.approver.p,e.id),{status:409});
  const e2=register(f,f.w2);assess(f,e2);f.people.activate(f.approver.p,e2.id);
@@ -91,10 +94,27 @@ test('HTTP default authorization denies unregistered worker and employee managem
  const e=await (await call(f.manager,'/api/employees','POST',{roleSlot:'H-R002',principalId:f.w.p.id})).json();
  assert.equal(e.state,'candidate');
  assert.equal((await call(f.approver,'/api/employees/'+e.id+'/activate','POST')).status,409);
+ assert.equal((await call(f.assessor,'/api/employees/'+e.id+'/assess','POST',{criteria:allCriteria,evidence:'Untrained'})).status,409);
+ train(f,e);
  assert.equal((await call(f.assessor,'/api/employees/'+e.id+'/assess','POST',{criteria:allCriteria,evidence:'Synthetic only'})).status,200);
  assert.equal((await call(f.approver,'/api/employees/'+e.id+'/activate','POST')).status,200);
  queue(f,first);
  assert.equal((await (await call(f.w,'/api/runs/claim','POST')).json()).claim,null);
  assert.equal((await call(f.approver,'/api/employees/'+e.id+'/grant','POST',{taskId:first,expectedVersion:1,expiresAt:Date.now()+600000,evidence:'Synthetic only'})).status,200);
  assert.equal((await (await call(f.w,'/api/runs/claim','POST')).json()).claim.task.id,first);
+});
+
+test('education digest corruption and revoked assessors block existing grants and management admission',t=>{
+ const f=fixture(t),e=register(f);assess(f,e);f.people.activate(f.approver.p,e.id);grant(f,e);
+ const row=f.store.db.prepare('SELECT id FROM academy_attempt WHERE employee_id=? AND stage=7').get(e.id);
+ f.store.db.prepare('UPDATE academy_attempt SET body=? WHERE id=?').run('tampered synthetic fixture',row.id);
+ assert.equal(f.staff.assignmentCandidates(f.a.p).find(x=>x.taskId===first).status,'unassigned');
+ queue(f,first);assert.equal(f.ops.claim(f.w.p),null);
+ assert.throws(()=>grant(f,e),{status:409});
+});
+test('revoked grant issuer invalidates a running lease without silently reassigning',t=>{
+ const f=fixture(t),e=register(f);assess(f,e);f.people.activate(f.approver.p,e.id);grant(f,e);const r=queue(f,first);assert.ok(f.ops.claim(f.w.p));
+ f.store.revoke(f.approver.p.id);
+ assert.throws(()=>f.ops.heartbeat(f.w.p,r.id,{generation:1}),{status:409});
+ assert.equal(f.staff.assignmentCandidates(f.a.p).find(x=>x.taskId===first).status,'unassigned');
 });

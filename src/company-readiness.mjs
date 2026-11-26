@@ -1,6 +1,6 @@
 import {Professional} from './professional.mjs';
 import {ROLE_CAPACITY} from './staff.mjs';
-import {CURRICULUM} from './academy.mjs';
+import {CURRICULUM,academyGate} from './academy.mjs';
 import {ProviderReadiness} from './provider-readiness.mjs';
 import {Resources} from './resources.mjs';
 export class CompanyReadiness{
@@ -11,7 +11,7 @@ export class CompanyReadiness{
   const catalog=new Professional(this.store).index(p);
   const employees=this.db.prepare("SELECT e.id,e.role_slot,e.state,pr.active AS identity_active,n.curriculum,EXISTS(SELECT 1 FROM revalidation_case c WHERE c.workspace=e.workspace AND c.employee_id=e.id AND c.state='open') AS blocked,(SELECT count(DISTINCT a.stage) FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=e.workspace AND a.employee_id=e.id AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7) AS passed FROM employee e JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id LEFT JOIN academy_enrollment n ON n.workspace=e.workspace AND n.employee_id=e.id WHERE e.workspace=?").all(w);
   const active=employees.filter(e=>e.state==='active'&&e.identity_active===1);
-  const trained=active.filter(e=>e.curriculum===CURRICULUM&&e.passed===7&&!e.blocked);
+  const trained=active.filter(e=>e.curriculum===CURRICULUM&&e.passed===7&&!e.blocked&&academyGate(this.db,w,e.id));
   const departments=Object.entries(ROLE_CAPACITY).map(([department,slots])=>({department,slots,registered:employees.filter(e=>e.role_slot[0]===department).length,active:active.filter(e=>e.role_slot[0]===department).length,recordedTrainingComplete:trained.filter(e=>e.role_slot[0]===department).length}));
   const cycle=this.db.prepare('SELECT at FROM management_cycle WHERE workspace=? ORDER BY at DESC LIMIT 1').get(w);
   const recent=!!cycle&&cycle.at<=now&&now-cycle.at<=600000;

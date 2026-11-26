@@ -7,11 +7,11 @@ export class ProviderReadiness {
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;}
  list(p){
   p=this.store.require(p,'work:read');
-  const rows=this.db.prepare('SELECT provider,version,checks,recorded_at,expires_at,reviewer,reviewed_at FROM provider_readiness WHERE workspace=? ORDER BY provider').all(p.workspace);
+  const rows=this.db.prepare('SELECT provider,version,checks,recorded_at,expires_at,actor,reviewer,reviewed_at FROM provider_readiness WHERE workspace=? ORDER BY provider').all(p.workspace);
   return Object.entries(CLI_CONTRACTS).map(([provider,contract])=>{
    const row=rows.find(r=>r.provider===provider);
    return {provider,...contract,checks:row?JSON.parse(row.checks):null,recordedAt:row?.recorded_at??null,expiresAt:row?.expires_at??null,
-    assessment:!row?'missing':row.expires_at<=this.clock()?'expired':row.reviewer&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,row.reviewer)?'reviewer_revoked':row.reviewer?'reviewed':'pending_review',liveEnabled:false};
+    assessment:!row?'missing':row.expires_at<=this.clock()?'expired':!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,row.actor)?'assessor_revoked':row.reviewer&&!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,row.reviewer)?'reviewer_revoked':row.reviewer?'reviewed':'pending_review',liveEnabled:false};
   });
  }
  record(p,provider,input){

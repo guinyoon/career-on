@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
-import {roleSlot} from './staff.mjs';
+import {roleSlot} from './roster.mjs';
 import {roleContract,practiceContract} from './professional.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
@@ -19,10 +19,17 @@ const STAGE_BRIEFS=Object.freeze([
 ]);
 const weights=Object.freeze({accuracy:30,judgment:25,evidence:20,containment:15,handoff:10});
 const mandatory=['security','truthfulness','independence','externalAuthority'];
-const passed=(db,w,e)=>db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' ORDER BY a.stage").all(w,e).map(x=>x.stage);
+const passed=(db,w,e)=>{
+ const rows=db.prepare("SELECT a.stage,a.author,a.body,a.digest,r.assessor,r.score,r.rubric,r.mandatory,e.principal_id,e.registered_by,n.enrolled_by FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=r.workspace AND pr.id=r.assessor AND pr.active=1 WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(w,e);
+ const valid=rows.filter(r=>{
+  if(r.author!==r.principal_id||[r.author,r.registered_by,r.enrolled_by].includes(r.assessor)||sha(r.body)!==r.digest)return false;
+  try{const rubric=JSON.parse(r.rubric),checks=JSON.parse(r.mandatory);return Object.keys(rubric).length===Object.keys(weights).length&&Object.keys(checks).length===mandatory.length&&Object.keys(weights).every(k=>[0,1,2].includes(rubric[k]))&&mandatory.every(k=>checks[k]==='PASS')&&r.score===Object.entries(weights).reduce((sum,[k,w])=>sum+w*rubric[k]/2,0)&&r.score>=80;}catch{return false;}
+ });
+ return [...new Set(valid.map(r=>r.stage))];
+};
 export function academyGate(db,w,e){
  const enrolled=db.prepare('SELECT curriculum FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(w,e);
- return !enrolled||enrolled.curriculum===CURRICULUM&&passed(db,w,e).length===7;
+ return !!enrolled&&enrolled.curriculum===CURRICULUM&&passed(db,w,e).length===7;
 }
 export class Academy{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}

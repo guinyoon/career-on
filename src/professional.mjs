@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {DomainError} from './store.mjs';
-import {roleSlot} from './staff.mjs';
+import {roleSlot} from './roster.mjs';
 const catalog=JSON.parse(readFileSync(new URL('./professional-contracts.json',import.meta.url),'utf8'));
 const roles=new Map(catalog.roles.map(r=>[r.id,Object.freeze(r)]));
 const manuals=new Map(catalog.manuals.map(m=>[m.id,Object.freeze(m)]));
