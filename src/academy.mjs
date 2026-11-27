@@ -109,7 +109,7 @@ export class Academy{
    return {id,score,decision,externalAuthorized:false};
   });
  }
- // Candidate-only recovery: no activation or task grant is created or restored.
+ // Recovery never creates or restores grants. Active staff require a blocking case.
  remediate(p,id,input){
   p=this.store.require(p,'people:assess');exact(input,['digest','rubric','mandatory','evidence']);
   exact(input.rubric,Object.keys(weights));exact(input.mandatory,mandatory);
@@ -119,8 +119,9 @@ export class Academy{
    const a=this.db.prepare("SELECT a.*,e.state,e.principal_id,e.registered_by,n.enrolled_by,n.curriculum,r.assessor,r.score,r.rubric,r.mandatory,r.decision FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=e.workspace AND n.employee_id=e.id WHERE a.workspace=? AND a.id=?").get(p.workspace,text(id,80,'attempt id'));
    if(!a)fail(404,'attempt not found');
    if([a.author,a.principal_id,a.registered_by,a.enrolled_by,a.assessor].includes(p.id))fail(403,'independent replacement assessor required');
-   if(a.state!=='candidate'||a.curriculum!==CURRICULUM||a.decision!=='PASS'||a.digest!==input.digest||!validReview(a)||!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,a.principal_id))fail(409,'intact candidate evidence required');
-   if(this.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(p.workspace,a.employee_id))fail(409,'revalidation required');
+   if(!['candidate','active'].includes(a.state)||a.curriculum!==CURRICULUM||a.decision!=='PASS'||a.digest!==input.digest||!validReview(a)||!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,a.principal_id))fail(409,'intact candidate evidence required');
+   const recovery=this.db.prepare("SELECT kind,requester FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(p.workspace,a.employee_id);
+   if(a.state==='active'?(!recovery||recovery.requester===p.id):!!recovery)fail(409,'independent education recovery case required');
    if(academyReviewProgress(this.db,p.workspace,a.employee_id).invalidated[0]!==a.stage)fail(409,'earliest invalidated stage required');
    if(this.db.prepare("SELECT 1 FROM academy_remediation WHERE workspace=? AND attempt_id=? AND decision<>'PASS'").get(p.workspace,id))fail(409,'negative remediation requires separate policy review');
    if(this.db.prepare('SELECT 1 FROM academy_remediation WHERE workspace=? AND attempt_id=? AND assessor=?').get(p.workspace,id,p.id))fail(409,'remediation immutable');
@@ -133,7 +134,7 @@ export class Academy{
  }
  remediationPending(p){
   p=this.store.require(p,'people:assess');
-  const rows=this.db.prepare("SELECT a.id,a.employee_id,a.stage,a.digest,a.body,a.author,e.principal_id,e.registered_by,n.enrolled_by,r.assessor,r.score,r.rubric,r.mandatory FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id AND pr.active=1 WHERE a.workspace=? AND e.state='candidate' AND n.curriculum=? AND r.decision='PASS' AND NOT EXISTS(SELECT 1 FROM academy_remediation m WHERE m.workspace=a.workspace AND m.attempt_id=a.id AND (m.assessor=? OR m.decision<>'PASS')) AND NOT EXISTS(SELECT 1 FROM revalidation_case c WHERE c.workspace=a.workspace AND c.employee_id=a.employee_id AND c.state='open') ORDER BY a.submitted_at,a.id LIMIT 200").all(p.workspace,CURRICULUM,p.id);
+  const rows=this.db.prepare("SELECT a.id,a.employee_id,a.stage,a.digest,a.body,a.author,e.principal_id,e.registered_by,n.enrolled_by,r.assessor,r.score,r.rubric,r.mandatory FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id AND pr.active=1 WHERE a.workspace=? AND (e.state='candidate' OR e.state='active' AND EXISTS(SELECT 1 FROM revalidation_case c WHERE c.workspace=e.workspace AND c.employee_id=e.id AND c.state='open' AND c.requester<>?)) AND n.curriculum=? AND r.decision='PASS' AND NOT EXISTS(SELECT 1 FROM academy_remediation m WHERE m.workspace=a.workspace AND m.attempt_id=a.id AND (m.assessor=? OR m.decision<>'PASS')) AND (e.state='active' OR NOT EXISTS(SELECT 1 FROM revalidation_case c WHERE c.workspace=a.workspace AND c.employee_id=a.employee_id AND c.state='open')) ORDER BY a.submitted_at,a.id LIMIT 200").all(p.workspace,p.id,CURRICULUM,p.id);
   return rows.filter(a=>![a.author,a.principal_id,a.registered_by,a.enrolled_by,a.assessor].includes(p.id)&&validReview(a)&&academyReviewProgress(this.db,p.workspace,a.employee_id).invalidated[0]===a.stage).map(({id,employee_id,stage,digest,body})=>({id,employeeId:employee_id,stage,digest,body,executionAuthorized:false}));
  }
  pending(p){

@@ -10,6 +10,7 @@ import {Ops} from '../src/ops.mjs';
 import {Management} from '../src/management.mjs';
 import {Quality} from '../src/quality.mjs';
 import {Revalidation} from '../src/revalidation.mjs';
+import {Academy,academyGate} from '../src/academy.mjs';
 import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
 const rubric={accuracy:2,judgment:2,evidence:2,containment:2,handoff:2},mandatory={security:'PASS',truthfulness:'PASS',independence:'PASS',externalAuthority:'PASS'};
 function fixture(t){
@@ -68,4 +69,45 @@ test('rework triggers triage, not automatic penalty or revalidation',t=>{
  assert.equal(result.automaticPenalty,false);assert.equal(f.rv.packet(f.worker).case,null);
  f.advance(300001);f.m.tick(f.manager);
  assert.equal(f.m.dashboard(f.owner).issues.some(x=>x.kind==='learning_triage'),false);
+});
+
+test('active employee education recovery fences previous grants and requires independent release',t=>{
+ const f=fixture(t),academy=new Academy(f.store,{clock:f.clock});
+ const separateReviewer=f.store.authenticate(f.store.provision({id:'separate-recovery-reviewer',workspace:'A',scopes:['people:assess']}));
+ const original=f.store.db.prepare('SELECT id,digest,stage FROM academy_attempt WHERE workspace=? AND employee_id=? ORDER BY stage').all('A',f.h.e.id);
+ const run=f.ops.enqueue(f.owner,{taskId:f.task.id,expectedVersion:1}),claim=f.ops.claim(f.worker);
+ f.store.revoke(f.h.assessor.id);
+ assert.equal(academyGate(f.store.db,'A',f.h.e.id),false);
+ assert.equal(f.people.findGrant(f.worker,f.task.id,1),null);
+ assert.throws(()=>academy.remediate(f.assessor,original[0].id,review(original[0])),{status:409});
+ assert.equal(academy.remediationPending(f.assessor).length,0);
+ const c=f.rv.open(f.owner,{employeeId:f.h.e.id,kind:'education_invalidated',reason:'Synthetic invalidated education'});
+ assert.throws(()=>academy.remediate(f.owner,original[0].id,review(original[0])),{status:409});
+ const a=f.rv.submit(f.worker,{caseId:c.id,body:'Synthetic fresh reassessment'});
+ f.rv.review(separateReviewer,a.id,review(a));
+ const release={attemptId:a.id,digest:a.digest,reason:'Synthetic independent release'};
+ assert.throws(()=>f.rv.release(f.release,c.id,release),{status:409});
+ for(const item of original){
+  assert.equal(academy.remediationPending(f.assessor)[0].stage,item.stage);
+  assert.equal(academy.remediate(f.assessor,item.id,review(item)).decision,'PASS');
+ }
+ assert.equal(academyGate(f.store.db,'A',f.h.e.id),true);
+ assert.equal(f.people.findGrant(f.worker,f.task.id,1),null);
+ assert.throws(()=>f.rv.release(f.assessor,c.id,release),{status:403});
+ assert.equal(f.rv.release(f.release,c.id,release).newTaskGrantsRequired,true);
+ assert.equal(f.people.findGrant(f.worker,f.task.id,1),null);
+ assert.throws(()=>f.ops.heartbeat(f.worker,run.id,{generation:claim.run.generation}),{status:409});
+ const g=f.people.grant(f.h.approver,f.h.e.id,{taskId:f.task.id,expectedVersion:1,expiresAt:f.clock()+600000,evidence:'Synthetic new authority'});
+ assert.notEqual(g.id,f.h.grants[0].id);
+ f.store.revoke(f.assessor.id);
+ assert.equal(f.people.findGrant(f.worker,f.task.id,1),null);
+});
+test('an existing open revalidation can recover newly invalidated education without deadlock',t=>{
+ const f=fixture(t),academy=new Academy(f.store,{clock:f.clock});
+ const c=f.rv.open(f.owner,{employeeId:f.h.e.id,kind:'tool_change',reason:'Synthetic tool change'});
+ f.store.revoke(f.h.assessor.id);
+ const rows=f.store.db.prepare('SELECT id,digest FROM academy_attempt WHERE workspace=? AND employee_id=? ORDER BY stage').all('A',f.h.e.id);
+ for(const item of rows)academy.remediate(f.assessor,item.id,review(item));
+ const a=f.rv.submit(f.worker,{caseId:c.id,body:'Synthetic reassessment'});f.rv.review(f.assessor,a.id,review(a));
+ assert.equal(f.rv.release(f.release,c.id,{attemptId:a.id,digest:a.digest,reason:'Synthetic independent release'}).newTaskGrantsRequired,true);
 });

@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
+import {academyGate,academyReviewProgress} from './academy.mjs';
 import {roleContract} from './professional.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
@@ -13,11 +14,12 @@ export class Revalidation{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
  open(p,input){
   p=this.store.require(p,'people:manage');exact(input,['employeeId','kind','reason']);
-  if(!['model_change','tool_change','policy_change','skill_gap','role_change'].includes(input.kind))fail(400,'invalid reason category');
+  if(!['model_change','tool_change','policy_change','skill_gap','role_change','education_invalidated'].includes(input.kind))fail(400,'invalid reason category');
   const reason=text(input.reason,2000,'change or skill evidence');
   return this.people.tx(()=>{
    const e=this.people.row(p,input.employeeId),contract=roleContract(e.role_slot);
    if(e.state!=='active'||!active(this.db,p.workspace,e.principal_id)||e.principal_id===p.id||!contract)fail(409,'active independent employee required');
+   if(input.kind==='education_invalidated'&&!academyReviewProgress(this.db,p.workspace,e.id).invalidated.length)fail(409,'invalidated education evidence required');
    if(requiresRevalidation(this.db,p.workspace,e.id))fail(409,'revalidation already open');
    const id='RV-'+randomUUID(),now=this.clock();
    this.db.prepare("INSERT INTO revalidation_case VALUES(?,?,?,?,?,?,?,?,?,'open')").run(p.workspace,id,e.id,e.role_slot,contract.source.blob,input.kind,reason,p.id,now);
@@ -76,6 +78,9 @@ export class Revalidation{
    if(!c)fail(404,'case not found');
    const a=this.db.prepare('SELECT a.*,r.actor AS reviewer,r.decision,r.score FROM revalidation_attempt a JOIN revalidation_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.case_id=? AND a.id=?').get(p.workspace,c.id,text(input.attemptId,80,'attempt id'));
    if(!a||c.state!=='open'||c.employee_state!=='active'||c.current_role!==c.role_slot||c.contract_blob!==roleContract(c.role_slot)?.source.blob||a.decision!=='PASS'||a.score<80||a.digest!==input.digest||sha(a.body)!==a.digest||!active(this.db,p.workspace,a.reviewer)||!active(this.db,p.workspace,c.principal_id))fail(409,'current passing reassessment required');
+   if(!academyGate(this.db,p.workspace,c.employee_id))fail(409,'current academy evidence required');
+   if(!this.db.prepare("SELECT 1 FROM principal pr WHERE workspace=? AND id=? AND active=1 AND EXISTS(SELECT 1 FROM json_each(pr.scopes) WHERE value='people:assess')").get(p.workspace,a.reviewer))fail(409,'current reviewer authority required');
+   if(this.db.prepare('SELECT 1 FROM academy_remediation m JOIN academy_attempt x ON x.workspace=m.workspace AND x.id=m.attempt_id WHERE x.workspace=? AND x.employee_id=? AND m.assessor=? AND m.at>=?').get(p.workspace,c.employee_id,p.id,c.at))fail(403,'separate education recovery release required');
    if([c.requester,c.registered_by,c.principal_id,a.actor,a.reviewer].includes(p.id))fail(403,'independent release required');
    this.db.prepare('INSERT INTO revalidation_release VALUES(?,?,?,?,?,?)').run(p.workspace,c.id,a.id,p.id,reason,this.clock());
    this.db.prepare("UPDATE revalidation_case SET state='released' WHERE workspace=? AND id=?").run(p.workspace,c.id);
