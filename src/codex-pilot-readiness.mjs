@@ -9,11 +9,24 @@ export function codexUsageGate(u,now=Date.now()){
  if(u?.modelCalled!==false||u?.executionAuthorized!==false)blockers.push('invalid_observation');
  return {eligibleForReview:blockers.length===0,blockers,executionAuthorized:false};
 }
+// Current first-call audit is FAIL. These are unresolved implementation/verification
+// gates, not caller-supplied booleans. A later independently reviewed change is
+// required to replace them with authenticated, artifact-bound evidence.
+export const FIRST_CALL_UNRESOLVED_GATES=Object.freeze([
+ 'relay_filesystem_isolation_unverified',
+ 'windows_interop_denial_unverified',
+ 'provider_http_route_unverified',
+ 'effective_model_tool_inventory_unverified',
+ 'integrated_failure_cleanup_unverified',
+ 'provider_billing_enforcement_unverified',
+ 'installed_release_independent_integrity_unverified'
+]);
 export function codexPilotReadiness({usage,profileVerified=false,sandboxProbe=null,independentReview=false,autoRechargeOff=false,now=Date.now()}={}){
  const blockers=[...codexUsageGate(usage,now).blockers];
  if(profileVerified!==true)blockers.push('profile_unverified');
  if(autoRechargeOff!==true)blockers.push('auto_recharge_unverified');
  if(sandboxProbe?.allowedRead!==true||sandboxProbe?.deniedRead!==true||sandboxProbe?.deniedWrite!==true||sandboxProbe?.networkDenied!==true)blockers.push('sandbox_unverified');
  if(independentReview!==true)blockers.push('independent_review_required');
- return {eligibleForSeparateExecutionReview:blockers.length===0,blockers,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
+ blockers.push(...FIRST_CALL_UNRESOLVED_GATES);
+ return {eligibleForSeparateExecutionReview:false,noGo:true,blockers,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
