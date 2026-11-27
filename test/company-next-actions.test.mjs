@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {initializeV1Staging,openV1StagingStore,readV1CompanyNextActions} from '../src/v1-staging.mjs';
 import {WorkStore} from '../src/work.mjs';
+import {INITIAL_INTAKE} from '../src/intake.mjs';
 import {Academy} from '../src/academy.mjs';
 import {People} from '../src/people.mjs';
 import {enrollFirstCandidates} from '../src/v1-candidate-enrollment.mjs';
@@ -45,4 +46,26 @@ test('operator report distinguishes live recorded education, pending reviews, ac
  assert.equal(after.productionAuthorized,false);assert.equal(after.additionalSpendAuthorizedKrw,0);
  s=openV1StagingStore(root);s.revoke(third.principalId);s.close();
  assert.equal(report().staff.find(x=>x.roleSlot===third.roleSlot).action,'identity_inactive');
+});
+
+test('intake triage preserves date-only uncertainty, duplicate holds and KST boundaries',t=>{
+ const parent=mkdtempSync(join(tmpdir(),'guinyoon-triage-')),root=join(parent,'staging');
+ t.after(()=>rmSync(parent,{recursive:true,force:true,maxRetries:5,retryDelay:100}));
+ initializeV1Staging(root);
+ const s=openV1StagingStore(root);
+ const p=s.authenticate(s.provision({id:'owner',workspace:'triage',scopes:['work:write','calendar:write']}));
+ new WorkStore(s).importIntake(p,INITIAL_INTAKE);s.close();
+ const view=date=>readV1CompanyNextActions(root,'triage',Date.parse(date)).delivery;
+ const now=view('2026-11-27T15:00:00+09:00'),rows=now.intakeReview;
+ assert.equal(now.projectCount,10);assert.equal(rows.length,9);
+ assert.deepEqual(rows.slice(0,3).map(x=>x.id),['IN-005','IN-009','IN-008']);
+ assert.equal(rows[0].priority,'candidate_today');assert.equal(rows[0].candidateDeadlineKst,null);
+ assert.equal(rows.at(-1).id,'IN-003');assert.equal(rows.at(-1).priority,'duplicate_review');
+ assert.ok(rows.every(x=>!x.deadlineApproved&&!x.eligibilityVerified&&!x.submissionAuthorized));
+ assert.ok(now.projects.every(x=>x.deadlineKst===null&&!x.executionAuthorized));
+ assert.equal(view('2026-11-27T23:59:59+09:00').intakeReview.find(x=>x.id==='IN-005').priority,'candidate_today');
+ assert.equal(view('2026-11-28T00:00:00+09:00').intakeReview.find(x=>x.id==='IN-005').priority,'candidate_elapsed');
+ assert.equal(view('2026-11-29T23:59:00+09:00').intakeReview.find(x=>x.id==='IN-009').priority,'candidate_elapsed');
+ assert.deepEqual(view('2026-11-27T15:00:00+09:00'),now);
+ assert.throws(()=>readV1CompanyNextActions(root,'triage',-1));
 });
