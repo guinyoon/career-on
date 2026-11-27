@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Read-only account observation candidate with isolated relay. NO-GO."""
+import contextlib,importlib.util,ipaddress,json,os,pwd,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
+from pathlib import Path
+PY="/usr/bin/python3"
+BASE=Path("/opt/guinyoon-v1")
+HOSTS=("auth.openai.com","chatgpt.com")
+RELAY="guinyoon-v1-relay"
+BWRAP=BASE/"runtime/vendor/x86_64-unknown-linux-musl/codex-resources/bwrap"
+def require(x,m):
+    if not x:raise RuntimeError(m)
+def load(name):
+    p=Path(__file__).with_name(name+".py");s=p.lstat()
+    require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022 and s.st_nlink==1,"untrusted module")
+    spec=importlib.util.spec_from_file_location(name,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
+def exact_read(s,n):
+    out=bytearray()
+    while len(out)<n:
+        b=s.recv(n-len(out))
+        if not b:raise ValueError("short TLS record")
+        out.extend(b)
+    return bytes(out)
+def hello(s,host):
+    """Bounded clear ClientHello SNI check. No TLS termination or HTTP inspection."""
+    raw=bytearray();payload=bytearray()
+    while len(payload)<4 or len(payload)<4+int.from_bytes(payload[1:4],"big"):
+        head=exact_read(s,5);n=int.from_bytes(head[3:5],"big")
+        if head[0]!=22 or head[1]!=3 or not 1<=n<=16384 or len(raw)+5+n>65536:raise ValueError("TLS record denied")
+        b=exact_read(s,n);raw.extend(head+b);payload.extend(b)
+        if payload[0]!=1:raise ValueError("ClientHello required")
+    size=int.from_bytes(payload[1:4],"big")
+    if len(payload)!=size+4:raise ValueError("extra handshake data")
+    b=bytes(payload[4:]);pos=34
+    def take(n):
+        nonlocal pos
+        if n<0 or pos+n>len(b):raise ValueError("truncated ClientHello")
+        x=b[pos:pos+n];pos+=n;return x
+    def number(n):return int.from_bytes(take(n),"big")
+    take(number(1));take(number(2));take(number(1))
+    end=pos+2;length=number(2)
+    if pos!=end or pos+length!=len(b):raise ValueError("invalid extensions")
+    names=[];seen=set()
+    while pos<len(b):
+        kind=number(2);data=take(number(2))
+        if kind in seen or kind==0xfe0d:raise ValueError("duplicate/ECH extension")
+        seen.add(kind)
+        if kind==0:
+            if len(data)<5 or int.from_bytes(data[:2],"big")!=len(data)-2 or data[2]!=0 or int.from_bytes(data[3:5],"big")!=len(data)-5:raise ValueError("invalid SNI")
+            names.append(data[5:].decode("ascii"))
+    if names!=[host]:raise ValueError("SNI mismatch")
+    return bytes(raw)
+def relay(path,worker_uid,raw_ips):
+    n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
+    require(n.flags() and not os.access(BASE/"profile/auth.json",os.R_OK),"relay privileges/profile")
+    require(os.getuid()!=worker_uid and os.getuid()!=0,"relay UID")
+    for p in ("/mnt","/run/WSL","/init","/opt","/home","/root","/var","/etc/passwd"):
+        require(not Path(p).exists(),"relay host path visible: "+p)
+    require(not os.access(__file__,os.W_OK) and not os.access(PY,os.W_OK),"writable relay runtime")
+    ips=json.loads(raw_ips)
+    require(set(ips)==set(HOSTS) and all(ipaddress.IPv4Address(x).is_global for x in ips.values()),"invalid pinned addresses")
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            s=self.request
+            try:
+                s.settimeout(5)
+                require(n.peer(s)==worker_uid,"peer denied")
+                head=m.read_head(s).split(b"\r\n",1)[0].decode("ascii").split(" ")
+                if len(head)!=3 or head[0]!="CONNECT" or head[1] not in m.ALLOW or head[2] not in ("HTTP/1.0","HTTP/1.1"):
+                    s.sendall(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");return
+                h=head[1][:-4]
+                s.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                initial=hello(s,h)
+                with socket.create_connection((ips[h],443),timeout=5) as u:
+                    u.sendall(initial);m.pump(s,u)
+            except (OSError,ValueError,RuntimeError,UnicodeError):pass
+    with m.Outer(path,Handler) as server:
+        os.chmod(path,0o660);server.serve_forever(poll_interval=.25)
+def worker(root,r_uid,host_pid,host_ipc):
+    n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
+    require(n.flags() and not Path("/mnt/c").exists() and not Path("/run/WSL").exists() and not Path("/proc/"+host_pid).exists(),"worker boundary")
+    require(os.readlink("/proc/self/ns/ipc")!=host_ipc and not (BASE/"profile/auth.json").exists(),"host profile or IPC visible")
+    auth=Path(root+"/profile/auth.json");require(auth.is_file() and not os.access(auth,os.W_OK),"auth read-only required")
+    path=root+"/relay/socket"
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as c:
+        c.settimeout(3);c.connect(path);require(n.peer(c)==r_uid and r_uid!=os.getuid(),"wrong relay")
+    with m.inner_proxy(path) as proxy:
+        threading.Thread(target=proxy.serve_forever,daemon=True).start()
+        port=proxy.server_address[1]
+        require(m.check_connect(port,"example.com:443",False) and m.check_connect(port,"api.openai.com:443",False),"authority deny failed")
+        require(m.check_connect(port,"auth.openai.com:443",True) and m.check_connect(port,"chatgpt.com:443",True),"TLS failed")
+        # Deliberately wrong SNI to permitted authority; never sent upstream.
+        import ssl
+        with socket.create_connection(("127.0.0.1",port),timeout=5) as c:
+            c.sendall(b"CONNECT chatgpt.com:443 HTTP/1.1\r\nHost: chatgpt.com:443\r\n\r\n")
+            require(m.read_head(c).startswith(b"HTTP/1.1 200"),"negative control setup")
+            try:
+                with ssl.create_default_context().wrap_socket(c,server_hostname="example.com"):pass
+            except (OSError,ssl.SSLError):pass
+            else:raise RuntimeError("mismatched SNI accepted")
+        env={"PATH":"/usr/bin:/bin","HOME":root+"/home","CODEX_HOME":root+"/profile","SSL_CERT_FILE":"/etc/ssl/certs/ca-certificates.crt"}
+        for k in ("HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","http_proxy","https_proxy","all_proxy"):env[k]="http://127.0.0.1:"+str(port)
+        status=n.run_native(["login","status"],env,str(BASE/"work"))
+        require(status.returncode==0 and "logged in using chatgpt" in (status.stdout+status.stderr).lower(),"login status unverified")
+        f=n.run_native([*m.pilot_flags(),"features","list"],env,str(BASE/"work"))
+        require(f.returncode==0,"feature inspection failed")
+        values={x.split()[0]:x.split()[-1] for x in f.stdout.splitlines() if len(x.split())>=3}
+        require(all(values.get(k)=="false" for k in m.PILOT_FEATURES),"feature mismatch")
+        p=n.run_native(["mcp","list","--json"],env,str(BASE/"work"))
+        require(p.returncode==0 and json.loads(p.stdout)==[],"MCP config not empty")
+        u=m.usage(env)
+        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
+def inner(root,uid,gid,r_uid,host_pid,host_ipc):
+    require(os.getpid()==1,"PID namespace required")
+    n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
+    auth=str(BASE/"profile/auth.json");dest=root+"/profile/auth.json"
+    subprocess.run(["/usr/bin/mount","--bind",auth,dest],check=True)
+    subprocess.run(["/usr/bin/mount","-o","remount,bind,ro,nosuid,nodev,noexec",dest],check=True)
+    os.chmod(root+"/managed",0o755);old=os.umask(0o022)
+    try:m.mount_managed_policy(root+"/managed")
+    finally:os.umask(old)
+    for p in ("/mnt","/run","/tmp","/home","/root",str(BASE/"profile"),str(BASE/"home")):
+        subprocess.run(["/usr/bin/mount","-t","tmpfs","-o","size=8m,nosuid,nodev,noexec","tmpfs",p],check=True)
+    subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
+    require(not Path("/proc/net/route").read_text().strip().splitlines()[1:],"unexpected route")
+    subprocess.run([*n.priv(uid,gid),PY,"-I","-B",__file__,"worker",root,str(r_uid),host_pid,host_ipc],env={"PATH":"/usr/bin:/bin"},check=True,timeout=65)
+def service():
+    require(os.getuid()==0 and "guinyoon-account-review-" in Path("/proc/self/cgroup").read_text(),"transient cgroup required")
+    n=load("wsl-native-contained-preflight");n.verify_binary()
+    u=pwd.getpwnam("guinyoon-v1");r=pwd.getpwnam(RELAY)
+    require(r.pw_uid not in (0,u.pw_uid) and r.pw_shell=="/usr/sbin/nologin" and r.pw_dir=="/nonexistent","dedicated relay account required")
+    cfg=BASE/"profile/config.toml";a=BASE/"profile/auth.json"
+    require(n.digest(cfg)=="7e90424607b876844394f9b1f349ef2742eab2b3def24605a8dd19477f946566","configuration mismatch")
+    s=a.lstat();require(stat.S_ISREG(s.st_mode) and s.st_uid==u.pw_uid and s.st_nlink==1 and not s.st_mode&0o077,"auth metadata")
+    with tempfile.TemporaryDirectory(prefix="guinyoon-account-observe-",dir="/var/tmp") as root:
+        os.chmod(root,0o711)
+        for p in ("profile","home","managed","relay"):os.mkdir(root+"/"+p,0o700)
+        for p in ("profile","home"):os.chown(root+"/"+p,u.pw_uid,u.pw_gid)
+        config=cfg.read_text().replace(str(BASE)+"/profile",root+"/profile").replace(str(BASE)+"/home",root+"/home")
+        p=Path(root+"/profile/config.toml");p.write_text(config);os.chown(p,0,u.pw_gid);os.chmod(p,0o440)
+        p=Path(root+"/profile/auth.json");p.touch(mode=0o400)
+        os.chown(root+"/relay",r.pw_uid,u.pw_gid);os.chmod(root+"/relay",0o2750)
+        path=root+"/relay/socket"
+        # Resolve only the fixed allowlist outside the relay; the isolated relay
+        # receives numeric destinations, never the host resolver or profile mounts.
+        ips={}
+        for host in HOSTS:
+            addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)))
+            require(addresses and all(ipaddress.IPv4Address(x).is_global for x in addresses),"DNS not public")
+            ips[host]=addresses[0]
+        for p in (BWRAP,*BWRAP.parents):
+            z=p.lstat()
+            require(z.st_uid==0 and not z.st_mode&0o022 and not p.is_symlink(),"untrusted bwrap path")
+        review=Path(root)/"review";review.mkdir(mode=0o755);review.chmod(0o755)
+        for name in (Path(__file__).name,"wsl-native-contained-preflight.py","wsl-account-network.py"):
+            source=Path(__file__).with_name(name)
+            z=source.lstat()
+            require(stat.S_ISREG(z.st_mode) and z.st_uid==0 and not z.st_mode&0o022 and z.st_nlink==1,"untrusted review input")
+            dest=review/name;dest.write_bytes(source.read_bytes());dest.chmod(0o444)
+        proc=subprocess.Popen([str(BWRAP),"--unshare-pid","--unshare-ipc","--unshare-uts","--die-with-parent",
+            "--cap-drop","ALL","--cap-add","CAP_SETUID","--cap-add","CAP_SETGID","--cap-add","CAP_SETPCAP",
+            "--ro-bind","/usr","/usr","--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","--symlink","usr/bin","/bin",
+            "--proc","/proc","--dev","/dev","--tmpfs","/tmp","--dir","/etc","--ro-bind",str(review),"/review",
+            "--bind",root+"/relay","/channel","--chdir","/","--clearenv","--setenv","PATH","/usr/bin:/bin",
+            *n.priv(r.pw_uid,r.pw_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(u.pw_uid),json.dumps(ips)],
+            env={"PATH":"/usr/bin:/bin"},stdin=subprocess.DEVNULL)
+        try:
+            for _ in range(80):
+                if os.path.exists(path):break
+                require(proc.poll() is None,"relay stopped");time.sleep(.1)
+            require(os.path.exists(path),"relay unavailable")
+            subprocess.run(["/usr/bin/unshare","--pid","--ipc","--mount","--mount-proc","--net","--fork","--kill-child","--propagation","private",PY,"-I","-B",__file__,"inner",root,str(u.pw_uid),str(u.pw_gid),str(r.pw_uid),str(os.getpid()),os.readlink("/proc/self/ns/ipc")],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=75)
+        finally:
+            if proc.poll() is None:proc.terminate()
+            try:proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait()
+def main():
+    if len(sys.argv)==1:
+        require(os.getuid()==0,"operator only")
+        unit="guinyoon-account-review-"+uuid.uuid4().hex
+        p=subprocess.run(["/usr/bin/systemd-run","--quiet","--wait","--pipe","--collect","--unit="+unit,"--property=KillMode=control-group","--property=TimeoutStopSec=3s","--property=RuntimeMaxSec=90s","--property=UMask=0077",PY,"-I","-B",__file__,"service"],capture_output=True,text=True,timeout=105)
+        require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:1500])
+        result=json.loads(p.stdout.strip());require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid report")
+        print(json.dumps({**result,"systemdServiceExited":True,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
+    mode=sys.argv[1];a=sys.argv[2:]
+    if mode=="service" and not a:return service()
+    if mode=="relay" and len(a)==3:return relay(a[0],int(a[1]),a[2])
+    if mode=="inner" and len(a)==6:return inner(a[0],int(a[1]),int(a[2]),int(a[3]),a[4],a[5])
+    if mode=="worker" and len(a)==4:return worker(a[0],int(a[1]),a[2],a[3])
+    raise RuntimeError("account observation only; no model mode")
+if __name__=="__main__":main()
