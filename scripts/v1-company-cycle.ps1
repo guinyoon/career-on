@@ -37,5 +37,10 @@ try {
    $token | & $node $script run $Root $Workspace
   }
   if($LASTEXITCODE -ne 0){throw 'management cycle failed'}
+  # Separate lane: prepare current education requests after durable management tick.
+  if(Test-Path -LiteralPath (Join-Path $Root 'v1-candidate-roster.dpapi')){
+   & (Join-Path $PSScriptRoot 'v1-academy-queue.ps1') -Root $Root -Workspace $Workspace
+   if($LASTEXITCODE -ne 0){throw 'academy queue preparation failed'}
+  }
  }
 }finally{if($null -ne $raw){[Array]::Clear($raw,0,$raw.Length)};if($null -ne $rosterRaw){[Array]::Clear($rosterRaw,0,$rosterRaw.Length)};Remove-Variable token,rosterJson,envelope -ErrorAction SilentlyContinue}
