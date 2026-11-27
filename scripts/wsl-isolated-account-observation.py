@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only account observation candidate with isolated relay. NO-GO."""
-import contextlib,importlib.util,ipaddress,json,os,pwd,re,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
+import contextlib,errno,importlib.util,ipaddress,json,os,pwd,re,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
 from pathlib import Path
 PY="/usr/bin/python3"
 BASE=Path("/opt/guinyoon-v1")
@@ -82,15 +82,33 @@ def hello(s,host,deadline=None):
             names.append(data[5:].decode("ascii"))
     if names!=[host]:raise ValueError("SNI mismatch")
     return bytes(raw)
-def relay(path,worker_uid,raw_ips):
+def validated_ips(raw):
+    ips=json.loads(raw)
+    require(isinstance(ips,dict) and set(ips)==set(HOSTS) and all(isinstance(x,str) and ipaddress.IPv4Address(x).is_global for x in ips.values()),"invalid pinned addresses")
+    return ips
+def resolve_ips():
+    ips={}
+    for host in HOSTS:
+        addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)))
+        require(addresses and all(ipaddress.IPv4Address(x).is_global for x in addresses),"DNS not public")
+        ips[host]=addresses[0]
+    return ips
+def relay(path,worker_uid,raw_ips,probe_port):
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
     require(n.flags() and not os.access(BASE/"profile/auth.json",os.R_OK),"relay privileges/profile")
     require(os.getuid()!=worker_uid and os.getuid()!=0,"relay UID")
     for p in ("/mnt","/run/WSL","/init","/opt","/home","/root","/var","/etc/passwd"):
         require(not Path(p).exists(),"relay host path visible: "+p)
     require(not os.access(__file__,os.W_OK) and not os.access(PY,os.W_OK),"writable relay runtime")
-    ips=json.loads(raw_ips)
-    require(set(ips)==set(HOSTS) and all(ipaddress.IPv4Address(x).is_global for x in ips.values()),"invalid pinned addresses")
+    ips=validated_ips(raw_ips)
+    # The controller keeps a synthetic loopback listener open outside the
+    # restricted cgroup. Prove this actual relay cannot reach it before serving.
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
+        probe.settimeout(1)
+        try:probe.connect(("127.0.0.2",probe_port))
+        except OSError as e:
+            require(isinstance(e,TimeoutError) or e.errno in (errno.EACCES,errno.EPERM),"unexpected egress probe failure")
+        else:raise RuntimeError("egress policy not enforced")
     class Handler(socketserver.BaseRequestHandler):
         def handle(self):
             s=self.request
@@ -162,7 +180,8 @@ def inner(root,uid,gid,r_uid,host_pid,host_ipc):
     subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
     require(not Path("/proc/net/route").read_text().strip().splitlines()[1:],"unexpected route")
     subprocess.run([*n.priv(uid,gid),PY,"-I","-B",__file__,"worker",root,str(r_uid),host_pid,host_ipc],env={"PATH":"/usr/bin:/bin"},check=True,timeout=65)
-def service():
+def service(raw_ips,probe_port):
+    ips=validated_ips(raw_ips)
     require(os.getuid()==0 and "guinyoon-account-review-" in Path("/proc/self/cgroup").read_text(),"transient cgroup required")
     n=load("wsl-native-contained-preflight");n.verify_binary()
     u=pwd.getpwnam("guinyoon-v1");r=pwd.getpwnam(RELAY)
@@ -181,11 +200,6 @@ def service():
         path=root+"/relay/socket"
         # Resolve only the fixed allowlist outside the relay; the isolated relay
         # receives numeric destinations, never the host resolver or profile mounts.
-        ips={}
-        for host in HOSTS:
-            addresses=list(dict.fromkeys(x[4][0] for x in socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)))
-            require(addresses and all(ipaddress.IPv4Address(x).is_global for x in addresses),"DNS not public")
-            ips[host]=addresses[0]
         for p in (BWRAP,*BWRAP.parents):
             z=p.lstat()
             require(z.st_uid==0 and not z.st_mode&0o022 and not p.is_symlink(),"untrusted bwrap path")
@@ -200,7 +214,7 @@ def service():
             "--ro-bind","/usr","/usr","--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","--symlink","usr/bin","/bin",
             "--proc","/proc","--dev","/dev","--tmpfs","/tmp","--dir","/etc","--ro-bind",str(review),"/review",
             "--bind",root+"/relay","/channel","--chdir","/","--clearenv","--setenv","PATH","/usr/bin:/bin",
-            *n.priv(r.pw_uid,r.pw_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(u.pw_uid),json.dumps(ips)],
+            *n.priv(r.pw_uid,r.pw_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(u.pw_uid),json.dumps(ips),str(probe_port)],
             env={"PATH":"/usr/bin:/bin"},stdin=subprocess.DEVNULL)
         try:
             for _ in range(80):
@@ -216,13 +230,23 @@ def main():
     if len(sys.argv)==1:
         require(os.getuid()==0,"operator only")
         unit="guinyoon-account-review-"+uuid.uuid4().hex
-        p=subprocess.run(["/usr/bin/systemd-run","--quiet","--wait","--pipe","--collect","--unit="+unit,"--property=KillMode=control-group","--property=TimeoutStopSec=3s","--property=RuntimeMaxSec=90s","--property=UMask=0077",PY,"-I","-B",__file__,"service"],capture_output=True,text=True,timeout=105)
+        ips=resolve_ips()
+        with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.2",0));listener.listen(2);probe_port=listener.getsockname()[1]
+            # Positive control before starting the restricted service.
+            with socket.create_connection(("127.0.0.2",probe_port),timeout=2):pass
+            with listener.accept()[0]:pass
+            p=subprocess.run(["/usr/bin/systemd-run","--quiet","--wait","--pipe","--collect","--unit="+unit,"--property=IPAddressDeny=any","--property=IPAddressAllow=127.0.0.1/32 "+" ".join(ip+"/32" for ip in sorted(set(ips.values()))),"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK","--property=KillMode=control-group","--property=TimeoutStopSec=3s","--property=RuntimeMaxSec=90s","--property=UMask=0077",PY,"-I","-B",__file__,"service",json.dumps(ips),str(probe_port)],capture_output=True,text=True,timeout=105)
+            listener.settimeout(.2)
+            try:conn,_=listener.accept()
+            except TimeoutError:pass
+            else:conn.close();raise RuntimeError("denied listener received connection")
         require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:1500])
         result=json.loads(p.stdout.strip());require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid report")
-        print(json.dumps({**result,"systemdServiceExited":True,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
+        print(json.dumps({**result,"systemdServiceExited":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
     mode=sys.argv[1];a=sys.argv[2:]
-    if mode=="service" and not a:return service()
-    if mode=="relay" and len(a)==3:return relay(a[0],int(a[1]),a[2])
+    if mode=="service" and len(a)==2:return service(a[0],int(a[1]))
+    if mode=="relay" and len(a)==4:return relay(a[0],int(a[1]),a[2],int(a[3]))
     if mode=="inner" and len(a)==6:return inner(a[0],int(a[1]),int(a[2]),int(a[3]),a[4],a[5])
     if mode=="worker" and len(a)==4:return worker(a[0],int(a[1]),a[2],a[3])
     raise RuntimeError("account observation only; no model mode")
