@@ -15,3 +15,12 @@ CREATE TABLE IF NOT EXISTS academy_review(
  PRIMARY KEY(workspace,attempt_id),FOREIGN KEY(workspace,attempt_id) REFERENCES academy_attempt(workspace,id)
 );
 `;
+
+// Version 8 addition. Original review is immutable; remediation is distinct.
+export const ACADEMY_REMEDIATION_SCHEMA=`
+CREATE TABLE IF NOT EXISTS academy_remediation(
+ workspace TEXT NOT NULL, attempt_id TEXT NOT NULL, assessor TEXT NOT NULL, digest TEXT NOT NULL,
+ decision TEXT NOT NULL, score REAL, rubric TEXT NOT NULL, mandatory TEXT NOT NULL, evidence TEXT NOT NULL, at INTEGER NOT NULL,
+ PRIMARY KEY(workspace,attempt_id,assessor), FOREIGN KEY(workspace,attempt_id) REFERENCES academy_review(workspace,attempt_id)
+);
+`;

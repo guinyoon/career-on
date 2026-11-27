@@ -50,3 +50,46 @@ test('academy mandatory failure overrides perfect score and missing evidence has
  assert.throws(()=>f.a.submit(f.worker,{stage:1,body:'four'}),{status:409});
  assert.equal(f.a.packet(f.worker).nextStage,1);
 });
+
+test('candidate remediation preserves original review and requires a fresh independent assessor',t=>{
+ const f=fixture(t),replacement=f.store.authenticate(f.store.provision({id:'replacement',workspace:'A',scopes:['people:assess']}));
+ const r=f.a.submit(f.worker,{stage:1,body:'Synthetic original work'});
+ f.a.review(f.assessor,r.id,review(r));
+ assert.equal(f.a.remediationPending(replacement).length,0);
+ assert.throws(()=>f.a.remediate(replacement,r.id,review(r)),{status:409});
+ const original=f.store.db.prepare('SELECT * FROM academy_review WHERE attempt_id=?').get(r.id);
+ const later=f.a.submit(f.worker,{stage:2,body:'Synthetic next work'});
+ f.store.revoke(f.assessor.id);
+ assert.throws(()=>f.a.submit(f.worker,{stage:1,body:'Replacement work'}),{status:409});
+ assert.throws(()=>f.a.review(replacement,later.id,review(later)),{status:409});
+ assert.equal(f.a.remediationPending(replacement).length,1);
+ assert.equal(f.a.remediationPending(f.other).length,0);
+ assert.equal(f.a.remediationPending(f.manager).length,0);
+ assert.throws(()=>f.a.remediate(f.worker,r.id,review(r)),{status:403});
+ assert.throws(()=>f.a.remediate(f.manager,r.id,review(r)),{status:403});
+ assert.throws(()=>f.a.remediate(f.other,r.id,review(r)),{status:404});
+ assert.throws(()=>f.a.remediate(replacement,r.id,review(r,{digest:'0'.repeat(64)})),{status:409});
+ assert.equal(f.a.remediate(replacement,r.id,review(r)).decision,'PASS');
+ assert.deepEqual(f.store.db.prepare('SELECT * FROM academy_review WHERE attempt_id=?').get(r.id),original);
+ assert.equal(f.a.packet(f.worker).nextStage,2);
+ assert.equal(f.a.remediationPending(replacement).length,0);
+ assert.throws(()=>f.a.remediate(replacement,r.id,review(r)),{status:409});
+ assert.equal(f.a.review(replacement,later.id,review(later)).decision,'PASS');
+ assert.equal(f.a.packet(f.worker).nextStage,3);
+ assert.throws(()=>f.people.assess(replacement,f.e.id,{criteria:allCriteria,evidence:'Synthetic'}),{status:409});
+ f.store.revoke(replacement.id);
+ assert.equal(f.a.packet(f.worker).nextStage,1);
+});
+test('negative remediation blocks subsequent replacement and altered content cannot be restored',t=>{
+ const f=fixture(t),replacement=f.store.authenticate(f.store.provision({id:'replacement',workspace:'A',scopes:['people:assess']})),third=f.store.authenticate(f.store.provision({id:'third',workspace:'A',scopes:['people:assess']}));
+ const r=f.a.submit(f.worker,{stage:1,body:'Synthetic original'});
+ f.a.review(f.assessor,r.id,review(r));f.store.revoke(f.assessor.id);
+ f.store.db.prepare('UPDATE academy_attempt SET body=? WHERE id=?').run('Tampered',r.id);
+ assert.equal(f.a.remediationPending(replacement).length,0);
+ assert.throws(()=>f.a.remediate(replacement,r.id,review(r)),{status:409});
+ f.store.db.prepare('UPDATE academy_attempt SET body=? WHERE id=?').run('Synthetic original',r.id);
+ assert.equal(f.a.remediate(replacement,r.id,review(r,{mandatory:{...mandatory,security:'FAIL'}})).decision,'FAIL');
+ assert.equal(f.a.packet(f.worker).nextStage,1);
+ assert.equal(f.a.remediationPending(third).length,0);
+ assert.throws(()=>f.a.remediate(third,r.id,review(r)),{status:409});
+});

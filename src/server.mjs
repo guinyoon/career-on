@@ -140,10 +140,11 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='GET'&&academyPractice)return reply(200,academy.practice(p,academyPractice[1]));
       if(req.method==='GET'&&u.pathname==='/api/academy/report')return reply(200,{enrollments:academy.report(p)});
       if(req.method==='GET'&&u.pathname==='/api/academy/packet')return reply(200,academy.packet(p));
+      if(req.method==='GET'&&u.pathname==='/api/academy/remediation-pending')return reply(200,{attempts:academy.remediationPending(p)});
       if(req.method==='GET'&&u.pathname==='/api/academy/pending')return reply(200,{attempts:academy.pending(p)});
       if(req.method==='POST'&&u.pathname==='/api/academy/submit')return reply(201,academy.submit(p,await json(req)));
-      const edu=/^\/api\/academy\/([A-Za-z0-9_-]{1,80})\/(enroll|review)$/.exec(u.pathname);
-      if(req.method==='POST'&&edu)return reply(200,edu[2]==='enroll'?academy.enroll(p,edu[1]):academy.review(p,edu[1],await json(req)));
+      const edu=/^\/api\/academy\/([A-Za-z0-9_-]{1,80})\/(enroll|review|remediate)$/.exec(u.pathname);
+      if(req.method==='POST'&&edu)return reply(200,edu[2]==='enroll'?academy.enroll(p,edu[1]):edu[2]==='remediate'?academy.remediate(p,edu[1],await json(req)):academy.review(p,edu[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/workflow/dependencies')return reply(200,{plans:dependencies.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/workflow/dependencies')return reply(201,dependencies.configure(p,await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/workflow/dependencies/approve')return reply(200,dependencies.approve(p,await json(req)));

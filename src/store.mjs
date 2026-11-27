@@ -10,7 +10,7 @@ import { PROVIDER_SCHEMA } from './provider-schema.mjs';
 import { RESOURCE_SCHEMA } from './resource-schema.mjs';
 import { MANAGEMENT_SCHEMA } from './management-schema.mjs';
 import { COORDINATION_SCHEMA } from './coordination-schema.mjs';
-import { ACADEMY_SCHEMA } from './academy-schema.mjs';
+import { ACADEMY_SCHEMA, ACADEMY_REMEDIATION_SCHEMA } from './academy-schema.mjs';
 import { KNOWLEDGE_SCHEMA } from './knowledge-schema.mjs';
 import { FINANCE_SCHEMA } from './finance-schema.mjs';
 import { BUSINESS_SCHEMA } from './business-schema.mjs';
@@ -32,7 +32,7 @@ import { PACKAGE_INSPECTION_SCHEMA } from './package-inspection-schema.mjs';
 import { REPOSITORY_INSPECTION_SCHEMA } from './repository-inspection-schema.mjs';
 import { migrateSchema } from './schema-migration.mjs';
 
-export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA,RECONCILIATION_SCHEMA,CONTEST_WORKFLOW_SCHEMA,DEVELOPMENT_WORKFLOW_SCHEMA,PACKAGE_INSPECTION_SCHEMA,REPOSITORY_INSPECTION_SCHEMA]);
+export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA,RECONCILIATION_SCHEMA,CONTEST_WORKFLOW_SCHEMA,DEVELOPMENT_WORKFLOW_SCHEMA,PACKAGE_INSPECTION_SCHEMA,REPOSITORY_INSPECTION_SCHEMA,ACADEMY_REMEDIATION_SCHEMA]);
 const MARKER = 'careeron-enterprise-v1';
 const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read','contest:release-plan','development:approve','delivery:inspect','development:inspect']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
