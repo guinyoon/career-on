@@ -1,3 +1,4 @@
+import {companyNextActions} from './company-next-actions.mjs';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {resolve,join,dirname} from 'node:path';
@@ -133,4 +134,8 @@ export function readV1StagingManagementStatus(input,workspace){
   const activeManager=!!db.prepare("SELECT 1 FROM principal WHERE workspace=? AND id='v1-local-management' AND active=1 AND scopes='[\"management:operate\"]'").get(workspace);
   return {workspace,counts,activeManager,lastCycleAt:last?.at??null,cycleCount:db.prepare('SELECT count(*) AS n FROM management_cycle WHERE workspace=?').get(workspace).n,latest:result?{queued:result.queued.length,recovered:result.recovered,openIssues:result.openIssues,pipeline:result.pipeline}:null,issues:groups,runs,modelEnabled:false,externalAuthorized:false,productionAuthorized:false};
  });
+}
+
+export function readV1CompanyNextActions(root,workspace,now=Date.now()){
+ return readDb(root,db=>companyNextActions(db,workspace,now));
 }
