@@ -16,6 +16,85 @@ import tempfile
 import threading
 import stat
 import time
+import fcntl
+import hashlib
+import re
+
+def strict_json(raw):
+    def pairs(items):
+        out = {}
+        for k, v in items:
+            if k in out:
+                raise ValueError("duplicate JSON key")
+            out[k] = v
+        return out
+    def constant(_):
+        raise ValueError("nonfinite JSON constant")
+    try:
+        return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+    except (ValueError, TypeError, UnicodeError) as e:
+        raise RuntimeError("invalid strict JSON") from e
+
+@contextlib.contextmanager
+def exclusive_pilot_lock(base):
+    s = os.lstat(base)
+    if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.geteuid() or s.st_mode & 0o022:
+        raise RuntimeError("trusted operator directory required")
+    fd = os.open(os.path.join(base, "pilot-execution.lock"),
+                 os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        s = os.fstat(fd)
+        if not stat.S_ISREG(s.st_mode) or s.st_uid != os.geteuid() or stat.S_IMODE(s.st_mode) != 0o600 or s.st_nlink != 1:
+            raise RuntimeError("invalid lock metadata")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise RuntimeError("another pilot owns execution lock") from e
+        yield
+    finally:
+        os.close(fd)
+
+def consume_release_locked(base, wrapper_sha, now=None):
+    """Caller must hold exclusive_pilot_lock; trusted root writers must obey same lock.
+    No production caller while review is NO-GO. Never creates an approval.
+    """
+    now = int(time.time()) if now is None else now
+    if not re.fullmatch(r"[a-f0-9]{64}", wrapper_sha):
+        raise RuntimeError("invalid wrapper digest")
+    source = os.path.join(base, "pilot-release.json")
+    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        s = os.fstat(fd)
+        if not stat.S_ISREG(s.st_mode) or s.st_uid != os.geteuid() or stat.S_IMODE(s.st_mode) != 0o400 or s.st_nlink != 1 or not 1 <= s.st_size <= 2048:
+            raise RuntimeError("invalid independent release metadata")
+        raw = os.read(fd, 2049)
+        if len(raw) != s.st_size:
+            raise RuntimeError("release size changed")
+        r = strict_json(raw)
+        expected = {"approvalId", "reviewer", "independentReview", "autoRechargeOff", "wrapperSha256", "expiresAt", "scope"}
+        if not isinstance(r, dict) or set(r) != expected or r["independentReview"] is not True or r["autoRechargeOff"] is not True or r["scope"] != "one_synthetic_turn" or not isinstance(r["reviewer"], str) or not 1 <= len(r["reviewer"].strip()) <= 120 or type(r["expiresAt"]) is not int or not now < r["expiresAt"] <= now+3600 or r["wrapperSha256"] != wrapper_sha or not isinstance(r["approvalId"], str) or not re.fullmatch(r"[a-f0-9]{32}", r["approvalId"]):
+            raise RuntimeError("independent release missing or stale")
+        t = os.lstat(source)
+        if (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns) != (t.st_dev,t.st_ino,t.st_size,t.st_mtime_ns,t.st_ctime_ns):
+            raise RuntimeError("release changed before consumption")
+        target = os.path.join(base, "pilot-release-consumed-"+r["approvalId"]+".json")
+        # Exclusive durable receipt; never overwrite an earlier approval ID.
+        # If interrupted before unlink, retry fails closed on the existing receipt.
+        out = os.open(target, os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW, 0o400)
+        try:
+            with os.fdopen(out, "wb") as f:
+                f.write(raw);f.flush();os.fsync(f.fileno())
+            os.unlink(source)
+            directory = os.open(base, os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try: os.fsync(directory)
+            finally: os.close(directory)
+        except BaseException:
+            # Do not delete the consumed record on failure.
+            raise
+        return {"approvalId":r["approvalId"],"releaseSha256":hashlib.sha256(raw).hexdigest()}
+    finally:
+        os.close(fd)
+
 
 BASE = "/opt/guinyoon-v1"
 BIN = BASE + "/runtime/vendor/x86_64-unknown-linux-musl/bin/codex"
@@ -145,7 +224,7 @@ def usage(env):
 # Fixed first-model pilot; no arbitrary input, no project access.
 PILOT_FEATURES=("shell_tool","unified_exec","multi_agent","multi_agent_v2","apps","plugins","hooks","image_generation","browser_use","browser_use_external","browser_use_full_cdp_access","code_mode_host","fast_mode","ultrafast_mode","skill_mcp_dependency_install","computer_use","in_app_browser")
 PILOT_PROMPT="Return exactly a JSON object with draft equal to GUINYOON_PILOT_OK and uncertainties equal to an empty array. Do not use tools or inspect files."
-PILOT_SCHEMA={"type":"object","additionalProperties":False,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string"},"uncertainties":{"type":"array","items":{"type":"string"}}}}
+PILOT_SCHEMA={"type":"object","additionalProperties":False,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string","const":"GUINYOON_PILOT_OK"},"uncertainties":{"type":"array","maxItems":0,"items":{"type":"string"}}}}
 def pilot_flags():
     return [arg for name in PILOT_FEATURES for arg in ("--disable",name)]
 def pilot_usage_ok(u):
@@ -157,11 +236,13 @@ def parse_pilot(raw):
     if not 1<=len(lines)<=256:raise RuntimeError("pilot event limit")
     state=0;message=None
     for line in lines:
-        e=json.loads(line);kind=e.get("type")
+        e=strict_json(line)
+        if not isinstance(e,dict):raise RuntimeError("invalid pilot event")
+        kind=e.get("type")
         if kind=="thread.started" and state==0:state=1
         elif kind=="turn.started" and state==1:state=2
         elif kind=="item.completed" and state==2 and e.get("item",{}).get("type")=="agent_message" and message is None:
-            message=json.loads(e["item"]["text"])
+            message=strict_json(e["item"]["text"])
         elif kind=="turn.completed" and state==2 and message is not None:state=3
         else:raise RuntimeError("unexpected pilot event; reconcile before retry")
     if state!=3 or message!={"draft":"GUINYOON_PILOT_OK","uncertainties":[]}:raise RuntimeError("pilot expectation not met")
@@ -172,42 +253,7 @@ def pilot_feature_state(env):
     values={x.split()[0]:x.split()[-1] for x in p.stdout.splitlines() if len(x.split())>=3}
     return [k for k in PILOT_FEATURES if values.get(k)!="false"]
 def run_pilot(env):
-    if pilot_feature_state(env):raise RuntimeError("tool feature restrictions not verified")
-    # Fresh account observation in the same egress namespace immediately before inference.
-    if not pilot_usage_ok(usage(env)):raise RuntimeError("included quota or billing not verified")
-    schema=verify_pilot_schema()
-    args=[BIN,*pilot_flags(),"exec","--ephemeral","--skip-git-repo-check","--color","never","--json","--output-schema",schema,"-"]
-    # No --ignore-user-config, sandbox override, API key, fast tier or shell command.
-    p=subprocess.Popen(args,env=env,cwd=BASE+"/work",stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
-    data=b"";deadline=time.monotonic()+55
-    try:
-        p.stdin.write(PILOT_PROMPT.encode());p.stdin.close()
-        while time.monotonic()<deadline:
-            ready=select.select([p.stdout],[],[],max(0,deadline-time.monotonic()))[0]
-            if not ready:break
-            chunk=os.read(p.stdout.fileno(),8192)
-            if not chunk:
-                if p.wait(timeout=3)!=0:raise RuntimeError("pilot failed; no automatic retry")
-                return parse_pilot(data)
-            data+=chunk
-            if len(data)>131072:raise RuntimeError("pilot output limit")
-        raise RuntimeError("pilot deadline; no automatic retry")
-    finally:
-        if p.poll() is None:
-            import signal
-            os.killpg(p.pid,signal.SIGKILL);p.wait()
-def check_pilot_release():
-    # A separate human reviewer must create this root-owned, short-lived one-use file
-    # after reviewing the exact installed wrapper and its constraints.
-    import hashlib
-    p=BASE+"/pilot-release.json"
-    s=os.lstat(p)
-    if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o400 or s.st_nlink!=1 or s.st_size>2048:raise RuntimeError("invalid independent release metadata")
-    r=json.load(open(p));now=int(time.time())
-    expected={"reviewer","independentReview","autoRechargeOff","wrapperSha256","expiresAt","scope"}
-    if set(r)!=expected or r["independentReview"] is not True or r["autoRechargeOff"] is not True or r["scope"]!="one_synthetic_turn" or not isinstance(r["reviewer"],str) or not 1<=len(r["reviewer"].strip())<=120 or type(r["expiresAt"]) is not int or not now<r["expiresAt"]<=now+3600 or r["wrapperSha256"]!=hashlib.sha256(open(os.path.realpath(__file__),"rb").read()).hexdigest():raise RuntimeError("independent release missing or stale")
-    # Consume authorization before any inference. Do not restore it after failure.
-    os.rename(p,BASE+"/pilot-release-consumed-"+str(time.time_ns())+".json")
+    raise RuntimeError("NO-GO: independent review failed; inference disabled in this candidate")
 
 MANAGED_REQUIREMENTS=b"[features]\nunified_exec = false\nshell_tool = false\n"
 def mount_managed_policy(directory):
@@ -227,6 +273,7 @@ def verify_pilot_schema():
     return p
 
 def inner(path,mode,managed_dir=None):
+    if mode=="pilot":raise RuntimeError("NO-GO: inference disabled in this candidate")
     if os.getuid()!=0:raise RuntimeError("namespace setup requires operator")
     if mode in ("pilot","pilot-check"):
         if not managed_dir:raise RuntimeError("managed policy directory required")
@@ -291,7 +338,7 @@ def main():
     if os.path.lexists(auth):
         a=os.lstat(auth)
         if not stat.S_ISREG(a.st_mode) or a.st_uid!=u.pw_uid or a.st_nlink!=1 or stat.S_IMODE(a.st_mode)&0o077:raise RuntimeError("credential metadata invalid")
-    if mode=="pilot":check_pilot_release()
+    if mode=="pilot":raise RuntimeError("NO-GO: inference disabled in this candidate")
     root=tempfile.mkdtemp(prefix="guinyoon-egress-",dir="/run")
     relay=None
     managed=None

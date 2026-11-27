@@ -1,1 +1,1 @@
-{"type":"object","additionalProperties":false,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string"},"uncertainties":{"type":"array","items":{"type":"string"}}}}
+{"type":"object","additionalProperties":false,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string","const":"GUINYOON_PILOT_OK"},"uncertainties":{"type":"array","maxItems":0,"items":{"type":"string"}}}}
