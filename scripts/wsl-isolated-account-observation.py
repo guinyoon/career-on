@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only account observation candidate with isolated relay. NO-GO."""
-import contextlib,importlib.util,ipaddress,json,os,pwd,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
+import contextlib,importlib.util,ipaddress,json,os,pwd,re,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
 from pathlib import Path
 PY="/usr/bin/python3"
 BASE=Path("/opt/guinyoon-v1")
@@ -13,20 +13,53 @@ def load(name):
     p=Path(__file__).with_name(name+".py");s=p.lstat()
     require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022 and s.st_nlink==1,"untrusted module")
     spec=importlib.util.spec_from_file_location(name,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-def exact_read(s,n):
+CONNECT_LIMIT=8192
+HANDSHAKE_LIMIT=65536
+HEADER_SECONDS=5
+TLS_SECONDS=5
+def remaining(deadline):
+    left=deadline-time.monotonic()
+    if left<=0:raise TimeoutError("request deadline")
+    return left
+def exact_read(s,n,deadline):
     out=bytearray()
     while len(out)<n:
+        s.settimeout(remaining(deadline))
         b=s.recv(n-len(out))
-        if not b:raise ValueError("short TLS record")
+        if not b:raise ValueError("short request")
         out.extend(b)
     return bytes(out)
-def hello(s,host):
+def connect_host(s,deadline):
+    # Read only through the header boundary; never consume ClientHello bytes.
+    raw=bytearray()
+    while not raw.endswith(b"\r\n\r\n"):
+        if len(raw)>=CONNECT_LIMIT:raise ValueError("header limit")
+        raw.extend(exact_read(s,1,deadline))
+    lines=bytes(raw[:-4]).split(b"\r\n")
+    first=lines[0].split(b" ")
+    allowed={h.encode()+b":443":h for h in HOSTS}
+    if len(first)!=3 or first[0]!=b"CONNECT" or first[1] not in allowed or first[2] not in (b"HTTP/1.0",b"HTTP/1.1"):
+        raise ValueError("authority denied")
+    headers={}
+    for line in lines[1:]:
+        name,sep,value=line.partition(b":")
+        if not sep or not re.fullmatch(rb"[A-Za-z0-9!#$%&'*+.^_`|~-]+",name):raise ValueError("invalid header")
+        key=name.lower()
+        if key in headers or any(c<32 or c>=127 for c in value):raise ValueError("duplicate or invalid header")
+        if key not in (b"host",b"user-agent",b"proxy-connection",b"connection"):raise ValueError("unsupported header")
+        headers[key]=value.strip(b" ")
+    if headers.get(b"host")!=first[1]:raise ValueError("host mismatch")
+    for key in (b"connection",b"proxy-connection"):
+        if key in headers and headers[key].lower() not in (b"close",b"keep-alive"):raise ValueError("unsupported connection option")
+    return allowed[first[1]]
+def hello(s,host,deadline=None):
     """Bounded clear ClientHello SNI check. No TLS termination or HTTP inspection."""
+    deadline=time.monotonic()+TLS_SECONDS if deadline is None else deadline
     raw=bytearray();payload=bytearray()
     while len(payload)<4 or len(payload)<4+int.from_bytes(payload[1:4],"big"):
-        head=exact_read(s,5);n=int.from_bytes(head[3:5],"big")
-        if head[0]!=22 or head[1]!=3 or not 1<=n<=16384 or len(raw)+5+n>65536:raise ValueError("TLS record denied")
-        b=exact_read(s,n);raw.extend(head+b);payload.extend(b)
+        head=exact_read(s,5,deadline);n=int.from_bytes(head[3:5],"big")
+        if head[0]!=22 or head[1]!=3 or not 1<=n<=16384 or len(raw)+5+n>HANDSHAKE_LIMIT:raise ValueError("TLS record denied")
+        b=exact_read(s,n,deadline);raw.extend(head+b);payload.extend(b)
         if payload[0]!=1:raise ValueError("ClientHello required")
     size=int.from_bytes(payload[1:4],"big")
     if len(payload)!=size+4:raise ValueError("extra handshake data")
@@ -64,10 +97,9 @@ def relay(path,worker_uid,raw_ips):
             try:
                 s.settimeout(5)
                 require(n.peer(s)==worker_uid,"peer denied")
-                head=m.read_head(s).split(b"\r\n",1)[0].decode("ascii").split(" ")
-                if len(head)!=3 or head[0]!="CONNECT" or head[1] not in m.ALLOW or head[2] not in ("HTTP/1.0","HTTP/1.1"):
+                try:h=connect_host(s,time.monotonic()+HEADER_SECONDS)
+                except (ValueError,UnicodeError):
                     s.sendall(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");return
-                h=head[1][:-4]
                 s.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
                 initial=hello(s,h)
                 with socket.create_connection((ips[h],443),timeout=5) as u:
@@ -87,6 +119,13 @@ def worker(root,r_uid,host_pid,host_ipc):
         threading.Thread(target=proxy.serve_forever,daemon=True).start()
         port=proxy.server_address[1]
         require(m.check_connect(port,"example.com:443",False) and m.check_connect(port,"api.openai.com:443",False),"authority deny failed")
+        # Invalid CONNECT requests must be rejected through the actual local bridge
+        # before a TLS handshake or upstream connection is attempted.
+        invalid_headers=(b"Host: example.com:443",b"Host: chatgpt.com:443\r\nHost: chatgpt.com:443",b"Host: chatgpt.com:443\r\nContent-Length: 0",b"Host: chatgpt.com:443\r\nTransfer-Encoding: chunked")
+        for header in invalid_headers:
+            with socket.create_connection(("127.0.0.1",port),timeout=5) as c:
+                c.sendall(b"CONNECT chatgpt.com:443 HTTP/1.1\r\n"+header+b"\r\n\r\n")
+                require(m.read_head(c).startswith(b"HTTP/1.1 403 "),"invalid header accepted")
         require(m.check_connect(port,"auth.openai.com:443",True) and m.check_connect(port,"chatgpt.com:443",True),"TLS failed")
         # Deliberately wrong SNI to permitted authority; never sent upstream.
         import ssl
@@ -108,7 +147,7 @@ def worker(root,r_uid,host_pid,host_ipc):
         p=n.run_native(["mcp","list","--json"],env,str(BASE/"work"))
         require(p.returncode==0 and json.loads(p.stdout)==[],"MCP config not empty")
         u=m.usage(env)
-        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
+        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
 def inner(root,uid,gid,r_uid,host_pid,host_ipc):
     require(os.getpid()==1,"PID namespace required")
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
