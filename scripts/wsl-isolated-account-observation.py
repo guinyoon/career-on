@@ -125,6 +125,77 @@ def relay(path,worker_uid,raw_ips,probe_port):
             except (OSError,ValueError,RuntimeError,UnicodeError):pass
     with m.Outer(path,Handler) as server:
         os.chmod(path,0o660);server.serve_forever(poll_interval=.25)
+def read_only_account_rpc(send,receive,strict_json):
+    """Fixed local JSON-RPC conversation. No server request is answered."""
+    allowed_notifications={"account/updated","account/rateLimits/updated"}
+    notifications=0
+    def result(i):
+        nonlocal notifications
+        while True:
+            r=strict_json(receive())
+            require(isinstance(r,dict) and ("jsonrpc" not in r or r["jsonrpc"]=="2.0"),"invalid RPC envelope")
+            if "id" not in r:
+                # Diagnostics contain only a fixed known label, never server payload.
+                known_labels=allowed_notifications|{"app/list/updated","remoteControl/status/changed","skills/changed","warning","configWarning","deprecationNotice","mcpServer/startupStatus/updated","modelProvider/authRecoveryStarted","modelProvider/authRecoveryCompleted","account/login/completed","account/gatewayOAuth/changed","error","guardianWarning"}
+                label=next((k for k in known_labels if r.get("method")==k),"other")
+                require(set(r)<= {"jsonrpc","method","params"} and label in allowed_notifications and isinstance(r.get("params"),dict),"unexpected RPC notification: "+label)
+                notifications+=1
+                require(notifications<=32,"notification limit")
+                continue
+            require(set(r)<= {"jsonrpc","id","result"} and type(r["id"]) is int and r["id"]==i and isinstance(r.get("result"),dict),"unexpected RPC reply or server request")
+            return r["result"]
+    send({"id":1,"method":"initialize","params":{"clientInfo":{"name":"guinyoon-wsl-account","version":"0.1.0"},"capabilities":{"experimentalApi":False}}})
+    result(1)
+    send({"method":"initialized"})
+    send({"id":2,"method":"account/read","params":{"refreshToken":False}})
+    account=result(2).get("account")
+    require(isinstance(account,dict) and account.get("type")=="chatgpt","ChatGPT login required")
+    send({"id":3,"method":"account/rateLimits/read"})
+    return result(3)
+def project_usage(r,now_ms):
+    import math
+    limits=r.get("rateLimitsByLimitId")
+    require(limits is None or isinstance(limits,dict),"invalid limits map")
+    b=(limits or {}).get("codex") or r.get("rateLimits") or {}
+    require(isinstance(b,dict),"invalid limits")
+    windows=[b[k] for k in ("primary","secondary") if b.get(k) is not None]
+    valid=len(windows)==2 and all(isinstance(w,dict) and type(w.get("usedPercent")) in (int,float) and math.isfinite(w["usedPercent"]) and 0<=w["usedPercent"]<=100 and type(w.get("windowDurationMins")) is int and type(w.get("resetsAt")) is int and w["resetsAt"]*1000>now_ms for w in windows)
+    valid=valid and {w["windowDurationMins"] for w in windows}=={300,10080}
+    c=b.get("credits") or {}
+    require(isinstance(c,dict),"invalid credits")
+    zero=c.get("hasCredits") is False and c.get("unlimited") is False and isinstance(c.get("balance"),str) and re.fullmatch(r"0(?:\.0+)?",c["balance"]) is not None
+    ordinary=r.get("ordinaryUsageAllowed")
+    return {"observedAt":now_ms,"usageKnown":valid,"windows":[{"usedPercent":w["usedPercent"],"windowDurationMins":w["windowDurationMins"],"resetsAt":w["resetsAt"]} for w in windows] if valid else [],"ordinaryUsageAllowed":ordinary if type(ordinary) is bool else None,"zeroCreditVerified":zero,"exhausted":bool((valid and any(w["usedPercent"]>=100 for w in windows)) or b.get("rateLimitReachedType") or b.get("spendControlReached") is True or ordinary is False),"additionalSpendAuthorizedKrw":0,"executionAuthorized":False,"modelCalled":False}
+def observe_usage(env,m):
+    import select
+    p=subprocess.Popen([m.BIN,*m.pilot_flags(),"app-server","--listen","stdio://"],env=env,cwd=str(BASE/"work"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    deadline=time.monotonic()+20
+    buf=b"";total=0
+    def send(v):
+        remaining(deadline)
+        p.stdin.write(json.dumps(v).encode()+b"\n");p.stdin.flush()
+    def receive():
+        nonlocal buf,total
+        while True:
+            remaining(deadline)
+            if b"\n" in buf:
+                line,buf=buf.split(b"\n",1)
+                require(0<len(line)<=65536,"RPC line limit")
+                return line
+            require(len(buf)<=65536,"RPC line limit")
+            if not select.select([p.stdout],[],[],remaining(deadline))[0]:raise TimeoutError("RPC deadline")
+            data=os.read(p.stdout.fileno(),8192)
+            require(bool(data),"RPC closed")
+            total+=len(data);require(total<=262144,"RPC output limit")
+            buf+=data
+    try:
+        r=read_only_account_rpc(send,receive,m.strict_json)
+        return project_usage(r,int(time.time()*1000))
+    finally:
+        p.terminate()
+        try:p.wait(timeout=3)
+        except subprocess.TimeoutExpired:p.kill();p.wait()
+
 def worker(root,r_uid,host_pid,host_ipc):
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
     require(n.flags() and not Path("/mnt/c").exists() and not Path("/run/WSL").exists() and not Path("/proc/"+host_pid).exists(),"worker boundary")
@@ -164,8 +235,8 @@ def worker(root,r_uid,host_pid,host_ipc):
         require(all(values.get(k)=="false" for k in m.PILOT_FEATURES),"feature mismatch")
         p=n.run_native(["mcp","list","--json"],env,str(BASE/"work"))
         require(p.returncode==0 and json.loads(p.stdout)==[],"MCP config not empty")
-        u=m.usage(env)
-        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
+        u=observe_usage(env,m)
+        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
 def inner(root,uid,gid,r_uid,host_pid,host_ipc):
     require(os.getpid()==1,"PID namespace required")
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
@@ -241,7 +312,7 @@ def main():
             try:conn,_=listener.accept()
             except TimeoutError:pass
             else:conn.close();raise RuntimeError("denied listener received connection")
-        require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:1500])
+        require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:2500])
         result=json.loads(p.stdout.strip());require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid report")
         print(json.dumps({**result,"systemdServiceExited":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
     mode=sys.argv[1];a=sys.argv[2:]
