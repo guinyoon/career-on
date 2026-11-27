@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
-import {mkdirSync,lstatSync,realpathSync,readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,lstatSync,realpathSync,readFileSync,writeFileSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs';
 import {openV1StagingStore} from './v1-staging.mjs';
-import {Academy} from './academy.mjs';
+import {Academy,CURRICULUM} from './academy.mjs';
 import {FIRST_ROLES} from './v1-candidate-enrollment.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -14,6 +14,17 @@ function persist(dir,job){
  // Exclusive create with no overwrite. Existing bytes must match exactly; a torn file needs reconciliation.
  try{writeFileSync(path,body,{flag:'wx',mode:0o600});return {id,created:true};}
  catch(e){if(e.code!=='EEXIST')throw e;check(plain(path,false)&&lstatSync(path).size<=65536&&readFileSync(path,'utf8')===body,'education queue reconciliation required');return {id,created:false};}
+}
+function currentRequest(s,academy,p,e){
+ const workspace=p.workspace;
+   const packet=academy.packet(p);
+   if(packet.curriculum!==CURRICULUM)return {status:'curriculum_stale'};
+   if(packet.nextStage===null){return {status:'awaiting_assessment'};}
+   const attempts=s.db.prepare('SELECT a.attempt,a.digest,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(workspace,e.id,packet.nextStage);
+   if(attempts[0]&&!attempts[0].decision){return {status:'awaiting_review'};}
+   if(attempts.length>=3){return {status:'attempt_limit'};}
+   const job={kind:'academy_candidate_request',version:1,workspace,employeeId:e.id,roleSlot:e.role_slot,curriculum:packet.curriculum,stage:packet.nextStage,attempt:attempts.length+1,stageBrief:packet.stageBrief,exercise:packet.exercise,professionalContract:packet.professionalContract,collaborationStudy:packet.collaborationStudy,priorAttempt:attempts[0]?{digest:attempts[0].digest,decision:attempts[0].decision}:null,output:{bodyMaxCharacters:8000,requireEvidence:true},modelCalled:false,executionAuthorized:false,reviewRequired:true};
+   check(Buffer.byteLength(JSON.stringify(job))<=32768,'training packet limit');return {job};
 }
 export function prepareAcademyQueue(input,{workspace,roster}){
  check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace),'explicit workspace required');
@@ -29,15 +40,52 @@ export function prepareAcademyQueue(input,{workspace,roster}){
    const e=s.db.prepare('SELECT id,role_slot,state,principal_id FROM employee WHERE workspace=? AND id=?').get(workspace,c.employeeId);
    check(e&&e.role_slot===c.roleSlot&&e.principal_id===p.id,'candidate binding mismatch');
    if(e.state!=='candidate'){skipped.push({roleSlot:c.roleSlot,status:e.state});continue;}
-   const packet=academy.packet(p);
-   if(packet.nextStage===null){skipped.push({roleSlot:c.roleSlot,status:'awaiting_assessment'});continue;}
-   const attempts=s.db.prepare('SELECT a.attempt,a.digest,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(workspace,e.id,packet.nextStage);
-   if(attempts[0]&&!attempts[0].decision){skipped.push({roleSlot:c.roleSlot,status:'awaiting_review'});continue;}
-   if(attempts.length>=3){skipped.push({roleSlot:c.roleSlot,status:'attempt_limit'});continue;}
-   const job={kind:'academy_candidate_request',version:1,workspace,employeeId:e.id,roleSlot:e.role_slot,curriculum:packet.curriculum,stage:packet.nextStage,attempt:attempts.length+1,stageBrief:packet.stageBrief,exercise:packet.exercise,professionalContract:packet.professionalContract,collaborationStudy:packet.collaborationStudy,priorAttempt:attempts[0]?{digest:attempts[0].digest,decision:attempts[0].decision}:null,output:{bodyMaxCharacters:8000,requireEvidence:true},modelCalled:false,executionAuthorized:false,reviewRequired:true};
-   check(Buffer.byteLength(JSON.stringify(job))<=32768,'training packet limit');ready.push(job);
+   const current=currentRequest(s,academy,p,e);
+   if(!current.job){skipped.push({roleSlot:c.roleSlot,status:current.status});continue;}
+   ready.push(current.job);
   }
   const dir=join(root,'academy-queue');folder(dir);const jobs=ready.map(job=>({roleSlot:job.roleSlot,stage:job.stage,attempt:job.attempt,...persist(dir,job)}));
   return {workspace,jobs,skipped,created:jobs.filter(x=>x.created).length,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
  }finally{s.close();}
 }
+
+// Rebuild from current authorized DB state; a historical queue file is never a grant.
+// Read-only with respect to job files and records. The result is a point-in-time
+// inspection, not a lease; a future executor must independently revalidate.
+function inspectRequest(input,{workspace,token,id},currentOnly){
+ check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace),'explicit workspace required');
+ check(currentOnly?id===undefined:typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'exact request digest required');
+ const root=resolve(input),s=openV1StagingStore(root);
+ try{
+  s.db.exec('BEGIN');
+  try{
+   const p=s.authenticate(token);
+   check(p.workspace===workspace&&p.scopes==='["runtime:worker"]','candidate authorization mismatch');
+   const e=s.db.prepare("SELECT id,role_slot,state,principal_id FROM employee WHERE workspace=? AND principal_id=?").get(workspace,p.id);
+   check(e&&FIRST_ROLES.includes(e.role_slot)&&p.id==='v1-candidate-'+e.role_slot.toLowerCase()&&e.state==='candidate','current candidate required');
+   check(!s.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(workspace,e.id),'revalidation required');
+   const current=currentRequest(s,new Academy(s),p,e);
+   check(current.job,'request no longer available');
+   const job=current.job,expected=Buffer.from(JSON.stringify(job,null,2)+'\n');
+   const expectedId=sha(JSON.stringify(job));
+   if(currentOnly)id=expectedId;
+   check(expectedId===id,'stale or mismatched request digest');
+   const dir=join(root,'academy-queue'),path=join(dir,id+'.json');
+   check(plain(dir,true)&&plain(path,false),'ordinary education request required');
+   const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
+   try{
+    const before=fstatSync(fd),named=lstatSync(path);
+    check(before.isFile()&&before.nlink===1&&before.size===expected.length&&before.dev===named.dev&&before.ino===named.ino,'request metadata mismatch');
+    const bytes=Buffer.alloc(expected.length+1);let n=0;
+    while(n<bytes.length){const k=readSync(fd,bytes,n,bytes.length-n,null);if(!k)break;n+=k;}
+    const after=fstatSync(fd),final=lstatSync(path);
+    check(n===expected.length&&bytes.subarray(0,n).equals(expected)&&after.size===before.size&&after.mtimeMs===before.mtimeMs&&after.ctimeMs===before.ctimeMs&&after.nlink===1&&after.dev===final.dev&&after.ino===final.ino&&!final.isSymbolicLink(),'request bytes or identity mismatch');
+   }finally{closeSync(fd);}
+   s.db.exec('COMMIT');
+   return {id,workspace,roleSlot:e.role_slot,stage:job.stage,attempt:job.attempt,integrityVerified:true,reviewRequired:true,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
+  }catch(e){s.db.exec('ROLLBACK');throw e;}
+ }finally{s.close();}
+}
+
+export function inspectAcademyRequest(input,options){return inspectRequest(input,options,false);}
+export function inspectCurrentAcademyRequest(input,options){return inspectRequest(input,options,true);}

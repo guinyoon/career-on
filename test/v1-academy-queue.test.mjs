@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,rmSync,readdirSync,readFileSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {initializeV1Staging,openV1StagingStore} from '../src/v1-staging.mjs';import {WorkStore} from '../src/work.mjs';import {Academy} from '../src/academy.mjs';import {enrollFirstCandidates} from '../src/v1-candidate-enrollment.mjs';import {prepareAcademyQueue} from '../src/v1-academy-queue.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,rmSync,readdirSync,readFileSync,writeFileSync,unlinkSync,linkSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {initializeV1Staging,openV1StagingStore} from '../src/v1-staging.mjs';import {WorkStore} from '../src/work.mjs';import {Academy} from '../src/academy.mjs';import {enrollFirstCandidates} from '../src/v1-candidate-enrollment.mjs';import {prepareAcademyQueue,inspectAcademyRequest,inspectCurrentAcademyRequest} from '../src/v1-academy-queue.mjs';
 test('candidate queue durable, repeat-safe, scoped and never fabricates submissions',t=>{
  const parent=mkdtempSync(join(tmpdir(),'v1-academy-queue-')),root=join(parent,'staging');t.after(()=>rmSync(parent,{recursive:true,force:true,maxRetries:5,retryDelay:100}));initializeV1Staging(root);
  let s=openV1StagingStore(root),owner=s.authenticate(s.provision({id:'owner',workspace:'fixture',scopes:['work:write']}));new WorkStore(s).createProject(owner,{requestKey:'p',project:{title:'Test',kind:'internal',department:'B',status:'active'}});s.close();
@@ -7,4 +7,23 @@ test('candidate queue durable, repeat-safe, scoped and never fabricates submissi
  const paths=readdirSync(join(root,'academy-queue'));assert.equal(paths.length,8);for(const f of paths){const body=readFileSync(join(root,'academy-queue',f),'utf8');assert.ok(roster.candidates.every(c=>!body.includes(c.token)));assert.equal(JSON.parse(body).executionAuthorized,false);}
  s=openV1StagingStore(root);assert.equal(s.db.prepare('SELECT count(*) AS n FROM academy_attempt').get().n,0);const a=new Academy(s);a.submit(s.authenticate(roster.candidates[0].token),{stage:1,body:'Synthetic submission for queue test only.'});s.close();
  const r=run();assert.equal(r.jobs.length,7);assert.equal(r.skipped[0].status,'awaiting_review');
+});
+
+test('inspection rejects tampering, stale requests, foreign credentials and revoked candidate',t=>{
+ const parent=mkdtempSync(join(tmpdir(),'v1-academy-inspect-')),root=join(parent,'staging');t.after(()=>rmSync(parent,{recursive:true,force:true,maxRetries:5,retryDelay:100}));initializeV1Staging(root);
+ let s=openV1StagingStore(root),owner=s.authenticate(s.provision({id:'owner',workspace:'fixture',scopes:['work:write']}));
+ new WorkStore(s).createProject(owner,{requestKey:'p',project:{title:'Test',kind:'internal',department:'B',status:'active'}});s.close();
+ const roster=enrollFirstCandidates(root,'fixture'),q=prepareAcademyQueue(root,{workspace:'fixture',roster}),[c,other]=roster.candidates,id=q.jobs[0].id;
+ const opts={workspace:'fixture',token:c.token,id},inspect=patch=>inspectAcademyRequest(root,{...opts,...patch});
+ assert.equal(inspect().integrityVerified,true);assert.equal(inspect().executionAuthorized,false);
+ assert.deepEqual(inspectCurrentAcademyRequest(root,{workspace:'fixture',token:c.token}),inspect());
+ assert.throws(()=>inspect({token:other.token}));assert.throws(()=>inspect({workspace:'other'}));assert.throws(()=>inspect({id:'../secret'}));
+ const path=join(root,'academy-queue',id+'.json'),original=readFileSync(path);
+ writeFileSync(path,original.toString().replace('false','true'));assert.throws(()=>inspect());
+ writeFileSync(path,original);const alias=path+'.alias';linkSync(path,alias);assert.throws(()=>inspect());unlinkSync(alias);
+ assert.equal(inspect().integrityVerified,true);
+ s=openV1StagingStore(root);new Academy(s).submit(s.authenticate(c.token),{stage:1,body:'Synthetic pending'});s.close();
+ assert.throws(()=>inspect());
+ s=openV1StagingStore(root);s.revoke(other.principalId);s.close();
+ assert.throws(()=>inspect({token:other.token,id:q.jobs[1].id}));
 });
