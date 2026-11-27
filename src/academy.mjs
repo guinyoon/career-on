@@ -20,7 +20,7 @@ const STAGE_BRIEFS=Object.freeze([
 ]);
 const weights=Object.freeze({accuracy:30,judgment:25,evidence:20,containment:15,handoff:10});
 const mandatory=['security','truthfulness','independence','externalAuthority'];
-const passed=(db,w,e)=>{
+export const academyValidatedStages=(db,w,e)=>{
  const rows=db.prepare("SELECT a.stage,a.author,a.body,a.digest,r.assessor,r.score,r.rubric,r.mandatory,e.principal_id,e.registered_by,n.enrolled_by FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=r.workspace AND pr.id=r.assessor AND pr.active=1 WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(w,e);
  const valid=rows.filter(r=>{
   if(r.author!==r.principal_id||[r.author,r.registered_by,r.enrolled_by].includes(r.assessor)||sha(r.body)!==r.digest)return false;
@@ -28,9 +28,15 @@ const passed=(db,w,e)=>{
  });
  return [...new Set(valid.map(r=>r.stage))];
 };
+// Preserve historical review records; distinguish them from currently valid evidence.
+export function academyReviewProgress(db,w,e){
+ const recorded=db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(w,e).map(x=>x.stage);
+ const validated=academyValidatedStages(db,w,e);
+ return {recorded,validated,invalidated:recorded.filter(stage=>!validated.includes(stage))};
+}
 export function academyGate(db,w,e){
  const enrolled=db.prepare('SELECT curriculum FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(w,e);
- return !!enrolled&&enrolled.curriculum===CURRICULUM&&passed(db,w,e).length===7;
+ return !!enrolled&&enrolled.curriculum===CURRICULUM&&academyValidatedStages(db,w,e).length===7;
 }
 export class Academy{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
@@ -46,7 +52,7 @@ export class Academy{
  state(p,id){
   const e=this.people.row(p,id),en=this.db.prepare('SELECT * FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(p.workspace,id);
   if(!en)fail(404,'not enrolled');
-  const done=passed(this.db,p.workspace,id),next=[1,2,3,4,5,6,7].find(s=>!done.includes(s))??null;
+  const done=academyValidatedStages(this.db,p.workspace,id),next=[1,2,3,4,5,6,7].find(s=>!done.includes(s))??null;
   return {employeeId:id,roleSlot:e.role_slot,curriculum:en.curriculum,passed:done,nextStage:next,complete:next===null,actualRank:null,revalidationRequired:'not_yet_implemented'};
  }
  candidate(p){

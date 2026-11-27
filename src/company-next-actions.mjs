@@ -1,4 +1,4 @@
-import {academyGate,CURRICULUM} from './academy.mjs';
+import {academyGate,CURRICULUM,academyReviewProgress} from './academy.mjs';
 import {ROLE_CAPACITY} from './roster.mjs';
 import {FIRST_CALL_UNRESOLVED_GATES} from './codex-pilot-readiness.mjs';
 import {v1Readiness} from './v1-readiness.mjs';
@@ -23,7 +23,7 @@ export function companyNextActions(db,workspace,now=Date.now()){
  const count=(sql,...args)=>db.prepare(sql).get(workspace,...args).n;
  const employees=db.prepare('SELECT e.id,e.role_slot,e.state,pr.active AS identity_active,n.curriculum,EXISTS(SELECT 1 FROM revalidation_case c WHERE c.workspace=e.workspace AND c.employee_id=e.id AND c.state=\'open\') AS revalidation FROM employee e JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id LEFT JOIN academy_enrollment n ON n.workspace=e.workspace AND n.employee_id=e.id WHERE e.workspace=? ORDER BY e.role_slot,e.id').all(workspace);
  const staff=employees.map(e=>{
-  const passed=db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(workspace,e.id).map(r=>r.stage);
+  const progress=academyReviewProgress(db,workspace,e.id),passed=progress.validated;
   const next=[1,2,3,4,5,6,7].find(n=>!passed.includes(n))??null;
   const attempts=next===null?[]:db.prepare('SELECT a.attempt,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(workspace,e.id,next);
   const activeReady=e.state==='active'&&e.identity_active===1&&!e.revalidation&&academyGate(db,workspace,e.id);
@@ -31,10 +31,11 @@ export function companyNextActions(db,workspace,now=Date.now()){
   if(e.identity_active!==1)action='identity_inactive';
   else if(e.revalidation)action='revalidation_required';
   else if(e.curriculum!==CURRICULUM)action='curriculum_missing_or_stale';
+  else if(progress.invalidated.length)action='education_review_invalidated';
   else if(e.state==='candidate')action=next===null?'independent_assessment':attempts[0]&&!attempts[0].decision?'independent_education_review':attempts.length>=3?'remediation_review':'await_released_training_transport';
   else if(e.state==='qualified')action='independent_activation';
   else if(activeReady)action='check_current_task_grants';
-  return {roleSlot:e.role_slot,state:e.state,recordedPassedStages:passed.length,nextStage:next,nextAttempt:next===null||attempts.length>=3||attempts[0]&&!attempts[0].decision?null:attempts.length+1,action,recordedActiveEligible:activeReady,actualCompetenceVerified:false,executionAuthorized:false};
+  return {roleSlot:e.role_slot,state:e.state,recordedPassedStages:progress.recorded.length,validatedPassedStages:passed.length,invalidatedStages:progress.invalidated,nextStage:next,nextAttempt:progress.invalidated.length||e.identity_active!==1||e.revalidation||e.curriculum!==CURRICULUM||next===null||attempts.length>=3||attempts[0]&&!attempts[0].decision?null:attempts.length+1,action,recordedActiveEligible:activeReady,actualCompetenceVerified:false,executionAuthorized:false};
  });
  const departments=Object.entries(ROLE_CAPACITY).map(([department,slots])=>{
   const rows=staff.filter(x=>x.roleSlot[0]===department);

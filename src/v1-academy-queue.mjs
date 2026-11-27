@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {mkdirSync,lstatSync,realpathSync,readFileSync,writeFileSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs';
 import {openV1StagingStore} from './v1-staging.mjs';
-import {Academy,CURRICULUM} from './academy.mjs';
+import {Academy,CURRICULUM,academyReviewProgress} from './academy.mjs';
 import {FIRST_ROLES} from './v1-candidate-enrollment.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -17,6 +17,8 @@ function persist(dir,job){
 }
 function currentRequest(s,academy,p,e){
  const workspace=p.workspace;
+   if(s.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(workspace,e.id))return {status:'revalidation_required'};
+   if(academyReviewProgress(s.db,workspace,e.id).invalidated.length)return {status:'review_invalidated'};
    const packet=academy.packet(p);
    if(packet.curriculum!==CURRICULUM)return {status:'curriculum_stale'};
    if(packet.nextStage===null){return {status:'awaiting_assessment'};}
