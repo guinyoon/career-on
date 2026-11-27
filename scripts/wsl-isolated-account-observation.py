@@ -218,6 +218,12 @@ def worker(root,r_uid,host_pid,host_ipc):
     require(n.flags() and not Path("/mnt/c").exists() and not Path("/run/WSL").exists() and not Path("/proc/"+host_pid).exists(),"worker boundary")
     require(os.readlink("/proc/self/ns/ipc")!=host_ipc and not (BASE/"profile/auth.json").exists(),"host profile or IPC visible")
     auth=Path(root+"/profile/auth.json");require(auth.is_file() and not os.access(auth,os.W_OK),"auth read-only required")
+    require(Path("/init").is_file() and Path("/init").stat().st_size==0 and not os.access("/init",os.X_OK),"interop entry mask missing")
+    # No inherited external sockets: only stdio plus transient proc directory entries.
+    for fd in Path("/proc/self/fd").iterdir():
+        try:target=os.readlink(fd)
+        except FileNotFoundError:continue
+        require(not target.startswith("socket:"),"inherited socket")
     path=root+"/relay/socket"
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as c:
         c.settimeout(3);c.connect(path);require(n.peer(c)==r_uid and r_uid!=os.getuid(),"wrong relay")
@@ -253,7 +259,7 @@ def worker(root,r_uid,host_pid,host_ipc):
         p=n.run_native(["mcp","list","--json"],env,str(BASE/"work"))
         require(p.returncode==0 and json.loads(p.stdout)==[],"MCP config not empty")
         u=observe_usage(env,m)
-        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
+        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"workerInitPathMasked":True,"workerInheritedSocketCheckPassed":True,"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
 def inner(root,uid,gid,r_uid,host_pid,host_ipc):
     require(os.getpid()==1,"PID namespace required")
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
@@ -265,9 +271,21 @@ def inner(root,uid,gid,r_uid,host_pid,host_ipc):
     finally:os.umask(old)
     for p in ("/mnt","/run","/tmp","/home","/root",str(BASE/"profile"),str(BASE/"home")):
         subprocess.run(["/usr/bin/mount","-t","tmpfs","-o","size=8m,nosuid,nodev,noexec","tmpfs",p],check=True)
+    mask=Path(root)/"interop-mask"
+    require(mask.is_file() and mask.stat().st_uid==0 and mask.stat().st_size==0,"invalid interop mask")
+    subprocess.run(["/usr/bin/mount","--bind",str(mask),"/init"],check=True)
+    subprocess.run(["/usr/bin/mount","-o","remount,bind,ro,nosuid,nodev,noexec","/init"],check=True)
     subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
     require(not Path("/proc/net/route").read_text().strip().splitlines()[1:],"unexpected route")
     subprocess.run([*n.priv(uid,gid),PY,"-I","-B",__file__,"worker",root,str(r_uid),host_pid,host_ipc],env={"PATH":"/usr/bin:/bin"},check=True,timeout=65)
+def relay_command(review,channel,worker_uid,relay_uid,relay_gid,ips,probe_port):
+    return [str(BWRAP),"--unshare-pid","--unshare-ipc","--unshare-uts","--die-with-parent",
+            "--cap-drop","ALL","--cap-add","CAP_SETUID","--cap-add","CAP_SETGID","--cap-add","CAP_SETPCAP",
+            "--ro-bind","/usr","/usr","--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","--symlink","usr/bin","/bin",
+            "--proc","/proc","--dev","/dev","--tmpfs","/tmp","--dir","/etc","--ro-bind",str(review),"/review",
+            "--bind",str(channel),"/channel","--chdir","/","--clearenv","--setenv","PATH","/usr/bin:/bin",
+            *load("wsl-native-contained-preflight").priv(relay_uid,relay_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(worker_uid),json.dumps(ips),str(probe_port)]
+
 def service(raw_ips,probe_port):
     ips=validated_ips(raw_ips)
     require(os.getuid()==0 and "guinyoon-account-review-" in Path("/proc/self/cgroup").read_text(),"transient cgroup required")
@@ -284,6 +302,7 @@ def service(raw_ips,probe_port):
         config=cfg.read_text().replace(str(BASE)+"/profile",root+"/profile").replace(str(BASE)+"/home",root+"/home")
         p=Path(root+"/profile/config.toml");p.write_text(config);os.chown(p,0,u.pw_gid);os.chmod(p,0o440)
         p=Path(root+"/profile/auth.json");p.touch(mode=0o400)
+        mask=Path(root)/"interop-mask";mask.touch(mode=0o444)
         os.chown(root+"/relay",r.pw_uid,u.pw_gid);os.chmod(root+"/relay",0o2750)
         path=root+"/relay/socket"
         # Resolve only the fixed allowlist outside the relay; the isolated relay
@@ -295,13 +314,7 @@ def service(raw_ips,probe_port):
             z=source.lstat()
             require(stat.S_ISREG(z.st_mode) and z.st_uid==0 and not z.st_mode&0o022 and z.st_nlink==1,"untrusted review input")
             dest=review/name;dest.write_bytes(source.read_bytes());dest.chmod(0o444)
-        proc=subprocess.Popen([str(BWRAP),"--unshare-pid","--unshare-ipc","--unshare-uts","--die-with-parent",
-            "--cap-drop","ALL","--cap-add","CAP_SETUID","--cap-add","CAP_SETGID","--cap-add","CAP_SETPCAP",
-            "--ro-bind","/usr","/usr","--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","--symlink","usr/bin","/bin",
-            "--proc","/proc","--dev","/dev","--tmpfs","/tmp","--dir","/etc","--ro-bind",str(review),"/review",
-            "--bind",root+"/relay","/channel","--chdir","/","--clearenv","--setenv","PATH","/usr/bin:/bin",
-            *n.priv(r.pw_uid,r.pw_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(u.pw_uid),json.dumps(ips),str(probe_port)],
-            env={"PATH":"/usr/bin:/bin"},stdin=subprocess.DEVNULL)
+        proc=subprocess.Popen(relay_command(review,root+"/relay",u.pw_uid,r.pw_uid,r.pw_gid,ips,probe_port),env={"PATH":"/usr/bin:/bin"},stdin=subprocess.DEVNULL)
         try:
             for _ in range(80):
                 if os.path.exists(path):break
@@ -312,6 +325,47 @@ def service(raw_ips,probe_port):
             if proc.poll() is None:proc.terminate()
             try:proc.wait(timeout=3)
             except subprocess.TimeoutExpired:proc.kill();proc.wait()
+def process_identity(pid):
+    try:
+        fields=Path("/proc",str(pid),"stat").read_text().rsplit(")",1)[1].split()
+        return fields[19],fields[0]
+    except (FileNotFoundError,ProcessLookupError):return None
+def run_transient(unit,properties,args,timeout):
+    require(re.fullmatch(r"guinyoon-(?:account-review|lifecycle-fixture)-[a-f0-9]{32}",unit) is not None,"invalid unit")
+    cg=Path("/sys/fs/cgroup/system.slice")/(unit+".service")
+    require(not cg.exists(),"unit already exists")
+    seen={}
+    cmd=["/usr/bin/systemd-run","--quiet","--wait","--pipe","--collect","--unit="+unit,*["--property="+x for x in properties],*args]
+    with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
+        p=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=out,stderr=err)
+        end=time.monotonic()+timeout
+        try:
+            while p.poll() is None:
+                try:pids=(cg/"cgroup.procs").read_text().split()
+                except FileNotFoundError:pids=[]
+                for pid in pids:
+                    identity=process_identity(pid)
+                    if identity:seen[pid]=identity[0]
+                if time.monotonic()>=end:raise TimeoutError("transient controller deadline")
+                time.sleep(.05)
+        finally:
+            if p.poll() is None:
+                # Only the unique unit created by this call, never a shared service.
+                subprocess.run(["/usr/bin/systemctl","stop",unit+".service"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=8,check=True)
+                try:p.wait(timeout=5)
+                except subprocess.TimeoutExpired:p.kill();p.wait()
+            for _ in range(40):
+                try:residual=(cg/"cgroup.procs").read_text().strip()
+                except FileNotFoundError:residual=""
+                alive=[pid for pid,start in seen.items() if (i:=process_identity(pid)) and i[0]==start and i[1]!="Z"]
+                if not alive and not residual:break
+                time.sleep(.1)
+            else:raise RuntimeError("transient cgroup residual")
+        require(len(seen)>=2,"insufficient process observation")
+        out.seek(0);err.seek(0)
+        stdout=out.read(65537);stderr=err.read(65537)
+        require(len(stdout)<=65536 and len(stderr)<=65536,"service output limit")
+        return subprocess.CompletedProcess(cmd,p.returncode,stdout.decode(),stderr.decode()),len(seen)
 def main():
     if len(sys.argv)==1:
         require(os.getuid()==0,"operator only")
@@ -322,14 +376,14 @@ def main():
             # Positive control before starting the restricted service.
             with socket.create_connection(("127.0.0.2",probe_port),timeout=2):pass
             with listener.accept()[0]:pass
-            p=subprocess.run(["/usr/bin/systemd-run","--quiet","--wait","--pipe","--collect","--unit="+unit,"--property=IPAddressDeny=any","--property=IPAddressAllow=127.0.0.1/32 "+" ".join(ip+"/32" for ip in sorted(set(ips.values()))),"--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK","--property=KillMode=control-group","--property=TimeoutStopSec=3s","--property=RuntimeMaxSec=90s","--property=UMask=0077",PY,"-I","-B",__file__,"service",json.dumps(ips),str(probe_port)],capture_output=True,text=True,timeout=105)
+            p,observed=run_transient(unit,["IPAddressDeny=any","IPAddressAllow=127.0.0.1/32 "+" ".join(ip+"/32" for ip in sorted(set(ips.values()))),"RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK","KillMode=control-group","TimeoutStopSec=3s","RuntimeMaxSec=90s","UMask=0077"],[PY,"-I","-B",__file__,"service",json.dumps(ips),str(probe_port)],105)
             listener.settimeout(.2)
             try:conn,_=listener.accept()
             except TimeoutError:pass
             else:conn.close();raise RuntimeError("denied listener received connection")
         require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:2500])
         result=json.loads(p.stdout.strip());require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid report")
-        print(json.dumps({**result,"systemdServiceExited":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
+        print(json.dumps({**result,"systemdServiceExited":True,"observedProcesses":observed,"observedCgroupEmpty":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
     mode=sys.argv[1];a=sys.argv[2:]
     if mode=="service" and len(a)==2:return service(a[0],int(a[1]))
     if mode=="relay" and len(a)==4:return relay(a[0],int(a[1]),a[2],int(a[3]))
