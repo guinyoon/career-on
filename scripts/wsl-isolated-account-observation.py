@@ -1,14 +1,26 @@
 #!/usr/bin/env python3
 """Read-only account observation candidate with isolated relay. NO-GO."""
-import contextlib,errno,importlib.util,ipaddress,json,os,pwd,re,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
+import contextlib,errno,hashlib,importlib.util,ipaddress,json,os,pwd,re,shutil,socket,socketserver,stat,subprocess,sys,tempfile,threading,time,uuid
 from pathlib import Path
 PY="/usr/bin/python3"
 BASE=Path("/opt/guinyoon-v1")
 HOSTS=("auth.openai.com","chatgpt.com")
 RELAY="guinyoon-v1-relay"
 BWRAP=BASE/"runtime/vendor/x86_64-unknown-linux-musl/codex-resources/bwrap"
+BWRAP_SHA256="512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425"
 def require(x,m):
     if not x:raise RuntimeError(m)
+def native_path():
+    for path in (BWRAP,*BWRAP.parents):
+        z=path.lstat()
+        require(z.st_uid==0 and not z.st_mode&0o022 and not path.is_symlink(),"untrusted bwrap path")
+    z=BWRAP.lstat()
+    require(stat.S_ISREG(z.st_mode) and z.st_nlink==1 and os.access(BWRAP,os.X_OK),"invalid bwrap executable")
+    with BWRAP.open("rb") as f:require(hashlib.file_digest(f,"sha256").hexdigest()==BWRAP_SHA256,"bwrap digest mismatch")
+    require({p.name for p in BWRAP.parent.iterdir()}=={"bwrap"},"unexpected resource directory entries")
+    path=str(BWRAP.parent)+":/usr/bin:/bin"
+    require(shutil.which("bwrap",path=path)==str(BWRAP),"bwrap path mismatch")
+    return path
 def load(name):
     p=Path(__file__).with_name(name+".py");s=p.lstat()
     require(stat.S_ISREG(s.st_mode) and s.st_uid==0 and not s.st_mode&0o022 and s.st_nlink==1,"untrusted module")
@@ -138,7 +150,12 @@ def read_only_account_rpc(send,receive,strict_json):
                 # Diagnostics contain only a fixed known label, never server payload.
                 known_labels=allowed_notifications|{"app/list/updated","remoteControl/status/changed","skills/changed","warning","configWarning","deprecationNotice","mcpServer/startupStatus/updated","modelProvider/authRecoveryStarted","modelProvider/authRecoveryCompleted","account/login/completed","account/gatewayOAuth/changed","error","guardianWarning"}
                 label=next((k for k in known_labels if r.get("method")==k),"other")
-                require(set(r)<= {"jsonrpc","method","params"} and label in allowed_notifications and isinstance(r.get("params"),dict),"unexpected RPC notification: "+label)
+                params=r.get("params")
+                require(set(r)<= {"jsonrpc","method","params","emittedAtMs"} and isinstance(params,dict),"invalid RPC notification envelope: "+label)
+                require("emittedAtMs" not in r or type(r["emittedAtMs"]) is int and 0<=r["emittedAtMs"]<=9007199254740991,"invalid notification timestamp")
+                if label=="remoteControl/status/changed":
+                    require(set(params)<= {"status","installationId","serverName","environmentId"} and params.get("status")=="disabled" and isinstance(params.get("installationId"),str) and isinstance(params.get("serverName"),str) and params.get("environmentId") is None,"remote control not disabled")
+                else:require(label in allowed_notifications,"unexpected RPC notification: "+label)
                 notifications+=1
                 require(notifications<=32,"notification limit")
                 continue
@@ -225,7 +242,7 @@ def worker(root,r_uid,host_pid,host_ipc):
                 with ssl.create_default_context().wrap_socket(c,server_hostname="example.com"):pass
             except (OSError,ssl.SSLError):pass
             else:raise RuntimeError("mismatched SNI accepted")
-        env={"PATH":"/usr/bin:/bin","HOME":root+"/home","CODEX_HOME":root+"/profile","SSL_CERT_FILE":"/etc/ssl/certs/ca-certificates.crt"}
+        env={"PATH":native_path(),"HOME":root+"/home","CODEX_HOME":root+"/profile","SSL_CERT_FILE":"/etc/ssl/certs/ca-certificates.crt"}
         for k in ("HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","http_proxy","https_proxy","all_proxy"):env[k]="http://127.0.0.1:"+str(port)
         status=n.run_native(["login","status"],env,str(BASE/"work"))
         require(status.returncode==0 and "logged in using chatgpt" in (status.stdout+status.stderr).lower(),"login status unverified")
@@ -271,9 +288,7 @@ def service(raw_ips,probe_port):
         path=root+"/relay/socket"
         # Resolve only the fixed allowlist outside the relay; the isolated relay
         # receives numeric destinations, never the host resolver or profile mounts.
-        for p in (BWRAP,*BWRAP.parents):
-            z=p.lstat()
-            require(z.st_uid==0 and not z.st_mode&0o022 and not p.is_symlink(),"untrusted bwrap path")
+        native_path()
         review=Path(root)/"review";review.mkdir(mode=0o755);review.chmod(0o755)
         for name in (Path(__file__).name,"wsl-native-contained-preflight.py","wsl-account-network.py"):
             source=Path(__file__).with_name(name)

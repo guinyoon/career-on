@@ -68,6 +68,17 @@ class RpcTest(unittest.TestCase):
         for invalid in (b'{"id":true,"result":{}}',b'{"id":2,"result":{}}',b'{"id":1,"result":{},"method":"tool/call"}',b'{"id":1,"error":{}}',b'{"method":"turn/started","params":{}}',b'{"method":"configWarning","params":{"summary":"synthetic warning"}}',b'{"id":1,"method":"account/updated","params":{}}',b'{"id":1,"id":1,"result":{}}'):
             with self.subTest(raw=invalid),self.assertRaises(RuntimeError):
                 self.exchange([invalid]+self.events())
+    def test_disabled_remote_control_only(self):
+        def event(status,**extra):
+            return json.dumps({"method":"remoteControl/status/changed","params":{"installationId":"fixture","serverName":"fixture","status":status,**extra}}).encode()
+        self.exchange([event("disabled")]+self.events())
+        stamped=json.loads(event("disabled"));stamped["emittedAtMs"]=123456
+        self.exchange([json.dumps(stamped).encode()]+self.events())
+        for bad in (True,-1,"123"):
+            stamped["emittedAtMs"]=bad
+            with self.assertRaises(RuntimeError):self.exchange([json.dumps(stamped).encode()]+self.events())
+        for invalid in (event("connected"),event("connecting"),event("errored"),event("disabled",environmentId="fixture"),event("disabled",unknown=True)):
+            with self.assertRaises(RuntimeError):self.exchange([invalid]+self.events())
     def test_notification_cap(self):
         with self.assertRaises(RuntimeError):
             self.exchange([b'{"method":"account/updated","params":{}}']*33+self.events())
