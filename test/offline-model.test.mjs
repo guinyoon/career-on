@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MODEL_PILOT,offlineResourceGate,offlineContainerArgs,modelPathForPilot} from '../src/offline-model.mjs';
+import {MODEL_PILOT,offlineResourceGate,offlineContainerArgs,modelPathForPilot,developmentResourceGate} from '../src/offline-model.mjs';
 const now=Date.now(),sample={at:now,cpuPercent:8,ramTotalMiB:16000,ramFreeMiB:8000,diskFreeMiB:40000,gpuPercent:null,cpuTempC:50,gpuTempC:null,idleSeconds:1000,ac:true,batteryPercent:90};
 test('offline CPU model gate rejects battery, missing thermal, active user, low resources and stale observations',()=>{
  assert.equal(offlineResourceGate(sample,now).allowed,true);
@@ -8,9 +8,10 @@ test('offline CPU model gate rejects battery, missing thermal, active user, low 
 });
 test('pinned model container never downloads and uses a single fixed read-only file and offline CPU limits',()=>{
  const name='guinyoon-model-00000000-0000-0000-0000-000000000000',args=offlineContainerArgs(name,modelPathForPilot());
- assert.ok(args.includes(MODEL_PILOT.image));assert.ok(args.includes('never'));assert.ok(args.includes('none'));assert.ok(args.includes('1536m'));assert.ok(args.includes('0.5'));assert.ok(args.includes('65534:65534'));assert.ok(args.includes('ALL'));
+ assert.ok(args.includes(MODEL_PILOT.image));assert.ok(args.includes('never'));assert.ok(args.includes('none'));assert.ok(args.includes('768m'));assert.ok(args.includes('0.25'));assert.ok(args.includes('65534:65534'));assert.ok(args.includes('ALL'));assert.ok(args.includes('--jinja'));assert.ok(args.includes('--single-turn'));assert.ok(args.includes('--simple-io'));assert.ok(!args.includes('-no-cnv'));assert.ok(args.includes('-sys'));
  assert.equal(args.filter(x=>x==='--mount').length,1);assert.match(args[args.indexOf('--mount')+1],/dst=\/models\/model.gguf,readonly$/);
  assert.equal(args[args.indexOf('-ngl')+1],'0');assert.equal(args[args.indexOf('-t')+1],'1');
+ const training=offlineContainerArgs(name,modelPathForPilot(),{prompt:'Answer exactly: 4',maxTokens:128,context:1024});assert.equal(training[training.indexOf('-p')+1],'Answer exactly: 4');assert.equal(training[training.indexOf('-n')+1],'128');assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(),{prompt:'x'.repeat(5001)}));assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(),{prompt:'x',maxTokens:161}));
  assert.throws(()=>offlineContainerArgs(name,'C:\\Users\\user'));assert.throws(()=>offlineContainerArgs('arbitrary',modelPathForPilot()));
 });
 
@@ -31,4 +32,11 @@ test('pinned image accepts classic config identity or exact containerd manifest 
  const image={...base,id:manifest,descriptor:{digest:manifest,mediaType:'application/vnd.oci.image.manifest.v1+json'}};
  assert.equal(pinnedImageMatches(image),true);
  for(const x of [{...image,descriptor:null},{...image,architecture:'arm64'},{...image,repoDigests:[]},{...image,id:'sha256:'+'0'.repeat(64)},{...image,descriptor:{...image.descriptor,digest:'sha256:'+'0'.repeat(64)}}])assert.equal(pinnedImageMatches(x),false);
+});
+
+test('manual development smoke gate permits short active tests only with AC, RAM, disk and low CPU',()=>{
+ assert.equal(developmentResourceGate(sample,now).allowed,true);
+ for(const patch of [{ac:false},{cpuPercent:35},{cpuPercent:null},{ramFreeMiB:767},{diskFreeMiB:5119},{cpuTempC:75},{at:now-16000}])assert.equal(developmentResourceGate({...sample,...patch},now).allowed,false);
+ const unknownTemperature={...sample,cpuTempC:null,cpuPercent:8};
+ assert.equal(developmentResourceGate(unknownTemperature,now).allowed,true);
 });

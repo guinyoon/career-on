@@ -29,6 +29,18 @@ export function offlineResourceGate(input,now=Date.now()){
  if(s.idleSeconds===null||s.idleSeconds<POLICY.idleSeconds)blockers.push('user_active');
  return {allowed:blockers.length===0,reason:blockers[0]??'bounded_cpu_pilot_only',blockers};
 }
+// Explicit development-only local smoke gate. Unlike production idle scheduling, this
+// permits a short interactive test, but keeps hard AC, RAM, disk, CPU and thermal limits.
+export function developmentResourceGate(input,now=Date.now()){
+ let s;try{s=validateSample(input);}catch{return {allowed:false,reason:'invalid_telemetry',blockers:['invalid_telemetry']};}
+ const blockers=[];
+ if(!Number.isSafeInteger(now)||now-s.at>POLICY.maxAgeMs||s.at>now+1000)blockers.push('stale_telemetry');
+ if(s.ac!==true)blockers.push('ac_required');
+ if(s.cpuPercent===null||s.cpuPercent>=35)blockers.push('cpu_busy_or_temperature_unknown');
+ if(s.cpuTempC!==null&&s.cpuTempC>=75)blockers.push('temperature_limit');
+ if(s.ramFreeMiB<768||s.diskFreeMiB===null||s.diskFreeMiB<5120)blockers.push('low_capacity');
+ return {allowed:blockers.length===0,reason:blockers[0]??'bounded_manual_development_test',blockers};
+}
 function plainFile(p){return existsSync(p)&&lstatSync(p).isFile()&&!lstatSync(p).isSymbolicLink()&&realpathSync(p).toLowerCase()===p.toLowerCase();}
 function modelPresent(){
  try{return existsSync(directory)&&lstatSync(directory).isDirectory()&&!lstatSync(directory).isSymbolicLink()&&realpathSync(directory).toLowerCase()===directory.toLowerCase()&&plainFile(path)&&lstatSync(path).size>400000000&&lstatSync(path).size<600000000;}catch{return false;}
@@ -58,37 +70,46 @@ async function verifyModel(){
  for await(const b of createReadStream(path))h.update(b);
  return h.digest('hex')===MODEL_PILOT.modelDigest&&modelPresent();
 }
-export function offlineContainerArgs(name,modelPath){
+export function offlineContainerArgs(name,modelPath,{prompt=fixedPrompt,maxTokens=12,context=256}={}){
  if(!/^guinyoon-model-[a-f0-9-]{36}$/.test(name)||modelPath!==path||/[,"\r\n]/.test(modelPath))throw Error('fixed model mount required');
- return ['--context',MODEL_PILOT.context,'run','--rm','--pull','never','--platform',MODEL_PILOT.platform,'--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','1536m','--memory-swap','1536m','--cpus','0.5','--user','65534:65534','--mount','type=bind,src='+modelPath+',dst=/models/model.gguf,readonly','--entrypoint','/app/llama-completion',MODEL_PILOT.image,'-m','/models/model.gguf','-n','24','-c','512','-t','1','-tb','1','-ngl','0','-no-cnv','--no-display-prompt','--temp','0','--seed','42','-p',fixedPrompt];
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>5000||prompt.includes('\0')||!Number.isInteger(maxTokens)||maxTokens<1||maxTokens>160||!Number.isInteger(context)||context<256||context>2048)throw Error('bounded local prompt required');
+ return ['--context',MODEL_PILOT.context,'run','--rm','--pull','never','--platform',MODEL_PILOT.platform,'--name',name,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','768m','--memory-swap','768m','--cpus','0.25','--user','65534:65534','--mount','type=bind,src='+modelPath+',dst=/models/model.gguf,readonly','--entrypoint','/app/llama-completion',MODEL_PILOT.image,'-m','/models/model.gguf','-n',String(maxTokens),'-c',String(context),'-t','1','-tb','1','-ngl','0','--jinja','--single-turn','--simple-io','--no-display-prompt','--temp','0','--seed','42','-sys','You are a concise and accurate assistant. Follow the user instruction exactly. Return only the requested output. If you cannot determine the answer, say so.','-p',prompt];
 }
 export const modelPathForPilot=()=>path;
 export function summarizeOfflinePreflight({sample,localEngine,localImage,localModel},now=Date.now()){
- const resource=offlineResourceGate(sample,now),blockers=[...resource.blockers];
+ const resource=offlineResourceGate(sample,now),developmentResource=developmentResourceGate(sample,now),blockers=[...resource.blockers];
  if(localEngine!==true)blockers.push('local_engine_unavailable');
  if(localImage!==true)blockers.push('pinned_image_unavailable');
  if(localModel!==true)blockers.push('pinned_model_file_unavailable');
- return {model:MODEL_PILOT.id,localEngine:localEngine===true,localImage:localImage===true,localModel:localModel===true,resource,blockers,prerequisitesSatisfied:blockers.length===0,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+ return {model:MODEL_PILOT.id,developmentResource,developmentCanAttempt:developmentResource.allowed&&localEngine===true&&localImage===true&&localModel===true,localEngine:localEngine===true,localImage:localImage===true,localModel:localModel===true,resource,blockers,prerequisitesSatisfied:blockers.length===0,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
 export async function offlinePreflight(){
  const telemetry=await collect(),localEngine=await localDocker(),localImage=localEngine&&await imagePresent(),localModel=modelPresent();
  return summarizeOfflinePreflight({sample:telemetry.sample,localEngine,localImage,localModel});
 }
 // Explicit local smoke run only, never invoked by management, provider or user task routes.
-export async function runOfflinePilot({signal}={}){
+export async function runOfflineTrainingPrompt(prompt,{signal,maxTokens=128}={}){
  if(signal?.aborted)throw Error('cancelled');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>5000)throw Error('bounded development prompt required');
  const readiness=await offlinePreflight();
- if(!readiness.resource.allowed||!readiness.localImage||!readiness.localModel)throw Error('offline model pilot not ready');
+ if(!readiness.developmentResource.allowed||!readiness.localImage||!readiness.localModel)throw Error('offline model pilot not ready: '+JSON.stringify({resource:readiness.developmentResource,localImage:readiness.localImage,localModel:readiness.localModel}));
  if(!await verifyModel())throw Error('model digest mismatch');
- if(!offlineResourceGate((await collect()).sample).allowed||!await imagePresent())throw Error('resource or image changed');
- const name='guinyoon-model-'+randomUUID(),controller=new AbortController();
+ if(!developmentResourceGate((await collect()).sample).allowed||!await imagePresent())throw Error('resource or image changed');
+ const name='guinyoon-model-'+randomUUID(),controller=new AbortController(),startedAt=Date.now();let abortReason=null;
  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
  let done=false;
- const monitor=(async()=>{while(!done&&!controller.signal.aborted){try{await delay(3000,undefined,{signal:controller.signal});if(!done&&!offlineResourceGate((await collect()).sample).allowed)abort();}catch{if(!done)abort();}}})();
+ const monitor=(async()=>{while(!done&&!controller.signal.aborted){try{await delay(3000,undefined,{signal:controller.signal});if(!done){const gate=developmentResourceGate((await collect()).sample);if(!gate.allowed){abortReason=gate.reason;abort();}}}catch{if(!done){abortReason='resource_monitor_failed';abort();}}}})();
  try{
-  const output=await callDocker(offlineContainerArgs(name,path),{timeout:25000,signal:controller.signal,maxOutput:32768});
+  const output=await callDocker(offlineContainerArgs(name,path,{prompt,maxTokens,context:1024}),{timeout:90000,signal:controller.signal,maxOutput:8192});
   if(controller.signal.aborted||!output.trim()||output.length>8000)throw Error('invalid or interrupted model output');
-  return {model:MODEL_PILOT.id,modelCalled:true,output:output.trim(),untrustedOutput:true,modelCompetenceVerified:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
- }catch(e){try{await callDocker(['--context',MODEL_PILOT.context,'rm','-f',name],{timeout:5000});}catch{}throw e;}
- finally{done=true;controller.abort();signal?.removeEventListener('abort',abort);await monitor;}
+  return {model:MODEL_PILOT.id,modelDigest:MODEL_PILOT.modelDigest,modelCalled:true,output:output.trim(),durationMs:Date.now()-startedAt,untrustedOutput:true,modelCompetenceVerified:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+ }catch(e){
+  try{await callDocker(['--context',MODEL_PILOT.context,'rm','-f',name],{timeout:5000});}catch{}
+  if(abortReason)throw Error('development pilot stopped by resource guard: '+abortReason);
+  throw e;
+ }finally{done=true;controller.abort();signal?.removeEventListener('abort',abort);await monitor;}
+}
+export async function runOfflinePilot({signal}={}){
+ const result=await runOfflineTrainingPrompt(fixedPrompt,{signal,maxTokens:12});
+ return {...result,modelCompetenceVerified:false};
 }
