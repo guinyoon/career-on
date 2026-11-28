@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, day, text } from './store.mjs';
 import { People } from './people.mjs';
-import {toolAdmission} from './tool-catalog.mjs';
+import {toolAdmission,V1_CODE_TOOLS} from './tool-catalog.mjs';
 import {dependencyGate} from './dependencies.mjs';
 import {businessProjectGate} from './business.mjs';
 import {contestStageGate} from './contest-workflow.mjs';
@@ -112,7 +112,7 @@ export class Ops {
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
  claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null,toolNames=null}={}){
-  if(toolNames!==null&&(!toolOnly||!Array.isArray(toolNames)||!toolNames.length||toolNames.some(n=>!['sample-summary','project-schedule'].includes(n))))bad('invalid automatic tool selection');
+  if(toolNames!==null&&(!toolOnly||!Array.isArray(toolNames)||!toolNames.length||toolNames.some(n=>!V1_CODE_TOOLS.includes(n))))bad('invalid automatic tool selection');
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();

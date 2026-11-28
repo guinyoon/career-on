@@ -1,3 +1,4 @@
+import {V1_CODE_TOOLS} from './tool-catalog.mjs';
 import {Management} from './management.mjs';
 import {Ops} from './ops.mjs';
 import {LocalTools} from './local-tools.mjs';
@@ -18,16 +19,16 @@ export function provisionV1Management(root,workspace){
  try{checkWorkspace(store,workspace);return store.provision({workspace,id:MANAGEMENT_ID,scopes:['management:operate']});}
  finally{store.close();}
 }
-const automaticTools=Object.freeze(['sample-summary','project-schedule']);
+
 const validToken=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
-export function runV1ManagementCycle(root,{workspace,token,workerTokens=[],clock=Date.now}){
+export function runV1ManagementCycle(root,{workspace,token,workerTokens=[],clock=Date.now,codeOnly=false}){
  check(Array.isArray(workerTokens)&&workerTokens.length<=8&&workerTokens.every(validToken)&&new Set([token,...workerTokens]).size===workerTokens.length+1,'bounded distinct worker roster required');
  const store=openV1StagingStore(root);
  try{
   checkWorkspace(store,workspace);
   const p=store.authenticate(token);
   check(p.id===MANAGEMENT_ID&&p.workspace===workspace&&p.scopes==='["management:operate"]','exact management principal required');
-  const r=new Management(store,{clock,v1Only:true}).tick(p);
+  const r=new Management(store,{clock,v1Only:true,localToolNames:codeOnly?V1_CODE_TOOLS:null}).tick(p);
   check(r.externalAuthorized===false&&r.paidBudget===0&&r.business.created===0,'unexpected management contract');
   const dispatch={configured:workerTokens.length,available:0,unavailable:0,status:r.replayed?'same_cycle':'idle',resultReady:0};
   if(!r.replayed){
@@ -42,7 +43,7 @@ export function runV1ManagementCycle(root,{workspace,token,workerTokens=[],clock
    for(let i=0;i<workers.length;i++){
     const w=workers[(shift+i)%workers.length];
     let claim;
-    try{claim=ops.claim(w,{toolOnly:true,toolNames:automaticTools});}
+    try{claim=ops.claim(w,{toolOnly:true,toolNames:V1_CODE_TOOLS});}
     catch(e){if(e instanceof DomainError&&[401,403,409].includes(e.status)){dispatch.status='worker_unavailable';continue;}throw e;}
     if(!claim)continue;
     try{

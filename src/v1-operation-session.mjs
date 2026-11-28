@@ -1,6 +1,7 @@
 ﻿import {runV1ManagementCycle} from './v1-company-cycle.mjs';
 import {prepareAcademyQueue} from './v1-academy-queue.mjs';
 import {openV1StagingStore} from './v1-staging.mjs';
+import {People} from './people.mjs';
 import {FIRST_ROLES} from './v1-candidate-enrollment.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const tokenOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
@@ -24,7 +25,18 @@ export function createV1OperationSession(root,{workspace,managementToken,workerT
  }finally{s.close();}
  return {configuredWorkers:workerTokens.length,configuredCandidates:candidateRoster?.candidates.length??0,
   run:()=>{
-   const result=runV1ManagementCycle(root,{workspace,token:managementToken,workerTokens,clock});
+   // Newly activated candidates use the same dedicated identity. No new credential or grant.
+   // Select only currently active workers, and keep the original bounded dispatch budget.
+   const store=openV1StagingStore(root),active=[];
+   try{
+    const people=new People(store,{clock});
+    for(const token of new Set([...workerTokens,...(candidateRoster?.candidates??[]).map(c=>c.token)])){
+     try{const p=store.authenticate(token);if(p.workspace===workspace&&p.scopes==='["runtime:worker"]'){people.worker(p);active.push(token);}}catch{}
+    }
+   }finally{store.close();}
+   const offset=Math.floor(clock()/300000)%Math.max(1,active.length);
+   const selected=[...active.slice(offset),...active.slice(0,offset)].slice(0,8);
+   const result=runV1ManagementCycle(root,{workspace,token:managementToken,workerTokens:selected,clock,codeOnly:true});
    const education=candidateRoster===null?null:prepareAcademyQueue(root,{workspace,roster:candidateRoster});
    return {...result,education:education===null?null:{ready:education.jobs.length,created:education.created,skipped:education.skipped},modelCalled:false};
   }};

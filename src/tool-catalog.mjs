@@ -13,6 +13,8 @@ export const LOCAL_TOOLS=Object.freeze({
  'project-schedule':Object.freeze({version:'1',purpose:'Critical-path and slack analysis of supplied task duration estimates',unit:'minutes'}),
  'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
 });
+// Bounded light V1 automation. Virtual investment remains outside V1.
+export const V1_CODE_TOOLS=Object.freeze(['sample-summary','project-schedule','unit-economics','conversion-analysis','cashflow-forecast']);
 // Shared policy for discovery, configuration, approval, admission and result verification.
 // A candidate is a learning/selection hint, never an execution grant.
 const TOOL_POLICY=Object.freeze({
