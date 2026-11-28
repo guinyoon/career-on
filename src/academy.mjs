@@ -75,10 +75,13 @@ export class Academy{
   if(s.nextStage===null||s.nextStage<5||!m||m.id[0]!==e.role_slot[0])fail(404,'practice not available');
   return m;
  }
- submit(p,input){
-  const e=this.candidate(p);exact(input,['stage','body']);
+ submit(p,input,{verifyRequest=null}={}){
+  exact(input,['stage','body']);
   const body=text(input.body,8000,'submission'),stage=input.stage;
   return this.people.tx(()=>{
+   const e=this.candidate(p);
+   if(this.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(p.workspace,e.id))fail(409,'revalidation required');
+   if(verifyRequest!==null)verifyRequest(e);
    const s=this.state(p,e.id);
    if(s.curriculum!==CURRICULUM||academyReviewProgress(this.db,p.workspace,e.id).invalidated.length)fail(409,'independent remediation required');
    if(stage!==s.nextStage||!Number.isInteger(stage))fail(409,'stage not available');

@@ -54,6 +54,19 @@ export function prepareAcademyQueue(input,{workspace,roster}){
 // Rebuild from current authorized DB state; a historical queue file is never a grant.
 // Read-only with respect to job files and records. The result is a point-in-time
 // inspection, not a lease; a future executor must independently revalidate.
+function verifyRequestFile(root,id,expected){
+   const dir=join(root,'academy-queue'),path=join(dir,id+'.json');
+   check(plain(dir,true)&&plain(path,false),'ordinary education request required');
+   const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
+   try{
+    const before=fstatSync(fd),named=lstatSync(path);
+    check(before.isFile()&&before.nlink===1&&before.size===expected.length&&before.dev===named.dev&&before.ino===named.ino,'request metadata mismatch');
+    const bytes=Buffer.alloc(expected.length+1);let n=0;
+    while(n<bytes.length){const k=readSync(fd,bytes,n,bytes.length-n,null);if(!k)break;n+=k;}
+    const after=fstatSync(fd),final=lstatSync(path);
+    check(n===expected.length&&bytes.subarray(0,n).equals(expected)&&after.size===before.size&&after.mtimeMs===before.mtimeMs&&after.ctimeMs===before.ctimeMs&&after.nlink===1&&after.dev===final.dev&&after.ino===final.ino&&!final.isSymbolicLink(),'request bytes or identity mismatch');
+   }finally{closeSync(fd);}
+}
 function inspectRequest(input,{workspace,token,id},currentOnly){
  check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace),'explicit workspace required');
  check(currentOnly?id===undefined:typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'exact request digest required');
@@ -72,17 +85,7 @@ function inspectRequest(input,{workspace,token,id},currentOnly){
    const expectedId=sha(JSON.stringify(job));
    if(currentOnly)id=expectedId;
    check(expectedId===id,'stale or mismatched request digest');
-   const dir=join(root,'academy-queue'),path=join(dir,id+'.json');
-   check(plain(dir,true)&&plain(path,false),'ordinary education request required');
-   const fd=openSync(path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
-   try{
-    const before=fstatSync(fd),named=lstatSync(path);
-    check(before.isFile()&&before.nlink===1&&before.size===expected.length&&before.dev===named.dev&&before.ino===named.ino,'request metadata mismatch');
-    const bytes=Buffer.alloc(expected.length+1);let n=0;
-    while(n<bytes.length){const k=readSync(fd,bytes,n,bytes.length-n,null);if(!k)break;n+=k;}
-    const after=fstatSync(fd),final=lstatSync(path);
-    check(n===expected.length&&bytes.subarray(0,n).equals(expected)&&after.size===before.size&&after.mtimeMs===before.mtimeMs&&after.ctimeMs===before.ctimeMs&&after.nlink===1&&after.dev===final.dev&&after.ino===final.ino&&!final.isSymbolicLink(),'request bytes or identity mismatch');
-   }finally{closeSync(fd);}
+   verifyRequestFile(root,id,expected);
    s.db.exec('COMMIT');
    return {id,workspace,roleSlot:e.role_slot,stage:job.stage,attempt:job.attempt,integrityVerified:true,reviewRequired:true,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
   }catch(e){s.db.exec('ROLLBACK');throw e;}
@@ -91,3 +94,25 @@ function inspectRequest(input,{workspace,token,id},currentOnly){
 
 export function inspectAcademyRequest(input,options){return inspectRequest(input,options,false);}
 export function inspectCurrentAcademyRequest(input,options){return inspectRequest(input,options,true);}
+
+
+// Explicit manual transport: output is an unverified draft, not a provider receipt.
+// Request binding and current-stage validation execute inside the submission transaction.
+export function submitQueuedAcademyResponse(input,{workspace,token,id,body,provider}={}){
+ check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace)&&typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'exact request binding required');
+ check(['gpt','claude','codex','qwen','human'].includes(provider)&&typeof body==='string'&&body.trim()&&body.length<=7600,'bounded manual response required');
+ const root=resolve(input),s=openV1StagingStore(root);
+ try{
+  const p=s.authenticate(token),academy=new Academy(s);
+  check(p.workspace===workspace&&p.scopes==='["runtime:worker"]','candidate authorization mismatch');
+  const initial=academy.packet(p);
+  const output='[Manual development response; declared source: '+provider+'; provenance and competence unverified; request SHA256: '+id+']\n'+body;
+  const result=academy.submit(p,{stage:initial.nextStage,body:output},{verifyRequest:e=>{
+   check(FIRST_ROLES.includes(e.role_slot)&&p.id==='v1-candidate-'+e.role_slot.toLowerCase(),'current candidate required');
+   const current=currentRequest(s,academy,p,e);
+   check(current.job&&sha(JSON.stringify(current.job))===id,'stale or mismatched request digest');
+   verifyRequestFile(root,id,Buffer.from(JSON.stringify(current.job,null,2)+'\n'));
+  }});
+  return {...result,requestId:id,declaredProvider:provider,modelCalledByTransport:false,provenanceVerified:false,reviewRequired:true,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
+ }finally{s.close();}
+}

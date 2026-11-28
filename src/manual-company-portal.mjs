@@ -26,7 +26,7 @@ export class ManualOperation{
   try{
    const r=this.run();
    if(!r||r.modelCalled!==false||r.externalAuthorized!==false||r.paidBudget!==0||r.productionAuthorized!==false)throw Error('unexpected result');
-   this.lastResult={at:r.at,queued:r.queued,openIssues:r.openIssues,dispatchStatus:r.dispatch?.status??'idle'};
+   this.lastResult={at:r.at,queued:r.queued,openIssues:r.openIssues,dispatchStatus:r.dispatch?.status??'idle',education:r.education??null};
    this.cycles++;this.nextAt=this.clock()+this.interval;
   }catch{this.stop('cycle_failed');}
   finally{this.busy=false;}
