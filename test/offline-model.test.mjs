@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MODEL_PILOT,offlineResourceGate,offlineContainerArgs,modelPathForPilot,developmentResourceGate} from '../src/offline-model.mjs';
+import {MODEL_PILOT,MODEL_PROFILES,offlineResourceGate,offlineContainerArgs,modelPathForPilot,developmentResourceGate} from '../src/offline-model.mjs';
 const now=Date.now(),sample={at:now,cpuPercent:8,ramTotalMiB:16000,ramFreeMiB:8000,diskFreeMiB:40000,gpuPercent:null,cpuTempC:50,gpuTempC:null,idleSeconds:1000,ac:true,batteryPercent:90};
 test('offline CPU model gate rejects battery, missing thermal, active user, low resources and stale observations',()=>{
  assert.equal(offlineResourceGate(sample,now).allowed,true);
@@ -36,7 +36,21 @@ test('pinned image accepts classic config identity or exact containerd manifest 
 
 test('manual development smoke gate permits short active tests only with AC, RAM, disk and low CPU',()=>{
  assert.equal(developmentResourceGate(sample,now).allowed,true);
- for(const patch of [{ac:false},{cpuPercent:35},{cpuPercent:null},{ramFreeMiB:767},{diskFreeMiB:5119},{cpuTempC:75},{at:now-16000}])assert.equal(developmentResourceGate({...sample,...patch},now).allowed,false);
+ for(const patch of [{ac:false},{cpuPercent:35},{cpuPercent:null},{ramFreeMiB:767},{diskFreeMiB:5119},{cpuTempC:75},{cpuTempC:null},{at:now-16000}])assert.equal(developmentResourceGate({...sample,...patch},now).allowed,false);
  const unknownTemperature={...sample,cpuTempC:null,cpuPercent:8};
- assert.equal(developmentResourceGate(unknownTemperature,now).allowed,true);
+ assert.equal(developmentResourceGate(unknownTemperature,now).allowed,false);
+});
+
+test('1.5B local candidate is separately pinned and refuses execution below its larger host RAM budget',()=>{
+ const id='qwen2.5-1.5b-instruct-q4_k_m',profile=MODEL_PROFILES[id];
+ assert.ok(profile);assert.equal(profile.meta.license,'Apache-2.0');assert.equal(profile.meta.modelDigest,'6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e');
+ assert.equal(profile.containerMemoryMiB,2048);assert.equal(profile.minFreeRamMiB,4096);
+ const name='guinyoon-model-00000000-0000-0000-0000-000000000000';
+ const args=offlineContainerArgs(name,modelPathForPilot(id),{modelId:id,prompt:'Answer exactly: 42',maxTokens:32,context:1024});
+ assert.ok(args.includes('2048m'));assert.ok(args.includes('0.5'));assert.ok(args.includes(profile.meta.image));assert.ok(args.includes('never'));assert.ok(args.includes('none'));
+ assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(),{modelId:id}));
+ assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(id),{modelId:id,prompt:'x'.repeat(5001)}));
+ assert.equal(developmentResourceGate({...sample,ramFreeMiB:3072},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,false);
+ assert.equal(developmentResourceGate({...sample,cpuTempC:null,ramFreeMiB:4096},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,false);
+ assert.equal(developmentResourceGate({...sample,ramFreeMiB:4096},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,true);
 });

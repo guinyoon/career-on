@@ -18,7 +18,7 @@ export function planPilot(provider,{runId,generation}){
  if(!['codex','claude'].includes(provider))throw Error('provider protocol unverified');
  const args=provider==='codex'
  ?['--ask-for-approval','never','exec','--sandbox','read-only','--ephemeral','--ignore-user-config','--ignore-rules','--skip-git-repo-check','--color','never','--json','--output-schema','output-schema.json','-']
- :['--print','--output-format','json','--input-format','text','--json-schema',OUTPUT_SCHEMA,'--tools','','--restricted','--safe-mode','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--no-chrome','--no-session-persistence','--permission-mode','dontAsk','--permission-prompts','none'];
+ :['--print','--output-format','json','--input-format','text','--tools','','--restricted','--safe-mode','--strict-mcp-config','--no-chrome','--no-session-persistence','--disable-slash-commands','--permission-mode','dontAsk','--permission-prompts','none','--effort','low'];
  const plan={provider,runId,generation,version:CLI_CONTRACTS[provider].version,args,stdin:pilotPrompt,files:provider==='codex'?{'output-schema.json':OUTPUT_SCHEMA}:{},timeoutMs:35000,externalAuthorized:false,paidBudget:0};
  return {...plan,digest:hash(JSON.stringify(plan))};
 }

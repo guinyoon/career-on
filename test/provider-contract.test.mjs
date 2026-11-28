@@ -18,7 +18,7 @@ test('provider-specific dry-run plans bind generation and disable effects',()=>{
  assert.notEqual(a.digest,planPilot('codex',{...binding,generation:2}).digest);
  assert.equal(a.externalAuthorized,false);assert.equal(b.paidBudget,0);
  assert.ok(a.args.includes('read-only'));assert.ok(a.args.includes('--ephemeral'));assert.ok(a.args.includes('--ignore-user-config'));
- assert.equal(b.args[b.args.indexOf('--tools')+1],'');assert.ok(b.args.includes('--strict-mcp-config'));assert.ok(!b.args.includes('--bare'));
+ assert.equal(b.args[b.args.indexOf('--tools')+1],'');assert.ok(b.args.includes('--strict-mcp-config'));assert.ok(b.args.includes('--safe-mode'));assert.ok(b.args.includes('--restricted'));assert.ok(b.args.includes('--disable-slash-commands'));assert.ok(b.args.includes('--no-session-persistence'));assert.ok(b.args.includes('--effort'));assert.ok(!b.args.includes('--bare'));assert.ok(!b.args.includes('--json-schema'));assert.ok(!b.args.includes('--mcp-config'));
  assert.ok(!a.args.some(x=>x.includes('dangerously')));assert.ok(!b.args.some(x=>x.includes('dangerously')));
  assert.throws(()=>planPilot('opencode',binding),/unverified/);
  assert.throws(()=>planPilot('orca',binding),/unverified/);
