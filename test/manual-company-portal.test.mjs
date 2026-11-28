@@ -41,6 +41,17 @@ test('public page contains no internal data; distinct admin and employee authent
  assert.equal((await post('/api/portal/start',worker)).status,403);
  assert.equal((await post('/api/portal/start',admin,'http://example.invalid')).status,403);
  assert.equal((await get('/api/portal/admin',admin)).status,200);assert.equal(calls,0);
+ for(const path of ['/api/portal/architecture','/api/portal/architecture/architecture','/api/portal/architecture/blog-draft']){
+  assert.equal((await get(path)).status,403);
+  assert.equal((await get(path,worker)).status,403);
+  assert.equal((await get(path,other)).status,403);
+  const response=await get(path,admin);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
+  const data=await response.json();assert.ok(data.moduleCount>100||data.publicationAuthorized===false);
+ }
+ assert.equal((await get('/api/portal/architecture/auth.json',admin)).status,404);
+ assert.equal((await get('/api/portal/architecture/%2e%2e%2fAGENTS.md',admin)).status,404);
+ assert.equal(calls,0);
+
  assert.equal((await post('/api/portal/start',admin)).status,200);assert.equal(calls,0);o.pulse();assert.equal(calls,1);
  assert.equal((await post('/api/portal/start',admin)).status,409);
  assert.equal((await post('/api/portal/stop',admin)).status,200);o.pulse();assert.equal(calls,1);

@@ -12,7 +12,7 @@ try{
   console.log(JSON.stringify({portalReady:true,configuredWorkers:session.configuredWorkers,configuredCandidates:session.configuredCandidates,operationStarted:false,modelCalled:false}));
  }else{
  const op=new ManualOperation({run:session.run});
- const server=makePortal({adminSecret,operation:op,readStatus:()=>{const r=readV1CompanyNextActions(root,workspace);return {staff:r.staff.length,active:r.staff.filter(x=>x.recordedActiveEligible).length,projects:r.delivery.projectCount,openIssues:r.operations.openIssues,noGo:r.security.noGo};},readStaff:token=>{
+ const server=makePortal({adminSecret,operation:op,readStatus:()=>{const r=readV1CompanyNextActions(root,workspace);return {staff:r.staff.length,active:r.staff.filter(x=>x.recordedActiveEligible).length,projects:r.delivery.projectCount,openIssues:r.operations.openIssues,noGo:r.security.noGo};},readTechnicalStatus:()=>{const r=readV1CompanyNextActions(root,workspace);return {observedAt:r.observedAt,security:r.security,operations:r.operations,departments:r.departments,modelPlan:r.modelPlan,staffing:r.staffing.reviewCapacity,modelCalled:false,productionAuthorized:false};},readStaff:token=>{
   const s=openV1StagingStore(root);try{const p=s.authenticate(token);if(p.workspace!==workspace||p.scopes!=='["runtime:worker"]')throw Error('scope');
   const e=s.db.prepare('SELECT id,role_slot,state FROM employee WHERE workspace=? AND principal_id=?').get(workspace,p.id);
   if(!e)throw Error('employee required');

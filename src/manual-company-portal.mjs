@@ -1,3 +1,4 @@
+import {inspectArchitecture,architectureDocument} from './architecture-inspection.mjs';
 import {createServer} from 'node:http';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -32,7 +33,7 @@ export class ManualOperation{
   finally{this.busy=false;}
  }
 }
-export function makePortal({adminSecret,operation,readStatus,readStaff}){
+export function makePortal({adminSecret,operation,readStatus,readStaff,readTechnicalStatus=()=>null}){
  if(typeof adminSecret!=='string'||! /^[A-Za-z0-9_-]{20,128}$/.test(adminSecret)||!operation||typeof readStatus!=='function'||typeof readStaff!=='function')throw Error('local portal configuration required');
  const expected=digest(adminSecret);
  const admin=t=>typeof t==='string'&&t.length<=128&&timingSafeEqual(digest(t),expected);
@@ -50,6 +51,8 @@ export function makePortal({adminSecret,operation,readStatus,readStaff}){
     try{return reply(200,readStaff(token));}catch{return reply(403,{error:'staff_required'});}
    }
    if(!admin(token))return reply(403,{error:'admin_required'});
+   if(req.method==='GET'&&u.pathname==='/api/portal/architecture')return reply(200,{...inspectArchitecture(),runtime:readTechnicalStatus()});
+   if(req.method==='GET'&&u.pathname.startsWith('/api/portal/architecture/')){const d=architectureDocument(u.pathname.slice('/api/portal/architecture/'.length));return d?reply(200,d):reply(404,{error:'not_found'});}
    if(req.method==='GET'&&u.pathname==='/api/portal/admin')return reply(200,{operation:operation.status(),company:readStatus()});
    if(req.method==='POST'&&['/api/portal/start','/api/portal/stop'].includes(u.pathname)){
     if(req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')return reply(403,{error:'origin_required'});
