@@ -13,6 +13,14 @@ export class People {
  log(p,action,resource){this.db.prepare('INSERT INTO people_audit(workspace,actor,action,resource,at) VALUES(?,?,?,?,?)').run(p.workspace,p.id,action,resource,new Date(this.clock()).toISOString());}
  row(p,id){const r=this.db.prepare('SELECT * FROM employee WHERE workspace=? AND id=?').get(p.workspace,identifier(id));if(!r)fail(404,'employee not found');return r;}
  list(p){p=this.store.require(p,'work:read');return this.db.prepare('SELECT e.id,e.role_slot,e.state,e.created_at,a.decision,a.at AS assessed_at FROM employee e LEFT JOIN employee_assessment a ON a.workspace=e.workspace AND a.employee_id=e.id WHERE e.workspace=? ORDER BY e.role_slot,e.id').all(p.workspace);}
+ qualificationPending(p){
+  p=this.store.require(p,'people:assess');
+  return this.db.prepare("SELECT e.id,e.role_slot AS roleSlot FROM employee e JOIN principal w ON w.workspace=e.workspace AND w.id=e.principal_id AND w.active=1 WHERE e.workspace=? AND e.state='candidate' AND e.principal_id<>? AND e.registered_by<>? ORDER BY e.role_slot,e.id").all(p.workspace,p.id,p.id).filter(e=>academyGate(this.db,p.workspace,e.id)&&!requiresRevalidation(this.db,p.workspace,e.id));
+ }
+ activationPending(p){
+  p=this.store.require(p,'people:grant');
+  return this.db.prepare("SELECT e.id,e.role_slot AS roleSlot FROM employee e JOIN principal w ON w.workspace=e.workspace AND w.id=e.principal_id AND w.active=1 JOIN employee_assessment a ON a.workspace=e.workspace AND a.employee_id=e.id JOIN principal r ON r.workspace=a.workspace AND r.id=a.assessor AND r.active=1 WHERE e.workspace=? AND e.state='qualified' AND a.decision='PASS' AND e.principal_id<>? AND e.registered_by<>? AND a.assessor<>? AND EXISTS(SELECT 1 FROM json_each(r.scopes) WHERE value='people:assess') AND NOT EXISTS(SELECT 1 FROM employee active WHERE active.workspace=e.workspace AND active.role_slot=e.role_slot AND active.state='active') ORDER BY e.role_slot,e.id").all(p.workspace,p.id,p.id,p.id).filter(e=>academyGate(this.db,p.workspace,e.id)&&!requiresRevalidation(this.db,p.workspace,e.id));
+ }
  register(p,input){
   p=this.store.require(p,'people:manage');fields(input,['roleSlot','principalId']);
   const slot=roleSlot(input.roleSlot),principalId=identifier(input.principalId);
@@ -43,7 +51,7 @@ export class People {
    const e=this.row(p,id);
    if(e.principal_id===p.id||e.registered_by===p.id)fail(403,'independent assessor required');
    if(e.state!=='candidate')fail(409,'not a candidate');
-   if(!academyGate(this.db,p.workspace,id))fail(409,'academy stages incomplete');
+   if(!academyGate(this.db,p.workspace,id)||requiresRevalidation(this.db,p.workspace,id)||!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,e.principal_id))fail(409,'current academy and candidate identity required');
    const decision=criteria.every(k=>c[k]==='PASS')?'PASS':'BLOCKED';
    this.db.prepare('INSERT INTO employee_assessment VALUES(?,?,?,?,?,?,?)').run(p.workspace,id,p.id,decision,JSON.stringify(c),evidence,new Date(this.clock()).toISOString());
    this.db.prepare('UPDATE employee SET state=? WHERE workspace=? AND id=?').run(decision==='PASS'?'qualified':'blocked',p.workspace,id);
@@ -54,7 +62,7 @@ export class People {
   p=this.store.require(p,'people:grant');
   return this.tx(()=>{
    const e=this.row(p,id),a=this.db.prepare('SELECT * FROM employee_assessment WHERE workspace=? AND employee_id=?').get(p.workspace,id);
-   if(e.state!=='qualified'||a?.decision!=='PASS'||!academyGate(this.db,p.workspace,id)||!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,a.assessor))fail(409,'current qualification required');
+   if(e.state!=='qualified'||a?.decision!=='PASS'||!academyGate(this.db,p.workspace,id)||requiresRevalidation(this.db,p.workspace,id)||!this.db.prepare("SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1 AND EXISTS(SELECT 1 FROM json_each(scopes) WHERE value='people:assess')").get(p.workspace,a.assessor)||!this.db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(p.workspace,e.principal_id))fail(409,'current qualification required');
    if([e.principal_id,e.registered_by,a.assessor].includes(p.id))fail(403,'independent approver required');
    if(this.db.prepare("SELECT 1 FROM employee WHERE workspace=? AND role_slot=? AND state='active'").get(p.workspace,e.role_slot))fail(409,'slot occupied');
    this.db.prepare("UPDATE employee SET state='active' WHERE workspace=? AND id=?").run(p.workspace,id);

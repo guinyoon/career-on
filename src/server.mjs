@@ -40,6 +40,9 @@ const css=readFileSync(new URL('../web/style.css',import.meta.url));
 const companyPage=readFileSync(new URL('../web/company.html',import.meta.url));
 const companyScript=readFileSync(new URL('../web/company.js',import.meta.url));
 const companyCss=readFileSync(new URL('../web/company.css',import.meta.url));
+const academyPage=readFileSync(new URL('../web/academy-operations.html',import.meta.url));
+const academyScript=readFileSync(new URL('../web/academy-operations.js',import.meta.url));
+const academyCss=readFileSync(new URL('../web/academy-operations.css',import.meta.url));
 const limit=16384;
 async function json(req) {
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']??'')) throw new DomainError(415,'JSON required');
@@ -60,7 +63,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host??'')) throw new DomainError(403,'local host required');
       if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host) throw new DomainError(403,'origin forbidden');
       const u=new URL(req.url,'http://'+req.headers.host);
-      const staticAssets={'/company':[companyPage,'text/html; charset=utf-8'],'/company.js':[companyScript,'text/javascript; charset=utf-8'],'/company.css':[companyCss,'text/css; charset=utf-8'],'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
+      const staticAssets={'/academy':[academyPage,'text/html; charset=utf-8'],'/academy-operations.js':[academyScript,'text/javascript; charset=utf-8'],'/academy-operations.css':[academyCss,'text/css; charset=utf-8'],'/company':[companyPage,'text/html; charset=utf-8'],'/company.js':[companyScript,'text/javascript; charset=utf-8'],'/company.css':[companyCss,'text/css; charset=utf-8'],'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
       if(req.method==='GET'&&Object.hasOwn(staticAssets,u.pathname)){
         const [body,type]=staticAssets[u.pathname];res.writeHead(200,{'Content-Type':type});res.end(body);return;
       }
@@ -155,6 +158,8 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='POST'&&u.pathname==='/api/revalidation/submit')return reply(201,revalidation.submit(p,await json(req)));
       const rv=/^\/api\/revalidation\/([A-Za-z0-9_-]{1,80})\/(review|release|triage)$/.exec(u.pathname);
       if(req.method==='POST'&&rv)return reply(200,rv[2]==='review'?revalidation.review(p,rv[1],await json(req)):rv[2]==='release'?revalidation.release(p,rv[1],await json(req)):revalidation.triage(p,rv[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/employees/qualification-pending')return reply(200,{employees:people.qualificationPending(p)});
+      if(req.method==='GET'&&u.pathname==='/api/employees/activation-pending')return reply(200,{employees:people.activationPending(p)});
       if(req.method==='GET'&&u.pathname==='/api/employees')return reply(200,{employees:people.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/employees')return reply(201,people.register(p,await json(req)));
       const employee=/^\/api\/employees\/([A-Za-z0-9_-]{1,80})\/(assess|activate|grant|suspend)$/.exec(u.pathname);
