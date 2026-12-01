@@ -1,13 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {basename,join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {OFFICIAL_OPPORTUNITY_SOURCES,buildOfficialDiscoveryPlan,captureOfficialPage,captureOfficialSourcesToStaging,initializeOfficialDiscovery,isPublicResearchAddress,persistOfficialCapture,readOfficialDiscoveryState,resolveOfficialSourceUrl} from '../src/official-opportunity-discovery.mjs';
 
 const html=Buffer.from('<!doctype html><html><head><title>2026 아이디어 공모 안내</title><meta name="description" content="참가 자격과 접수 안내"><link rel="canonical" href="https://www.mpb.go.kr/web/main/bbs/b_0001/3125"></head><body><p>접수기간 2026.11.16.(월) ~ 2026.12.14.(월) 18:00 접수방법 온라인 접수 참가자격 Track 01 국민 누구나 공모 분야 AI 제안 고등학생 참가 자격, 제출 방법, 생성형 AI 사용, 저작권, 상금, 예선과 본선 안내</p><a href="/files/guide.pdf">공고문</a><a title="신청서.hwpx" href="/download/uuid">다운로드</a><a href="https://evil.example/steal.pdf">외부 링크</a><a href="javascript:alert(1)">bad</a><a href="/notice/faq">FAQ</a></body></html>');
 const transport=async url=>({status:200,finalUrl:url.href,headers:{'content-type':'text/html; charset=utf-8'},body:html});
 function setup(){const root=mkdtempSync(join(tmpdir(),'guinyoon-official-discovery-'));writeFileSync(join(root,'GUINYOON-V1-STAGING'),'guinyoon-v1-staging-v1',{flag:'wx'});return root;}
+function seedLegacySnapshot(root,{capture,rawHtml}){
+ const {sourceId,contentDigest}=capture;
+ const sourceDir=join(root,'official-source-discovery',sourceId);
+ mkdirSync(sourceDir);
+ const metadata={...capture,rawFile:contentDigest+'.html',previousDigest:null,changeDetection:'first_capture'};
+ const path=join(sourceDir,contentDigest+'.json');
+ writeFileSync(join(sourceDir,metadata.rawFile),rawHtml);
+ writeFileSync(path,JSON.stringify(metadata));
+ return {metadata,path};
+}
 
 test('official registry is explicit, bounded and keeps historical source leads unverified',()=>{
  assert.equal(OFFICIAL_OPPORTUNITY_SOURCES.length,14);
@@ -165,34 +175,98 @@ test('snapshot comparison is keyed by source and requested document URL, not by 
  assert.deepEqual(new Set(state.captures.map(x=>x.documentUrl)),new Set([urlA,urlB]));
 });
 
-test('legacy snapshot metadata without a document identity is read safely',async t=>{
+test('distinct requested URLs preserve separate snapshots when their bytes match',async t=>{
+ const root=setup();t.after(()=>rmSync(root,{recursive:true,force:true}));
+ initializeOfficialDiscovery(root);
+ const now=Date.parse('2026-11-30T07:00:00Z');
+ const sourceId='mpb-budget-ideas-2026';
+ const urlA='https://www.mpb.go.kr/web/main/bbs/b_0001/3125',urlB=urlA+'?notice=2';
+ const a1=await captureOfficialPage(sourceId,urlA,{transport,clock:()=>now});
+ const b1=await captureOfficialPage(sourceId,urlB,{transport,clock:()=>now+60000});
+ const savedA=persistOfficialCapture(root,a1.capture,a1.rawHtml);
+ const savedB=persistOfficialCapture(root,b1.capture,b1.rawHtml);
+ assert.equal(savedA.contentDigest,savedB.contentDigest);
+ assert.equal(savedB.changeDetection,'first_capture');
+ assert.notEqual(savedA.metadataPath,savedB.metadataPath);
+ assert.notEqual(savedA.rawPath,savedB.rawPath);
+ assert.equal(JSON.parse(readFileSync(savedA.metadataPath,'utf8')).requestedUrl,urlA);
+ assert.deepEqual(readOfficialDiscoveryState(root).captures.map(item=>item.documentUrl),[urlB,urlA]);
+
+ const repeat=await captureOfficialPage(sourceId,urlA,{transport,clock:()=>now+120000});
+ const again=persistOfficialCapture(root,repeat.capture,repeat.rawHtml);
+ assert.equal(again.metadataPath,savedA.metadataPath);
+ assert.equal(again.changeDetection,'unchanged');
+ assert.equal(again.affectedFieldsInvalidated,false);
+ assert.equal(readOfficialDiscoveryState(root).capturedCount,2);
+
+ const changedHtml=Buffer.from(html.toString('utf8').replace('참가 자격과 접수 안내','변경된 두 번째 공고'));
+ const b2=await captureOfficialPage(sourceId,urlB,{transport:async url=>({...await transport(url),body:changedHtml}),clock:()=>now+180000});
+ const changed=persistOfficialCapture(root,b2.capture,b2.rawHtml);
+ assert.equal(changed.changeDetection,'content_changed');
+ assert.equal(JSON.parse(readFileSync(changed.metadataPath,'utf8')).previousDigest,savedB.contentDigest);
+
+ const retried=persistOfficialCapture(root,b1.capture,b1.rawHtml);
+ assert.equal(retried.changeDetection,'unchanged');
+ assert.equal(retried.affectedFieldsInvalidated,false);
+ const state=readOfficialDiscoveryState(root);
+ assert.deepEqual(state.captures.map(item=>[item.documentUrl,item.contentDigest]),[
+  [urlB,changed.contentDigest],[urlA,savedA.contentDigest],[urlB,savedB.contentDigest]
+ ]);
+ const b3=await captureOfficialPage(sourceId,urlB,{transport,clock:()=>now+240000});
+ const reverted=persistOfficialCapture(root,b3.capture,b3.rawHtml);
+ assert.equal(reverted.metadataPath,savedB.metadataPath);
+ assert.equal(reverted.changeDetection,'content_changed');
+ assert.equal(JSON.parse(readFileSync(reverted.metadataPath,'utf8')).previousDigest,changed.contentDigest);
+});
+
+test('legacy snapshot filenames and metadata without a document identity are read safely',async t=>{
  const root=setup();t.after(()=>rmSync(root,{recursive:true,force:true}));
  initializeOfficialDiscovery(root);
  const now=Date.parse('2026-11-30T07:00:00Z');
  const urlB='https://www.mpb.go.kr/web/main/bbs/b_0001/3126';
  const first=await captureOfficialPage('mpb-budget-ideas-2026',null,{transport,clock:()=>now});
- const saved=persistOfficialCapture(root,first.capture,first.rawHtml);
- // Simulate metadata written before document identity existed.
- const legacy=JSON.parse(readFileSync(saved.metadataPath,'utf8'));delete legacy.documentUrl;
- writeFileSync(saved.metadataPath,JSON.stringify(legacy,null,2)+'\n');
- let state=readOfficialDiscoveryState(root);
+ const {metadata:legacy,path:legacyMetadataPath}=seedLegacySnapshot(root,first);
+ const state=readOfficialDiscoveryState(root);
  assert.equal(state.capturedCount,1);assert.equal(state.captures[0].documentUrl,legacy.requestedUrl);
- // Legacy identity is derived from its validated requestedUrl.
- const other=await captureOfficialPage('mpb-budget-ideas-2026',urlB,{transport:async url=>({status:200,finalUrl:url.href,headers:{'content-type':'text/html'},body:Buffer.from(html.toString('utf8').replace('참가 자격과 접수 안내','다른 공고'))}),clock:()=>now+60000});
+ const other=await captureOfficialPage('mpb-budget-ideas-2026',urlB,{transport,clock:()=>now+60000});
  assert.equal(persistOfficialCapture(root,other.capture,other.rawHtml).changeDetection,'first_capture');
+ assert.equal(JSON.parse(readFileSync(legacyMetadataPath,'utf8')).requestedUrl,legacy.requestedUrl);
  const again=await captureOfficialPage('mpb-budget-ideas-2026',null,{transport,clock:()=>now+120000});
- assert.equal(persistOfficialCapture(root,again.capture,again.rawHtml).changeDetection,'unchanged');
- // Legacy metadata whose requestedUrl is missing or outside the registered host is never used as a comparison baseline.
- const changedHtml=Buffer.from(html.toString('utf8').replace('참가 자격과 접수 안내','세 번째 본문'));
+ const refreshed=persistOfficialCapture(root,again.capture,again.rawHtml);
+ assert.equal(refreshed.changeDetection,'unchanged');
+ assert.notEqual(basename(refreshed.metadataPath),legacy.contentDigest+'.json');
+ assert.notEqual(basename(refreshed.rawPath),legacy.rawFile);
+ assert.deepEqual(readOfficialDiscoveryState(root).captures.map(item=>item.documentUrl),[legacy.requestedUrl,urlB]);
+});
+
+test('legacy snapshots without a valid requested URL are excluded from document comparisons',async t=>{
+ const now=Date.parse('2026-11-30T07:00:00Z');
+ const sourceId='mpb-budget-ideas-2026';
+ const first=await captureOfficialPage(sourceId,null,{transport,clock:()=>now});
+ const changedHtml=Buffer.from(html.toString('utf8').replace('참가 자격과 접수 안내','변경 공지'));
+ const second=await captureOfficialPage(sourceId,null,{transport:async url=>({...await transport(url),body:changedHtml}),clock:()=>now+60000});
  for(const requestedUrl of [undefined,'https://evil.example/web/main/bbs/b_0001/3125']){
-  const meta=JSON.parse(readFileSync(saved.metadataPath,'utf8'));delete meta.documentUrl;
-  if(requestedUrl===undefined)delete meta.requestedUrl;else meta.requestedUrl=requestedUrl;
-  writeFileSync(saved.metadataPath,JSON.stringify(meta,null,2)+'\n');
-  state=readOfficialDiscoveryState(root);
-  assert.equal(state.captures.find(x=>x.contentDigest===saved.contentDigest).documentUrl,null);
+  const root=setup();t.after(()=>rmSync(root,{recursive:true,force:true}));
+  initializeOfficialDiscovery(root);
+  seedLegacySnapshot(root,{...first,capture:{...first.capture,requestedUrl}});
+  assert.equal(readOfficialDiscoveryState(root).captures[0].documentUrl,null);
+  assert.equal(persistOfficialCapture(root,second.capture,second.rawHtml).changeDetection,'first_capture');
  }
- const third=await captureOfficialPage('mpb-budget-ideas-2026',null,{transport:async url=>({status:200,finalUrl:url.href,headers:{'content-type':'text/html'},body:changedHtml}),clock:()=>now+180000});
- assert.equal(persistOfficialCapture(root,third.capture,third.rawHtml).changeDetection,'first_capture');
+});
+
+test('a snapshot whose metadata URL disagrees with its filename cannot become a baseline',async t=>{
+ const root=setup();t.after(()=>rmSync(root,{recursive:true,force:true}));
+ initializeOfficialDiscovery(root);
+ const now=Date.parse('2026-11-30T07:00:00Z');
+ const sourceId='mpb-budget-ideas-2026';
+ const first=await captureOfficialPage(sourceId,null,{transport,clock:()=>now});
+ const saved=persistOfficialCapture(root,first.capture,first.rawHtml);
+ const urlB=first.capture.requestedUrl+'?notice=2';
+ const metadata=JSON.parse(readFileSync(saved.metadataPath,'utf8'));
+ writeFileSync(saved.metadataPath,JSON.stringify({...metadata,requestedUrl:urlB,documentUrl:urlB}));
+ assert.equal(readOfficialDiscoveryState(root).capturedCount,0);
+ const second=await captureOfficialPage(sourceId,urlB,{transport,clock:()=>now+60000});
+ assert.equal(persistOfficialCapture(root,second.capture,second.rawHtml).changeDetection,'first_capture');
 });
 
 test('persist rejects a capture whose requested URL is outside the registered official host',async t=>{
