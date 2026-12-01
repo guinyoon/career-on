@@ -1,0 +1,11 @@
+# Keep LF in every checkout, including Windows worktrees where Git for Windows
+# defaults to core.autocrlf=true. Generated docs (e.g. department-operating-model.md)
+# are compared byte-for-byte by tests, so CRLF checkouts fail them.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.zip binary
+*.sqlite binary
