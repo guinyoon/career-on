@@ -1571,6 +1571,111 @@
    ],
    "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고",
    "evidence": null
+  },
+  {
+   "status": "done",
+   "evidence": {
+    "command": "git add --renormalize .; rebase P1-A/P1-B; npm run verify in both worktrees",
+    "exit": 0,
+    "result": "renormalize 변경 0; P1-B 636/624/0/12, P1-A 638/626/0/12",
+    "date": "2026-12-01",
+    "commit": "e4c6171"
+   },
+   "id": "S0-17",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "title": "모든 체크아웃 LF 고정 (.gitattributes)",
+   "acceptance": [
+    "새 worktree에서도 department-operating-model 결정성 테스트 통과"
+   ],
+   "depends_on": [],
+   "owns": [
+    ".gitattributes"
+   ]
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P1-A2",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "title": "스키마 v12→v13 운영 데이터 마이그레이션 스크립트",
+   "acceptance": [
+    "기존 migrate-enterprise-data-v12 패턴으로 v13 스크립트와 npm script",
+    "레거시 receipt(digest 없음) 수동 대사 절차 문서",
+    "합성 v12 DB로 리허설 테스트"
+   ],
+   "depends_on": [
+    "P1-A"
+   ],
+   "owns": [
+    "scripts/migrate-enterprise-data-v13.mjs",
+    "package.json"
+   ],
+   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed)"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P1-B2",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P2",
+   "title": "같은 출처의 다른 URL이 같은 바이트일 때 스냅샷 메타 덮어쓰기 방지",
+   "acceptance": [
+    "스냅샷 파일 이름에 문서 식별자 포함, 구 이름 호환 읽기",
+    "두 URL이 동일 내용이어도 각 이력 보존 테스트"
+   ],
+   "depends_on": [
+    "P1-B"
+   ],
+   "owns": [
+    "src/official-opportunity-discovery.mjs"
+   ],
+   "notes": "P1-B 에이전트 발견"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P0-09",
+   "phase": "P0",
+   "repo": "iseol",
+   "priority": "P2",
+   "title": "Figma·Notion 토큰을 실제 사용 지점에서만 요구",
+   "acceptance": [
+    "project.ts:121 정리 명령이 Figma 없는 설치에서도 동작",
+    "webhook-server.ts:182-183 폴링에서 토큰 없는 연동만 건너뛰고 나머지는 계속"
+   ],
+   "depends_on": [
+    "P0-04"
+   ],
+   "owns": [
+    "iseol-bot/src/commands/project.ts",
+    "iseol-bot/src/services/webhook-server.ts"
+   ],
+   "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증]"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P2-F2",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P2",
+   "title": "대화 기록 속 일정 제목 전송 최소화와 {{NAME}} 실호출 검증",
+   "acceptance": [
+    "일정 무관 발화 시 history의 일정 답변 처리 정책 결정·테스트",
+    "승인된 AI Hub 실호출로 {{NAME}} 준수율 확인(B4 해소 후)"
+   ],
+   "depends_on": [
+    "P2-F"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/PromptBuilder.java"
+   ],
+   "notes": "P2-F 잔여 위험"
   }
  ]
 }
