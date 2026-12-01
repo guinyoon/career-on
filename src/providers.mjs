@@ -3,6 +3,8 @@ import { People } from './people.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 export const PROVIDERS=Object.freeze([
  Object.freeze({id:'synthetic',mode:'local_fixture',status:'available_for_tests',external:false}),
+ Object.freeze({id:'chatgpt_manual',mode:'manual_handoff',status:'available_for_user_handoff',external:false,billing:'existing_chatgpt_subscription',autonomous:false}),
+ Object.freeze({id:'openai_api',mode:'responses_api',status:'blocked_zero_budget',external:true,billing:'separate_api_billing',paidBudgetKrw:0}),
  ...['codex','claude','opencode','orca'].map(id=>Object.freeze({id,mode:'unconfigured',status:'blocked_pending_verification',external:true}))
 ]);
 const dayKst=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);

@@ -78,10 +78,10 @@ test('legacy online snapshot restores as migrated but inert isolated copy; origi
 test('pinned version 1 schema migrates only with explicit authorization and preserves records',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
  try{
-  for(const schema of ENTERPRISE_SCHEMAS.slice(0,-7))db.exec(schema);
+  for(const schema of ENTERPRISE_SCHEMAS.slice(0,-11))db.exec(schema);
   db.exec('PRAGMA user_version=1');
   assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).version,1);
-  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,13);
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,42);
  }finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{
@@ -93,43 +93,120 @@ test('pinned version 1 schema migrates only with explicit authorization and pres
 
 test('pinned version 2 schema migrates explicitly to incident review schema without authorizing execution',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-6))db.exec(schema);db.exec('PRAGMA user_version=2');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,12);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-10))db.exec(schema);db.exec('PRAGMA user_version=2');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,41);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{assert.equal(s.migration.from,2);assert.equal(s.migration.to,SCHEMA_VERSION);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);assert.equal(s.db.prepare('SELECT count(*) AS n FROM unknown_review').get().n,0);}finally{s.close();}
 });
 
 test('pinned version 3 migrates explicitly to contest workflow schema',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-5))db.exec(schema);db.exec('PRAGMA user_version=3');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,10);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-9))db.exec(schema);db.exec('PRAGMA user_version=3');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,39);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{assert.equal(s.migration.from,3);assert.equal(s.migration.to,SCHEMA_VERSION);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);}finally{s.close();}
 });
 
 test('pinned version 4 migrates explicitly to development workflow schema',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-4))db.exec(schema);db.exec('PRAGMA user_version=4');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,6);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-8))db.exec(schema);db.exec('PRAGMA user_version=4');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,35);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{assert.equal(s.migration.from,4);assert.equal(s.migration.to,SCHEMA_VERSION);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);}finally{s.close();}
 });
 
 test('pinned version 5 migrates explicitly to package inspection schema',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-3))db.exec(schema);db.exec('PRAGMA user_version=5');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,3);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-7))db.exec(schema);db.exec('PRAGMA user_version=5');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,32);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{assert.equal(s.migration.from,5);assert.equal(s.migration.to,SCHEMA_VERSION);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);assert.equal(s.db.prepare('SELECT count(*) AS n FROM package_inspection').get().n,0);}finally{s.close();}
 });
 
 test('pinned version 6 migrates explicitly to repository inspection schema',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-2))db.exec(schema);db.exec('PRAGMA user_version=6');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,2);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-6))db.exec(schema);db.exec('PRAGMA user_version=6');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,31);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});try{assert.equal(s.migration.from,6);assert.equal(s.migration.to,SCHEMA_VERSION);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);assert.equal(s.db.prepare('SELECT count(*) AS n FROM repository_inspection').get().n,0);}finally{s.close();}
 });
 
-test('pinned version 7 requires explicit migration; adds only empty remediation table',t=>{
+test('pinned version 7 migrates explicitly through remediation, service-worker, communication and AI schemas',t=>{
  const f=fixture(t),db=new DatabaseSync(f.path);
- try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-1))db.exec(schema);db.exec('PRAGMA user_version=7');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,1);}finally{db.close();}
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-5))db.exec(schema);db.exec('PRAGMA user_version=7');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,30);}finally{db.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  const s=new Store(f.root,{allowLegacyMigration:true});
- try{assert.equal(s.migration.from,7);assert.equal(s.migration.to,8);assert.equal(s.migration.addedObjects,1);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);assert.equal(s.db.prepare('SELECT count(*) AS n FROM academy_remediation').get().n,0);}finally{s.close();}
+ try{assert.equal(s.migration.from,7);assert.equal(s.migration.to,SCHEMA_VERSION);assert.equal(s.migration.addedObjects,30);assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);assert.equal(s.db.prepare('SELECT count(*) AS n FROM academy_remediation').get().n,0);assert.equal(s.db.prepare('SELECT count(*) AS n FROM service_worker').get().n,0);}finally{s.close();}
+});
+
+test('pinned version 8 migrates explicitly through service-worker, communication and AI schemas',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-4))db.exec(schema);db.exec('PRAGMA user_version=8');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,29);}finally{db.close();}
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const s=new Store(f.root,{allowLegacyMigration:true});
+ try{
+  assert.equal(s.migration.from,8);assert.equal(s.migration.to,SCHEMA_VERSION);assert.equal(s.migration.addedObjects,29);
+  assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM service_worker').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM company_channel').get().n,0);
+ }finally{s.close();}
+});
+
+test('pinned version 9 migrates explicitly through communication, provider-account and AI schemas',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ try{for(const schema of ENTERPRISE_SCHEMAS.slice(0,-3))db.exec(schema);db.exec('PRAGMA user_version=9');assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,27);}finally{db.close();}
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const s=new Store(f.root,{allowLegacyMigration:true});
+ try{
+  assert.equal(s.migration.from,9);assert.equal(s.migration.to,SCHEMA_VERSION);assert.equal(s.migration.addedObjects,27);
+  assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM company_channel').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM agent_provider_account').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM provider_activity').get().n,0);
+ }finally{s.close();}
+});
+
+test('pinned version 10 migrates explicitly to GPT employee-assignment and handoff schema',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ try{
+  for(const schema of ENTERPRISE_SCHEMAS.slice(0,-2))db.exec(schema);
+  db.exec('PRAGMA user_version=10');
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,12);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('employee_ai_assignment','gpt_handoff')").get().n,0);
+ }finally{db.close();}
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const s=new Store(f.root,{allowLegacyMigration:true});
+ try{
+  assert.equal(s.migration.from,10);assert.equal(s.migration.to,12);assert.equal(s.migration.addedObjects,12);
+  assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM employee_ai_assignment').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM gpt_handoff').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM gpt_handoff_audit').get().n,0);
+  assert.equal(s.db.prepare('PRAGMA foreign_key_check').all().length,0);
+ }finally{s.close();}
+});
+test('pinned version 11 migrates explicitly to special-instruction work-order schema',t=>{
+ const f=fixture(t),db=new DatabaseSync(f.path);
+ try{
+  for(const schema of ENTERPRISE_SCHEMAS.slice(0,-1))db.exec(schema);
+  db.exec('PRAGMA user_version=11');
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,4);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('special_instruction','special_instruction_audit')").get().n,0);
+ }finally{db.close();}
+ assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
+ const s=new Store(f.root,{allowLegacyMigration:true});
+ try{
+  assert.equal(s.migration.from,11);assert.equal(s.migration.to,12);assert.equal(s.migration.addedObjects,4);
+  assert.deepEqual(s.db.prepare('SELECT * FROM run').all(),f.before.run);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM special_instruction').get().n,0);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM special_instruction_audit').get().n,0);
+  assert.equal(s.db.prepare('PRAGMA foreign_key_check').all().length,0);
+ }finally{s.close();}
+});
+test('pre-commit verifier failure rolls schema and version back atomically',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec(BASE_SCHEMA);for(const schema of ENTERPRISE_SCHEMAS.slice(0,-4))db.exec(schema);db.exec('PRAGMA user_version=8');
+  assert.throws(()=>migrateSchema(db,ENTERPRISE_SCHEMAS,{verifyBeforeCommit:(tx,baseline)=>{assert.equal(baseline.version,8);assert.equal(tx.isTransaction,true);assert.equal(tx.prepare('SELECT count(*) AS n FROM service_worker').get().n,0);assert.equal(tx.prepare('SELECT count(*) AS n FROM company_channel').get().n,0);throw Error('synthetic verifier rejection');}}),/synthetic verifier rejection/);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,8);
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,29);
+  const applied=migrateSchema(db,ENTERPRISE_SCHEMAS,{verifyBeforeCommit:(tx,baseline)=>{assert.equal(baseline.version,8);assert.equal(tx.isTransaction,true);assert.equal(tx.prepare('SELECT count(*) AS n FROM service_worker').get().n,0);assert.equal(tx.prepare('SELECT count(*) AS n FROM company_channel').get().n,0);}});
+  assert.deepEqual({from:applied.from,to:applied.to,addedObjects:applied.addedObjects},{from:8,to:12,addedObjects:29});
+  assert.equal(inspectSchema(db,ENTERPRISE_SCHEMAS).missingObjects,0);
+ }finally{db.close();}
 });

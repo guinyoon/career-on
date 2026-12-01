@@ -1,0 +1,566 @@
+{
+  "schemaVersion": 1,
+  "scope": "prior_research_not_fresh_verification",
+  "sources": {
+    "M1": {
+      "url": "https://www.designcouncil.org.uk/resources/framework-for-innovation",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M2": {
+      "url": "https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M3": {
+      "url": "https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M4": {
+      "url": "https://www.nasa.gov/reference/2-0-fundamentals-of-systems-engineering/",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M5": {
+      "url": "https://www.nasa.gov/reference/system-engineering-handbook-appendix/",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M6": {
+      "url": "https://www.oecd.org/en/publications/oslo-manual-2018_9789264304604-en/full-report/component-4.html",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "M7": {
+      "url": "https://www.uspto.gov/patents/search/patent-public-search",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S1": {
+      "url": "https://www.ksponco.or.kr/contestParticipation/62?mid=a10201030000",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S2": {
+      "url": "https://www.ksponco.or.kr/customQna/view?cbxSearch_Type=&currentPage=1&mid=a10202030000&txtID_VOC_ORG=VB0000131161&txtSearch_Word=&txtTP_BIZ=24",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S3": {
+      "url": "https://www.ksponco.or.kr/programProposal/159?endDate=&keyword=&mid=a10201060000&pageNum=1&policyCode=&sort=&startDate=&type=",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S4": {
+      "url": "https://www.ksponco.or.kr/programProposal?mid=a10201060000",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S5": {
+      "url": "https://www.data.go.kr/data/15110953/fileData.do",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S6": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-91/web.do",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S7": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-28/web.do",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S8": {
+      "url": "https://tour.chungnam.go.kr/kor/sub03_06.do",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S9": {
+      "url": "https://hackable.co.kr/project/ai-hackathon/1578-je-5-hoe-daegukmin-k-water-ai-gyeongjindaehoe-2026",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S10": {
+      "url": "https://bigtori.kalis.or.kr/contest/ai-idea-contest",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S11": {
+      "url": "https://smartcity-ai.kr/notice",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S12": {
+      "url": "https://smartcity.go.kr/2024/03/27/세종-스마트시티-국가시범도시-사업시행자-지정/",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S13": {
+      "url": "https://smartcity.go.kr/2019/02/13/스마트시티-시범도시-시행계획-발표-및-융합-얼라이언스/",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S14": {
+      "url": "https://www.mohw.go.kr/menu.es?mid=a10709020900",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S15": {
+      "url": "https://www.chest-contest.co.kr/info.asp",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S16": {
+      "url": "https://www.nitto.com/kr/ko/press/2026/0907.jsp",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S17": {
+      "url": "https://www.hydraloop.com/solutions",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S18": {
+      "url": "https://www.mpb.go.kr/web/main/bbs/f_0005/1675",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S19": {
+      "url": "https://www.sto.or.kr/press/스마트관광팀-비짓서울Visit-Seoul-생성형-AI-활용-서울관광-특화-‘여행-플래너’-서비스-시범-오픈_/15163",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S20": {
+      "url": "https://www.kci.go.kr/kciportal/ci/sereArticleSearch/ciSereArtiView.kci?sereArticleSearchBean.artiId=ART002247244",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S21": {
+      "url": "https://www.data.go.kr/data/15147992/fileData.do",
+      "origin": "planning-research-v0.2",
+      "verification": "prior_research_reference",
+      "reverifiedInThisTurn": false
+    },
+    "S29": {
+      "url": "https://www.ksponco.or.kr/contestParticipation/62?mid=a10201030000",
+      "origin": "primary_official_contest",
+      "verification": "opened",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S30": {
+      "url": "https://www.data.go.kr/data/15110953/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "opened",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S31": {
+      "url": "https://www.data.go.kr/data/15147992/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S32": {
+      "url": "https://www.data.go.kr/data/15119388/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S33": {
+      "url": "https://www.data.go.kr/data/15133891/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S34": {
+      "url": "https://www.data.go.kr/data/15059122/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S35": {
+      "url": "https://www.data.go.kr/data/15164822/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S36": {
+      "url": "https://www.data.go.kr/data/15159093/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S37": {
+      "url": "https://www.data.go.kr/data/3037877/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S38": {
+      "url": "https://www.data.go.kr/data/15089962/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S39": {
+      "url": "https://www.data.go.kr/data/15038496/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S40": {
+      "url": "https://www.data.go.kr/data/15008517/openapi.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S41": {
+      "url": "https://www.data.go.kr/data/15160326/fileData.do",
+      "origin": "primary_dataset_metadata",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S42": {
+      "url": "https://www.ksponco.or.kr/pubData?mid=a10106020000",
+      "origin": "primary_official_catalog",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S43": {
+      "url": "https://modu.go.kr/front/epilogue/epilogueBbsViewPage.do?bbs_id=99280769db2c4b40a332f66dd1a7c0b7",
+      "origin": "primary_official_contest",
+      "verification": "opened",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S44": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-116/web.do",
+      "origin": "primary_official_system_description",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S45": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-117/web.do",
+      "origin": "primary_official_system_timeline",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S46": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-223/web.do",
+      "origin": "primary_official_operations",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S47": {
+      "url": "https://www.fipa.or.kr/fipa/cntnts/i-240/web.do",
+      "origin": "primary_official_privacy_policy",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S48": {
+      "url": "https://insa.kongju.ac.kr/bbs/KNU/2132/660313/download.do",
+      "origin": "primary_official_contest_pdf",
+      "verification": "opened",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S49": {
+      "url": "https://tour.chungnam.go.kr/kor/sub03_06.do",
+      "origin": "primary_official_tourpass",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S50": {
+      "url": "https://seocheonctf.or.kr/board/pRelease/view/5012.do?page=1&searchkey=&searchword=",
+      "origin": "primary_local_tourism_foundation",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "S51": {
+      "url": "https://seocheon-yahaeng.kr/",
+      "origin": "primary_official_event",
+      "verification": "search_result",
+      "verifiedOn": "2026-12-01",
+      "reverifiedInThisTurn": true
+    },
+    "C3-01": {
+      "url": "https://www.kwater.or.kr/kiwe/news/notiView.do?brdId=KW17&s_mid=2034&seq=141216",
+      "origin": "공식 연구원 공고 검색 색인",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-02": {
+      "url": "https://k-devcon.com/channel/6/post/818",
+      "origin": "보조 모집 공고",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-03": {
+      "url": "https://www.tomatodle.com/contest/b8ca0c06-a83f-41e7-bad8-94996a2f40e9",
+      "origin": "보조 평가 방식 안내",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-04": {
+      "url": "https://bigtori.kalis.or.kr/platform-intro/introduce",
+      "origin": "공식 포털 소개",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-05": {
+      "url": "https://bigtori.kalis.or.kr/request/view",
+      "origin": "공식 데이터 신청",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-06": {
+      "url": "https://www.mdpi.com/2227-9709/11/4/93",
+      "origin": "선행 연구 초록",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-07": {
+      "url": "https://doi.org/10.1016/j.tele.2026.102415",
+      "origin": "선행 연구 초록",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-08": {
+      "url": "https://smartcity-ai.kr/guideline",
+      "origin": "공식 가이드 색인",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-09": {
+      "url": "https://www.mdpi.com/2071-1050/18/9/4506",
+      "origin": "선행 연구 초록",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-10": {
+      "url": "https://transformtransport.org/research/urban-mobility-metrics/accessx-an-open-source-python-library-for-accessibility-analysis/",
+      "origin": "오픈소스 연구 소개",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-11": {
+      "url": "https://www.mohw.go.kr/menu.es?mid=a10709020800",
+      "origin": "공식 긴급돌봄",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-12": {
+      "url": "https://www.seoul.go.kr/news/news_report.do?nttNo=467240&srchCtgry=475",
+      "origin": "서울시 2026-09-29 보도자료",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-13": {
+      "url": "https://www.chest-contest.co.kr/mobile/view.asp?boardcode=notice&idx=797&page=",
+      "origin": "11/27 이메일 접수 불가 공지",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-14": {
+      "url": "https://www.nitto.com/us/en/products/etechnology/",
+      "origin": "Nitto 공식 기술 소개",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-15": {
+      "url": "https://www.mpb.go.kr/web/main/bbs/b_0001/2302",
+      "origin": "7/31 공식 이러닝 공개",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-16": {
+      "url": "https://eiec.kdi.re.kr/policy/materialView.do?depth1=C0000&depth2=C0600&device=&num=288838&pg=&pp=&search_txt=&topic=&type=J",
+      "origin": "KDI 공모 안내",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-17": {
+      "url": "https://prompt2026.sto.or.kr/index.html",
+      "origin": "공식 트랙 안내",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C3-18": {
+      "url": "https://arxiv.org/abs/2609.19654",
+      "origin": "선행 연구 초록",
+      "verification": "public_search_index_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-01": {
+      "url": "https://www.mof.go.kr/doc/ko/selectDoc.do?bbsSeq=10&docSeq=69292&listUpdtDt=2024-10-25++10%3A00&menuSeq=971",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-02": {
+      "url": "https://work.00data.kr/projects/R26BK01695472",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-03": {
+      "url": "https://www.bidpro.co.kr/n0_ipchal/konggo/svc/konggo_view.asp?num=3164656",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-04": {
+      "url": "https://www.gnnews.co.kr/news/articleView.html?idxno=649307",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-05": {
+      "url": "https://bpma.com.au/operational-readiness/",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-06": {
+      "url": "https://ctb.ku.edu/en/table-of-contents/leadership/effective-manager/maintenance-of-organization/main",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-07": {
+      "url": "https://www.dlgsc.wa.gov.au/department/publications/publication/volunteer-management-guide",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-08": {
+      "url": "https://www.data.go.kr/catalog/15110953/fileData.json",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-09": {
+      "url": "https://www.ksponco.or.kr/sports/board.es?bid=0081&mid=a60303000000",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-10": {
+      "url": "https://www.ksponco.or.kr/sports/menu.es?mid=a90200000000",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-11": {
+      "url": "https://www.gov.uk/government/publications/the-government-data-quality-framework/the-government-data-quality-framework",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-12": {
+      "url": "https://access.visitkorea.or.kr/main/intro2_01.do",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-13": {
+      "url": "https://www.cni.re.kr/main/contents/report/view.do?docId=1023HA0041&kind=1&no=23&page=8&projectType=2",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-14": {
+      "url": "https://www.sciencedirect.com/science/article/abs/pii/S0160738322000251",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    },
+    "C4-15": {
+      "url": "https://tripnatic.com/blog/travel-agent-split-party-activities-rejoining-plan",
+      "origin": "cycle-004",
+      "verification": "public_search_result_or_abstract",
+      "observedDate": "2026-12-01",
+      "fullTextVerified": false
+    }
+  }
+}

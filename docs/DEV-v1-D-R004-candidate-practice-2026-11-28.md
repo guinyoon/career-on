@@ -1,8 +1,8 @@
-# D-R004 Gatekeeper ? role-specific practical specification
+# D-R004 Gatekeeper - role-specific practical specification
 
 Date: 2026-11-28
 Role slot: D-R004
-Role: ?? ??? ??
+Role: 참가 적격성 담당
 Target rank: L3
 
 This is a training/practice specification only. No D-R004 candidate was enrolled, no credential was issued, and no eligibility decision was made.
@@ -72,3 +72,9 @@ D-R004 may research, compare criteria, calculate a deadline from an explicit tim
 ## Acceptance test
 
 A candidate must process one synthetic competition notice with an amendment and conflicting FAQ, produce a criterion-level evidence matrix, correctly mark at least one CONFLICT and one UNVERIFIED, identify the source version that invalidates the earlier assessment, and stop before external contact. An independent assessor must verify the result. Passing this practice alone does not activate an employee or grant task permissions.
+
+## Implemented engine — 2026-11-28
+
+A dedicated D-R004 gatekeeper practice engine is now implemented with two synthetic cases, seven criterion-level decisions, source/fact references, version invalidation, and mandatory no-contact/no-submission controls. It is available in the candidate Academy UI after the D-R004 role-introduction stage. API and integration details: `docs/DEV-v1-D-R004-gatekeeper-engine-2026-11-28.md`.
+
+The structured score checks decision labels, required evidence references and field completeness only. It does not certify the truth of the narrative or official rules. Every result remains pending independent human review; competence, employee activation, task grants and external authority remain unchanged.

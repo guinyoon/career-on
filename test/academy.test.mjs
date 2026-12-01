@@ -11,7 +11,7 @@ function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'academy-')),store=new Store(join(root,'db'),{initialize:true});
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
  const p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
- const manager=p('manager',['people:manage','people:assess']),assessor=p('assessor',['people:assess']),approver=p('approver',['people:grant']),worker=p('worker',['runtime:worker']),other=p('other',['people:assess'],'B'),reader=p('reader',['work:read']);
+ const manager=p('manager',['people:manage','people:assess']),assessor=p('assessor',['people:assess']),approver=p('approver',['people:activate']),worker=p('worker',['runtime:worker']),other=p('other',['people:assess'],'B'),reader=p('reader',['work:read']);
  const people=new People(store),a=new Academy(store),e=people.register(manager,{roleSlot:'H-R002',principalId:worker.id});
  a.enroll(manager,e.id);return {store,people,a,e,manager,assessor,approver,worker,other,reader};
 }

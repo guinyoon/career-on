@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {CompanyLoop} from './company-loop.mjs';
+import {makeLoopServer} from './company-loop-server.mjs';
+import {candidateLinks,researchJobs} from './company-loop-jobs.mjs';
+import {OFFICIAL_OPPORTUNITY_SOURCES} from '../../src/official-opportunity-discovery.mjs';
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+test('local HTTP buttons require a token and same origin, start and stop actual loop',async t=>{
+ const loop=new CompanyLoop({path:':memory:',buildJobs:()=>[{key:'sample',group:'sample',kind:'fixture',cooldown:60000,run:async()=>({ok:true})}]});
+ const {server,token}=makeLoopServer(loop);
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{await loop.close();await new Promise(r=>server.close(r))});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const auth={Authorization:'Bearer '+token,Origin:origin};
+ assert.equal((await fetch(origin)).status,200);
+ assert.equal((await fetch(origin+'/api/status')).status,403);
+ assert.equal((await fetch(origin+'/api/start',{method:'POST',headers:{...auth,Origin:'https://example.com'}})).status,403);
+ assert.equal(loop.status().state,'stopped');
+ const started=await fetch(origin+'/api/start',{method:'POST',headers:auth});assert.equal(started.status,200);assert.equal((await started.json()).state,'running');
+ for(let i=0;i<100&&!loop.status().totals.some(x=>x.state==='result_received');i++)await pause(10);
+ assert.equal(loop.status().totals.find(x=>x.state==='result_received').n,1);
+ const stop=await fetch(origin+'/api/stop',{method:'POST',headers:auth});assert.equal(stop.status,200);assert.equal((await stop.json()).state,'stopped');
+});
+test('discover only distinct same-host opportunity links, reject login and other hosts',()=>{
+ const s=OFFICIAL_OPPORTUNITY_SOURCES[0],url='https://'+s.host+'/notice/123';
+ const make=(url,label='아이디어 공모전')=>({url,label,kind:'same_host_link_candidate'});
+ assert.deepEqual(candidateLinks(s,{relatedLinks:[make(url),make(url),make('https://example.org/notice'),make('https://'+s.host+'/login'),make('https://'+s.host+'/news','뉴스')]}),[{url,label:'아이디어 공모전',verified:false}]);
+ const tasks=researchJobs(Date.now(),{latest:key=>key==='official:'+s.id?{relatedLinks:[make(url)]}:null});
+ assert.equal(tasks.filter(j=>j.kind==='opportunity_discovery').length,1);
+});

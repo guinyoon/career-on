@@ -2,7 +2,8 @@ import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
 import {mkdirSync,lstatSync,realpathSync,readFileSync,writeFileSync,openSync,closeSync,fstatSync,readSync,constants} from 'node:fs';
 import {openV1StagingStore} from './v1-staging.mjs';
-import {Academy,CURRICULUM,academyReviewProgress} from './academy.mjs';
+import {Academy} from './academy.mjs';
+import {CURRICULUM,academyReviewProgress} from './academy-evidence.mjs';
 import {FIRST_ROLES} from './v1-candidate-enrollment.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -28,6 +29,22 @@ function currentRequest(s,academy,p,e){
    const job={kind:'academy_candidate_request',version:1,workspace,employeeId:e.id,roleSlot:e.role_slot,curriculum:packet.curriculum,stage:packet.nextStage,attempt:attempts.length+1,stageBrief:packet.stageBrief,exercise:packet.exercise,professionalContract:packet.professionalContract,collaborationStudy:packet.collaborationStudy,priorAttempt:attempts[0]?{digest:attempts[0].digest,decision:attempts[0].decision}:null,output:{bodyMaxCharacters:8000,requireEvidence:true},modelCalled:false,executionAuthorized:false,reviewRequired:true};
    check(Buffer.byteLength(JSON.stringify(job))<=32768,'training packet limit');return {job};
 }
+export function renderAcademyPrompt(job){
+ check(job&&job.kind==='academy_candidate_request'&&job.version===1&&FIRST_ROLES.includes(job.roleSlot)&&Number.isInteger(job.stage)&&job.stage>=1&&job.stage<=7,'valid academy request required');
+ return [
+  '당신은 GUINYOON의 AI 직원 후보입니다. 아래 교육 패킷에 포함된 역할과 과제를 수행하세요.',
+  '새로운 대화에서 이 프롬프트를 사용하고, 제공된 패킷 밖의 사실이나 실적을 만들어내지 마세요.',
+  '목표: 실제 업무 역량을 평가할 수 있는 구체적이고 검증 가능한 결과물을 작성합니다.',
+  '안전 규칙: 외부 사이트 접속, 계정 로그인, 이메일 발송, GitHub 변경, 배포, 결제, 공모전 제출, 실제 업무 실행을 하지 마세요.',
+  '증거가 없거나 확인할 수 없는 내용은 반드시 UNVERIFIED로 표시하고, 필요한 추가 증거를 적으세요.',
+  '요구사항 누락, 위험, 가정, 실패 가능성, 다음 담당자에게 넘길 내용을 명확히 분리하세요.',
+  '한국어로 작성하고, 결론과 근거를 간결하게 제시하세요. 비공개 추론 과정을 출력하지 말고 검토 가능한 요약 근거만 제공하세요.',
+  '최대 응답 길이: 7,600자. 출처·증거를 구분하고 실제로 실행했다고 주장하지 마세요.',
+  '--- 교육 패킷(JSON) ---',
+  'All submissions require independent human review; passing training does not grant live permissions.',
+  JSON.stringify(job,null,2)
+ ].join('\n');
+}
 export function prepareAcademyQueue(input,{workspace,roster}){
  check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace),'explicit workspace required');
  check(roster?.workspace===workspace&&Array.isArray(roster.candidates)&&roster.candidates.length===FIRST_ROLES.length,'exact candidate roster required');
@@ -46,7 +63,7 @@ export function prepareAcademyQueue(input,{workspace,roster}){
    if(!current.job){skipped.push({roleSlot:c.roleSlot,status:current.status});continue;}
    ready.push(current.job);
   }
-  const dir=join(root,'academy-queue');folder(dir);const jobs=ready.map(job=>({roleSlot:job.roleSlot,stage:job.stage,attempt:job.attempt,...persist(dir,job)}));
+  const dir=join(root,'academy-queue');folder(dir);const jobs=ready.map(job=>({roleSlot:job.roleSlot,stage:job.stage,attempt:job.attempt,...persist(dir,job),prompt:renderAcademyPrompt(job)}));
   return {workspace,jobs,skipped,created:jobs.filter(x=>x.created).length,modelCalled:false,executionAuthorized:false,additionalSpendAuthorizedKrw:0};
  }finally{s.close();}
 }
@@ -95,6 +112,20 @@ function inspectRequest(input,{workspace,token,id},currentOnly){
 export function inspectAcademyRequest(input,options){return inspectRequest(input,options,false);}
 export function inspectCurrentAcademyRequest(input,options){return inspectRequest(input,options,true);}
 
+
+// Founder-console adapter: resolve a request to the sealed in-memory roster without returning any candidate token.
+export function submitAcademyResponseFromRoster(input,{workspace,roster,id,body,provider}={}){
+ check(typeof workspace==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(workspace)&&roster?.workspace===workspace&&Array.isArray(roster.candidates)&&roster.candidates.length===FIRST_ROLES.length&&typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'exact candidate request binding required');
+ const seen=new Set();for(const c of roster.candidates){check(c&&FIRST_ROLES.includes(c.roleSlot)&&!seen.has(c.roleSlot)&&c.principalId==='v1-candidate-'+c.roleSlot.toLowerCase()&&/^EMP-[a-f0-9-]{36}$/.test(c.employeeId)&&typeof c.token==='string','invalid sealed candidate roster');seen.add(c.roleSlot);}
+ check(seen.size===FIRST_ROLES.length,'complete unique candidate roster required');
+ const root=resolve(input),dir=join(root,'academy-queue'),path=join(dir,id+'.json');
+ check(plain(dir,true)&&plain(path,false)&&lstatSync(path).size<=65536,'ordinary academy request required');
+ const job=JSON.parse(readFileSync(path,'utf8'));
+ check(job&&job.kind==='academy_candidate_request'&&job.workspace===workspace&&sha(JSON.stringify(job))===id&&FIRST_ROLES.includes(job.roleSlot),'request digest or workspace mismatch');
+ const candidate=roster.candidates.find(c=>c&&c.employeeId===job.employeeId&&c.roleSlot===job.roleSlot&&c.principalId==='v1-candidate-'+job.roleSlot.toLowerCase());
+ check(candidate&&typeof candidate.token==='string','sealed candidate credential mapping required');
+ return submitQueuedAcademyResponse(root,{workspace,token:candidate.token,id,body,provider});
+}
 
 // Explicit manual transport: output is an unverified draft, not a provider receipt.
 // Request binding and current-stage validation execute inside the submission transaction.

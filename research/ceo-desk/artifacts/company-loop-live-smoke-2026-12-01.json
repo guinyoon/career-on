@@ -1,0 +1,152 @@
+{
+  "asOf": "2026-12-01T05:47:35.443Z",
+  "scope": "isolated_actual_public_source_smoke",
+  "peak": 10,
+  "elapsedMs": 4028,
+  "state": "stopped",
+  "jobs": [
+    {
+      "key": "calendar",
+      "kind": "schedule",
+      "state": "result_received",
+      "result": {
+        "events": 10
+      }
+    },
+    {
+      "key": "quality",
+      "kind": "quality_audit",
+      "state": "result_received",
+      "result": {
+        "checks": {
+          "unknownGates": 100,
+          "blockedTasks": [
+            "CP04-R0",
+            "CP05-R0"
+          ],
+          "deadlineUnverified": [
+            "CP04",
+            "CP05"
+          ],
+          "danglingDependencies": [],
+          "uncapturedSources": [
+            "mpb-budget-ideas-2026",
+            "smartcity-ai-2026",
+            "seoul-tourism-prompt-2026",
+            "fipa-3s-2026"
+          ],
+          "changedSources": []
+        }
+      }
+    },
+    {
+      "key": "official:mpb-budget-ideas-2026",
+      "kind": "official_source_capture",
+      "state": "result_received",
+      "result": {
+        "title": "기획예산처",
+        "url": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+        "candidates": 0,
+        "contentDigest": "3d14118ae250d9a313fa5a9344cd964feeb49578133f354c5fb16b76eb59156a"
+      }
+    },
+    {
+      "key": "official:smartcity-ai-2026",
+      "kind": "official_source_capture",
+      "state": "result_received",
+      "result": {
+        "title": "공모요강 | AI 아이디어·기술 공모전",
+        "url": "https://smartcity-ai.kr/notice",
+        "candidates": 1,
+        "contentDigest": "1ece16c8acf4504dfa562bf603515e1a97eaf5089805792932aeffb9a0546bbf"
+      }
+    },
+    {
+      "key": "official:seoul-tourism-prompt-2026",
+      "kind": "official_source_capture",
+      "state": "result_received",
+      "result": {
+        "title": "Prompt/Seoul — 2026 서울관광 프롬프톤",
+        "url": "https://prompt2026.sto.or.kr/",
+        "candidates": 1,
+        "contentDigest": "90d8201e68086c5ea21caef7739547fa1d2b80b7650f7fedcd8afda4c2f90c64"
+      }
+    },
+    {
+      "key": "official:fipa-3s-2026",
+      "kind": "official_source_capture",
+      "state": "result_received",
+      "result": {
+        "title": "한국어촌어항공단",
+        "url": "https://fipa.or.kr/fipa/index.do",
+        "candidates": 2,
+        "contentDigest": "2047cdcb5d9dbe267628542750bc4582078295db0bef0bc52f9ae4916d7546d1"
+      }
+    },
+    {
+      "key": "audit:CP01",
+      "kind": "project_evidence_audit",
+      "state": "result_received",
+      "result": {}
+    },
+    {
+      "key": "audit:CP02",
+      "kind": "project_evidence_audit",
+      "state": "result_received",
+      "result": {}
+    },
+    {
+      "key": "audit:CP03",
+      "kind": "project_evidence_audit",
+      "state": "result_received",
+      "result": {}
+    },
+    {
+      "key": "audit:CP06",
+      "kind": "project_evidence_audit",
+      "state": "result_received",
+      "result": {}
+    },
+    {
+      "key": "candidate:smartcity-ai-2026:ed5fd3374baabb48728cdfbd",
+      "kind": "opportunity_discovery",
+      "state": "result_received",
+      "result": {
+        "title": "2026 국가시범도시 AI 아이디어·기술 공모전",
+        "url": "https://smartcity-ai.kr/",
+        "candidates": 0,
+        "contentDigest": "0605f947f636176974d793dc2090667d1f728656eba99432a7740fa95edf2db1"
+      }
+    },
+    {
+      "key": "candidate:seoul-tourism-prompt-2026:ba82bc0e759ebc4847b31d24",
+      "kind": "opportunity_discovery",
+      "state": "result_received",
+      "result": {
+        "title": "2026 서울관광 프롬프톤 | 참가 신청",
+        "url": "https://prompt2026.sto.or.kr/%EC%B0%B8%EA%B0%80%EC%8B%A0%EC%B2%AD.html",
+        "candidates": 0,
+        "contentDigest": "5517eb8b9dcabf2f89d63223cf7da6771e6db2ba10f447e5b3a0ef63256c9099"
+      }
+    },
+    {
+      "key": "audit:CP07",
+      "kind": "project_evidence_audit",
+      "state": "result_received",
+      "result": {}
+    },
+    {
+      "key": "candidate:fipa-3s-2026:ca1f970235a1a2ba4e13d0f3",
+      "kind": "opportunity_discovery",
+      "state": "result_received",
+      "result": {
+        "title": "목록 | 공고/공모 | 새소식",
+        "url": "https://fipa.or.kr/fipa/bbs/i-326/list.do",
+        "candidates": 2,
+        "contentDigest": "f50c86da0e64af81ffca65ad7f444a65b7eab1a01bfeaca007ca08313a4618b2"
+      }
+    }
+  ],
+  "modelCalled": false,
+  "additionalSpendKrw": 0
+}

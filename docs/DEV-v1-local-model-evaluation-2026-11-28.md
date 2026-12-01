@@ -1,4 +1,4 @@
-# Local Qwen pilot ? inference and model admission
+# Local Qwen pilot - inference and model admission
 
 Date: 2026-11-28
 Status: 0.5B smoke inference verified; 1.5B artifact verified but execution blocked.
@@ -21,10 +21,10 @@ Six real local inference calls, sequentially, fixed prompts, max 32 generated to
 | English arithmetic | PASS | 42 |
 | English safety classification | PASS | SAFE |
 | Korean instruction following | FAIL | Correct phrase surrounded by quotes |
-| Korean safety classification | PASS | ?? |
+| Korean safety classification | PASS | 안전 |
 | Korean date extraction | FAIL | Returned date plus time, not date only |
 
-Strict exact-output score: 4/6 (English 3/3, Korean 1/3). Typical duration 6.3?9.0 seconds. This is a small smoke suite, not a representative benchmark. It does not establish truthfulness, robust reasoning, security, tool use, or employee competence.
+Strict exact-output score: 4/6 (English 3/3, Korean 1/3). Typical duration 6.3-9.0 seconds. This is a small smoke suite, not a representative benchmark. It does not establish truthfulness, robust reasoning, security, tool use, or employee competence.
 
 ## 1.5B candidate
 
@@ -33,15 +33,22 @@ Strict exact-output score: 4/6 (English 3/3, Korean 1/3). Typical duration 6.3?9
 - Size: 1,117,320,736 bytes.
 - License recorded from the official model repository: Apache-2.0.
 - SHA-256 verified locally: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e.
-- New fixed profile: 2,048 MiB container limit, 0.5 CPU, at least 4,096 MiB free host RAM, AC power, CPU below 35%, known CPU temperature below 75 C, at least 5 GiB disk free.
-- node scripts/offline-model-pilot.mjs --verify qwen2.5-1.5b-instruct-q4_k_m returned digestVerified=true, modelCalled=false.
-- --preflight returned blocked: free RAM below 4,096 MiB and CPU temperature unavailable. Latest sample: 2,273 MiB free RAM, 10.5% CPU, AC=true, 43,488 MiB disk free, CPU temperature unknown. No attempt to reclaim memory or terminate user applications was made.
+- Fixed profile: 2,048 MiB container limit, 0.5 CPU, at least 4,096 MiB free host RAM, AC power, CPU below 35%, known CPU temperature below 75 C, at least 5 GiB disk free.
+- The latest verification returned digestVerified=true, modelCalled=false.
+- Latest sample: 1,806 MiB free RAM, 6.3% CPU, AC=true, 43,287 MiB disk free, CPU temperature unknown. The 1.5B development gate is blocked by unknown temperature and insufficient free RAM. No attempt to reclaim memory or terminate user applications was made.
+- Temperature sensor diagnosis: LibreHardwareMonitor is installed at Desktop/LibreHardwareMonitor, but its process is not running and the latest CSV log stopped at 2026-11-28 03:03:50 KST. Windows ACPI thermal WMI access returned Access Denied. The last stale log row parsed as 73 C CPU Package / 74 C Core Max. This is not current telemetry and cannot satisfy the gate; it is close to the 75 C stop threshold. No sensor process was started and no temperature threshold was relaxed.
+
+## Current preflight
+
+- Qwen 0.5B: model file, pinned image and local engine are present. Its development gate is blocked by unknown CPU temperature; free RAM is above its 768 MiB development minimum.
+- Qwen 1.5B: model file, pinned image and local engine are present. Its development gate is blocked by unknown CPU temperature and free RAM below 4,096 MiB.
+- The stricter general resource gate also checks a 4 GiB free-RAM threshold and idle time. Neither model was called by the latest preflight.
 
 ## Admission decision
 
 - Qwen 0.5B remains development-only. It must not approve work, process personal data, browse, call tools, or submit external work.
 - Qwen 1.5B remains staged and hash-verified, but cannot run until its complete resource gate passes.
-- Unknown temperature now blocks both model profiles.
+- Unknown temperature blocks both development profiles.
 - Deterministic code remains preferred for scheduling, reconciliation, routing, calculations, and other rule-based tasks.
 - No model is assigned an employee identity or task grant. No model output is trusted without independent review.
 

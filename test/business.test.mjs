@@ -142,3 +142,26 @@ test('rotating business intake windows reach valid candidate behind fifty invali
  if(!result.created){f.advance(300001);result=f.m.tick(f.manager).business;}
  assert.equal(result.created,1);assert.equal(result.hypothesisId,h.id);
 });
+
+test('complete isolated business rehearsal proceeds from reviewed evidence through three independently approved deliverables',async t=>{
+ const {Ops}=await import('../src/ops.mjs'),{People}=await import('../src/people.mjs'),{Quality}=await import('../src/quality.mjs'),{syntheticEmployee}=await import('../test-support/queue-fixture.mjs'),{readV1FounderReadiness}=await import('../src/v1-founder-readiness.mjs');
+ const f=fixture(t);approved(f,1);const intake=f.m.tick(f.manager).business;assert.equal(intake.created,1);
+ const owner=f.store.authenticate(f.store.provision({id:'project-owner',workspace:'A',scopes:['work:read','work:write']})),reviewer=f.store.authenticate(f.store.provision({id:'delivery-reviewer',workspace:'A',scopes:['work:review']})),approver=f.store.authenticate(f.store.provision({id:'delivery-approver',workspace:'A',scopes:['work:approve']}));
+ const p=f.work.getProject(owner,intake.projectId),ops=new Ops(f.store,{clock:f.clock}),q=new Quality(f.store,{clock:f.clock});
+ assert.throws(()=>f.work.updateProject(owner,p.id,p.version,{...p,status:'completed'}));
+ const active=f.work.updateProject(owner,p.id,p.version,{title:p.title,kind:p.kind,department:p.department,notes:p.notes,status:'active'});
+ const tasks=f.work.listTasks(owner,p.id);assert.equal(tasks.length,3);
+ for(const task of tasks){
+  const worker=f.store.authenticate(f.store.provision({id:'worker-'+task.roleSlot,workspace:'A',scopes:['runtime:worker']}));
+  syntheticEmployee(f.store,new People(f.store,{clock:f.clock}),worker,task.roleSlot,[task.id],f.clock);
+  const run=ops.enqueue(owner,{taskId:task.id,expectedVersion:task.version}),claim=ops.claim(worker);assert.equal(claim.run.id,run.id);
+  ops.finish(worker,run.id,{generation:claim.run.generation,outcome:'result',result:'Synthetic desk research deliverable; no market claim'});
+  const artifact=q.capture(owner,run.id);
+  assert.throws(()=>q.decide(approver,artifact.id,{digest:artifact.digest,expectedVersion:task.version,decision:'accept',reason:'Fixture approval'}),{status:409});
+  q.review(reviewer,artifact.id,{digest:artifact.digest,checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Fixture review'});
+  q.decide(approver,artifact.id,{digest:artifact.digest,expectedVersion:task.version,decision:'accept',reason:'Fixture independent approval'});
+ }
+ assert.ok(f.work.listTasks(owner,p.id).every(x=>x.status==='completed'));
+ const done=f.work.updateProject(owner,p.id,active.version,{title:p.title,kind:p.kind,department:p.department,notes:p.notes,status:'completed'});assert.equal(done.status,'completed');
+ const state=readV1FounderReadiness(f.store.db,'A',{now:f.clock()});assert.equal(state.business.completed,1);assert.equal(state.businessRuntimeEnabled,false);assert.equal(state.marketValidated,false);assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
+});

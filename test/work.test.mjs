@@ -7,6 +7,8 @@ import { Store } from '../src/store.mjs';
 import { WorkStore } from '../src/work.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
 import { makeServer } from '../src/server.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { DevelopmentDesk } from '../research/ceo-desk/development-desk.mjs';
 
 const all=['work:read','work:write','work:review','calendar:read','calendar:write'];
 const project={title:'Synthetic work',kind:'contest',department:'D',sourceUrl:'https://example.org/work',status:'intake'};
@@ -46,6 +48,52 @@ test('failed batch rolls back projects, tasks and receipt',t=>{
  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM intake_receipt').get().n,0);
  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM work_outbox').get().n,0);
  assert.equal(work.importIntake(a.p,INITIAL_INTAKE).projects,10);
+});
+
+test('three-service rehearsal preserves one contest, a read-only date and a review-required handoff',t=>{
+ const {store,work,a,b,c}=fixture(t);
+ const projectId='CONTEST-FIXTURE';
+ const sourceUrl='https://example.invalid/organizer/notice';
+ const batch={
+  id:'ISEOL-FIXTURE-1',
+  items:[{
+   id:projectId,
+   project:{title:'합성 공모전',kind:'contest',department:'D',sourceUrl,status:'intake'},
+   task:{title:'공식 공고 조건 검토',department:'D',roleSlot:'D-R004',acceptance:'원문 근거 확인'},
+   event:{title:'합성 접수 마감',kind:'application_deadline',dateKind:'day',start:'2026-12-12',
+    sourceType:'portal',sourceUrl:'https://example.invalid/listings/one',status:'tentative'}
+  }]
+ };
+ assert.deepEqual(work.importIntake(a.p,batch),{alreadyImported:false,projects:1,tasks:1,events:1});
+ assert.deepEqual(work.importIntake(a.p,batch),{alreadyImported:true,projects:0,tasks:0,events:0});
+ assert.equal(work.getProject(a.p,projectId).sourceUrl,sourceUrl);
+ assert.equal(work.listTasks(a.p,projectId).length,1);
+
+ const [event]=store.list(c.p,'2026-12');
+ assert.equal(event.projectId,projectId);
+ assert.equal(event.dateKind,'day');
+ assert.equal(event.start,'2026-12-12');
+ assert.equal(event.status,'tentative');
+ assert.equal(store.list(c.p,'2026-12').length,1);
+ assert.deepEqual(store.list(b.p,'2026-12'),[]);
+ assert.throws(()=>store.create(c.p,batch.items[0].event),{status:403});
+ assert.throws(()=>work.getProject(c.p,projectId),{status:403});
+
+ const db=new DatabaseSync(':memory:');
+ t.after(()=>db.close());
+ const desk=new DevelopmentDesk(db);
+ const baseCommit='a'.repeat(40),scope=['src/fixture.mjs'];
+ const {id}=desk.plan({title:'합성 시제품',problem:'Project '+projectId,baseCommit,scope,acceptance:['테스트 통과']});
+ const packet=desk.handoff(id);
+ assert.equal(packet.mode,'manual_handoff');
+ assert.equal(packet.executionAuthorized,false);
+ assert.deepEqual(packet.spec.scope,scope);
+ const result={id,attempt:packet.attempt,baseCommit,changedPaths:['outside.mjs'],summary:'합성 결과',
+  claims:[{kind:'observation',claim:'검수 대기 중'}]};
+ assert.throws(()=>desk.receive(id,result),/out-of-scope/);
+ const received=desk.receive(id,{...result,changedPaths:scope});
+ assert.equal(received.state,'review_required');
+ assert.equal(received.productionAuthorized,false);
 });
 test('idempotent creation and distinct source guard',t=>{
  const {work,a}=fixture(t),{p,t:taskRecord}=sample(work,a);

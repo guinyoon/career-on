@@ -1,0 +1,165 @@
+{
+  "version": "contest-intelligence-v1",
+  "scope": "research_only",
+  "date": "2026-12-01",
+  "exclusions": [
+    "KPS",
+    "이미 제출한 이음새"
+  ],
+  "preserveExistingProjects": true,
+  "hardGates": [
+    "eligibility",
+    "deadline",
+    "format",
+    "aiRules",
+    "dataRights",
+    "humanContribution",
+    "safety"
+  ],
+  "expertGates": [
+    "problemEvidence",
+    "alternatives",
+    "novelty",
+    "feasibility",
+    "impact",
+    "operations"
+  ],
+  "redTeamGates": [
+    "counterEvidence",
+    "presentation",
+    "reproducibility"
+  ],
+  "score": {
+    "internalTarget": 90,
+    "officialRubricSeparate": true,
+    "awardProbability": null
+  },
+  "priorArt": {
+    "surfaces": [
+      "운영",
+      "조달·개발",
+      "계획·정책",
+      "수상작",
+      "특허",
+      "논문",
+      "제품",
+      "오픈소스",
+      "전화·엑셀·종이·수작업",
+      "현상 유지"
+    ],
+    "compare": [
+      "사용자",
+      "문제",
+      "핵심 원리",
+      "효과",
+      "운영"
+    ],
+    "noResultIsNotProof": true
+  },
+  "evidenceLevels": [
+    "unverified",
+    "source_index",
+    "original_document",
+    "observed_data",
+    "controlled_test",
+    "field_validation"
+  ],
+  "winnerResearch": {
+    "years": [
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "design": "부문·연도·기관·성숙도 층화; 대상 외 다른 수상작과 공개된 실패 사례 비교",
+    "judgeReasons": "실제 심사평 없으면 null",
+    "causalClaims": "대조군·교란요인 검토 없으면 금지"
+  },
+  "studyLenses": [
+    {
+      "field": "인간·심리",
+      "study": "행동·인지부하·이탈·접근성",
+      "artifact": "관찰·과제 테스트",
+      "competence": "not_certified"
+    },
+    {
+      "field": "사회·문화",
+      "study": "형평성·낙인·지역 맥락",
+      "artifact": "이해관계자 지도",
+      "competence": "not_certified"
+    },
+    {
+      "field": "경제·인센티브",
+      "study": "기회비용·외부효과·역유인",
+      "artifact": "현상유지 포함 비용편익",
+      "competence": "not_certified"
+    },
+    {
+      "field": "정책·행정",
+      "study": "법정책무·예산·조달",
+      "artifact": "기관 기존 자산 대조",
+      "competence": "not_certified"
+    },
+    {
+      "field": "법·윤리",
+      "study": "개인정보·저작권·안전·동의",
+      "artifact": "법적 근거와 위험",
+      "competence": "not_certified"
+    },
+    {
+      "field": "과학·통계",
+      "study": "반증·인과·표본·재현성",
+      "artifact": "대조군 및 불확실성",
+      "competence": "not_certified"
+    },
+    {
+      "field": "시스템 사고",
+      "study": "피드백·병목·지연·경계",
+      "artifact": "인과도·실패 시나리오",
+      "competence": "not_certified"
+    },
+    {
+      "field": "기술·공학",
+      "study": "대안 구조·AI 필요성·데이터",
+      "artifact": "비AI 기준선·PoC",
+      "competence": "not_certified"
+    },
+    {
+      "field": "운영·조직",
+      "study": "인력·인수·유지보수·권한",
+      "artifact": "책임표·복구시험",
+      "competence": "not_certified"
+    },
+    {
+      "field": "환경·물리",
+      "study": "에너지·자원·현장제약",
+      "artifact": "생애주기 영향",
+      "competence": "not_certified"
+    },
+    {
+      "field": "역사·비교",
+      "study": "정책 변화·국가 및 산업 사례",
+      "artifact": "실패/선행 사례 비교",
+      "competence": "not_certified"
+    },
+    {
+      "field": "디자인·설득",
+      "study": "정보구조·사용흐름·심사 이해",
+      "artifact": "시제품·발표·Q&A",
+      "competence": "not_certified"
+    },
+    {
+      "field": "전략·경쟁",
+      "study": "현상유지·구매·수작업·개선·개발",
+      "artifact": "대안군·포기 기준",
+      "competence": "not_certified"
+    },
+    {
+      "field": "재무·사업",
+      "study": "재원·총소유비용·수익·지속성",
+      "artifact": "단위경제성·예산",
+      "competence": "not_certified"
+    }
+  ],
+  "executionAuthorized": false
+}

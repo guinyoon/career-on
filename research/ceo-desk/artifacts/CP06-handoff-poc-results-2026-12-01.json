@@ -1,0 +1,158 @@
+﻿{
+  "scope": "synthetic_only",
+  "cases": 10,
+  "baselineMatched": 2,
+  "proposedMatched": 10,
+  "results": [
+    {
+      "id": "normal",
+      "expected": "READY_FOR_HUMAN_HANDOFF",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "READY_FOR_HUMAN_HANDOFF",
+      "details": {
+        "decision": "READY_FOR_HUMAN_HANDOFF",
+        "reasons": [],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "missing-receiver",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "receiving_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "expired-ack",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "receiving_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "wrong-version",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "receiving_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "different-trip",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "receiving_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "no-accessible-backup",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "backup_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "stale-status",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "stale_status"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "sending-team-unavailable",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "sending_support_unavailable"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "consent-not-confirmed",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "READY_FOR_HUMAN_HANDOFF",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "consent_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    },
+    {
+      "id": "not-reserved-and-no-ack",
+      "expected": "COORDINATOR_REVIEW",
+      "baseline": "COORDINATOR_REVIEW",
+      "proposed": "COORDINATOR_REVIEW",
+      "details": {
+        "decision": "COORDINATOR_REVIEW",
+        "reasons": [
+          "receiving_not_confirmed"
+        ],
+        "currentOwner": "sending_team",
+        "transferAuthorized": false,
+        "physicalControl": false
+      }
+    }
+  ],
+  "aiModelEvaluated": false,
+  "realWorldEffectVerified": false
+}

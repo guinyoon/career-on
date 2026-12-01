@@ -27,6 +27,11 @@ test('unknown date and calendar ranges',t=>{
  assert.equal(s.list(a,'2026-12').length,3);assert.equal(s.list(a,'2026-11').length,2);
  assert.throws(()=>normalizeEvent({...base,dateKind:'unknown'}));assert.throws(()=>normalizeEvent({...base,start:'2026-02-30'}));
 });
+test('internal project milestones are first-class calendar events',()=>{
+ const milestone=normalizeEvent({...base,kind:'milestone',dateKind:'day',start:'2026-12-12',sourceType:'internal',sourceUrl:null,checkedAt:null,evidence:null,condition:'none',attendance:'not_required',status:'confirmed'});
+ assert.equal(milestone.kind,'milestone');assert.equal(milestone.startDay,'2026-12-12');assert.equal(milestone.status,'confirmed');
+ assert.throws(()=>normalizeEvent({...base,kind:'milestone',sourceType:'portal',status:'confirmed'}),/portal/);
+});
 test('offset required; KST date correct',()=>{
  assert.equal(normalizeEvent({...base,dateKind:'time',start:'2026-11-30T16:00:00Z'}).startDay,'2026-12-01');
  assert.throws(()=>normalizeEvent({...base,dateKind:'time',start:'2026-12-01T01:00:00'}));

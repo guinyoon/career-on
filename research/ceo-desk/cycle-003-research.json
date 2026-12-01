@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "cycle": "CEO-CYCLE-003",
+  "observedDate": "2026-12-01",
+  "scope": "initial_refutation_and_prior_art_CP04_to_CP10",
+  "sourcePolicy": "검색 색인 및 공개 초록을 기준으로 정리했다. 원문 정독, 데이터 접근, 실제 문제 수요 검증을 완료한 것으로 간주하지 않는다.",
+  "projects": [
+    {
+      "id": "CP04",
+      "work": [
+        "R0"
+      ],
+      "decision": "technical_research",
+      "findings": "K-water 연구원 11/27 공식 공고 색인에서 안전사고 유형 학습과 현장 사진 위험요인 판별 과제를 확인했다. 보조 공고상 신청 12/6, 모델·추론 코드 제출 12/13 10:00; 실제 평가 방식이 핵심이다.",
+      "limits": "공식 대회 상세 규칙·허용 모델·외부 호출·데이터 및 GPU·제출 규격 미검증. 공식 홈페이지 HTML 200 응답을 규정 전문 확인으로 간주하지 않는다.",
+      "next": "공식 규정과 참가자에게 허용된 데이터·제출 형식 확인 후 오프라인 기준선 및 오류 분석 계획. 기관 기존 기술 중복과 별도로 대회 요구 기능은 필수 준수.",
+      "sources": [
+        [
+          "https://www.kwater.or.kr/kiwe/news/notiView.do?brdId=KW17&s_mid=2034&seq=141216",
+          "공식 연구원 공고 검색 색인"
+        ],
+        [
+          "https://k-devcon.com/channel/6/post/818",
+          "보조 모집 공고"
+        ],
+        [
+          "https://www.tomatodle.com/contest/b8ca0c06-a83f-41e7-bad8-94996a2f40e9",
+          "보조 평가 방식 안내"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP05",
+      "work": [
+        "R1"
+      ],
+      "decision": "replan_core_prior_art",
+      "findings": "bigTori는 이미 시설·건설·지하·생활안전 데이터를 개방하고 분석 결과를 제공하며, 별도 데이터 신청 절차도 운영한다. 2024년 공공데이터 공급·소비 기반 공백 분석 연구, 2026년 고가치 데이터 자동 식별 연구가 확인됐다.",
+      "limits": "기관 내부 개방 우선순위 산정 방식·요청 로그·미개방 데이터 보유 현황 미확인. 선행 논문의 제목·초록 기반 초기 비교로 세부 메커니즘의 동일성은 미확정.",
+      "next": "일반 데이터 요청 및 공급-수요 공백 점수화 방향을 제외. 실제 안전업무가 어떤 데이터 결손 때문에 중단되는지, 기존 절차가 해결하지 못하는 근거를 조사.",
+      "sources": [
+        [
+          "https://bigtori.kalis.or.kr/platform-intro/introduce",
+          "공식 포털 소개"
+        ],
+        [
+          "https://bigtori.kalis.or.kr/request/view",
+          "공식 데이터 신청"
+        ],
+        [
+          "https://www.mdpi.com/2227-9709/11/4/93",
+          "선행 연구 초록"
+        ],
+        [
+          "https://doi.org/10.1016/j.tele.2026.102415",
+          "선행 연구 초록"
+        ],
+        [
+          "https://bigtori.kalis.or.kr/contest/ai-idea-contest",
+          "공식 공고 검색 색인"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP06",
+      "work": [
+        "R1"
+      ],
+      "decision": "replan_generic_accessibility",
+      "findings": "공식 공모 가이드는 6개 분야 17개 서비스를 지정한다. 기존 서울 S-Map에는 시뮬레이션 및 공간분석 기능이 있다. 2026년 GTFS·인구격자 기반 형평성 연구 및 accessX 네트워크 접근성 분석 도구가 확인됐다.",
+      "limits": "17개 세부 서비스별 정확한 제약과 세종·부산의 사업별 구축 범위, 실제 GIS·GTFS·시설 데이터는 미확인. 현재 자료에서 실제 시범도시 적용 가능성을 주장하지 않는다.",
+      "next": "일반 디지털트윈·접근성 비교를 제외. 도시 운영의 구체적인 실패 시나리오와 정해진 서비스의 도입 조건을 먼저 확인.",
+      "sources": [
+        [
+          "https://smartcity-ai.kr/guideline",
+          "공식 가이드 색인"
+        ],
+        [
+          "https://smartcity-ai.kr/notice",
+          "공식 공모 색인"
+        ],
+        [
+          "https://www.mdpi.com/2071-1050/18/9/4506",
+          "선행 연구 초록"
+        ],
+        [
+          "https://transformtransport.org/research/urban-mobility-metrics/accessx-an-open-source-python-library-for-accessibility-analysis/",
+          "오픈소스 연구 소개"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP07",
+      "work": [
+        "R1",
+        "R2"
+      ],
+      "decision": "hold_existing_care_overlap",
+      "findings": "보건복지부 일상돌봄에 재가돌봄·가사·심리지원·서비스 이용 시간 유형이 존재하고 긴급돌봄도 별도 운영한다. 서울시는 가족돌봄청소년·청년 사례관리, 자기돌봄비, 서비스 연계를 제공한다. 기존 CAREBACK의 목적만으로는 차별성이 없다.",
+      "limits": "실제 미충족 돌봄 시간, 신청 거절·서비스 연결 실패 유형, 지역 제공기관 가용성, 안전·동의 절차 미확인. 민감 개인정보 수집이나 법적 판단 확정 금지.",
+      "next": "기존 서비스 신청-선정-제공기관 계약-이용-종료 여정에서 반복되는 실패를 공개 조사로 확인. 실증 전 대상자 안전 및 전문가 검토 요구.",
+      "sources": [
+        [
+          "https://www.mohw.go.kr/menu.es?mid=a10709020900",
+          "공식 일상돌봄"
+        ],
+        [
+          "https://www.mohw.go.kr/menu.es?mid=a10709020800",
+          "공식 긴급돌봄"
+        ],
+        [
+          "https://www.seoul.go.kr/news/news_report.do?nttNo=467240&srchCtgry=475",
+          "서울시 2026-09-29 보도자료"
+        ],
+        [
+          "https://www.chest-contest.co.kr/info.asp",
+          "공모 공식 안내 색인"
+        ],
+        [
+          "https://www.chest-contest.co.kr/mobile/view.asp?boardcode=notice&idx=797&page=",
+          "11/27 이메일 접수 불가 공지"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP08",
+      "work": [
+        "R1"
+      ],
+      "decision": "retrospective_replan",
+      "findings": "Nitto 공식 환경기술 소개에 산업 폐수에서 용매를 회수하고 재이용하는 분리막 시스템 개발이 명시되어 있다. 이전 연구에서 확인한 Hydraloop 모듈형 생활하수 재이용 제품과 기존 AquaLoop의 중복 위험도 유지한다.",
+      "limits": "이번 Nitto 자료는 산업 폐수용이다. 생활하수용 동일 제품으로 간주하지 않는다. Hydraloop은 이전 연구 참조이며 이번 독립적인 제품 상세 검증은 하지 않았다.",
+      "next": "회고용. 소재의 물성·오염·압력·에너지·수질·인증·유지비를 기준으로 기술 적합성을 검토하고, 기존 모듈형 물 재이용 구상은 복원하지 않는다.",
+      "sources": [
+        [
+          "https://www.nitto.com/us/en/products/etechnology/",
+          "Nitto 공식 기술 소개"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP09",
+      "work": [
+        "R1"
+      ],
+      "decision": "retrospective_hold",
+      "findings": "기획예산처는 보드게임형 방문교육을 실시하고 7/31 국민 대상 재정 이러닝을 공개했다. 예산 체험·재정 정보 교육 자체를 새 아이디어라고 제안하지 않는다.",
+      "limits": "공개 재정자료의 출처 추적·해석 오류 탐지 학습이 기존 교구에 포함되어 있는지, 실제 학습효과와 대상 학습자 요구는 미확인.",
+      "next": "회고용. 단순 정보전달과 학습자가 직접 근거를 찾아 검증하는 능력의 차이를 시험할 교육 평가 설계.",
+      "sources": [
+        [
+          "https://www.mpb.go.kr/web/main/bbs/f_0005/1675",
+          "기획예산처 재정캠프"
+        ],
+        [
+          "https://www.mpb.go.kr/web/main/bbs/b_0001/2302",
+          "7/31 공식 이러닝 공개"
+        ],
+        [
+          "https://eiec.kdi.re.kr/policy/materialView.do?depth1=C0000&depth2=C0600&device=&num=288838&pg=&pp=&search_txt=&topic=&type=J",
+          "KDI 공모 안내"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    },
+    {
+      "id": "CP10",
+      "work": [
+        "R1"
+      ],
+      "decision": "retrospective_replan_core_rejected",
+      "findings": "공식 프롬프톤 Track 1은 일정 변경을 포함하는 실시간 AI 컨시어지를 직접 요구한다. 2026년 9월 공개된 Replan, Repair, or Edit? 연구는 여행 일정 장애에 대한 전체 재계획·기존 일정 보존형 수정·LLM 편집을 비교한다. 기존 일정 복구 중심 구상은 내부 혁신 기준에서 제외한다.",
+      "limits": "논문 초록 기반 초기 비교이며 기술 전수조사는 아니다. 공모 마감 경과·연령 제한의 이전 연구 판정은 유지.",
+      "next": "회고용. 핵심 기능이 공모 요구 그 자체인 경우와 새로운 해결 메커니즘을 분리하는 평가 규칙을 연구.",
+      "sources": [
+        [
+          "https://prompt2026.sto.or.kr/index.html",
+          "공식 트랙 안내"
+        ],
+        [
+          "https://arxiv.org/abs/2609.19654",
+          "선행 연구 초록"
+        ]
+      ],
+      "gate": "UNKNOWN",
+      "sourceVerification": "public_search_index_or_abstract",
+      "approvedForSubmission": false
+    }
+  ],
+  "observations": [
+    "공모 요구 기능은 차별성으로 점수화하지 않는다.",
+    "공급/수요 기반 데이터 공백 산정과 접근성 시나리오 비교는 이미 연구된 일반 원리다.",
+    "기관 기술이 개발 중인지, 운영 중인지, 논문인지 구분한다.",
+    "연구 검증과 제품 승인·외주 실행은 별개."
+  ],
+  "runtime": {
+    "cliExecuted": false,
+    "productChanged": false,
+    "externalSubmission": false
+  }
+}

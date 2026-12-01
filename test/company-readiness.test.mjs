@@ -13,7 +13,7 @@ import {makeServer} from '../src/server.mjs';
 test('readiness distinguishes registered roles, synthetic active records, actual competence and release blockers',async t=>{
  const root=mkdtempSync(join(tmpdir(),'guinyoon-ready-')),store=new Store(join(root,'db'),{initialize:true});
  const p=(id,scopes,workspace='A')=>{const token=store.provision({id,workspace,scopes});return {token,p:store.authenticate(token)};};
- const reader=p('reader',['work:read']),other=p('other',['work:read'],'B'),worker=p('worker',['runtime:worker']),worker2=p('worker2',['runtime:worker']),manager=p('manager',['management:operate']),registrar=p('registrar',['people:manage']),assessor=p('assessor',['people:assess']),grantor=p('grantor',['people:grant']);
+ const reader=p('reader',['work:read']),other=p('other',['work:read'],'B'),worker=p('worker',['runtime:worker']),worker2=p('worker2',['runtime:worker']),manager=p('manager',['management:operate']),registrar=p('registrar',['people:manage']),assessor=p('assessor',['people:assess']),grantor=p('grantor',['people:grant','people:activate']);
  const people=new People(store),a=new Academy(store),readiness=new CompanyReadiness(store);
  const server=makeServer(store);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  t.after(async()=>{await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});});

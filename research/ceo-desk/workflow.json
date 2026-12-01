@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "stages": [
+    {
+      "id": "R0",
+      "title": "공고·참가조건·일정 확인",
+      "dependencies": [],
+      "deliverable": "공식 원문과 신청/제출/발표 일정, 참가·AI 규정, 양식; 회고 트랙은 역사적 공고 확인"
+    },
+    {
+      "id": "R1",
+      "title": "기관 기존 기술 자산 조사",
+      "dependencies": [],
+      "deliverable": "운영·개발·실증·발주·계획별 공식 근거, 기능 경계"
+    },
+    {
+      "id": "R2",
+      "title": "문제 및 사용자 조사",
+      "dependencies": [],
+      "deliverable": "현재 업무 흐름, 실제 사례, 반대 근거, 비용·피해, 표본 한계"
+    },
+    {
+      "id": "R3",
+      "title": "선행 기술 및 프로젝트 간 중복 반증",
+      "dependencies": [
+        "R1",
+        "R2"
+      ],
+      "deliverable": "제품·특허·논문·수상작·시민 제안; 사용자/문제/원리/결과/운영 비교"
+    },
+    {
+      "id": "P1",
+      "title": "서로 다른 해결 원리 발굴",
+      "dependencies": [
+        "R3"
+      ],
+      "deliverable": "유효한 대안 3개 또는 부족 이유, 현행 유지 대안, 한 문장 가치"
+    },
+    {
+      "id": "P2",
+      "title": "후보 비교 및 선정",
+      "dependencies": [
+        "P1"
+      ],
+      "deliverable": "필수 게이트 PASS/FAIL/UNKNOWN, 반대 근거, 가정, 결정 이유"
+    },
+    {
+      "id": "P3",
+      "title": "기술·데이터·PoC 검증",
+      "dependencies": [
+        "P2"
+      ],
+      "deliverable": "실제 데이터·권한·라이선스, 기술 위험 검증, 구현 범위, 시험"
+    },
+    {
+      "id": "P4",
+      "title": "사업·정책·경제·법무 분석",
+      "dependencies": [
+        "P2"
+      ],
+      "deliverable": "운영 주체, 비용, KPI, 법률·윤리·보안, 실패 조건"
+    },
+    {
+      "id": "D1",
+      "title": "상세 기획 및 외주 명세 초안",
+      "dependencies": [
+        "R0",
+        "P3",
+        "P4"
+      ],
+      "deliverable": "UI/UX·접근성·API·ERD·인프라·보안·테스트·작업 분할"
+    },
+    {
+      "id": "Q1",
+      "title": "반대 심사·수정·감리",
+      "dependencies": [
+        "D1"
+      ],
+      "deliverable": "명세-시험 매핑, 근거 대조, 실제 독립 검수 여부, 승인/반려"
+    }
+  ],
+  "limits": {
+    "maxResearchTracks": 10,
+    "maxAdditionalSpendKrw": 0,
+    "productDevelopmentAuthorized": false,
+    "cliExecutionAuthorized": false,
+    "externalSubmissionAuthorized": false
+  },
+  "states": [
+    "pending",
+    "in_progress",
+    "blocked",
+    "done",
+    "rejected"
+  ],
+  "gateValues": [
+    "PASS",
+    "FAIL",
+    "UNKNOWN"
+  ]
+}

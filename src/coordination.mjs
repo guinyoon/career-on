@@ -1,8 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
-import {academyGate} from './academy.mjs';
-import {requiresRevalidation} from './revalidation.mjs';
+import {academyGate} from './academy-evidence.mjs';
+import {requiresRevalidation} from './revalidation-evidence.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const fields=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const key=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_:-]{1,180}$/.test(v))fail(400,'invalid issue key');return v;};

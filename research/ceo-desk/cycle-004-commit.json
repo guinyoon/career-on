@@ -1,0 +1,26 @@
+{
+  "cycle": "CEO-CYCLE-004",
+  "recordedAt": "2026-12-01T01:03:03.926Z",
+  "addedSourceRecords": 15,
+  "sourceCount": 84,
+  "candidates": 9,
+  "counts": {
+    "pending": 77,
+    "in_progress": 14,
+    "blocked": 2,
+    "done": 7,
+    "rejected": 0
+  },
+  "doneUnknown": [
+    "CP01-R1",
+    "CP01-R2",
+    "CP02-R1",
+    "CP02-R2",
+    "CP03-R0",
+    "CP03-R1",
+    "CP03-R2"
+  ],
+  "formalGateChanges": 0,
+  "fixtureTestsPassed": 10,
+  "executionAuthorized": false
+}

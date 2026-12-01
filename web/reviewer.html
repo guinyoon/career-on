@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>GUINYOON | 독립 검수·최종 승인</title>
+<link rel="stylesheet" href="/reviewer.css">
+<script type="module" src="/reviewer.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/">GUINYOON <span>INDEPENDENT REVIEW CONSOLE</span></a><div class="header-actions"><span class="local-label">LOCAL ONLY</span><button id="logout" type="button" disabled>로그아웃</button></div></header>
+<main>
+<section id="login-panel" class="panel login-panel">
+<p class="eyebrow">SEPARATE AUTHORITY</p>
+<h1>독립 검수 · 최종 승인</h1>
+<p>검수자와 최종 승인자는 각각 발급된 별도 권한 토큰으로 접속합니다. 창립자 업무 토큰으로 자기 업무를 검수할 수 없습니다.</p>
+<form id="login-form">
+<label for="review-token">검수자 또는 승인자 토큰</label>
+<input id="review-token" type="password" autocomplete="off" spellcheck="false" required placeholder="별도 권한 토큰을 입력하세요">
+<button class="primary" type="submit">검수 공간 연결</button>
+</form>
+<p id="login-error" class="error" role="status"></p>
+<p class="security-note">토큰은 브라우저 저장소에 저장하지 않고 현재 탭 메모리에서만 사용합니다. API 키나 비밀번호를 입력하지 마세요.</p>
+</section>
+<section id="review-app" hidden>
+<div class="app-heading"><div><p class="eyebrow">GPT WORK CONTROL</p><h1>검수 대기열</h1><p id="session-label" class="muted">별도 권한 세션</p></div><button id="refresh" type="button">새로고침</button></div>
+<div class="workspace">
+<aside class="panel queue-panel"><div class="section-heading"><h2>처리할 업무</h2><span id="queue-count">0</span></div><div id="review-list"><p class="muted">업무를 불러오는 중입니다.</p></div></aside>
+<article id="review-detail" class="panel detail-panel" hidden>
+<p id="review-meta" class="eyebrow"></p>
+<h2 id="review-title">업무 결과</h2>
+<div class="content-section"><h3>전달된 업무</h3><pre id="review-prompt"></pre></div>
+<div class="content-section"><h3>GPT 결과물</h3><pre id="review-response"></pre></div>
+<div class="content-section"><h3>처리 이력</h3><div id="review-audit"></div></div>
+<section id="review-controls" class="action-section" hidden>
+<h3>독립 검수</h3>
+<p>근거·출처·요구사항 충족 여부를 확인하세요. 승인 또는 수정 요청은 감사 이력에 남습니다.</p>
+<label for="review-note">검수 의견</label>
+<textarea id="review-note" rows="4" maxlength="1000" placeholder="검수 결과와 근거를 작성하세요."></textarea>
+<div class="actions"><button id="accept-result" class="primary" type="button">검수 통과</button><button id="reject-result" class="danger" type="button">수정 요청</button></div>
+</section>
+<section id="approval-controls" class="action-section" hidden>
+<h3>최종 승인</h3>
+<p>독립 검수 통과 이후에만 최종 승인할 수 있습니다. 승인해도 원래 업무가 자동 완료되거나 외부 제출되지는 않습니다.</p>
+<label for="approval-note">최종 승인 근거</label>
+<textarea id="approval-note" rows="3" maxlength="1000" placeholder="최종 승인 근거를 작성하세요."></textarea>
+<div class="actions"><button id="approve-result" class="primary" type="button">최종 승인</button></div>
+</section>
+<p id="capability-note" class="security-note" role="status" aria-live="polite"></p>
+</article>
+</div>
+<p id="app-status" role="status" aria-live="polite"></p>
+</section>
+</main>
+<footer>GUINYOON · 검수와 최종 승인은 별도 권한 · 외부 실행 미승인</footer>
+</body>
+</html>

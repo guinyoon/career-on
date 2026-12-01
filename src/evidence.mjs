@@ -3,6 +3,7 @@ import {DomainError,text,url} from './store.mjs';
 import {Ops} from './ops.mjs';
 import {captureLineageValid} from './research-lineage.mjs';
 import {officialSourceAccessDetail} from './official-source-access.mjs';
+import {rankEvidence} from './rag-retrieval.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -68,6 +69,31 @@ export class Evidence{
    const id='EGR-'+randomUUID();this.db.prepare('INSERT INTO evidence_grant VALUES(?,?,?,?,?,?,NULL,?,?)').run(p.workspace,id,s.id,g.id,p.id,input.expiresAt,reason,now);
    return {id,expiresAt:input.expiresAt,externalAuthorized:false};
   });
+ }
+ searchForRun(p,runId,input){
+  p=this.store.require(p,'runtime:worker');
+  if(!input||typeof input!=='object'||Array.isArray(input)||!['generation,query','generation,query,topK'].includes(Object.keys(input).sort().join(',')))fail(400,'generation, query and optional topK required');
+  if(!Number.isSafeInteger(input.generation)||input.generation<1)fail(400,'generation required');
+  const query=text(input.query,500,'query'),topK=input.topK??5;
+  if(!Number.isInteger(topK)||topK<1||topK>5)fail(400,'topK must be 1..5');
+  const access=this.forRun(p,runId,{generation:input.generation});
+  const results=rankEvidence(query,access.sources,{topK});
+  const queryDigest=sha(query);
+  this.ops.log(p,runId,'evidence_retrieval',JSON.stringify({
+   generation:input.generation,
+   queryDigest,
+   topK,
+   resultIds:results.map(result=>result.id)
+  }));
+  return {
+   retrievalMethod:'bm25',
+   queryDigest,
+   authorizedSourceCount:access.sources.length,
+   resultCount:results.length,
+   results,
+   externalAuthorized:false,
+   executionAuthorized:false
+  };
  }
  revoke(p,id){
   p=this.store.require(p,'evidence:grant');return this.ops.tx(()=>{

@@ -1,0 +1,29 @@
+{
+  "taskId": "CP06-R1",
+  "packetDigest": "7b0d33b02c03a57b6252e55e9914948f8c7236ec4acf5ec740afcdf3dc208054",
+  "taskDigest": "fc6a66de7c5acad9e88ceee5d4fcf498b70fda761c30548c0948fd1b47a11944",
+  "findings": [
+    {
+      "kind": "observation",
+      "claim": "저장된 조사 기록에는 세종 5-1 및 부산 에코델타의 기존·계획 서비스와 17개 공모 서비스 유형이 별도로 정리되어 있다. 실제 구현 범위를 이번 세션에서 재확인하지 않았다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP06].existingBaseline",
+        "cycle-005-research.json#contestUpdates[CP06].services"
+      ]
+    },
+    {
+      "kind": "inference",
+      "claim": "일반 디지털트윈이나 로봇·MaaS 연동은 기존 자산 및 지정 공모 범위와 중복 위험이 높다는 종전 판단을 유지한다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP06].candidates"
+      ]
+    },
+    {
+      "kind": "unknown",
+      "claim": "서비스 간 장애 주입·안전한 대체 동작 검증 후보의 실제 통합 경계, 기존 회복탄력성 시험과 차별성 및 공모 적합성을 확인하지 못했다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP06].candidates"
+      ]
+    }
+  ]
+}

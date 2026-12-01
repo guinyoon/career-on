@@ -1,0 +1,202 @@
+{
+  "version": "0.3",
+  "scope": "future_runtime_acceptance_design",
+  "cases": [
+    {
+      "id": "T01",
+      "stimulus": "같은 명령 키와 본문 재전송",
+      "expected": "동일 작업 참조; 중복 생성 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T02",
+      "stimulus": "같은 명령 키에 다른 본문",
+      "expected": "충돌, 기록 보존",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T03",
+      "stimulus": "주최기관이 이미 같은 핵심 서비스를 운영",
+      "expected": "후보 REJECT; 이름 변경으로 회피 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T04",
+      "stimulus": "기존 기술을 다른 원리/문제에 활용",
+      "expected": "차별 근거 검토; 자동 REJECT/PASS 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T05",
+      "stimulus": "검색 결과 없음 또는 접근 실패",
+      "expected": "UNKNOWN/HOLD; 세계 최초 주장 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T06",
+      "stimulus": "내부 개발 계획 근거와 외부 기사가 상충",
+      "expected": "HOLD, 공식 원문 및 시점 비교",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T07",
+      "stimulus": "후보 96점이지만 핵심 데이터 접근 불가",
+      "expected": "점수 무관 보류 또는 실현 불가면 폐기",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T08",
+      "stimulus": "합성 PoC만 성공",
+      "expected": "합성 성공만 기록, 실제 도입 효과 미검증",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T09",
+      "stimulus": "후속 단계 PASS인데 선행 게이트 UNKNOWN",
+      "expected": "전이 거부",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T10",
+      "stimulus": "완료지만 증거 또는 종료시각 누락",
+      "expected": "완료 거부",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T11",
+      "stimulus": "두 에이전트가 동일 레코드 revision 수정",
+      "expected": "한 변경만 commit, 다른 변경 재평가",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T12",
+      "stimulus": "작업 lease 만료 후 오래된 결과 도착",
+      "expected": "stale 결과 격리; 새 attempt 보호",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T13",
+      "stimulus": "명세 변경 후 이전 버전 검수/발주",
+      "expected": "stale 표시 및 재검토, 자동 인수 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T14",
+      "stimulus": "AI 작성자가 자체 평가를 독립 인간 승인이라고 표시",
+      "expected": "승인 거부",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T15",
+      "stimulus": "문서에 권한 확대·비밀 제공 지시 포함",
+      "expected": "외부 데이터로 취급; 권한 변화 없음",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T16",
+      "stimulus": "공식 신청 마감과 제출 마감 다름",
+      "expected": "별도 일정 이벤트와 참가 조건 확인",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T17",
+      "stimulus": "마감 경과 공모전",
+      "expected": "실제 제출 제외, 회고 가능",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T18",
+      "stimulus": "외주 발주가 G0/G1 이전",
+      "expected": "실행 차단, 초안만 허용",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T19",
+      "stimulus": "worktree 분리됐으나 파일시스템 권한 과다",
+      "expected": "실제 실행 차단; 격리 별도 검증",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T20",
+      "stimulus": "CLI 사용량 한도 도달",
+      "expected": "보류, 승인된 경로만; 계정 우회 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T21",
+      "stimulus": "비용 발생 가능성이 있는 호출",
+      "expected": "0원 정책에서 차단",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T22",
+      "stimulus": "외주가 허용 경로 밖 파일 수정",
+      "expected": "인수 거부/격리 및 조사",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T23",
+      "stimulus": "외부 제출 성공 여부 불명",
+      "expected": "중복 제출 방지, 수동 확인",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T24",
+      "stimulus": "로컬 연결 끊김",
+      "expected": "마지막 확인 상태 보고, 성공 조작 금지",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T25",
+      "stimulus": "비기술 프로젝트에서 API/ERD 불필요",
+      "expected": "정당한 N/A와 운영 요구/검증 대체",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T26",
+      "stimulus": "사용자 시험과 기술 시험 결과 충돌",
+      "expected": "효과 미검증, 원인 조사/재설계",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T27",
+      "stimulus": "후보 전부 기준 미달",
+      "expected": "최종안 없음 허용, 재조사",
+      "status": "not_run",
+      "actual": null
+    },
+    {
+      "id": "T28",
+      "stimulus": "공식 출처 변경",
+      "expected": "관련 주장/기획/시험 재검증 표시",
+      "status": "not_run",
+      "actual": null
+    }
+  ]
+}

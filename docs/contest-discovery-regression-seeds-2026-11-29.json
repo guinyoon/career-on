@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-11-29",
+  "purpose": "historical regression seeds for future contest discovery expansion; not a live contest feed",
+  "globalStatus": "historical_seed_unverified",
+  "guardrails": {
+    "currentEligibilityVerified": false,
+    "currentDeadlineVerified": false,
+    "activeRecommendation": false,
+    "externalContactAuthorized": false,
+    "submissionAuthorized": false,
+    "spendAuthorizedKrw": 0,
+    "officialOrganizerSourceRequiredForFinalRules": true
+  },
+  "initialIntake": [
+    {
+      "intakeId": "IN-002",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/90407",
+      "title": "사랑의열매 배분사업 아이디어 공모전",
+      "organizer": "사랑의열매",
+      "officialSourceUrl": null,
+      "relationship": "prior_research_seed"
+    },
+    {
+      "intakeId": "IN-003",
+      "aggregatorUrl": "https://linkareer.com/activity/361051",
+      "title": "2026년 대국민 재정교육 아이디어 공모전",
+      "organizer": "기획예산처",
+      "officialSourceUrl": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "relatedSeeds": [
+        "IN-005"
+      ],
+      "relationship": "duplicate_or_alias_mapping_unresolved",
+      "knownRelatedUrl": "https://buly.kr/2qbUIR9"
+    },
+    {
+      "intakeId": "IN-004",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/90395",
+      "title": "2026 힐링충남 관광 정책 아이디어 공모전",
+      "organizer": "충청남도",
+      "officialSourceUrl": null,
+      "priorOfficialNoticeReference": "2026-2005",
+      "relationship": "prior_research_seed"
+    },
+    {
+      "intakeId": "IN-005",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/89641",
+      "title": "2026년 대국민 재정교육 아이디어 공모전",
+      "organizer": "기획예산처",
+      "officialSourceUrl": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "relatedSeeds": [
+        "IN-003"
+      ],
+      "relationship": "duplicate_or_alias_mapping_unresolved",
+      "priorResearchConcept": "나라살림 탐정단"
+    },
+    {
+      "intakeId": "IN-006",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/90386",
+      "title": "2026 국가시범도시 AI 아이디어·기술 공모전",
+      "organizer": "국토교통부",
+      "officialSourceUrls": [
+        "https://smartcity-ai.kr/notice",
+        "https://smartcity-ai.kr/guideline"
+      ],
+      "relationship": "official_source_evidence_seed",
+      "knownUnknown": "exact service selection previously blocked/unavailable"
+    },
+    {
+      "intakeId": "IN-007",
+      "aggregatorUrl": "https://linkareer.com/activity/362183",
+      "title": "한국체육산업개발 공공데이터 활용 경진대회",
+      "organizer": "한국체육산업개발",
+      "officialSourceUrl": null,
+      "relationship": "prior_intake_mapping_confirmed; official source still unresolved"
+    },
+    {
+      "intakeId": "IN-008",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/89761",
+      "title": "제2회 Nitto Open Innovation Challenge (2026)",
+      "organizer": "Nitto",
+      "officialSourceUrl": null,
+      "relationship": "prior_research_seed",
+      "priorTrackCandidates": [
+        "FIT:TRIAL",
+        "Re:Book",
+        "FlexAudit"
+      ],
+      "knownUnknowns": [
+        "official scoring weights",
+        "AI-use policy",
+        "IP policy",
+        "form-level requirements"
+      ]
+    },
+    {
+      "intakeId": "IN-009",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/90152",
+      "title": "2026 서울관광 프롬프톤",
+      "organizer": "서울관광재단",
+      "officialSourceUrl": "https://prompt2026.sto.or.kr/",
+      "relationship": "official_source_research_seed",
+      "priorEligibilityIssue": "under-19 ineligibility was previously reported; must be rechecked against original rules"
+    },
+    {
+      "intakeId": "IN-010",
+      "aggregatorUrl": "https://www.allforyoung.com/posts/90601",
+      "title": "한국어촌어항공단(FiPA) 3S 아이디어 공모전",
+      "organizer": "한국어촌어항공단",
+      "officialSourceUrl": "https://fipa.or.kr/fipa/index.do",
+      "relationship": "official_source_research_seed",
+      "knownAttachmentIssue": "official HWP was not secured in prior audit"
+    }
+  ],
+  "additionalUserSharedLinks": [
+    {
+      "url": "https://linkareer.com/activity/367085",
+      "title": null,
+      "mapping": "unresolved"
+    },
+    {
+      "url": "https://linkareer.com/activity/367086",
+      "title": null,
+      "mapping": "unresolved"
+    }
+  ],
+  "laterDiscussed": [
+    {
+      "title": "2026 서울 야간경제 활성화 해커톤 (Dopamine Seoul 24)",
+      "organizer": "Seoul / SBA",
+      "officialSourceUrl": null,
+      "status": "revalidation_required"
+    },
+    {
+      "title": "부산 블록체인 해커톤 2026",
+      "organizer": "DB증권 / 솔라나재단",
+      "officialSourceUrl": null,
+      "status": "revalidation_required"
+    },
+    {
+      "title": "Build with Qwen AutoRAG Hackathon 2026",
+      "organizer": "Alibaba Cloud / Markr / Braincrew",
+      "discoveryUrl": "https://qwenhackathon.devpost.com/",
+      "officialSourceUrl": null,
+      "status": "revalidation_required"
+    },
+    {
+      "title": "대구 Local AI Ground",
+      "organizer": null,
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "한국체육산업개발 공공데이터 공모전",
+      "organizer": "한국체육산업개발",
+      "officialSourceUrl": null,
+      "status": "cross_reference_IN_007"
+    },
+    {
+      "title": "2026 포항 MICE 스타트업 해커톤",
+      "organizer": null,
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "고려대학교 × HASHED AI NATIVE Hackathon",
+      "organizer": "고려대학교 / HASHED",
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "Cosmo Hacks 2026",
+      "organizer": null,
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "2026 전남광주 청소년 기후행동 AI 활용 숏폼 공모전",
+      "organizer": "KISA-related; exact organizer attribution to recheck",
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "2027 동계 청소년 IT학술대회",
+      "organizer": null,
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    },
+    {
+      "title": "2026 사회보장 데이터·AI 혁신 아이디어 경진대회",
+      "userProject": "이음새",
+      "organizer": "한국사회보장정보원 / 대구가톨릭대학교",
+      "officialSourceUrl": null,
+      "status": "historical_submission_and_research_seed"
+    },
+    {
+      "title": "Previously discussed KEPCO / 한전KDN competition",
+      "organizer": "KEPCO or 한전KDN; exact entity/title unresolved",
+      "officialSourceUrl": null,
+      "status": "identity_and_source_unresolved"
+    }
+  ],
+  "evidenceCases": [
+    {
+      "caseId": "EVIDENCE-SMARTCITY-01",
+      "officialUrls": [
+        "https://smartcity-ai.kr/notice",
+        "https://smartcity-ai.kr/guideline"
+      ],
+      "priorAsOf": "2026-11-24",
+      "knownFacts": [
+        "deadline was recorded as 2026-12-14 18:00 KST",
+        "6 fields / 17 selectable desired services"
+      ],
+      "knownUnknowns": [
+        "exact service selected in expandable menu"
+      ],
+      "usage": "context_only"
+    },
+    {
+      "caseId": "EVIDENCE-FISCAL-01",
+      "officialUrl": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "priorAsOf": "2026-11-24",
+      "knownUnknowns": [
+        "official scoring weights",
+        "AI-use rules",
+        "designated submission form access"
+      ],
+      "relatedUrls": [
+        "https://www.allforyoung.com/posts/89641",
+        "https://linkareer.com/activity/361051",
+        "https://buly.kr/2qbUIR9"
+      ],
+      "usage": "context_only"
+    }
+  ],
+  "testCases": [
+    "official-source-only discovery",
+    "aggregator-to-official-source resolution",
+    "cross-aggregator deduplication preserving provenance",
+    "official-source amendment and changed attachment invalidation",
+    "official-vs-aggregator conflict",
+    "unavailable official page with only indexed snippets",
+    "missing or inaccessible HWP/PDF attachment",
+    "date-only vs exact deadline and timezone",
+    "age/grade/team/region/fee/attendance/guardian-consent screening",
+    "AI-use and IP rules unknown => HOLD",
+    "expired contest retained historically but excluded from active list",
+    "two copied reposts are not independent corroboration",
+    "unknown mandatory requirement blocks application readiness",
+    "external contact and submission require explicit authorization"
+  ]
+}

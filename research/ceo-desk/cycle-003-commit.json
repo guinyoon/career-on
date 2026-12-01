@@ -1,0 +1,16 @@
+{
+  "cycle": "CEO-CYCLE-003",
+  "recordedAt": "2026-12-01T00:55:03.763Z",
+  "added": 18,
+  "updated": 8,
+  "counts": {
+    "pending": 77,
+    "in_progress": 14,
+    "blocked": 2,
+    "done": 7,
+    "rejected": 0
+  },
+  "sourceCount": 69,
+  "repair": "Restored CP01-03 nextAction when prior PowerShell encoding corruption was detected; original historical log preserved.",
+  "verified": true
+}

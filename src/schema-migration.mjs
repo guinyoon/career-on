@@ -1,6 +1,10 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-export const SCHEMA_VERSION=8;
+export const SCHEMA_VERSION=12;
+const V9_DIGEST='3ff3fd321d9ad97d80815ffcd4dd725a2803d855d8652264bbf5f17f6aca93c1';
+const V10_DIGEST='aa04b215d984c0effe8bd5655cb0fdc12af730483ad22c2697ab192290650953';
+const V11_DIGEST='0402ba8206e5ddeece64d81a56132c05bb829abaf31aa2d56a0d795a48f3d2e5';
+const V8_DIGEST='674e321a9774f3200bc624ffe6e65d2e5f5909cee972c21aabda583d99529a00';
 const V7_DIGEST='19e0a27e39e674dcfa69e433199d1387be6bc34a3ff5c9b8fc016e369ee61306';
 const V6_DIGEST='a8bf603555c09689b818537f159eaf7fcea6da21ded5841299d1e6b339f6877a';
 const V5_DIGEST='194fee9aefeda081fb5e2915c523853f1a5a9791965395c9d42027e75a5ad56a';
@@ -30,10 +34,10 @@ export function schemaManifest(schemas){
 export function inspectSchema(db,schemas){
  const {expected,digest,version}=schemaManifest(schemas),current=db.prepare('PRAGMA user_version').get().user_version,actual=objects(db);
  if(!Number.isInteger(current)||current<0||current>version)throw Error('unsupported database version');
- if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST,6:V6_DIGEST,7:V7_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
+ if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST,6:V6_DIGEST,7:V7_DIGEST,8:V8_DIGEST,9:V9_DIGEST,10:V10_DIGEST,11:V11_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
  return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
 }
-export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true}={}){
+export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true,verifyBeforeCommit=null}={}){
  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
  try{
   const before=inspectSchema(db,schemas);
@@ -44,6 +48,7 @@ export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=
   const {expected,digest}=schemaManifest(schemas);
   validate(objects(db),expected);
   if(db.prepare('PRAGMA foreign_key_check').get())throw Error('foreign key integrity failed');
+  if(verifyBeforeCommit!==null){if(typeof verifyBeforeCommit!=='function')throw Error('invalid migration verification');verifyBeforeCommit(db,before);}
   db.exec('PRAGMA user_version='+SCHEMA_VERSION+'; COMMIT');
   return {from:before.version,to:SCHEMA_VERSION,schemaDigest:digest,addedObjects:before.missingObjects};
  }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}

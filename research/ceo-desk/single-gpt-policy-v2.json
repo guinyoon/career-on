@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "id": "single-gpt-v2",
+  "status": "planning_only_not_runtime_authority",
+  "owner": "founder",
+  "operator": "current_chatgpt_conversation",
+  "roles": [
+    {
+      "role": "CEO",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "management_strategy",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "contest",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "new_business",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "technology",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "marketing",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    },
+    {
+      "role": "quality_security",
+      "actor": "current_chatgpt_conversation",
+      "separateEmployee": false,
+      "independentReviewer": false
+    }
+  ],
+  "scope": {
+    "interactive": true,
+    "backgroundAutonomy": false,
+    "additionalSpendKrw": 0,
+    "externalProviderRequired": false,
+    "localLlmRequired": false,
+    "localLlmExecutionInScope": false,
+    "employeeQualificationRequiredForResearch": false,
+    "productCodeChangeAuthorized": false,
+    "productionDbChangeAuthorized": false,
+    "externalSubmissionAuthorized": false,
+    "existingAutomationChanged": false
+  },
+  "workflow": {
+    "start": [
+      "verify_existing_desk_if_connected",
+      "resolve_instruction",
+      "read_project_and_evidence",
+      "plan_tasks"
+    ],
+    "execute": [
+      "public_research",
+      "reversible_planning",
+      "permitted_research_artifacts",
+      "non_llm_offline_tests"
+    ],
+    "finish": [
+      "self_review",
+      "record_actual_outputs",
+      "report_blockers_and_next_action"
+    ]
+  },
+  "taskStates": [
+    "queued",
+    "ready",
+    "working",
+    "draft_ready",
+    "self_check",
+    "internal_ready",
+    "founder_review_needed",
+    "archived",
+    "blocked",
+    "paused",
+    "cancelled",
+    "stale",
+    "failed",
+    "external_confirmed"
+  ],
+  "priority": [
+    "user_instruction",
+    "verified_deadline",
+    "dependency_unlock",
+    "value_and_feasibility",
+    "exploration"
+  ],
+  "parallelism": {
+    "defaultResearchTracks": 4,
+    "maxResearchTracks": 10,
+    "distinctModelInstances": 0,
+    "actualConcurrency": "tool_dependent",
+    "sameFileWrites": "serialize",
+    "dependencyBypass": false
+  },
+  "quality": {
+    "required": [
+      "official_rules",
+      "problem_evidence",
+      "novelty",
+      "feasibility",
+      "rights_security",
+      "user_constraints"
+    ],
+    "unknownDoesNotPass": true,
+    "reviewType": "same_actor_self_review",
+    "independentApproval": false,
+    "internalScoreWeights": {
+      "problem": 20,
+      "novelty": 20,
+      "organizerFit": 15,
+      "feasibility": 20,
+      "sustainability": 15,
+      "evidencePresentation": 10
+    }
+  },
+  "approvalRequired": [
+    "external_send",
+    "external_submit",
+    "external_publish",
+    "payment",
+    "account_creation",
+    "permission_change",
+    "production_change",
+    "deploy",
+    "merge",
+    "delete",
+    "legal_commitment",
+    "independent_certification"
+  ],
+  "existingStateFiles": [
+    "portfolio.json",
+    "work.json",
+    "workflow.json",
+    "decisions.md",
+    "references/",
+    "artifacts/",
+    "../../.ceo-research-state/handoffs.sqlite"
+  ],
+  "preserveExistingGates": true
+}

@@ -137,5 +137,9 @@ export function readV1StagingManagementStatus(input,workspace){
 }
 
 export function readV1CompanyNextActions(root,workspace,now=Date.now()){
- return readDb(root,db=>companyNextActions(db,workspace,now));
+ return readDb(root,db=>{
+  const report=companyNextActions(db,workspace,now);
+  const serviceWorkers=db.prepare("SELECT count(*) AS n FROM service_worker s JOIN employee e ON e.workspace=s.workspace AND e.id=s.employee_id WHERE s.workspace=? AND s.state='active' AND e.state='service'").get(workspace).n;
+  return {...report,serviceWorkers};
+ });
 }

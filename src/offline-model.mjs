@@ -38,17 +38,20 @@ export function offlineResourceGate(input,now=Date.now()){
  if(s.idleSeconds===null||s.idleSeconds<POLICY.idleSeconds)blockers.push('user_active');
  return {allowed:blockers.length===0,reason:blockers[0]??'bounded_cpu_pilot_only',blockers};
 }
-// Explicit development-only local smoke gate. Unlike production idle scheduling, this
-// permits a short interactive test, but keeps hard AC, RAM, disk, CPU and thermal limits.
+// Explicit manual development runs use advisory load thresholds, not idle scheduling.
+ // Keep actual over-temperature and emergency capacity stops plus bounded container isolation.
 export function developmentResourceGate(input,now=Date.now(),{minRamFreeMiB=768}={}){
- let s;try{s=validateSample(input);}catch{return {allowed:false,reason:'invalid_telemetry',blockers:['invalid_telemetry']};}
- const blockers=[];
+ let s;try{s=validateSample(input);}catch{return {allowed:false,reason:'invalid_telemetry',blockers:['invalid_telemetry'],warnings:[]};}
+ const blockers=[],warnings=[];
  if(!Number.isSafeInteger(now)||now-s.at>POLICY.maxAgeMs||s.at>now+1000)blockers.push('stale_telemetry');
  if(s.ac!==true)blockers.push('ac_required');
- if(s.cpuPercent===null||s.cpuPercent>=35)blockers.push('cpu_busy_or_temperature_unknown');
- if(s.cpuTempC===null)blockers.push('cpu_temperature_unknown');else if(s.cpuTempC>=75)blockers.push('temperature_limit');
- if(!Number.isInteger(minRamFreeMiB)||minRamFreeMiB<768||minRamFreeMiB>8192||s.ramFreeMiB<minRamFreeMiB||s.diskFreeMiB===null||s.diskFreeMiB<5120)blockers.push('low_capacity');
- return {allowed:blockers.length===0,reason:blockers[0]??'bounded_manual_development_test',blockers};
+ if(s.cpuPercent===null||s.cpuPercent>=35)warnings.push('cpu_busy_or_unknown');
+ if(s.cpuTempC===null)warnings.push('cpu_temperature_unknown');else if(s.cpuTempC>=75)blockers.push('temperature_limit');
+ if(!Number.isInteger(minRamFreeMiB)||minRamFreeMiB<768||minRamFreeMiB>8192)blockers.push('invalid_model_resource_profile');
+ else if(s.ramFreeMiB<minRamFreeMiB)warnings.push('below_recommended_model_ram');
+ if(s.diskFreeMiB===null||s.diskFreeMiB<5120)warnings.push('below_recommended_disk_or_unknown');
+ if(s.ramFreeMiB<256||s.diskFreeMiB!==null&&s.diskFreeMiB<256)blockers.push('emergency_capacity');
+ return {allowed:blockers.length===0,reason:blockers[0]??'bounded_manual_development_test',blockers,warnings};
 }
 function plainFile(p){return existsSync(p)&&lstatSync(p).isFile()&&!lstatSync(p).isSymbolicLink()&&realpathSync(p).toLowerCase()===p.toLowerCase();}
 function modelPresent(profile=MODEL_PROFILES[MODEL_PILOT.id]){
@@ -95,7 +98,7 @@ export function summarizeOfflinePreflight({sample,localEngine,localImage,localMo
  if(localEngine!==true)blockers.push('local_engine_unavailable');
  if(localImage!==true)blockers.push('pinned_image_unavailable');
  if(localModel!==true)blockers.push('pinned_model_file_unavailable');
- return {model:profile.meta.id,modelDigest:profile.meta.modelDigest,containerMemoryMiB:profile.containerMemoryMiB,minimumFreeRamMiB:profile.minFreeRamMiB,developmentResource,developmentCanAttempt:developmentResource.allowed&&localEngine===true&&localImage===true&&localModel===true,localEngine:localEngine===true,localImage:localImage===true,localModel:localModel===true,resource,blockers,prerequisitesSatisfied:blockers.length===0,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+ return {model:profile.meta.id,modelDigest:profile.meta.modelDigest,containerMemoryMiB:profile.containerMemoryMiB,recommendedFreeRamMiB:profile.minFreeRamMiB,manualEmergencyFreeRamMiB:256,developmentResource,developmentCanAttempt:developmentResource.allowed&&localEngine===true&&localImage===true&&localModel===true,localEngine:localEngine===true,localImage:localImage===true,localModel:localModel===true,resource,blockers,prerequisitesSatisfied:blockers.length===0,modelDigestVerified:false,canAttempt:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
 export async function offlinePreflight({modelId=MODEL_PILOT.id}={}){
  const profile=profileFor(modelId),telemetry=await collect(),localEngine=await localDocker(),localImage=localEngine&&await imagePresent(),localModel=modelPresent(profile);
@@ -116,7 +119,7 @@ export async function runOfflineTrainingPrompt(prompt,{signal,maxTokens=128,mode
  try{
   const output=await callDocker(offlineContainerArgs(name,profile.path,{prompt,maxTokens,context,modelId}),{timeout:90000,signal:controller.signal,maxOutput:8192});
   if(controller.signal.aborted||!output.trim()||output.length>8000)throw Error('invalid or interrupted model output');
-  return {model:profile.meta.id,modelDigest:profile.meta.modelDigest,modelDigestVerified:true,modelCalled:true,output:output.trim(),durationMs:Date.now()-startedAt,untrustedOutput:true,modelCompetenceVerified:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+  return {model:profile.meta.id,modelDigest:profile.meta.modelDigest,modelDigestVerified:true,modelCalled:true,resourceWarnings:readiness.developmentResource.warnings,output:output.trim(),durationMs:Date.now()-startedAt,untrustedOutput:true,modelCompetenceVerified:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
  }catch(e){
   try{await callDocker(['--context',MODEL_PILOT.context,'rm','-f',name],{timeout:5000});}catch{}
   if(abortReason)throw Error('development pilot stopped by resource guard: '+abortReason);

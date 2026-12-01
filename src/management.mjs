@@ -6,8 +6,9 @@ import {captureKnowledge} from './knowledge.mjs';
 import {settlePerformance} from './finance.mjs';
 import {advanceBusiness,businessProjectGate} from './business.mjs';
 import {toolAdmission} from './tool-catalog.mjs';
+import {People} from './people.mjs';
 import {dependencyGate} from './dependencies.mjs';
-import {academyGate} from './academy.mjs';
+import {academyGate} from './academy-evidence.mjs';
 import {reconcileResearch} from './research-execution.mjs';
 import {advancePipeline} from './pipeline.mjs';
 import {dispositionCurrent,unknownCounts} from './reconciliation.mjs';
@@ -19,7 +20,7 @@ const executable=new Set(['open','in_progress','rework']);
 const held=new Set(['completed','cancelled','on_hold']);
 const route=Object.freeze({missing_grant:'M',unknown_outcome:'J',failed_run:'H',verify_deadline:'D',expired_task:'B',creative_limit:'B',tool_blocked:'H',capture_blocked:'J',review_pending:'J',approval_pending:'J',revalidation_required:'M',learning_triage:'M',dependency_blocked:'B',education_required:'M',research_unknown:'J',business_evidence_blocked:'J',contest_stage_blocked:'D',development_stage_blocked:'H'});
 export class Management{
- constructor(store,{clock=()=>Date.now(),v1Only=false,localToolNames=null}={}){this.store=store;this.db=store.db;this.clock=clock;this.v1Only=v1Only===true;this.localToolNames=localToolNames===null?null:new Set(localToolNames);this.ops=new Ops(store,{clock});}
+ constructor(store,{clock=()=>Date.now(),v1Only=false,localToolNames=null,availableWorkerIds=null,batchLimit=1}={}){this.store=store;this.db=store.db;this.clock=clock;this.v1Only=v1Only===true;this.localToolNames=localToolNames===null?null:new Set(localToolNames);this.availableWorkerIds=availableWorkerIds===null?null:new Set(availableWorkerIds);this.ops=new Ops(store,{clock});if(![1,2].includes(batchLimit)||batchLimit===2&&(!this.v1Only||this.localToolNames===null||this.availableWorkerIds===null))throw Error('invalid code-only batch limit');this.batchLimit=batchLimit;}
  dashboard(p){
   p=this.store.require(p,'work:read');
   const cycles=this.db.prepare('SELECT bucket,at,result FROM management_cycle WHERE workspace=? ORDER BY bucket DESC LIMIT 1').get(p.workspace);
@@ -41,9 +42,21 @@ export class Management{
    const byTask=new Map(runs.map(r=>[r.task_id+':'+r.task_version,r]));
    const issues=new Map(),add=(kind,entity)=>{const key=kind+':'+entity;issues.set(key,{kind,entity,department:route[kind]});};
    const research=reconcileResearch(this.db,p.workspace,now);for(const j of research.unknown)if(!dispositionCurrent(this.db,p.workspace,'research',j.id))add('research_unknown',j.id);
-   const grants=this.db.prepare("SELECT g.task_id,g.task_version,g.project_version,e.role_slot,e.id AS employee_id FROM task_grant g JOIN principal issuer ON issuer.workspace=g.workspace AND issuer.id=g.grantor AND issuer.active=1 JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='active' AND NOT EXISTS(SELECT 1 FROM revalidation_case rc WHERE rc.workspace=e.workspace AND rc.employee_id=e.id AND rc.state='open') AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
+   const grants=this.db.prepare("SELECT g.task_id,g.task_version,g.project_version,e.role_slot,e.id AS employee_id,pr.id AS principal_id FROM task_grant g JOIN principal issuer ON issuer.workspace=g.workspace AND issuer.id=g.grantor AND issuer.active=1 JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='active' AND NOT EXISTS(SELECT 1 FROM revalidation_case rc WHERE rc.workspace=e.workspace AND rc.employee_id=e.id AND rc.state='open') AND pr.active=1 AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
    for(const e of this.db.prepare("SELECT id FROM employee WHERE workspace=? AND state='active'").all(p.workspace))if(!academyGate(this.db,p.workspace,e.id))add('education_required',e.id);
-   const valid=new Set(grants.filter(g=>academyGate(this.db,p.workspace,g.employee_id)).map(g=>[g.task_id,g.task_version,g.project_version,g.role_slot].join(':')));
+   const valid=new Set(grants.filter(g=>(this.availableWorkerIds===null||this.availableWorkerIds.has(g.principal_id))&&academyGate(this.db,p.workspace,g.employee_id)&&(this.localToolNames===null||toolAdmission(this.db,p.workspace,g.task_id,g.task_version,g.principal_id)===true)).map(g=>[g.task_id,g.task_version,g.project_version,g.role_slot].join(':')));
+   // Service identities are admitted only into the explicit bounded V1 code-only lane.
+   if(this.v1Only&&this.localToolNames!==null){
+    const people=new People(this.store,{clock:()=>now});
+    const serviceGrants=this.db.prepare("SELECT g.id,g.task_id,g.task_version,g.project_version,e.role_slot,pr.id AS principal_id,pr.scopes FROM task_grant g JOIN employee e ON e.workspace=g.workspace AND e.id=g.employee_id JOIN service_worker sw ON sw.workspace=e.workspace AND sw.employee_id=e.id AND sw.state='active' JOIN principal pr ON pr.workspace=e.workspace AND pr.id=e.principal_id AND pr.active=1 JOIN principal issuer ON issuer.workspace=g.workspace AND issuer.id=g.grantor AND issuer.active=1 JOIN tool_plan tp ON tp.workspace=g.workspace AND tp.task_id=g.task_id AND tp.task_version=g.task_version WHERE g.workspace=? AND g.revoked_at IS NULL AND g.expires_at>? AND e.state='service' AND pr.scopes='[\"runtime:worker\"]'").all(p.workspace,now);
+    for(const g of serviceGrants){
+     if(this.availableWorkerIds!==null&&!this.availableWorkerIds.has(g.principal_id))continue;
+     const worker={id:g.principal_id,workspace:p.workspace,scopes:g.scopes};
+     const plan=this.db.prepare('SELECT tool FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,g.task_id,g.task_version);
+     if(!this.localToolNames.has(plan?.tool)||toolAdmission(this.db,p.workspace,g.task_id,g.task_version,worker.id)!==true)continue;
+     if(people.findGrant(worker,g.task_id,g.task_version,g.id))valid.add([g.task_id,g.task_version,g.project_version,g.role_slot].join(':'));
+    }
+   }
    for(const c of this.db.prepare("SELECT id FROM revalidation_case WHERE workspace=? AND state='open'").all(p.workspace))add('revalidation_required',c.id);
    for(const c of this.db.prepare("SELECT l.artifact_id FROM learning_case l LEFT JOIN learning_triage t ON t.workspace=l.workspace AND t.artifact_id=l.artifact_id LEFT JOIN knowledge_quarantine q ON q.workspace=l.workspace AND q.artifact_id=l.artifact_id WHERE l.workspace=? AND t.artifact_id IS NULL AND q.artifact_id IS NULL").all(p.workspace))add('learning_triage',c.artifact_id);
    const activeProjects=new Set(),taskMap=new Map(tasks.map(t=>[t.id,t]));
@@ -91,12 +104,12 @@ export class Management{
    }
    eligible.sort((a,b)=>(a.due_day??'9999-12-31').localeCompare(b.due_day??'9999-12-31')||a.id.localeCompare(b.id));
    const queued=[];
-   // At most one new queue entry per cycle, and never grow beyond the proposed WIP cap.
+   // At most two in the explicit local-code lane, otherwise one. Preserve the project WIP cap.
    for(const t of eligible){
     if(activeProjects.size>=MAX_WIP||activeProjects.has(t.project_id))continue;
     const rid='RUN-'+randomUUID();
     this.db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?,?)").run(p.workspace,rid,t.id,t.version,t.due_day===day?80:50,now,now,now);
-    this.ops.log(p,rid,'queued','management:existing-grant');queued.push(rid);break;
+    this.ops.log(p,rid,'queued','management:existing-grant');queued.push(rid);activeProjects.add(t.project_id);if(queued.length>=this.batchLimit)break;
    }
    for(const [key,v] of issues)this.db.prepare("INSERT INTO management_issue VALUES(?,?,?,?,?,'open',?,?) ON CONFLICT(workspace,issue_key) DO UPDATE SET first_at=CASE WHEN management_issue.state='resolved' THEN excluded.first_at ELSE management_issue.first_at END,state='open',last_at=excluded.last_at").run(p.workspace,key,v.department,v.kind,v.entity,now,now);
    for(const r of this.db.prepare("SELECT issue_key FROM management_issue WHERE workspace=? AND state='open'").all(p.workspace))if(!issues.has(r.issue_key))this.db.prepare("UPDATE management_issue SET state='resolved',last_at=? WHERE workspace=? AND issue_key=?").run(now,p.workspace,r.issue_key);

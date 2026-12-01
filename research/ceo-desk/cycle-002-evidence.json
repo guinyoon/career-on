@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "cycle": "CEO-CYCLE-002",
+  "observedDate": "2026-12-01",
+  "scope": "CP01_CP02_CP03_R1_R2_deep_research",
+  "decisions": {
+    "CP01": {
+      "decision": "hold_no_submission_candidate",
+      "reason": "original booking alternative rejected; timetable-gap candidate lacks demand/occupancy data and target field is 88.49% blank; no verified novel alternative"
+    },
+    "CP02": {
+      "decision": "hold",
+      "reason": "existing development and regeneration management systems confirmed; exact change-impact feature boundary unknown"
+    },
+    "CP03": {
+      "decision": "hold",
+      "reason": "TourPass and existing Seocheon stay/night products overlap; flexible-intensity differentiator and supply economics unverified"
+    }
+  },
+  "data15110953": {
+    "file": "artifacts/CP01/course-data.csv",
+    "analysis": "artifacts/CP01/course-data-analysis.json",
+    "sha256": "1a08d0ca9a71aec87aae3f950432c8dffd2899c7d80107d543b75c9aec8550ee",
+    "encoding": "cp949",
+    "rows": 2137,
+    "fields": 13,
+    "targetBlank": 1891,
+    "targetBlankRate": 0.8849,
+    "sourceSnapshotDate": "2026-06-01",
+    "dateRangeOverlapAsOfReferenceDate": 1344,
+    "overlapIsNotCurrentOperation": true
+  },
+  "catalogAudit": {
+    "contestNoticeCount": 57,
+    "dataGoSearchResults": 60,
+    "exactProviderNamedResults": 58,
+    "otherProviderResults": 2,
+    "officialProviderSiteListing": 45,
+    "reconciled": false
+  },
+  "workStatus": "R1/R2 deliverables completed with evidence; gate remains UNKNOWN for all CP01-03",
+  "externalEffects": false,
+  "cliExecuted": false,
+  "productChanged": false
+}

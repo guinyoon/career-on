@@ -1,0 +1,58 @@
+{
+  "packetDigest": "9726af4fac712c805b1e21ff85f54a8529100398f4ad912f2469b3ec7647d6c9",
+  "taskDigest": "0eb92c4a783dfc4aa26d3dc3e68ac9219b0fe999c1fee5ec36e14f74eb9f5d36",
+  "taskId": "CP06-R0",
+  "findings": [
+    {
+      "kind": "observation",
+      "claim": "공모 주체는 국토교통부와 스마트도시협회이며, 접수 마감은 2026년 12월 14일 18시(KST)다. 두 공식 페이지의 일정은 일치한다. 심사는 12월 17일부터 말일까지, 결과 발표는 12월 말, 시상식은 2027년 1월 예정이다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice#접수기간",
+        "https://www.smartcity.or.kr/Notice2/?bmode=view&idx=175673222 (2026-11-16 공지, 공모일정)"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "Track 01은 국민 대상 개인 참가이고, 만 14세 미만은 법정대리인 동의가 필요하다. Track 02는 기술을 보유한 기관·기업 등 대상이다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (참가자격)",
+        "https://www.smartcity.or.kr/Notice2/?bmode=view&idx=175673222 (공모대상)"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "지정된 6개 분야 17개 서비스 중 하나와 적용 도시를 선택하고, 공식 접수 화면의 6개 항목을 직접 작성한다. 첨부는 선택이며 파일당 25MB, 최대 10개다. 제출 버튼으로 접수가 완료된다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (공모 분야, 제출규격)"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "제안서에 개인 식별정보를 넣지 않으며, 생성형 AI 활용 내용은 공개해야 한다. 1인 1건 제한, 동일 제안의 타 사업 지원 이력 신고 및 중복 수상 제한이 적용된다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (제출 항목, 유의사항)"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "아이디어 부문 평가 비중은 창의성 30, 시민 필요성 30, 실현성 20, 시범도시 적용성 20이다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (심사기준)"
+      ]
+    },
+    {
+      "kind": "inference",
+      "claim": "고등학생 개인 참가 자체는 Track 01 규정상 학력 제한에 걸리지 않는 방향이나, 신청자의 개인 참가 의사와 연령 조건, 중복 제출 및 동일 제안 수상·선정 이력, AI 활용 공개, 권리 및 동의 사항을 확인해야 한다. 신청자별 최종 적격성은 HOLD이다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (참가자격, 유의사항)"
+      ]
+    },
+    {
+      "kind": "unknown",
+      "claim": "실제 신청자의 증빙, 선택 서비스, 제출 내용 및 권리 관계, 접수 화면의 세부 글자 수, 최신 Q&A와 이후 변경 공지 전체는 확인하지 않았다. 독립 심사 및 제출 승인은 받지 않았다.",
+      "evidenceRefs": [
+        "https://smartcity-ai.kr/notice (제출 항목, 일정 변경 가능성)"
+      ]
+    }
+  ]
+}

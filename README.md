@@ -14,7 +14,7 @@ Career On은 AI·자동화 기반 회사 운영 플랫폼의 제품/회사명이
 
 Codex는 **가능하면 이 저장소의 동일한 로컬 폴더**를 열어야 한다.
 
-    Set-Location "C:\Users\user\Documents\GUINYOON\career-on"
+    Set-Location "C:\Users\user\Documents\GUINYOON\career-on-codex"
 
 현재 작업 폴더에는 이번 문서 인수인계와 별개인 수정·신규 파일이 다수 남아 있다. 문서 정리 직전 기준 git status 항목은 약 300개였으며, 이번 인수인계 커밋은 README와 로컬 상태 폴더 보호 규칙만 포함한다. 나머지 로컬 작업은 의도적으로 별도 보존한다.
 

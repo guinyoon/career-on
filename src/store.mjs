@@ -6,7 +6,10 @@ import { WORK_SCHEMA } from './work-schema.mjs';
 import { OPS_SCHEMA } from './ops-schema.mjs';
 import { QUALITY_SCHEMA } from './quality-schema.mjs';
 import { PEOPLE_SCHEMA } from './people-schema.mjs';
+import { SERVICE_WORKER_SCHEMA } from './service-worker-schema.mjs';
+import { COMMUNICATION_SCHEMA } from './communication-schema.mjs';
 import { PROVIDER_SCHEMA } from './provider-schema.mjs';
+import { AI_PROVIDER_SCHEMA } from './ai-provider-schema.mjs';
 import { RESOURCE_SCHEMA } from './resource-schema.mjs';
 import { MANAGEMENT_SCHEMA } from './management-schema.mjs';
 import { COORDINATION_SCHEMA } from './coordination-schema.mjs';
@@ -30,11 +33,12 @@ import { CONTEST_WORKFLOW_SCHEMA } from './contest-workflow-schema.mjs';
 import { DEVELOPMENT_WORKFLOW_SCHEMA } from './development-workflow-schema.mjs';
 import { PACKAGE_INSPECTION_SCHEMA } from './package-inspection-schema.mjs';
 import { REPOSITORY_INSPECTION_SCHEMA } from './repository-inspection-schema.mjs';
+import { SPECIAL_INSTRUCTION_SCHEMA } from './special-instruction-schema.mjs';
 import { migrateSchema } from './schema-migration.mjs';
 
-export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA,RECONCILIATION_SCHEMA,CONTEST_WORKFLOW_SCHEMA,DEVELOPMENT_WORKFLOW_SCHEMA,PACKAGE_INSPECTION_SCHEMA,REPOSITORY_INSPECTION_SCHEMA,ACADEMY_REMEDIATION_SCHEMA]);
+export const ENTERPRISE_SCHEMAS=Object.freeze([WORK_SCHEMA,OPS_SCHEMA,QUALITY_SCHEMA,PEOPLE_SCHEMA,PROVIDER_SCHEMA,RESOURCE_SCHEMA,MANAGEMENT_SCHEMA,COORDINATION_SCHEMA,ACADEMY_SCHEMA,KNOWLEDGE_SCHEMA,FINANCE_SCHEMA,BUSINESS_SCHEMA,CREATIVE_SCHEMA,TOOL_SCHEMA,PIPELINE_SCHEMA,EVIDENCE_SCHEMA,REVALIDATION_SCHEMA,DEPENDENCY_SCHEMA,RESEARCH_SCHEMA,SPECIALIST_SCHEMA,CONSULTATION_SCHEMA,IMPROVEMENT_SCHEMA,BUSINESS_LINEAGE_SCHEMA,RECONCILIATION_SCHEMA,CONTEST_WORKFLOW_SCHEMA,DEVELOPMENT_WORKFLOW_SCHEMA,PACKAGE_INSPECTION_SCHEMA,REPOSITORY_INSPECTION_SCHEMA,ACADEMY_REMEDIATION_SCHEMA,SERVICE_WORKER_SCHEMA,COMMUNICATION_SCHEMA,AI_PROVIDER_SCHEMA,SPECIAL_INSTRUCTION_SCHEMA]);
 const MARKER = 'careeron-enterprise-v1';
-const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read','contest:release-plan','development:approve','delivery:inspect','development:inspect']);
+const scopeNames = new Set(['calendar:read','calendar:write','work:read','work:write','work:review','work:approve','runtime:worker','people:manage','people:assess','people:grant','people:activate','provider:assess','provider:review','resource:report','management:operate','management:delegate','knowledge:read','knowledge:curate','finance:read','finance:record','finance:review','reward:propose','reward:approve','performance:read','business:research','business:propose','business:review','business:approve','business:read','creative:configure','creative:review','tool:configure','tool:approve','evidence:record','evidence:review','evidence:grant','evidence:read','workflow:configure','workflow:approve','research:plan','research:approve','research:execute','research:read','contest:release-plan','development:approve','delivery:inspect','development:inspect','chat:read','chat:write','chat:manage','agent-account:read','agent-account:manage']);
 export const hash = token => createHash('sha256').update(token).digest('hex');
 export class DomainError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -74,7 +78,7 @@ export function normalizeEvent(input) {
   if(!input||typeof input!=='object'||Array.isArray(input)) bad('object required');
   const known=new Set(['projectId','title','kind','dateKind','start','end','sourceType','sourceUrl','checkedAt','condition','attendance','venue','travelNote','notes','status','evidence','resultEvidence']);
   for(const key of Object.keys(input)) if(!known.has(key)) bad('unknown field '+key);
-  const kind=choice(input.kind,['application_deadline','result','finalist_event','presentation_deadline','briefing','travel','internal_deadline','meeting','other'],'kind');
+  const kind=choice(input.kind,['application_deadline','result','finalist_event','presentation_deadline','briefing','travel','internal_deadline','milestone','meeting','other'],'kind');
   const dateKind=choice(input.dateKind,['unknown','day','time'],'dateKind');
   let start=null,end=null,startDay=null,endDay=null;
   if(dateKind==='unknown') {if(input.start!=null||input.end!=null) bad('unknown date must not contain time');}
@@ -89,7 +93,7 @@ export function normalizeEvent(input) {
   if(status==='confirmed'&&dateKind==='unknown') bad('confirmed date required');
   if(sourceType==='official'&&(!sourceUrl||!checkedAt||!evidence)) bad('official source needs URL, check time and evidence');
   if(sourceType==='portal'&&status==='confirmed') bad('portal alone cannot confirm');
-  if(sourceType==='internal'&&!['travel','internal_deadline','meeting','other'].includes(kind)) bad('external milestone needs an external source');
+  if(sourceType==='internal'&&!['travel','internal_deadline','milestone','meeting','other'].includes(kind)) bad('external milestone needs an external source');
   const condition=choice(input.condition??'none',['none','finalist'],'condition');
   const attendance=choice(input.attendance??'not_required',['not_required','pending','accepted','declined','attended'],'attendance');
   const resultEvidence=text(input.resultEvidence,1000,'resultEvidence',true);

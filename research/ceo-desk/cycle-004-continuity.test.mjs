@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assess} from './cycle-004-continuity.mjs';
+const fixture=()=>({budget:20000,services:[{id:'open',skill:'key',minutes:60,fixedCost:1000},{id:'clean',skill:'clean',minutes:30,fixedCost:1000}],people:[{id:'A',skills:['key','clean'],minutes:90,costPerMinute:100,consent:true},{id:'B',skills:['clean'],minutes:30,costPerMinute:100,consent:true}]});
+test('baseline possible',()=>assert.equal(assess(fixture()).status,'FEASIBLE_IN_FIXTURE'));
+test('key holder absence blocks operation',()=>assert.equal(assess({...fixture(),absent:['A']}).status,'INFEASIBLE_IN_FIXTURE'));
+test('verified substitute restores service',()=>{const f=fixture();f.people.push({id:'C',skills:['key'],minutes:60,costPerMinute:120,consent:true});assert.equal(assess({...f,absent:['A']}).status,'FEASIBLE_IN_FIXTURE')});
+test('unknown consent never counted as available',()=>{const f=fixture();f.people[0].consent=null;assert.equal(assess(f).status,'UNKNOWN')});
+test('refusal excludes worker',()=>{const f=fixture();f.people[0].consent=false;assert.equal(assess(f).status,'INFEASIBLE_IN_FIXTURE')});
+test('budget deficit blocks service',()=>assert.equal(assess({...fixture(),budget:1000}).status,'INFEASIBLE_IN_FIXTURE'));
+test('cannot double count capacity',()=>{const f=fixture();f.people[0].minutes=60;f.people[1].minutes=0;assert.equal(assess(f).status,'INFEASIBLE_IN_FIXTURE')});
+test('finds alternate allocation',()=>{const f=fixture();f.services.reverse();f.people[0].minutes=60;assert.equal(assess(f).status,'FEASIBLE_IN_FIXTURE')});
+test('invalid budget rejected',()=>assert.throws(()=>assess({...fixture(),budget:-1})));
+test('duplicate worker rejected',()=>{const f=fixture();f.people.push(f.people[0]);assert.throws(()=>assess(f))});

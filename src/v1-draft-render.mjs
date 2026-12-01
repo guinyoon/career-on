@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
-import {lstatSync,realpathSync,readFileSync,mkdtempSync} from 'node:fs';
+import {lstatSync,realpathSync,readFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 const names=Object.freeze({document:'draft.docx',presentation:'draft.pptx',data:'draft.xlsx',design:'draft.png',video:'draft.mp4'});
 const sha=x=>createHash('sha256').update(x).digest('hex');
@@ -18,9 +18,11 @@ export function renderDraftPreview(input){
  const plan=normalizeDraft(input),root=resolve('.enterprise-staging'),marker=join(root,'GUINYOON-V1-STAGING'),py=join(root,'tools-venv','Scripts','python.exe'),script=resolve('scripts/render-v1-draft.py');
  if(process.platform!=='win32'||!plain(root,true)||!plain(marker,false)||lstatSync(marker).size>64||readFileSync(marker,'utf8').trim()!=='guinyoon-v1-staging-v1'||!plain(py,false)||!plain(script,false))throw Error('dedicated staging required');
  const out=mkdtempSync(join(root,'draft-preview-')),env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(systemroot|windir|temp|tmp|userprofile|localappdata|appdata|path)$/i.test(k)));
- const r=spawnSync(py,['-I','-B',script,out],{input:JSON.stringify(plan),cwd:out,env,encoding:'utf8',timeout:35000,maxBuffer:16384,windowsHide:true});
- if(r.status!==0||r.error)throw Error('draft generation failed');
- const v=JSON.parse(r.stdout),path=join(out,names[plan.kind]);
- if(v.kind!==plan.kind||v.name!==names[plan.kind]||v.basicCheckPassed!==true||v.officialFormatVerified!==false||v.visualReviewPassed!==false||v.submissionAuthorized!==false||!plain(path,false)||lstatSync(path).size!==v.bytes||v.bytes<1||v.bytes>8388608||sha(readFileSync(path))!==v.sha256)throw Error('draft receipt mismatch');
- return {kind:v.kind,name:v.name,bytes:v.bytes,sha256:v.sha256,draftDigest:sha(JSON.stringify(plan)),directory:out.split(/[\\/]/).at(-1),basicCheckPassed:true,officialFormatVerified:false,visualReviewPassed:false,submissionAuthorized:false,modelCalled:false};
+ try{
+  const r=spawnSync(py,['-I','-B',script,out],{input:JSON.stringify(plan),cwd:out,env,encoding:'utf8',timeout:35000,maxBuffer:16384,windowsHide:true});
+  if(r.status!==0||r.error)throw Error('draft generation failed');
+  const v=JSON.parse(r.stdout),path=join(out,names[plan.kind]);
+  if(v.kind!==plan.kind||v.name!==names[plan.kind]||v.basicCheckPassed!==true||v.officialFormatVerified!==false||v.visualReviewPassed!==false||v.submissionAuthorized!==false||!plain(path,false)||lstatSync(path).size!==v.bytes||v.bytes<1||v.bytes>8388608||sha(readFileSync(path))!==v.sha256)throw Error('draft receipt mismatch');
+  return {kind:v.kind,name:v.name,bytes:v.bytes,sha256:v.sha256,draftDigest:sha(JSON.stringify(plan)),directory:out.split(/[\\/]/).at(-1),basicCheckPassed:true,officialFormatVerified:false,visualReviewPassed:false,submissionAuthorized:false,modelCalled:false};
+ }catch(e){rmSync(out,{recursive:true,force:true});throw e;}
 }

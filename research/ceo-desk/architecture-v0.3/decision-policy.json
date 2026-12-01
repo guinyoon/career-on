@@ -1,0 +1,303 @@
+{
+  "version": "0.3",
+  "status": "research_proposal_not_runtime_policy",
+  "scope": "research_only",
+  "guardrails": {
+    "productCodeChange": false,
+    "productionDatabaseChange": false,
+    "liveCliDispatch": false,
+    "externalSubmission": false,
+    "maxAdditionalSpendKrw": 0,
+    "independentHumanApprovalCannotBeSimulated": true
+  },
+  "authority": [
+    {
+      "id": "A01",
+      "action": "public_research",
+      "decision": "CEO",
+      "conditions": [
+        "authorized_public_sources",
+        "respect_access_limits"
+      ]
+    },
+    {
+      "id": "A02",
+      "action": "internal_reversible_planning",
+      "decision": "CEO",
+      "conditions": [
+        "no_external_effects",
+        "record_evidence_and_decision"
+      ]
+    },
+    {
+      "id": "A03",
+      "action": "synthetic_offline_experiment",
+      "decision": "CEO",
+      "conditions": [
+        "no_private_data",
+        "no_product_change",
+        "zero_additional_spend"
+      ]
+    },
+    {
+      "id": "A04",
+      "action": "reject_or_hold_candidate",
+      "decision": "CEO",
+      "conditions": [
+        "preserve_history",
+        "state_reason"
+      ]
+    },
+    {
+      "id": "A05",
+      "action": "prepare_outsource_packet",
+      "decision": "CEO",
+      "conditions": [
+        "draft_only",
+        "scope_and_acceptance_tests"
+      ]
+    },
+    {
+      "id": "A06",
+      "action": "change_company_strategy_or_budget",
+      "decision": "FOUNDER"
+    },
+    {
+      "id": "A07",
+      "action": "modify_product_or_activate_worker",
+      "decision": "BLOCKED_PENDING_G0_G1_AND_AUTHORIZATION"
+    },
+    {
+      "id": "A08",
+      "action": "dispatch_live_cli",
+      "decision": "BLOCKED_PENDING_G0_G1_AND_AUTHORIZATION"
+    },
+    {
+      "id": "A09",
+      "action": "send_submit_publish_deploy_merge_or_pay",
+      "decision": "SEPARATE_AUTHORIZATION_REQUIRED"
+    },
+    {
+      "id": "A10",
+      "action": "grant_review_authority_or_certify_independent_approval",
+      "decision": "AUTHORIZED_INDEPENDENT_HUMAN_ONLY"
+    }
+  ],
+  "gates": [
+    {
+      "id": "G-RULE",
+      "stage": "R0",
+      "condition": "official_rules_eligibility_deadline_and_required_outputs"
+    },
+    {
+      "id": "G-ORG",
+      "stage": "R1",
+      "condition": "institution_existing_assets_and_lifecycle_with_evidence"
+    },
+    {
+      "id": "G-PROBLEM",
+      "stage": "R2",
+      "condition": "problem_evidence_baseline_and_counterevidence"
+    },
+    {
+      "id": "G-LANDSCAPE",
+      "stage": "R3",
+      "condition": "documented_search_scope_and_prior_art_landscape"
+    },
+    {
+      "id": "G-NOVELTY",
+      "stage": "P2",
+      "condition": "candidate_specific_internal_and_external_core_mechanism_comparison"
+    },
+    {
+      "id": "G-FEASIBILITY",
+      "stage": "P3",
+      "condition": "actual_data_access_and_riskiest_assumption_PoC_or_justified_nonsoftware_validation"
+    },
+    {
+      "id": "G-VALUE",
+      "stage": "P4",
+      "condition": "owner_cost_outcome_and_baseline"
+    },
+    {
+      "id": "G-SAFETY",
+      "stage": "P4",
+      "condition": "law_privacy_safety_security_and_mitigation"
+    },
+    {
+      "id": "G-SPEC",
+      "stage": "D1",
+      "condition": "versioned_requirements_interfaces_acceptance_and_scope"
+    },
+    {
+      "id": "G-QA",
+      "stage": "Q1",
+      "condition": "evidence_and_acceptance_review_no_unresolved_critical_findings"
+    }
+  ],
+  "gateValues": [
+    "PASS",
+    "FAIL",
+    "UNKNOWN",
+    "NOT_APPLICABLE_JUSTIFIED"
+  ],
+  "finalRule": {
+    "rejectOn": [
+      "confirmed_core_duplicate",
+      "ineligible",
+      "unmitigable_safety_risk",
+      "infeasible_core"
+    ],
+    "holdOn": [
+      "unknown_mandatory_gate",
+      "unresolved_conflicting_evidence"
+    ],
+    "requiredScore": 90,
+    "scoreIsInternalNotAwardProbability": true,
+    "scoreRequiresEvidence": true,
+    "independentApprovalSeparate": true
+  },
+  "rubric": [
+    {
+      "id": "originality",
+      "max": 20
+    },
+    {
+      "id": "differentiation",
+      "max": 15
+    },
+    {
+      "id": "problem",
+      "max": 10
+    },
+    {
+      "id": "feasibility",
+      "max": 15
+    },
+    {
+      "id": "usability",
+      "max": 10
+    },
+    {
+      "id": "institutional_value",
+      "max": 10
+    },
+    {
+      "id": "completeness",
+      "max": 10
+    },
+    {
+      "id": "memorability",
+      "max": 10
+    }
+  ],
+  "taskTransitions": {
+    "pending": [
+      "in_progress",
+      "blocked"
+    ],
+    "in_progress": [
+      "done",
+      "blocked",
+      "rejected"
+    ],
+    "blocked": [
+      "pending",
+      "rejected"
+    ],
+    "done": [],
+    "rejected": []
+  },
+  "candidateTransitions": {
+    "draft": [
+      "researching",
+      "rejected"
+    ],
+    "researching": [
+      "provisional",
+      "held",
+      "rejected"
+    ],
+    "provisional": [
+      "held",
+      "rejected",
+      "validated"
+    ],
+    "held": [
+      "researching",
+      "rejected"
+    ],
+    "validated": [
+      "spec_ready",
+      "held",
+      "rejected"
+    ],
+    "spec_ready": [
+      "review_ready",
+      "held"
+    ],
+    "review_ready": [
+      "research_accepted",
+      "held",
+      "rejected"
+    ],
+    "research_accepted": [],
+    "rejected": []
+  },
+  "scheduling": {
+    "maxResearchTracks": 10,
+    "liveCliConcurrency": 0,
+    "priority": [
+      "verified_imminent_deadline",
+      "critical_uncertainty",
+      "dependency_unlock",
+      "institution_value",
+      "oldest_ready"
+    ],
+    "retrospectiveAfterLiveCandidates": true,
+    "unknownDeadlineRequiresR0": true,
+    "parallelAcrossProjects": true,
+    "noConcurrentWritesToSameRecord": true
+  },
+  "requiredRecords": [
+    "Command",
+    "Project",
+    "Source",
+    "Claim",
+    "Asset",
+    "Problem",
+    "Candidate",
+    "Comparison",
+    "Hypothesis",
+    "Experiment",
+    "Requirement",
+    "ADR",
+    "Risk",
+    "Task",
+    "Review",
+    "Decision",
+    "OutsourcePacket",
+    "Artifact",
+    "Event",
+    "Learning"
+  ],
+  "sourceStatus": [
+    "verified_primary",
+    "verified_secondary",
+    "unverified_prior_reference",
+    "access_failed",
+    "superseded",
+    "conflicting"
+  ],
+  "assetLifecycle": [
+    "operating",
+    "pilot",
+    "development",
+    "procurement",
+    "planned",
+    "published_proposal",
+    "research",
+    "unknown"
+  ],
+  "testsAreResearchFixturesOnly": true
+}

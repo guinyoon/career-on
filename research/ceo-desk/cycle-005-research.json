@@ -1,0 +1,511 @@
+{
+  "cycle": "CEO-CYCLE-005",
+  "observedDate": "2026-12-01",
+  "scope": "official_rules_and_current_asset_reconciliation_plus_competition_workbench",
+  "sourcePolicy": "Official rules and pages were opened/downloaded. Procurement mirror is explicitly secondary. News reports are single-case evidence only. No private participant portal, registration, external submission, model training, or organizer dataset was accessed.",
+  "contestUpdates": [
+    {
+      "projectId": "CP01",
+      "deadline": "2026-12-01T18:00:00+09:00",
+      "rules": {
+        "eligibility": "Anyone; individual or team up to 5",
+        "dataset": "At least one of 57 KSPONCO open datasets; other-agency datasets may be combined",
+        "format": "Web/app/immersive use case",
+        "proposal": "1-page summary plus detailed plan up to 10 pages",
+        "evaluation": "Public-data utilization, specificity, originality, feasibility, public value",
+        "winnerObligation": "Provide original development source and cooperate with service operation through 2028",
+        "aiPolicy": "No explicit generative-AI rule located in official guide; treat as unspecified, not permission"
+      },
+      "decision": "NO_SUBMISSION_RECOMMENDATION",
+      "reason": "No candidate has passed core-novelty and real 2028 operation/maintenance gates. A rushed idea would be below internal quality bar.",
+      "evidence": [
+        "C5-01",
+        "cycle-002-deep-research.md#CP01",
+        "artifacts/official/cp01-guide-extracted.md"
+      ]
+    },
+    {
+      "projectId": "CP02",
+      "deadline": "2026-12-03",
+      "rules": {
+        "eligibility": "Anyone; individual or team up to 3",
+        "submissions": "One per field, up to 3 total; same/similar proposals are first-received priority; only highest-ranked one among multiple entries is rewarded",
+        "length": "2 pages maximum",
+        "themes": [
+          "ESG: environmental action, human rights, integrity",
+          "Innovation: public participation, AI/data for agency operations and work methods",
+          "Safety: participation activities, new safety technologies"
+        ],
+        "evaluation": {
+          "feasibility": 30,
+          "innovation": 20,
+          "effectiveness": 20,
+          "sustainability": 20,
+          "specificity": 10
+        },
+        "exclusions": "Generalized, already implemented, previously adopted, unrelated, infeasible, vague complaint, or private-commercial promotion proposals are excluded"
+      },
+      "existingSystems": {
+        "portManagement": "Separate system built since 2013; operation, safety, environment, construction; safety inspections, disaster data, citizen safety participation, cleaning plans, maintenance data",
+        "villageDevelopment": "Separate application/receipt/evaluation/history system; end-to-end application through aftercare, evidence, GIS, project progress, mapping and upload validation are within 2026 maintenance RFP scope",
+        "regeneration": "Separate redevelopment management system; 2026 maintenance procurement exists"
+      },
+      "candidates": [
+        {
+          "id": "CP02-C5-A",
+          "idea": "Versioned project-change impact graph linking an approved change to affected schedule, budget, evidence, responsible party and downstream obligations",
+          "overlap": "Existing project system already covers full lifecycle, history, evidence and GIS. No explicit RFP statement of automatic dependency propagation found; absence not proven.",
+          "decision": "HOLD",
+          "missing": "Original system workflow and real change-case sample; confirm no equivalent function in deployed system"
+        },
+        {
+          "id": "CP02-C5-B",
+          "idea": "Pre-completion operational continuity stress test under staff absence and budget reduction",
+          "overlap": "Government policy now monitors operations and idle facilities; generic continuity/ORAT frameworks exist.",
+          "decision": "HOLD",
+          "missing": "Proof that pre-completion stress testing is absent from existing review and a measurable pilot case"
+        },
+        {
+          "id": "CP02-C5-C",
+          "idea": "Idle-facility alert dashboard",
+          "overlap": "Directly duplicates current government policy and existing monitoring.",
+          "decision": "REJECT",
+          "missing": "Not pursued"
+        }
+      ],
+      "decision": "HOLD_NO_SUBMISSION_CANDIDATE",
+      "evidence": [
+        "C5-02",
+        "C5-03",
+        "C5-04",
+        "C5-05",
+        "C5-06",
+        "C5-07",
+        "C5-08"
+      ]
+    },
+    {
+      "projectId": "CP03",
+      "deadline": "2026-12-04T18:00:00+09:00",
+      "rules": {
+        "eligibility": "Anyone interested in Chungnam tourism; individual only, one proposal per person",
+        "fields": [
+          "Healing tourism",
+          "Night tourism"
+        ],
+        "length": "A4 3 pages; supporting material optional",
+        "evaluation": {
+          "localEconomicContribution": 25,
+          "feasibility": 25,
+          "topicFit": 20,
+          "creativityDifferentiation": 20,
+          "sustainability": 10
+        },
+        "aiPolicy": "No explicit generative-AI rule located in official notice; treat as unspecified"
+      },
+      "existingProducts": [
+        "Chungnam Tour Pass: location-based search and reservation across 300+ affiliated merchants (prior cycle research)",
+        "Seocheon local night tourism and heritage night events"
+      ],
+      "candidates": [
+        {
+          "id": "CP03-C5-A",
+          "idea": "Split activities for companions and later reunification",
+          "decision": "REJECT",
+          "reason": "Existing group-travel split-itinerary research found in prior cycle"
+        },
+        {
+          "id": "CP03-C5-B",
+          "idea": "One shared experience built from activities with different intensity levels",
+          "decision": "HOLD",
+          "missing": "Supplier operations, accessibility/health safety, real visitor demand, difference from existing barrier-free and wellness products"
+        },
+        {
+          "id": "CP03-C5-C",
+          "idea": "Preserve purchased experience value when a visitor switches to rest",
+          "decision": "HOLD",
+          "missing": "Existing refund/flexible reservation practices, merchant settlement, consumer terms and unit economics"
+        }
+      ],
+      "decision": "HOLD_NO_SUBMISSION_CANDIDATE",
+      "evidence": [
+        "C5-09",
+        "C5-10",
+        "C5-11",
+        "C5-12"
+      ]
+    },
+    {
+      "projectId": "CP04",
+      "registrationDeadline": "2026-12-06T23:59:00+09:00",
+      "submissionDeadline": "2026-12-13T10:00:00+09:00",
+      "rules": {
+        "eligibility": "Korean nationals age 14+; individual or team up to 5; one account/team per person",
+        "data": {
+          "trainImages": 1045,
+          "publicImages": 200,
+          "privateImages": 300,
+          "hazardCodes": 11
+        },
+        "baseline": "Qwen3-VL-4B; organizer baseline optional",
+        "scoring": {
+          "public": {
+            "macroF1HazardType": 70,
+            "llmEvidencePreventionLegalReference": 30
+          },
+          "private": 100,
+          "qualitative": 100,
+          "qualitativeWeights": {
+            "fieldUsability": 40,
+            "methodologyContribution": 30,
+            "reproducibilityHandover": 30
+          }
+        },
+        "runtime": {
+          "gpu": "NVIDIA L4 24GB",
+          "cpu": 6,
+          "ramGiB": 56,
+          "network": "offline",
+          "publicMinutes": 30,
+          "privateMinutes": 60,
+          "zipGiB": 20
+        },
+        "submission": "Model and inference code ZIP; output /output/submission.jsonl one line per manifest image; schema validated locally",
+        "aiPolicy": "Generative AI and coding tools allowed during development with disclosure; no external API/network at inference; external data must be licensed and registered by 12/6 23:59",
+        "prohibitions": [
+          "No evaluation-image discovery or labelling",
+          "No dataset redistribution or public GitHub upload",
+          "No multiple accounts/teams",
+          "No private code/weight sharing outside the team"
+        ],
+        "dataUse": "Organizer data is competition-only; delete after event; winners submit deletion confirmation"
+      },
+      "strategy": [
+        "Prioritize macro F1 for 11-code multi-label hazard prediction; tune per-class thresholds on a held-out validation split",
+        "Ground evidence in visible objects/locations/work states; max 240 characters",
+        "Generate actionable prevention; max 480 characters",
+        "Retrieve 0-3 exact clauses from organizer-provided laws.jsonl; never invent citations",
+        "Calculate 5x4 KOSHA risk matrix deterministically",
+        "Use organizer local checker; fit L4/30min/60min/20GB/offline constraints"
+      ],
+      "decision": "TECHNICAL_WORKBENCH_READY_DATASET_PENDING",
+      "evidence": [
+        "C5-13",
+        "C5-14",
+        "artifacts/CP04/report.json",
+        "kwater/README.md",
+        "kwater/pipeline-plan.md",
+        "kwater/validate_submission.py"
+      ]
+    },
+    {
+      "projectId": "CP05",
+      "deadline": "2026-12-10T24:00:00+09:00",
+      "rules": {
+        "eligibility": "Korean public; KALIS employees excluded",
+        "fields": [
+          "AI: KALIS business workflow/AX",
+          "Public data: high-value open data",
+          "Information disclosure: user-centered disclosure"
+        ],
+        "limit": "One idea in one field per person",
+        "awards": "90만원 total; 20만원/10만원 per field for top/runner-up",
+        "forms": "Application, idea plan and pledge HWP forms listed on official page; detailed scoring sheet still to retrieve"
+      },
+      "existingSystems": [
+        "Facility Management System",
+        "Construction Safety Management Integrated Information Network",
+        "Building Dispute Management",
+        "Defect Review/Dispute Mediation",
+        "Underground Safety Information System",
+        "Small Vulnerable Facility Safety Management",
+        "National Safety Big Data Portal"
+      ],
+      "decision": "RESEARCH_IN_PROGRESS",
+      "evidence": [
+        "C5-15",
+        "C5-27"
+      ]
+    },
+    {
+      "projectId": "CP06",
+      "deadline": "2026-12-14T18:00:00+09:00",
+      "rules": {
+        "track01": "Anyone; individual; under 14 guardian consent",
+        "track02": "Companies, universities, research institutions, startups with technology",
+        "services": 17,
+        "fields": 6,
+        "track01Submission": "Six online fields; optional attachments; anonymous proposal must not include name/school/workplace; 1 entry per person; disclose generative AI tool use",
+        "track01Scoring": {
+          "creativityOriginality": 30,
+          "citizenNeed": 30,
+          "feasibility": 20,
+          "nationalPilotCityFit": 20
+        }
+      },
+      "services": [
+        [
+          "Mobility/transport",
+          "심야·취약시간대 대응 AI 기반 맞춤형 모빌리티(자율주행·마이크로) 및 교통신호 연계 서비스"
+        ],
+        [
+          "Mobility/transport",
+          "교통약자 맞춤형 로봇-모빌리티 연계 심리스 이동 서비스"
+        ],
+        [
+          "Mobility/transport",
+          "AI 기반 육·공로 융합 배송로봇(도로·드론) 스마트 물류 서비스"
+        ],
+        [
+          "Safety/disaster",
+          "AI 기반 공사 현장-보행자 안전 실시간 관제 및 위험 예측 서비스"
+        ],
+        [
+          "Safety/disaster",
+          "AI 영상관제 기반 실종자·요구조자·용의자 고속 추적 및 골든타임 확보 서비스"
+        ],
+        [
+          "Robotics/physical AI",
+          "맞춤형 가정용 돌봄·생활 지원 로봇 RaaS 플랫폼 서비스"
+        ],
+        [
+          "Robotics/physical AI",
+          "광역 실외 공간 대응 이종 자율주행 로봇 자율 제어·관제 서비스"
+        ],
+        [
+          "Robotics/physical AI",
+          "이기종 로봇 연동 및 데이터 축적 기반 AI RaaS 통합관제 서비스"
+        ],
+        [
+          "Urban data/digital twin",
+          "디지털트윈 기반 도시 재난·교통 상황 시뮬레이션 및 AI 의사결정 지원 서비스"
+        ],
+        [
+          "Urban data/digital twin",
+          "실증 주거단지 세대 내·외부 인프라 데이터 통합 관리 서비스"
+        ],
+        [
+          "Urban data/digital twin",
+          "모빌리티·로봇·AI 파이프라인 기반 연속형 서비스 연계 플랫폼 서비스"
+        ],
+        [
+          "Urban data/digital twin",
+          "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스"
+        ],
+        [
+          "Administration/citizen",
+          "AI 기반 기업민원 통합 처리 서비스"
+        ],
+        [
+          "Administration/citizen",
+          "데이터 기반 업무 자동화 및 AI 정책 수요 분석 중심의 도시 행정 전환(AX) 서비스"
+        ],
+        [
+          "Healthcare/care",
+          "행정망 연계형 AI 시민 헬스케어 및 응급·돌봄 통합 관리 서비스"
+        ],
+        [
+          "Healthcare/care",
+          "AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스"
+        ],
+        [
+          "Healthcare/care",
+          "AI 기반 스마트 헬스케어 및 응급상황 자동 감지·이송 연계 서비스"
+        ]
+      ],
+      "existingBaseline": [
+        "Sejong 5-1: robot parking, robot delivery, smart healthcare, integrated control center already discussed/being built",
+        "Busan Eco Delta: 25 smart innovation services; MaaS and daily-life robots have been implemented/planned"
+      ],
+      "candidates": [
+        {
+          "id": "CP06-C5-A",
+          "idea": "Generic city digital twin/accessibility simulator",
+          "decision": "REJECT",
+          "reason": "Existing GIS/accessibility research and digital twin service overlap"
+        },
+        {
+          "id": "CP06-C5-B",
+          "idea": "Generic robot/MaaS integration",
+          "decision": "REJECT",
+          "reason": "Direct overlap with Sejong/Busan baseline and the contest's named service catalogue"
+        },
+        {
+          "id": "CP06-C5-C",
+          "idea": "Pre-deployment cross-service failure-injection and safe-fallback verification bench",
+          "decision": "HOLD",
+          "missing": "Prior art in smart-city resilience/chaos engineering and actual integration boundary; contest-fit to one of 17 services"
+        }
+      ],
+      "decision": "HOLD_NEW_CORE_MECHANISM_RESEARCH",
+      "evidence": [
+        "C5-16",
+        "C5-17",
+        "C5-18",
+        "C5-19",
+        "C5-20"
+      ]
+    },
+    {
+      "projectId": "CP07",
+      "deadline": "2027-01-15",
+      "rules": {
+        "themes": [
+          "Basic living",
+          "Education/growth",
+          "Health/care",
+          "Housing/safety",
+          "Environment/disaster",
+          "Other"
+        ],
+        "aiPolicy": "Not yet verified from official detailed terms"
+      },
+      "existingSupports": [
+        "Youth Future Centers expanded to 17 metropolitan/provincial centers in 2026",
+        "Case management, daily-care/long-term-care linkage, self-care payment and customized support already exist"
+      ],
+      "researchEvidence": [
+        "2024 SSIS basic study",
+        "2025 peer-reviewed administrative/panel/survey study",
+        "Current Seoul and Incheon service descriptions"
+      ],
+      "candidates": [
+        {
+          "id": "CP07-C5-A",
+          "idea": "Family-carer discovery and simple referral portal",
+          "decision": "REJECT",
+          "reason": "Existing centers already discover, assess and link services"
+        },
+        {
+          "id": "CP07-C5-B",
+          "idea": "Care schedule continuity/gap detection across school, work and existing service windows",
+          "decision": "HOLD",
+          "missing": "Evidence of unmet gaps after existing service, provider capacity, consent and safeguarding model"
+        },
+        {
+          "id": "CP07-C5-C",
+          "idea": "Generic personalized service matching",
+          "decision": "REJECT",
+          "reason": "Existing case management and customized service linkage"
+        }
+      ],
+      "decision": "HOLD_UNMET_NEED_RESEARCH",
+      "evidence": [
+        "C5-21",
+        "C5-22",
+        "C5-23",
+        "C5-24",
+        "C5-25",
+        "C5-26",
+        "C5-28",
+        "C5-29"
+      ]
+    }
+  ],
+  "services": [
+    [
+      "Mobility/transport",
+      "심야·취약시간대 대응 AI 기반 맞춤형 모빌리티(자율주행·마이크로) 및 교통신호 연계 서비스"
+    ],
+    [
+      "Mobility/transport",
+      "교통약자 맞춤형 로봇-모빌리티 연계 심리스 이동 서비스"
+    ],
+    [
+      "Mobility/transport",
+      "AI 기반 육·공로 융합 배송로봇(도로·드론) 스마트 물류 서비스"
+    ],
+    [
+      "Safety/disaster",
+      "AI 기반 공사 현장-보행자 안전 실시간 관제 및 위험 예측 서비스"
+    ],
+    [
+      "Safety/disaster",
+      "AI 영상관제 기반 실종자·요구조자·용의자 고속 추적 및 골든타임 확보 서비스"
+    ],
+    [
+      "Robotics/physical AI",
+      "맞춤형 가정용 돌봄·생활 지원 로봇 RaaS 플랫폼 서비스"
+    ],
+    [
+      "Robotics/physical AI",
+      "광역 실외 공간 대응 이종 자율주행 로봇 자율 제어·관제 서비스"
+    ],
+    [
+      "Robotics/physical AI",
+      "이기종 로봇 연동 및 데이터 축적 기반 AI RaaS 통합관제 서비스"
+    ],
+    [
+      "Urban data/digital twin",
+      "디지털트윈 기반 도시 재난·교통 상황 시뮬레이션 및 AI 의사결정 지원 서비스"
+    ],
+    [
+      "Urban data/digital twin",
+      "실증 주거단지 세대 내·외부 인프라 데이터 통합 관리 서비스"
+    ],
+    [
+      "Urban data/digital twin",
+      "모빌리티·로봇·AI 파이프라인 기반 연속형 서비스 연계 플랫폼 서비스"
+    ],
+    [
+      "Urban data/digital twin",
+      "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스"
+    ],
+    [
+      "Administration/citizen",
+      "AI 기반 기업민원 통합 처리 서비스"
+    ],
+    [
+      "Administration/citizen",
+      "데이터 기반 업무 자동화 및 AI 정책 수요 분석 중심의 도시 행정 전환(AX) 서비스"
+    ],
+    [
+      "Healthcare/care",
+      "행정망 연계형 AI 시민 헬스케어 및 응급·돌봄 통합 관리 서비스"
+    ],
+    [
+      "Healthcare/care",
+      "AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스"
+    ],
+    [
+      "Healthcare/care",
+      "AI 기반 스마트 헬스케어 및 응급상황 자동 감지·이송 연계 서비스"
+    ]
+  ],
+  "workbench": {
+    "kwaterSchemaValidator": "kwater/validate_submission.py",
+    "tests": 25,
+    "testsPassed": 25,
+    "officialDataDownloaded": false,
+    "participantPortalAccess": false,
+    "modelTrained": false,
+    "leaderboardSubmitted": false,
+    "executionAuthorized": false
+  },
+  "systemChange": {
+    "cliCommands": [
+      "status",
+      "next",
+      "resume",
+      "attention",
+      "packet",
+      "verify",
+      "help"
+    ],
+    "cliTests": 8,
+    "cliTestsPassed": 8,
+    "encodingWrapper": "desk.ps1",
+    "nextNowSeparatesActiveFromStartable": true
+  },
+  "decisions": [
+    "Do not rush CP01 submission without a novel candidate and a credible 2028 operation commitment.",
+    "Do not treat existing FIPA systems as one monolithic system; port management, village development support and regeneration management are distinct.",
+    "Do not call CP06's 17 required services themselves innovative; choose one and prove the differentiating mechanism.",
+    "CP04's official dataset is not copied into this repository; register and download manually before any training.",
+    "Completed R0 means official-rule research is captured; gate remains UNKNOWN until all eligibility, AI policy and feasibility uncertainties are resolved."
+  ],
+  "externalEffects": false,
+  "productChanged": false,
+  "externalSubmission": false,
+  "additionalSpendKrw": 0
+}

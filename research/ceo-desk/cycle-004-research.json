@@ -1,0 +1,193 @@
+{
+  "cycle": "CEO-CYCLE-004",
+  "observedDate": "2026-12-01",
+  "scope": "exploratory_candidate_research_only",
+  "note": "Candidate hypotheses, not approved or certified novel. Existing R3/P1 dependencies remain unpassed.",
+  "sources": [
+    {
+      "id": "F1",
+      "url": "https://www.mof.go.kr/doc/ko/selectDoc.do?bbsSeq=10&docSeq=69292&listUpdtDt=2024-10-25++10%3A00&menuSeq=971",
+      "claim": "해수부 11/6 정책: 사후관리 상시 모니터링, 유휴시설 조치",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F2",
+      "url": "https://work.00data.kr/projects/R26BK01695472",
+      "claim": "조달 과업 색인: 전주기 증빙·이력·GIS·검증. 원문 직접 열기 실패",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F3",
+      "url": "https://www.bidpro.co.kr/n0_ipchal/konggo/svc/konggo_view.asp?num=3164656",
+      "claim": "발주번호 R26BK01695472 확인",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F4",
+      "url": "https://www.gnnews.co.kr/news/articleView.html?idxno=649307",
+      "claim": "동갈화항 캠핑장 운영부진·인건비 부담 사례; 보도에 따른 개별 사례",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F5",
+      "url": "https://bpma.com.au/operational-readiness/",
+      "claim": "운영준비도와 인수 검토 선행 방식",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F6",
+      "url": "https://ctb.ku.edu/en/table-of-contents/leadership/effective-manager/maintenance-of-organization/main",
+      "claim": "역할 분산·승계·운영 연속성·동의 없는 무급 대체 금지",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "F7",
+      "url": "https://www.dlgsc.wa.gov.au/department/publications/publication/volunteer-management-guide",
+      "claim": "자원봉사 승계 및 역할 분석",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "S1",
+      "url": "https://www.data.go.kr/catalog/15110953/fileData.json",
+      "claim": "강좌 카탈로그 필드·반기 갱신",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.ksponco.or.kr/sports/board.es?bid=0081&mid=a60303000000",
+      "claim": "시설 FAQ, 장비 및 등록 규칙",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "S3",
+      "url": "https://www.ksponco.or.kr/sports/menu.es?mid=a90200000000",
+      "claim": "일산 센터 실시간 등록현황과 신청 규칙",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "S4",
+      "url": "https://www.gov.uk/government/publications/the-government-data-quality-framework/the-government-data-quality-framework",
+      "claim": "기존 데이터 품질 관리 원리",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "T1",
+      "url": "https://access.visitkorea.or.kr/main/intro2_01.do",
+      "claim": "기존 여행사슬 전반의 무장애 연계 사업",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "T2",
+      "url": "https://www.cni.re.kr/main/contents/report/view.do?docId=1023HA0041&kind=1&no=23&page=8&projectType=2",
+      "claim": "충남 무장애관광 정책 연구",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "T3",
+      "url": "https://www.sciencedirect.com/science/article/abs/pii/S0160738322000251",
+      "claim": "2022 그룹여행 분리 일정 설계 연구",
+      "verification": "public_search_result_or_abstract"
+    },
+    {
+      "id": "T4",
+      "url": "https://tripnatic.com/blog/travel-agent-split-party-activities-rejoining-plan",
+      "claim": "분리 활동·재합류의 기존 실무 안내",
+      "verification": "public_search_result_or_abstract"
+    }
+  ],
+  "projects": [
+    {
+      "projectId": "CP01",
+      "problem": "공개 강좌정보와 실제 등록 결정에 필요한 정보가 다름. 기존 실측 대상 필드 공란 88.49%는 데이터 문제 단서이지 수강 실패율이 아님.",
+      "candidates": [
+        {
+          "id": "CP01-C04-A",
+          "mechanism": "등록 가능 조건의 반례를 생성해 공지·강좌·신청 화면 간 불일치를 발견하는 운영 검수",
+          "comparison": "기존 데이터 품질관리·정합성 검사와 유사; 기관 내부 QA 범위 미확인",
+          "decision": "HOLD",
+          "test": "동일 강좌의 세 채널과 유효기간 매핑, 실제 불일치 사례 및 담당자 확인"
+        },
+        {
+          "id": "CP01-C04-B",
+          "mechanism": "수강료 외 필수 장비·준비 조건을 포함한 최초 참여 진입비용 표시",
+          "comparison": "FAQ에 장비·등록 규정 존재; 일반 비용 안내",
+          "decision": "REWORK",
+          "test": "가격과 필수 장비 실제 확보; 불필요한 앱 복제 여부 검토"
+        },
+        {
+          "id": "CP01-C04-C",
+          "mechanism": "취소·중단 시 이미 지불한 수강 경험의 회복 경로 설계",
+          "comparison": "기존 환불·재등록 규칙 및 보강 제도 미확인",
+          "decision": "HOLD",
+          "test": "실제 약관과 사례 확인; 예약 추천 복제 배제"
+        }
+      ],
+      "next": "마감 전 실제 데이터와 명확한 차별성을 확보하지 못하면 제출 권고하지 않음."
+    },
+    {
+      "projectId": "CP02",
+      "problem": "준공 후 운영 지속성 문제는 공식 정책에서도 인정; 동갈화항 개별 사례의 운영비·인력 문제는 보도에 근거. 일반화 금지.",
+      "candidates": [
+        {
+          "id": "CP02-C04-A",
+          "mechanism": "준공 전에 핵심 담당자 부재·운영비 감소 조건에서 최소 필수 서비스가 유지 가능한지 시험하고 대체 운영안을 증거화",
+          "comparison": "ORAT·업무연속성·인력 승계 계획은 이미 존재. 소규모 어촌에서 실제 권한·유급/동의·예산·필수 서비스 제약을 결합하는 구체적 운영 시험의 중복 여부 미확인",
+          "decision": "HOLD",
+          "test": "실제 공단 업무 절차와 기존 인수 검사 비교; 합성 제약 배정 시험; 실제 자격·인력·예산 자료 없이는 효과 미검증"
+        },
+        {
+          "id": "CP02-C04-B",
+          "mechanism": "시설 건설 전에 운영 주체별 인수 의무와 소요 비용의 불일치 검수",
+          "comparison": "기존 인수 및 사업 증빙 관리와 유사",
+          "decision": "HOLD",
+          "test": "기존 과업지시서 및 인수 절차 확보"
+        },
+        {
+          "id": "CP02-C04-C",
+          "mechanism": "유휴시설 현황을 실시간 점검해 조치 알림",
+          "comparison": "2026-11-06 해수부 정책에 직접 포함",
+          "decision": "REJECT",
+          "test": "불필요; 정책 복제 제외"
+        }
+      ],
+      "next": "A를 실현성 연구 후보로만 유지. 준공 전 시험 원리의 기존 기술 비교 필요."
+    },
+    {
+      "projectId": "CP03",
+      "problem": "동행자별 이동·휴식 요구가 다를 수 있으나 충남 현지 수요와 공급자 자료 미확보.",
+      "candidates": [
+        {
+          "id": "CP03-C04-A",
+          "mechanism": "같은 여행의 분리 활동 및 재합류 일정 생성",
+          "comparison": "2022 그룹여행 연구 및 기존 여행사 실무",
+          "decision": "REJECT",
+          "test": "동일 원리 복제 제외"
+        },
+        {
+          "id": "CP03-C04-B",
+          "mechanism": "같은 지역 체험을 다양한 활동 강도로 제공하고 서로의 결과를 결합해 하나의 공동 결과물 완성",
+          "comparison": "기존 유니버설 관광과 지역 체험 콘텐츠; 공동 결과물 결합 자체의 신규성·실제 제공자 수용 미확인",
+          "decision": "HOLD",
+          "test": "현장 활동 단위·비용·안전·동행자 만족 및 기존 상품 비교"
+        },
+        {
+          "id": "CP03-C04-C",
+          "mechanism": "휴식 전환 시 이미 구매한 체험의 일부 가치가 유지되도록 공급자 간 정산 규칙 설계",
+          "comparison": "기존 유연 예약·환불·투어패스 비교 필요",
+          "decision": "HOLD",
+          "test": "사업자 동의·소비자 약관·실제 원가·정산 실패 검증"
+        }
+      ],
+      "next": "공동 경험과 정산 구조만 연구 후보로 유지; 일정 추천이나 무장애 지도 복제 금지."
+    }
+  ],
+  "learning": [
+    "기존 정책 예정 기능도 중복 조사에 포함",
+    "문제 증거와 해법의 독창성은 별도",
+    "선행 지형 조사 단계가 통과되지 않았으므로 탐색 후보를 P1 완료로 올리지 않음",
+    "한 분야에서 검증된 원리는 다른 분야에서 재사용할 수 있으나 혁신성은 적용 원리·효과의 실질 차이가 필요"
+  ],
+  "externalEffects": false,
+  "cliExecuted": false,
+  "productChanged": false
+}

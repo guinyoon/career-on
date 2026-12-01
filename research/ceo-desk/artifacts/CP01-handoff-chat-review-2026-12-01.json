@@ -1,0 +1,28 @@
+{
+  "taskId": "CP01-R1",
+  "packetDigest": "a463ee7f784abb65eb1df653e6f1028f82c43bb49b7e8d7d6b1d73dfcf71800b",
+  "taskDigest": "67f2bddb2d01a546fdc9a1e54d81e821f311e05eaa7727239e41a523fbc4b53a",
+  "findings": [
+    {
+      "kind": "observation",
+      "claim": "저장된 공고 조사 기록은 공개 데이터 57종 중 하나 이상 활용과 수상 후 2028년까지 운영 협조 조건을 기재한다. 이 세션에서 원문을 새로 확인한 것은 아니다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP01].rules"
+      ]
+    },
+    {
+      "kind": "unknown",
+      "claim": "기관의 실제 운영 자산·기능 경계와 후보의 중복 여부를 확정할 상세 기능 명세가 이 조사 기록만으로 충분하지 않다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP01].reason"
+      ]
+    },
+    {
+      "kind": "inference",
+      "claim": "기존 제출 비권고 판단을 유지하고 기관 자산 비교 및 운영 부담 검증을 완료하기 전에는 후속 개발이나 제출을 승인하지 않는다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP01].decision"
+      ]
+    }
+  ]
+}

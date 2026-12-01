@@ -111,17 +111,20 @@ export class Ops {
    return count;
  }
  // Worker credentials are separate; the founder's default credential cannot claim.
- claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null,toolNames=null}={}){
+ claim(p,{syntheticOnly=false,toolOnly=false,v1Only=false,baselineTaskId=null,packageTaskId=null,toolNames=null,parallelLocal=false}={}){
   if(toolNames!==null&&(!toolOnly||!Array.isArray(toolNames)||!toolNames.length||toolNames.some(n=>!V1_CODE_TOOLS.includes(n))))bad('invalid automatic tool selection');
+  if(typeof parallelLocal!=='boolean'||parallelLocal&&(!toolOnly||!toolNames||v1Only||syntheticOnly||baselineTaskId!==null||packageTaskId!==null))bad('invalid local parallel claim');
   p=this.require(p,'runtime:worker');return this.tx(()=>{
    this.people.worker(p);
    const n=this.clock();
    this.reconcileExpired(p,n);
-   if(this.db.prepare("SELECT 1 FROM run WHERE workspace=? AND status='running' LIMIT 1").get(p.workspace))return null;
+   const running=this.db.prepare("SELECT r.*,t.project_id,tp.tool FROM run r JOIN task t ON t.workspace=r.workspace AND t.id=r.task_id LEFT JOIN tool_plan tp ON tp.workspace=r.workspace AND tp.task_id=r.task_id AND tp.task_version=r.task_version WHERE r.workspace=? AND r.status='running'").all(p.workspace);
+   if(running.length&&(!parallelLocal||running.length>=2||running.some(r=>r.lease_actor===p.id||!toolNames.includes(r.tool)||this.db.prepare('SELECT 1 FROM provider_reservation WHERE workspace=? AND run_id=? AND generation=?').get(p.workspace,r.id,r.generation))))return null;
    const candidates=this.db.prepare("SELECT * FROM run WHERE workspace=? AND status IN ('queued','retry_wait') AND available_at<=? ORDER BY priority DESC,created_at,id").all(p.workspace,n);
    for(const r of candidates){
     const t=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
     const project=t?JSON.parse(t.project_data):null;
+    if(parallelLocal&&running.some(x=>x.project_id===t?.project_id))continue;
     const toolPlan=toolAdmission(this.db,p.workspace,r.task_id,r.task_version,p.id);
       if(toolOnly!==(toolPlan!==null)||toolPlan===false)continue;
       if(toolNames!==null&&!toolNames.includes(this.db.prepare('SELECT tool FROM tool_plan WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,r.task_id,r.task_version)?.tool))continue;

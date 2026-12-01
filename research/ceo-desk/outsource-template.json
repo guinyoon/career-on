@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "status": "template_not_authorized",
+  "projectId": null,
+  "approvedPlanVersion": null,
+  "requirementIds": [],
+  "evidenceRefs": [],
+  "provider": null,
+  "repository": null,
+  "baseCommit": null,
+  "branch": null,
+  "worktree": null,
+  "allowedPaths": [],
+  "forbiddenPaths": [
+    "credentials",
+    "production database",
+    "personal data"
+  ],
+  "dependencies": [],
+  "deliverables": [],
+  "acceptanceTests": [],
+  "rollback": null,
+  "maxAdditionalSpendKrw": 0,
+  "timeoutSeconds": null,
+  "networkPolicy": "deny_unapproved",
+  "externalEffectsAllowed": false,
+  "independentReviewRequired": true,
+  "executionAuthorized": false
+}

@@ -16,7 +16,7 @@ test('integrated staging: qualified-record employees, interdepartment workflow, 
  const root=mkdtempSync(join(tmpdir(),'company-staging-')),store=new Store(join(root,'db'),{initialize:true});
  let now=Date.now();const clock=()=>now;
  const p=(id,scopes,workspace='staging')=>{const token=store.provision({id,workspace,scopes});return {token,p:store.authenticate(token)};};
- const owner=p('planning',['work:read','work:write','tool:configure','workflow:configure','finance:read']),planReviewer=p('planning-review',['tool:approve','workflow:approve']),registrar=p('hr',['people:manage']),assessor=p('training',['people:assess']),grantor=p('authority',['people:grant']),reviewer=p('audit',['work:read','work:review']),approver=p('approval',['work:approve']),manager=p('cycle',['management:operate']),foreign=p('foreign',['work:read'],'isolated');
+ const owner=p('planning',['work:read','work:write','tool:configure','workflow:configure','finance:read']),planReviewer=p('planning-review',['tool:approve','workflow:approve']),registrar=p('hr',['people:manage']),assessor=p('training',['people:assess']),grantor=p('authority',['people:grant','people:activate']),reviewer=p('audit',['work:read','work:review']),approver=p('approval',['work:approve']),manager=p('cycle',['management:operate']),foreign=p('foreign',['work:read'],'isolated');
  const research=p('research',['runtime:worker']),finance=p('finance',['runtime:worker']);
  const work=new WorkStore(store),people=new People(store,{clock}),academy=new Academy(store,{clock}),tools=new LocalTools(store,{clock}),deps=new Dependencies(store,{clock});
  const project=work.createProject(owner.p,{requestKey:'p',project:{title:'SYNTHETIC STAGING: interdepartment analysis',kind:'internal',department:'B',status:'active'}});

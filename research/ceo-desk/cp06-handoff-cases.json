@@ -1,0 +1,240 @@
+[
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "normal",
+    "expected": "READY_FOR_HUMAN_HANDOFF"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": null,
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "missing-receiver",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 99
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "expired-ack",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 1,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "wrong-version",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "other",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "different-trip",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": false,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "no-accessible-backup",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": false,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "stale-status",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": false,
+    "passengerConsent": true,
+    "baselineReserved": true,
+    "id": "sending-team-unavailable",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": false,
+    "baselineReserved": true,
+    "id": "consent-not-confirmed",
+    "expected": "COORDINATOR_REVIEW"
+  },
+  {
+    "tripId": "synthetic-trip",
+    "revision": 2,
+    "now": 100,
+    "receiving": null,
+    "backup": {
+      "tripId": "synthetic-trip",
+      "revision": 2,
+      "ready": true,
+      "accessible": true,
+      "validUntil": 130
+    },
+    "statusFresh": true,
+    "sendingAvailable": true,
+    "passengerConsent": true,
+    "baselineReserved": false,
+    "id": "not-reserved-and-no-ack",
+    "expected": "COORDINATOR_REVIEW"
+  }
+]

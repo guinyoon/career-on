@@ -1,0 +1,36 @@
+﻿import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {Store} from '../src/store.mjs';
+import {WorkStore} from '../src/work.mjs';
+import {People} from '../src/people.mjs';
+import {Academy} from '../src/academy.mjs';
+import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
+import {v1StaffingPlan} from '../src/v1-staffing-plan.mjs';
+test('staffing advice detects exact role vacancy, candidate, grant expiry, hold and independent review shortage without mutation',t=>{
+ const root=mkdtempSync(join(tmpdir(),'staff-plan-')),s=new Store(join(root,'db'),{initialize:true});
+ t.after(()=>{s.close();rmSync(root,{recursive:true,force:true});});
+ const w='fixture',now=Date.now(),clock=()=>now;
+ const p=(id,scopes,workspace=w)=>s.authenticate(s.provision({id,workspace,scopes}));
+ const owner=p('owner',['work:write']),manager=p('manager',['people:manage']),candidate=p('candidate',['runtime:worker']),worker=p('worker',['runtime:worker']);
+ p('foreign-reviewer',['people:assess'],'foreign');
+ const work=new WorkStore(s),people=new People(s,{clock}),academy=new Academy(s,{clock});
+ const project=work.createProject(owner,{requestKey:'project',project:{title:'Fixture',kind:'internal',department:'D',status:'active'}});
+ const held=work.createProject(owner,{requestKey:'held',project:{title:'Held',kind:'internal',department:'D',status:'on_hold'}});
+ const task=(key,slot,projectId=project.id)=>work.createTask(owner,projectId,{requestKey:key,task:{title:key,department:slot[0],roleSlot:slot,acceptance:'fixture'}});
+ const vacant=task('vacant','D-R004'),vacant2=task('vacant2','D-R004'),train=task('train','D-R008'),granted=task('granted','H-R002'),noGrant=task('noGrant','H-R002'),hold=task('hold','D-R005',held.id);
+ people.register(manager,{roleSlot:'D-R008',principalId:candidate.id});academy.submit(candidate,{stage:1,body:'Synthetic fixture only'});
+ const view=(time=now)=>v1StaffingPlan(s.db,w,time);
+ assert.equal(view().reviewCapacity.attemptsWithoutEligibleAssessor,1);
+ const e=syntheticEmployee(s,people,worker,'H-R002',[granted.id],clock);
+ const report=view(),row=x=>report.tasks.find(r=>r.taskId===x.id);
+ assert.equal(row(vacant).action,'recruit_exact_role');assert.equal(row(vacant2).action,'recruit_exact_role');assert.equal(row(train).action,'qualify_exact_role');assert.equal(row(granted).currentGrant,true);assert.equal(row(noGrant).action,'independent_task_grant');assert.equal(row(hold).action,'resolve_project_hold');
+ assert.equal(report.missingRoles.length,1);assert.equal(report.missingRoles[0].taskCount,2);
+ assert.equal(report.reviewCapacity.attemptsWithoutEligibleAssessor,0);
+ assert.equal(view(now+600000).tasks.find(r=>r.taskId===granted.id).currentGrant,false);
+ assert.deepEqual(view(),report);assert.ok(report.tasks.every(r=>!r.executionAuthorized));assert.equal(report.recruitmentAuthorized,false);
+ s.revoke(e.approver.id);assert.equal(view().tasks.find(r=>r.taskId===granted.id).currentGrant,false);
+});
+

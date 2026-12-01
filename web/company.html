@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GUINYOON | 경영 관제</title><link rel="stylesheet" href="/company.css"><script type="module" src="/company.js"></script></head>
-<body><header><div><span class="eyebrow">GUINYOON / ENTERPRISE</span><h1>경영 관제 센터</h1></div><a href="/academy">&#44368;&#50977; &#183; &#51064;&#49324;</a><a href="/">프로젝트 · 일정</a></header>
+<body><header><div><span class="eyebrow">GUINYOON / ENTERPRISE</span><h1>경영 관제 센터</h1></div><a href="/command">특별 지시</a><a href="/academy">&#44368;&#50977; &#183; &#51064;&#49324;</a><a href="/messenger">사내 메신저</a><a href="/">프로젝트 · 일정</a></header>
 <main><section class="connection"><form id="connect"><label for="token">기업 전용 열람 토큰</label><input id="token" type="password" autocomplete="off" required><button>연결</button></form><div class="actions"><button id="refresh" disabled>새로고침</button><button id="logout" disabled>연결 해제</button></div><p id="connection-status" role="status" aria-live="polite">토큰은 현재 페이지 메모리에만 보관됩니다.</p></section>
 <div id="dashboard" hidden>
 <section class="overview"><div class="section-head"><div><span class="eyebrow">OPERATIONS OVERVIEW</span><h2>회사 가동 현황</h2></div><span id="observed-at"></span></div><div id="release" class="notice"></div><div id="metrics" class="metrics"></div></section>
@@ -8,8 +8,13 @@
 <section><h2>V1 개발 · 공모전 진행 현황</h2><p>사업 확장은 V2로 보류합니다. 단계 준비 상태는 실제 실행 또는 결과물 품질을 보증하지 않습니다.</p><div id="v1-projects"></div></section>
 <section><h2>학습 · 전문 협업 기록</h2><div id="growth"></div><div id="growth-departments"></div><div id="improvement"></div></section>
 <section><h2>14개 부서 조직 현황</h2><p>활성 등록과 교육 이수는 실제 AI 전문성 인증과 다릅니다.</p><div id="departments" class="scroll"></div></section>
-<section><h2>업무 관제 및 미해결 문제</h2><div id="issues"></div><h3>결과 불명 사고 기록</h3><div id="incidents"></div><h3>내 검수 대기함</h3><div id="review-inbox"></div><h3>내 최종 결정 대기함</h3><div id="approval-inbox"></div></section>
+<section><h2>AI 직원 명부</h2><p>직무·서비스 신원·결정론적 도구 범위를 확인합니다. 실행 권한은 별도 승인 전까지 차단됩니다.</p><div id="roster" class="scroll"></div></section>
+<section><h2>업무 배정 현황</h2><p>현재 직원 자격과 유효한 업무 권한을 확인합니다. 미배정 업무는 실행되지 않습니다.</p><div id="assignments" class="scroll"></div></section>
+<section><h2>서비스 워커 업무 권한 사전 점검</h2><p>결정론적 도구 계획, 별도 승인 주체의 승인, 직원별 허용 목록, 프로젝트·업무 버전을 검사합니다. 이 화면은 권한을 부여하거나 도구를 실행하지 않습니다.</p><div id="grant-readiness" class="scroll"></div></section>
+<section><h2>업무 관제 및 미해결 문제</h2><div id="issues"></div><h3>결과 불명 사고 기록</h3><div id="incidents"></div><h3>검수 · 최종 결정 대기</h3><div id="review-summary"></div></section>
+<section><h2>부서 간 협업 · 업무 인계</h2><p>내부 인계와 미해결 이슈의 읽기 전용 집계입니다. 자동 위임·업무 실행을 뜻하지 않습니다.</p><div id="coordination"></div><div id="coordination-departments" class="scroll"></div></section>
 <section><h2>AI 모델 · 실행 도구</h2><div id="providers"></div><div id="tools"></div></section>
+<section><h2>AI 직원 계정 연결 현황</h2><p>직원별 공급자 로그인 상태입니다. 로그인 확인은 모델 호출이나 업무 실행 권한을 의미하지 않습니다.</p><div id="agent-accounts"></div></section>
 <section><h2>컴퓨팅 자원</h2><div id="resource-team"></div><div id="optimization-live"></div><div id="resources"></div></section>
 <section><h2>공개 자료 수집</h2><div id="research"></div><div id="research-jobs"></div></section>
 <section><h2>사업 후보 및 검증 상태</h2><div id="business"></div></section>

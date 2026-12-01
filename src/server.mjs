@@ -27,11 +27,18 @@ import { Dependencies } from './dependencies.mjs';
 import { CompanyReadiness } from './company-readiness.mjs';
 import { ResearchExecution } from './research-execution.mjs';
 import { SpecialistPractice } from './specialist-practice.mjs';
+import { ContestGatekeeperPractice } from './contest-gatekeeper-practice.mjs';
 import { Consultation } from './consultation.mjs';
 import { Improvement } from './improvement.mjs';
 import { Reconciliation } from './reconciliation.mjs';
 import { ContestWorkflow,contestCalendarProjection } from './contest-workflow.mjs';
 import { DevelopmentWorkflow } from './development-workflow.mjs';
+import { CompanyCommunication } from './company-communication.mjs';
+import { AgentAccounts } from './agent-accounts.mjs';
+import { AIAssignments } from './ai-assignments.mjs';
+import { GPTHandoffs } from './gpt-handoffs.mjs';
+import { SpecialInstructions } from './special-instructions.mjs';
+import { prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile } from './codex-container-account.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -43,6 +50,16 @@ const companyCss=readFileSync(new URL('../web/company.css',import.meta.url));
 const academyPage=readFileSync(new URL('../web/academy-operations.html',import.meta.url));
 const academyScript=readFileSync(new URL('../web/academy-operations.js',import.meta.url));
 const academyCss=readFileSync(new URL('../web/academy-operations.css',import.meta.url));
+const messengerPage=readFileSync(new URL('../web/messenger.html',import.meta.url));
+const messengerScript=readFileSync(new URL('../web/messenger.js',import.meta.url));
+const gptWorkbenchScript=readFileSync(new URL('../web/gpt-workbench.js',import.meta.url));
+const reviewerPage=readFileSync(new URL('../web/reviewer.html',import.meta.url));
+const reviewerScript=readFileSync(new URL('../web/reviewer.js',import.meta.url));
+const reviewerCss=readFileSync(new URL('../web/reviewer.css',import.meta.url));
+const commandPage=readFileSync(new URL('../web/command.html',import.meta.url));
+const commandScript=readFileSync(new URL('../web/command.js',import.meta.url));
+const commandCss=readFileSync(new URL('../web/command.css',import.meta.url));
+const messengerCss=readFileSync(new URL('../web/messenger.css',import.meta.url));
 const limit=16384;
 async function json(req) {
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']??'')) throw new DomainError(415,'JSON required');
@@ -50,8 +67,8 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null}={}){
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock});
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile}}={}){
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -63,12 +80,81 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host??'')) throw new DomainError(403,'local host required');
       if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host) throw new DomainError(403,'origin forbidden');
       const u=new URL(req.url,'http://'+req.headers.host);
-      const staticAssets={'/academy':[academyPage,'text/html; charset=utf-8'],'/academy-operations.js':[academyScript,'text/javascript; charset=utf-8'],'/academy-operations.css':[academyCss,'text/css; charset=utf-8'],'/company':[companyPage,'text/html; charset=utf-8'],'/company.js':[companyScript,'text/javascript; charset=utf-8'],'/company.css':[companyCss,'text/css; charset=utf-8'],'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
+      const staticAssets={'/command':[commandPage,'text/html; charset=utf-8'],'/command.js':[commandScript,'text/javascript; charset=utf-8'],'/command.css':[commandCss,'text/css; charset=utf-8'],'/academy':[academyPage,'text/html; charset=utf-8'],'/academy-operations.js':[academyScript,'text/javascript; charset=utf-8'],'/academy-operations.css':[academyCss,'text/css; charset=utf-8'],'/messenger':[messengerPage,'text/html; charset=utf-8'],'/messenger.js':[messengerScript,'text/javascript; charset=utf-8'],'/gpt-workbench.js':[gptWorkbenchScript,'text/javascript; charset=utf-8'],'/gpt-result-import.mjs':[readFileSync(new URL('../web/gpt-result-import.mjs',import.meta.url)),'text/javascript; charset=utf-8'],'/reviewer':[reviewerPage,'text/html; charset=utf-8'],'/reviewer.js':[reviewerScript,'text/javascript; charset=utf-8'],'/reviewer.css':[reviewerCss,'text/css; charset=utf-8'],'/messenger.css':[messengerCss,'text/css; charset=utf-8'],'/company':[companyPage,'text/html; charset=utf-8'],'/company.js':[companyScript,'text/javascript; charset=utf-8'],'/company.css':[companyCss,'text/css; charset=utf-8'],'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
       if(req.method==='GET'&&Object.hasOwn(staticAssets,u.pathname)){
         const [body,type]=staticAssets[u.pathname];res.writeHead(200,{'Content-Type':type});res.end(body);return;
       }
       const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
       const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/chat/channels')return reply(200,{channels:chat.listChannels(p)});
+      if(req.method==='POST'&&u.pathname==='/api/chat/channels')return reply(201,chat.createChannel(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/chat/people')return reply(200,chat.listPeople(p));
+      const chatRead=/^\/api\/chat\/channels\/(CH-[0-9a-f-]{36})\/messages\/(MSG-[0-9a-f-]{36})\/read$/.exec(u.pathname);
+      if(chatRead&&req.method==='POST')return reply(200,chat.markRead(p,chatRead[1],chatRead[2]));
+      const chatMessages=/^\/api\/chat\/channels\/(CH-[0-9a-f-]{36})\/messages$/.exec(u.pathname);
+      if(chatMessages&&req.method==='GET'){
+        const rawLimit=u.searchParams.get('limit'),limit=rawLimit===null?50:Number(rawLimit),rawAt=u.searchParams.get('beforeAt'),beforeId=u.searchParams.get('beforeId');
+        if((rawAt===null)!==(beforeId===null))throw new DomainError(400,'compound message cursor required');
+        const before=rawAt===null?null:{createdAt:Number(rawAt),id:beforeId};
+        const messages=chat.listMessages(p,chatMessages[1],{limit,before});
+        return reply(200,{messages,nextCursor:messages.length===limit?{createdAt:messages[0].createdAt,id:messages[0].id}:null});
+      }
+      if(chatMessages&&req.method==='POST')return reply(201,chat.postMessage(p,chatMessages[1],await json(req)));
+      const chatMembers=/^\/api\/chat\/channels\/(CH-[0-9a-f-]{36})\/members$/.exec(u.pathname);
+      if(chatMembers&&req.method==='POST')return reply(200,chat.addMembers(p,chatMembers[1],await json(req)));
+      const chatMemberRevoke=/^\/api\/chat\/channels\/(CH-[0-9a-f-]{36})\/members\/([A-Za-z0-9_-]{1,80})\/revoke$/.exec(u.pathname);
+      if(chatMemberRevoke&&req.method==='POST')return reply(200,chat.revokeMember(p,chatMemberRevoke[1],chatMemberRevoke[2]));
+      const chatArchive=/^\/api\/chat\/channels\/(CH-[0-9a-f-]{36})\/archive$/.exec(u.pathname);
+      if(chatArchive&&req.method==='POST')return reply(200,chat.archive(p,chatArchive[1]));
+      if(req.method==='GET'&&u.pathname.startsWith('/api/ai-assignments/')&&u.pathname.endsWith('/audit')){
+        const employeeId=u.pathname.slice('/api/ai-assignments/'.length,-'/audit'.length);
+        if(/^[A-Za-z0-9_-]{1,80}$/.test(employeeId))return reply(200,{history:aiAssignments.history(p,employeeId)});
+      }
+      if(req.method==='GET'&&u.pathname==='/api/ai-assignments')return reply(200,{assignments:aiAssignments.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/ai-assignments')return reply(200,aiAssignments.set(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/gpt-handoffs')return reply(200,{handoffs:gptHandoffs.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/gpt-handoffs')return reply(201,gptHandoffs.create(p,await json(req)));
+      if(req.method==='GET'&&u.pathname.startsWith('/api/gpt-handoffs/')&&u.pathname.endsWith('/audit')){
+        const handoffAuditId=u.pathname.slice('/api/gpt-handoffs/'.length,-'/audit'.length);
+        if(/^GHT-[0-9a-f-]{36}$/.test(handoffAuditId))return reply(200,{history:gptHandoffs.auditHistory(p,handoffAuditId)});
+      }
+      const gptHandoff=/^\/api\/gpt-handoffs\/(GHT-[0-9a-f-]{36})(?:\/(result|review|approve))?$/.exec(u.pathname);
+      if(gptHandoff&&req.method==='GET'&&!gptHandoff[2])return reply(200,gptHandoffs.inspect(p,gptHandoff[1]));
+      if(gptHandoff&&req.method==='POST'&&gptHandoff[2]){const body=await json(req);return reply(200,gptHandoff[2]==='result'?gptHandoffs.submit(p,gptHandoff[1],body):gptHandoff[2]==='review'?gptHandoffs.review(p,gptHandoff[1],body):gptHandoffs.approve(p,gptHandoff[1],body));}
+      if(req.method==='GET'&&u.pathname==='/api/agent-accounts')return reply(200,{accounts:agentAccounts.list(p)});
+      if(req.method==='GET'&&u.pathname==='/api/special-instructions')return reply(200,{instructions:specialInstructions.list(p)});
+      if(req.method==='POST'&&u.pathname==='/api/special-instructions')return reply(201,specialInstructions.submit(p,await json(req)));
+      const specialInstructionAudit=/^\/api\/special-instructions\/(SI-[0-9a-f-]{36})\/audit$/.exec(u.pathname);
+      if(req.method==='GET'&&specialInstructionAudit)return reply(200,{history:specialInstructions.history(p,specialInstructionAudit[1])});
+      const specialInstructionReconcile=/^\/api\/special-instructions\/(SI-[0-9a-f-]{36})\/reconcile$/.exec(u.pathname);
+      if(req.method==='POST'&&specialInstructionReconcile)return reply(200,specialInstructions.reconcile(p,specialInstructionReconcile[1]));
+      const specialInstruction=/^\/api\/special-instructions\/(SI-[0-9a-f-]{36})$/.exec(u.pathname);
+      if(req.method==='GET'&&specialInstruction)return reply(200,specialInstructions.inspect(p,specialInstruction[1]));
+      if(req.method==='POST'&&u.pathname==='/api/agent-accounts')return reply(201,agentAccounts.register(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/agent-accounts/activity')return reply(200,{activity:agentAccounts.activity(p,u.searchParams.get('employeeId'))});
+      const cliAccount=/^\/api\/agent-accounts\/(PAC-[0-9a-f-]{36})\/cli-(status|usage|disconnect)$/.exec(u.pathname);
+      if(cliAccount&&req.method==='POST'){
+        store.require(p,'agent-account:manage');
+        const account=agentAccounts.list(p).find(x=>x.id===cliAccount[1]);
+        if(!account)throw new DomainError(404,'provider account not found');
+        if(account.provider!=='codex'||!['oauth','cli_session_reference'].includes(account.authMethod))throw new DomainError(409,'Codex CLI session is not configured');
+        const profileId=account.employeeId;
+        if(cliAccount[2]==='status'){
+          const observation=await codexRuntime.prepareAccount({profileId});
+          const synced=agentAccounts.observeCliSession(p,account.id,{employeeId:account.employeeId,profileId,profilePrepared:true,authenticated:observation.chatgptLogin,accountType:observation.chatgptLogin?'chatgpt':null});
+          return reply(200,{account:synced,modelCalled:false,executionAuthorized:false});
+        }
+        if(cliAccount[2]==='usage'){
+          const observation=await codexRuntime.accountStatus({profileId});
+          if(!observation.chatgptLogin)throw new DomainError(409,'interactive Codex login required');
+          return reply(200,{usage:await codexRuntime.readContainerUsage({profileId}),modelCalled:false,executionAuthorized:false});
+        }
+        const result=await codexRuntime.destroyAccountProfile({profileId});
+        const synced=agentAccounts.disconnectCliSession(p,account.id,{employeeId:account.employeeId,profileId,profileDestroyed:true});
+        return reply(200,{account:synced,profile:result,modelCalled:false,executionAuthorized:false});
+      }
+      const agentAccount=/^\/api\/agent-accounts\/(PAC-[0-9a-f-]{36})\/(revoke|activity)$/.exec(u.pathname);
+      if(agentAccount&&req.method==='POST')return reply(200,agentAccount[2]==='revoke'?agentAccounts.revoke(p,agentAccount[1]):agentAccounts.recordActivity(p,agentAccount[1],await json(req)));
       if(req.method==='POST'&&u.pathname==='/api/creative/brief')return reply(201,creative.configure(p,await json(req)));
       const creativeArtifact=/^\/api\/creative\/artifacts\/([A-Za-z0-9_-]{1,80})$/.exec(u.pathname);
       if(creativeArtifact&&req.method==='GET')return reply(200,creative.inspect(p,creativeArtifact[1]));
@@ -105,6 +191,8 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='POST'&&sourceRoute?.[2])return reply(200,sourceRoute[2]==='review'?evidence.review(p,sourceRoute[1],await json(req)):evidence.quarantine(p,sourceRoute[1],await json(req)));
       const sourceGrant=/^\/api\/evidence\/grants\/([A-Za-z0-9_-]{1,80})\/revoke$/.exec(u.pathname);
       if(req.method==='POST'&&sourceGrant)return reply(200,evidence.revoke(p,sourceGrant[1]));
+      const runSearch=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/search$/.exec(u.pathname);
+      if(req.method==='POST'&&runSearch)return reply(200,evidence.searchForRun(p,runSearch[1],await json(req)));
       const runSources=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/sources$/.exec(u.pathname);
       if(req.method==='POST'&&runSources)return reply(200,evidence.forRun(p,runSources[1],await json(req)));
       const developmentRoute=/^\/api\/development-workflow\/([A-Za-z0-9_-]{1,80})(?:\/(approve))?$/.exec(u.pathname);
@@ -127,6 +215,10 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='POST'&&stageHandoff)return reply(200,ops.stageHandoff(p,stageHandoff[1],await json(req)));
       const runConsultations=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/consultations$/.exec(u.pathname);
       if(req.method==='POST'&&runConsultations)return reply(200,consultation.forRun(p,runConsultations[1],await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/specialist/gatekeeper/start')return reply(200,gatekeeperPractice.start(p));
+      if(req.method==='POST'&&u.pathname==='/api/specialist/gatekeeper/submit')return reply(200,gatekeeperPractice.submit(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/specialist/gatekeeper/own')return reply(200,gatekeeperPractice.own(p));
+      if(req.method==='GET'&&u.pathname==='/api/specialist/gatekeeper/report')return reply(200,gatekeeperPractice.report(p));
       if(req.method==='POST'&&u.pathname==='/api/specialist/start')return reply(200,specialist.start(p));
       if(req.method==='POST'&&u.pathname==='/api/specialist/submit')return reply(200,specialist.submit(p,await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/specialist/own')return reply(200,specialist.own(p));
@@ -162,6 +254,11 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='GET'&&u.pathname==='/api/employees/activation-pending')return reply(200,{employees:people.activationPending(p)});
       if(req.method==='GET'&&u.pathname==='/api/employees')return reply(200,{employees:people.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/employees')return reply(201,people.register(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/service-workers')return reply(200,{serviceWorkers:people.listServiceWorkers(p)});
+      if(req.method==='POST'&&u.pathname==='/api/service-workers')return reply(201,people.registerServiceWorker(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/service-workers/provision')return reply(201,people.provisionServiceWorker(p,await json(req)));
+      const serviceWorker=/^\/api\/service-workers\/([A-Za-z0-9_-]{1,80})\/(grant|suspend)$/.exec(u.pathname);
+      if(req.method==='POST'&&serviceWorker)return reply(200,serviceWorker[2]==='grant'?people.grantService(p,serviceWorker[1],await json(req)):people.suspend(p,serviceWorker[1]));
       const employee=/^\/api\/employees\/([A-Za-z0-9_-]{1,80})\/(assess|activate|grant|suspend)$/.exec(u.pathname);
       if(req.method==='POST'&&employee){
         const [,id,action]=employee;
@@ -169,8 +266,11 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       }
       const grant=/^\/api\/grants\/([A-Za-z0-9_-]{1,80})\/revoke$/.exec(u.pathname);
       if(req.method==='POST'&&grant)return reply(200,people.revoke(p,grant[1]));
+      if(req.method==='GET'&&u.pathname==='/api/staff/roster')return reply(200,{employees:staff.roster(p)});
       if(req.method==='GET'&&u.pathname==='/api/staff/slots')return reply(200,staff.list(p));
       if(req.method==='GET'&&u.pathname==='/api/staff/assignments')return reply(200,{assignments:staff.assignmentCandidates(p)});
+      if(req.method==='GET'&&u.pathname==='/api/staff/service-grant-readiness')return reply(200,{tasks:staff.serviceGrantReadiness(p)});
+      if(req.method==='GET'&&u.pathname==='/api/review-inbox/summary')return reply(200,reviewInbox.summary(p));
       if(req.method==='GET'&&u.pathname==='/api/review-inbox')return reply(200,{items:reviewInbox.list(p,u.searchParams.get('stage'))});
       if(req.method==='GET'&&u.pathname==='/api/artifacts')return reply(200,{artifacts:quality.list(p)});
       if(req.method==='POST'&&u.pathname==='/api/artifacts'){const b=await json(req);return reply(201,quality.capture(p,b?.runId));}

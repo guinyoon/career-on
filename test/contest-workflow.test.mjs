@@ -258,12 +258,13 @@ test('application production scope excludes on-site-only work and fails closed f
  }
 });
 
-test('V1 synthetic full delivery through scoped worker, real five-format render and independent package checks',{skip:process.env.GUINYOON_PRODUCTION_TEST!=='1'},async t=>{
+test('V1 synthetic full delivery through scoped worker, real five-format render and independent package checks',{skip:process.env.GUINYOON_SYNTHETIC_DELIVERY_TEST!=='1'},async t=>{
  const {makeServer}=await import('../src/server.mjs'),{WorkerClient}=await import('../src/worker-client.mjs'),{prepareStageRequest}=await import('../src/v1-stage-request.mjs'),{renderDraftPreview}=await import('../src/v1-draft-render.mjs'),{runPackageOnce,PACKAGE_WORKER_MARKER}=await import('../src/v1-package-worker.mjs'),{copyFileSync,readFileSync}=await import('node:fs');
  const f=fixture(t);f.passSource();const outputs=['document','presentation','data','design','video'],b=f.flow.propose(f.owner,f.project.id,{...f.input,outputs,submissionFormat:'Synthetic DOCX/PPTX/XLSX/PNG/MP4'}),a=f.approve(b),stages=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
  const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const origin='http://127.0.0.1:'+server.address().port,grantor=f.store.authenticate(f.store.provision({id:'delivery-source-grantor',workspace:'A',scopes:['evidence:grant']}));
  const packageRoot=join(f.root,'generated-package');mkdirSync(packageRoot);writeFileSync(join(packageRoot,PACKAGE_WORKER_MARKER),'guinyoon-package-worker-v1');mkdirSync(join(packageRoot,'files'));
+ const previewDirs=[];t.after(()=>previewDirs.forEach(p=>rmSync(p,{recursive:true,force:true})));
  const manifests=[];
  try{
   const client=stage=>{
@@ -291,7 +292,7 @@ test('V1 synthetic full delivery through scoped worker, real five-format render 
   for(const kind of outputs){
    const draft=await stage('output-'+kind,JSON.stringify({kind,title:'GUINYOON SYNTHETIC '+kind,sections:[{heading:'Problem',body:'Synthetic fixture; not a real application.'},{heading:'Review',body:'Independent review required.'}]}),false);
    assert.equal(createHash('sha256').update(draft.body).digest('hex'),draft.digest);
-   const r=renderDraftPreview(JSON.parse(draft.body));assert.equal(r.kind,kind);assert.equal(r.basicCheckPassed,true);assert.equal(r.modelCalled,false);assert.equal(r.submissionAuthorized,false);
+   const r=renderDraftPreview(JSON.parse(draft.body));previewDirs.push(join(process.cwd(),'.enterprise-staging',r.directory));assert.equal(r.kind,kind);assert.equal(r.basicCheckPassed,true);assert.equal(r.modelCalled,false);assert.equal(r.submissionAuthorized,false);
    const src=join(process.cwd(),'.enterprise-staging',r.directory,r.name),dest=join(packageRoot,'files',r.name);
    copyFileSync(src,dest);assert.equal(createHash('sha256').update(readFileSync(dest)).digest('hex'),r.sha256);
    manifests.push({name:r.name,format:format[kind],maxBytes:Math.max(r.bytes+1024,2048),expectedSha256:r.sha256});

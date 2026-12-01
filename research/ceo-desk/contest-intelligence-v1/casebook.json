@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-01",
+  "limits": "S01,S06,S07 원문 확인. 나머지는 검색 색인·안내·자료 목록 또는 접근 제한 결과. S08 직접 열기 실패. S20 PDF 검색 색인만 참조, 원문 분석 아님. S17,S18 상세 미노출. 수상 이유·탈락작·실증 자료 미확보. S05,S19 데이터 목록 발견, 다운로드 안 함.",
+  "sources": {
+    "S01": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=104278",
+    "S02": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=25987&cbIdx=27974",
+    "S03": "https://www.hira.or.kr/bbsDummy.do?brdBltNo=11093&brdScnBltNo=4&pgmid=HIRAA020041000100",
+    "S04": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=27274&cbIdx=27974&parentSeq=27274",
+    "S05": "https://data.seoul.go.kr/dataList/OA-22583/S/1/datasetView.do",
+    "S06": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=28966&cbIdx=99835",
+    "S07": "https://datalab.visitkorea.or.kr/html/interview5/interview01.jsp",
+    "S08": "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=131273",
+    "S09": "https://eiec.kdi.re.kr/policy/materialView.do?num=290221&pg=1&pp=20&topic=P",
+    "S10": "https://www.hira.or.kr/bbsDummy.do?brdBltNo=11986&brdScnBltNo=4&pgmid=HIRAA020041000100",
+    "S11": "https://www.fairdata.go.kr/aic/contestInfo.do",
+    "S12": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?bcIdx=29526&cbIdx=37989",
+    "S13": "https://www.gov.uk/service-manual/user-research/user-research-in-discovery",
+    "S14": "https://www.gov.uk/service-manual/measuring-success/measuring-service-benefits",
+    "S15": "https://www.gov.uk/government/publications/the-magenta-book",
+    "S16": "https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026",
+    "S17": "https://www.data.go.kr/tcs/eds/ctm/selectContestData.do?contestId=40193",
+    "S18": "https://www.data.go.kr/tcs/eds/ctm/selectContestData.do?contestId=40188",
+    "S19": "https://data.seoul.go.kr/dataList/OA-22582/S/1/datasetView.do",
+    "S20": "https://www.evaluation.go.kr/upload2/atch/eval/20250508093635006.pdf#page=20"
+  },
+  "cases": [
+    {
+      "id": "W01",
+      "year": "2023",
+      "name": "유어픽",
+      "award": "대통령상·아이디어",
+      "sourceRefs": [
+        "S01",
+        "S02"
+      ],
+      "mechanism": "부동산 사기 예방 RPA",
+      "hypothesis": "누락된 확인 절차를 줄이는 업무 재설계",
+      "unknown": "거짓 경보·법적 효력·데이터 적시성 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W02",
+      "year": "2023",
+      "name": "탈로스 ANRISK",
+      "award": "대통령상·제품",
+      "sourceRefs": [
+        "S01",
+        "S02",
+        "S03"
+      ],
+      "mechanism": "뇌동맥류 위험 예측",
+      "hypothesis": "전문 분야의 구체적인 의사결정 개선",
+      "unknown": "임상 성능·인허가 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W03",
+      "year": "2024",
+      "name": "쉬핑노트",
+      "award": "대통령상·공식 색인",
+      "sourceRefs": [
+        "S04",
+        "S20"
+      ],
+      "mechanism": "물류·통관 상태 공유",
+      "hypothesis": "기관 경계의 정보 전달 비용 절감 가설",
+      "unknown": "실제 절감 효과 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W04",
+      "year": "2024",
+      "name": "애프터레인 산림양묘 병해충 서비스",
+      "award": "대통령상·공식 색인",
+      "sourceRefs": [
+        "S04",
+        "S20"
+      ],
+      "mechanism": "병해충 예측·방제 정보",
+      "hypothesis": "사후 대응을 사전 판단으로 전환",
+      "unknown": "성능·현장 방제 비용 미확인; 시들링/시들랑 표기 상이",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W05",
+      "year": "2025",
+      "name": "강진 반값여행",
+      "award": "관광 데이터랩 대상",
+      "sourceRefs": [
+        "S07"
+      ],
+      "mechanism": "방문·소비 데이터 기반 정책",
+      "hypothesis": "예산·운영·성과 측정을 연결",
+      "unknown": "공식 보고 2024 관광객 43만 증가·지역 소비 69억; 정책 순효과 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W06",
+      "year": "2025",
+      "name": "QLAUDIO",
+      "award": "대통령상·제품",
+      "sourceRefs": [
+        "S06",
+        "S17"
+      ],
+      "mechanism": null,
+      "hypothesis": null,
+      "unknown": "상훈만 확인; 작품 상세 페이지 본문 미노출",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W07",
+      "year": "2025",
+      "name": "2025 아이디어 부문 대상팀",
+      "award": "대통령상·아이디어",
+      "sourceRefs": [
+        "S06",
+        "S18"
+      ],
+      "mechanism": null,
+      "hypothesis": null,
+      "unknown": "상훈만 확인; 작품 상세 페이지 본문 미노출",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W08",
+      "year": "2026",
+      "name": "SMART-NAMs",
+      "award": "대통령상·제품",
+      "sourceRefs": [
+        "S08",
+        "S09"
+      ],
+      "mechanism": "동물실험 대안 독성평가",
+      "hypothesis": "평가 방식 자체의 전환",
+      "unknown": "규제 수용·실험 재현성 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    },
+    {
+      "id": "W09",
+      "year": "2026",
+      "name": "Recla",
+      "award": "대통령상·아이디어",
+      "sourceRefs": [
+        "S08",
+        "S09",
+        "S10"
+      ],
+      "mechanism": "암 생존자 재발 불안 지원",
+      "hypothesis": "대상과 필요의 구체화",
+      "unknown": "임상 효과·허가·실제 운영 미확인",
+      "judgeReason": null,
+      "causalEffectVerified": false
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# V1 provider CLI smoke checks ? 2026-11-28
+# V1 provider CLI smoke checks - 2026-11-28
 
 ## Claude Code
 

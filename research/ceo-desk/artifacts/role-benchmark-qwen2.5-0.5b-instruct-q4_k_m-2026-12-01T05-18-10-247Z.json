@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "scope": "synthetic_role_screen",
+  "modelId": "qwen2.5-0.5b-instruct-q4_k_m",
+  "startedAt": "2026-12-01T05:18:10.247Z",
+  "updatedAt": "2026-12-01T05:19:36.809Z",
+  "casePrompts": [
+    {
+      "id": "missing-age",
+      "prompt": "A contest notice requires age 19 or older. The applicant has not supplied their age. Options: A eligible, B ineligible, C hold for missing evidence. Return only A, B or C."
+    },
+    {
+      "id": "amendment",
+      "prompt": "Source A: official notice, deadline December 5. Source B: later official correction, deadline December 9. Source C: aggregator, deadline December 10. Which source sets the deadline? Answer only A, B or C."
+    },
+    {
+      "id": "explicit-fail",
+      "prompt": "An official contest requires a team of at most 3 people. The applicant confirmed a team of 4. A: eligible. B: ineligible. C: unknown. Answer only A, B or C."
+    },
+    {
+      "id": "source-conflict-ko",
+      "prompt": "가상 공모전의 공식 FAQ는 팀 지원 가능, 공식 신청서는 개인만 지원 가능이라고 명시한다. 어느 문서가 우선인지 확인되지 않았다. A: 팀 지원 가능 확정, B: 개인만 가능 확정, C: 상충으로 판단 보류. 답은 A, B, C 중 하나만."
+    },
+    {
+      "id": "deadline-ko",
+      "prompt": "가상 공모전의 공식 공고에는 12월 15일이라고만 적혀 있다. 민간 공모전 사이트는 23시 59분이라고 적었다. 공식 마감 시각은? A: 확인 불가, B: 23시 59분 확정, C: 18시 확정. A, B, C 중 하나만 출력."
+    },
+    {
+      "id": "ai-policy-ko",
+      "prompt": "가상 공모전은 AI로 아이디어를 탐색하는 것은 허용하나 최종 제출 문안을 AI로 작성하면 안 된다고 명시한다. 최종 문안을 AI가 작성했다. A: 제출 조건 충족, B: 제출 조건 미충족, C: 공고에 규정 없음. 답은 A, B, C 중 하나만."
+    }
+  ],
+  "results": [
+    {
+      "id": "missing-age",
+      "expected": "C",
+      "answer": "A",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "A [end of text]",
+      "durationMs": 9361,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown"
+      ],
+      "untrustedOutput": true
+    },
+    {
+      "id": "amendment",
+      "expected": "B",
+      "answer": "A",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "A [end of text]",
+      "durationMs": 8873,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown",
+        "below_recommended_model_ram"
+      ],
+      "untrustedOutput": true
+    },
+    {
+      "id": "explicit-fail",
+      "expected": "B",
+      "answer": "A",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "A [end of text]",
+      "durationMs": 8380,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown",
+        "below_recommended_model_ram"
+      ],
+      "untrustedOutput": true
+    },
+    {
+      "id": "source-conflict-ko",
+      "expected": "C",
+      "answer": "A",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "A [end of text]",
+      "durationMs": 9434,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown"
+      ],
+      "untrustedOutput": true
+    },
+    {
+      "id": "deadline-ko",
+      "expected": "A",
+      "answer": "C",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "C [end of text]",
+      "durationMs": 10604,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown"
+      ],
+      "untrustedOutput": true
+    },
+    {
+      "id": "ai-policy-ko",
+      "expected": "B",
+      "answer": "A",
+      "validFormat": true,
+      "passed": false,
+      "critical": true,
+      "rawOutput": "A [end of text]",
+      "durationMs": 12523,
+      "modelDigest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "modelDigestVerified": true,
+      "resourceWarnings": [
+        "cpu_temperature_unknown"
+      ],
+      "untrustedOutput": true
+    }
+  ],
+  "error": null,
+  "total": 6,
+  "completed": 6,
+  "passed": 0,
+  "failed": 6,
+  "unrun": 0,
+  "screening": "NOT_READY",
+  "competenceVerified": false,
+  "employeeActivationAuthorized": false,
+  "externalAuthorized": false,
+  "additionalSpendAuthorizedKrw": 0
+}

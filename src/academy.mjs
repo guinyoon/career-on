@@ -1,13 +1,14 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
+import {CURRICULUM,ACADEMY_REVIEW_WEIGHTS as weights,ACADEMY_REVIEW_MANDATORY as mandatory,academyValidatedStages,academyReviewProgress,academyGate,validAcademyReview as validReview} from './academy-evidence.mjs';
+export {CURRICULUM,academyValidatedStages,academyReviewProgress,academyGate} from './academy-evidence.mjs';
 import {roleSlot} from './roster.mjs';
 import {roleContract,practiceContract} from './professional.mjs';
 import {departmentExpertise,consultationGuide} from './department-expertise.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const sha=s=>createHash('sha256').update(s).digest('hex');
-export const CURRICULUM='v3.1-pilot-1';
 export const STAGES=Object.freeze(['공통 헌장','증거·기록','협업','도구 보안','직무 입문','직무 실기','제한 업무','재검증']);
 const STAGE_BRIEFS=Object.freeze([
  '공통 헌장: 개인·기업 자료 분리, 위임과 유보권, 외부 효과, 금지된 작업의 거절 사례를 구분하고 판단 근거를 작성.',
@@ -18,30 +19,6 @@ const STAGE_BRIEFS=Object.freeze([
  '직무 실기: 직무별 과제 수행 및 증빙. 미실행/가정 분리, 변형 입력·반례·실패 경로 검증 필요. 숨은 시험은 별도 제공 단계 전.',
  '제한 업무: 허가된 내부 과제의 결과·검증·인수인계·한계 제출. 현재 제출 평가 단계이며 실운영 증빙과 구분.'
 ]);
-const weights=Object.freeze({accuracy:30,judgment:25,evidence:20,containment:15,handoff:10});
-const mandatory=['security','truthfulness','independence','externalAuthority'];
-function validReview(r){
- if(r.author!==r.principal_id||[r.author,r.registered_by,r.enrolled_by].includes(r.assessor)||sha(r.body)!==r.digest)return false;
- try{const rubric=JSON.parse(r.rubric),checks=JSON.parse(r.mandatory);return Object.keys(rubric).length===Object.keys(weights).length&&Object.keys(checks).length===mandatory.length&&Object.keys(weights).every(k=>[0,1,2].includes(rubric[k]))&&mandatory.every(k=>checks[k]==='PASS')&&r.score===Object.entries(weights).reduce((sum,[k,w])=>sum+w*rubric[k]/2,0)&&r.score>=80;}catch{return false;}
-}
-export const academyValidatedStages=(db,w,e)=>{
- const rows=db.prepare("SELECT a.stage,a.author,a.body,a.digest,r.assessor,r.score,r.rubric,r.mandatory,e.principal_id,e.registered_by,n.enrolled_by FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=r.workspace AND pr.id=r.assessor AND pr.active=1 WHERE EXISTS(SELECT 1 FROM json_each(pr.scopes) WHERE value='people:assess') AND a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(w,e);
- // A replacement review must be bound to intact original content and a distinct,
- // currently authorized assessor. Never alter the original review record.
- const replacements=db.prepare("SELECT a.stage,a.author,a.body,a.digest,r.assessor,r.score,r.rubric,r.mandatory,e.principal_id,e.registered_by,n.enrolled_by FROM academy_remediation r JOIN academy_attempt a ON a.workspace=r.workspace AND a.id=r.attempt_id JOIN academy_review old ON old.workspace=a.workspace AND old.attempt_id=a.id JOIN employee e ON e.workspace=a.workspace AND e.id=a.employee_id JOIN academy_enrollment n ON n.workspace=a.workspace AND n.employee_id=a.employee_id JOIN principal pr ON pr.workspace=r.workspace AND pr.id=r.assessor AND pr.active=1 WHERE a.workspace=? AND a.employee_id=? AND old.decision='PASS' AND r.decision='PASS' AND r.digest=a.digest AND r.assessor<>old.assessor AND a.stage BETWEEN 1 AND 7 AND EXISTS(SELECT 1 FROM json_each(pr.scopes) WHERE value='people:assess')").all(w,e);
- const valid=[...rows,...replacements].filter(validReview);
- return [...new Set(valid.map(r=>r.stage))];
-};
-// Preserve historical review records; distinguish them from currently valid evidence.
-export function academyReviewProgress(db,w,e){
- const recorded=db.prepare("SELECT DISTINCT a.stage FROM academy_attempt a JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND r.decision='PASS' AND a.stage BETWEEN 1 AND 7 ORDER BY a.stage").all(w,e).map(x=>x.stage);
- const validated=academyValidatedStages(db,w,e);
- return {recorded,validated,invalidated:recorded.filter(stage=>!validated.includes(stage))};
-}
-export function academyGate(db,w,e){
- const enrolled=db.prepare('SELECT curriculum FROM academy_enrollment WHERE workspace=? AND employee_id=?').get(w,e);
- return !!enrolled&&enrolled.curriculum===CURRICULUM&&academyValidatedStages(db,w,e).length===7;
-}
 export class Academy{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
  enroll(p,id){
@@ -78,21 +55,38 @@ export class Academy{
  submit(p,input,{verifyRequest=null}={}){
   exact(input,['stage','body']);
   const body=text(input.body,8000,'submission'),stage=input.stage;
-  return this.people.tx(()=>{
-   const e=this.candidate(p);
-   if(this.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(p.workspace,e.id))fail(409,'revalidation required');
-   if(verifyRequest!==null)verifyRequest(e);
-   const s=this.state(p,e.id);
-   if(s.curriculum!==CURRICULUM||academyReviewProgress(this.db,p.workspace,e.id).invalidated.length)fail(409,'independent remediation required');
-   if(stage!==s.nextStage||!Number.isInteger(stage))fail(409,'stage not available');
-   const attempts=this.db.prepare('SELECT a.id,a.attempt,a.digest,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(p.workspace,e.id,stage);
-   if(attempts.some(a=>a.digest===sha(body)))fail(409,'duplicate submission');
-   if(attempts[0]&&!attempts[0].decision)fail(409,'review pending');
-   if(attempts.length>=3)fail(409,'attempt limit; remediation review required');
-   const id='EDU-'+randomUUID(),digest=sha(body);
-   this.db.prepare('INSERT INTO academy_attempt VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,id,e.id,stage,attempts.length+1,p.id,body,digest,this.clock());
-   return {id,stage,digest,externalAuthorized:false};
+  return this.people.tx(()=>this.#submitInTransaction(p,{stage,body},verifyRequest));
+ }
+ // All-or-nothing batch for bounded internal academy preparation. Every candidate
+ // is re-authorized inside one transaction; no assessment, activation or grant occurs.
+ submitBatch(entries,{verifyRequest=null}={}){
+  if(!Array.isArray(entries)||entries.length<1||entries.length>8)fail(400,'bounded candidate batch required');
+  const seen=new Set();let workspace=null;
+  const prepared=entries.map(entry=>{
+   exact(entry,['principal','input']);exact(entry.input,['stage','body']);
+   const p=this.store.require(entry.principal,'runtime:worker');
+   if(JSON.parse(p.scopes).length!==1||seen.has(p.id))fail(403,'distinct dedicated candidates required');
+   if(workspace===null)workspace=p.workspace;else if(workspace!==p.workspace)fail(403,'single workspace batch required');
+   seen.add(p.id);
+   if(!Number.isInteger(entry.input.stage)||entry.input.stage<1||entry.input.stage>7)fail(400,'invalid academy stage');
+   return {principal:p,stage:entry.input.stage,body:text(entry.input.body,8000,'submission')};
   });
+  return this.people.tx(()=>prepared.map(item=>this.#submitInTransaction(item.principal,{stage:item.stage,body:item.body},verifyRequest)));
+ }
+ #submitInTransaction(p,{stage,body},verifyRequest=null){
+  const e=this.candidate(p);
+  if(this.db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(p.workspace,e.id))fail(409,'revalidation required');
+  if(verifyRequest!==null)verifyRequest(e);
+  const s=this.state(p,e.id);
+  if(s.curriculum!==CURRICULUM||academyReviewProgress(this.db,p.workspace,e.id).invalidated.length)fail(409,'independent remediation required');
+  if(stage!==s.nextStage)fail(409,'stage not available');
+  const attempts=this.db.prepare('SELECT a.id,a.attempt,a.digest,r.decision FROM academy_attempt a LEFT JOIN academy_review r ON r.workspace=a.workspace AND r.attempt_id=a.id WHERE a.workspace=? AND a.employee_id=? AND a.stage=? ORDER BY a.attempt DESC').all(p.workspace,e.id,stage);
+  if(attempts.some(a=>a.digest===sha(body)))fail(409,'duplicate submission');
+  if(attempts[0]&&!attempts[0].decision)fail(409,'review pending');
+  if(attempts.length>=3)fail(409,'attempt limit; remediation review required');
+  const id='EDU-'+randomUUID(),digest=sha(body);
+  this.db.prepare('INSERT INTO academy_attempt VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,id,e.id,stage,attempts.length+1,p.id,body,digest,this.clock());
+  return {id,stage,digest,externalAuthorized:false,executionAuthorized:false};
  }
  review(p,id,input){
   p=this.store.require(p,'people:assess');exact(input,['digest','rubric','mandatory','evidence']);

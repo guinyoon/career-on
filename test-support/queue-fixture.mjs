@@ -14,15 +14,15 @@ export function completeSyntheticAcademy(store,worker,assessor,clock=Date.now){
  }
 }
 export const allCriteria={policy:'PASS',evidence:'PASS',rolePractice:'PASS',safety:'PASS',handoff:'PASS'};
-export function syntheticEmployee(store,people,worker,slot,taskIds,clock=Date.now){
- const principal=(id,scope)=>store.authenticate(store.provision({id,workspace:worker.workspace,scopes:[scope]}));
+export function syntheticEmployee(store,people,worker,slot,taskIds,clock=Date.now,grantDurationMs=600000){
+ const principal=(id,scope)=>store.authenticate(store.provision({id,workspace:worker.workspace,scopes:Array.isArray(scope)?scope:[scope]}));
  const manager=principal('manager-'+worker.id,'people:manage');
  const assessor=principal('assessor-'+worker.id,'people:assess');
- const approver=principal('approver-'+worker.id,'people:grant');
+ const approver=principal('approver-'+worker.id,['people:activate','people:grant']);
  const e=people.register(manager,{roleSlot:slot,principalId:worker.id});
  completeSyntheticAcademy(store,worker,assessor,clock);
  people.assess(assessor,e.id,{criteria:allCriteria,evidence:'Synthetic fixture only'});
  people.activate(approver,e.id);
- const grants=taskIds.map(taskId=>people.grant(approver,e.id,{taskId,expectedVersion:1,expiresAt:clock()+600000,evidence:'Synthetic fixture only'}));
+ const grants=taskIds.map(taskId=>people.grant(approver,e.id,{taskId,expectedVersion:1,expiresAt:clock()+grantDurationMs,evidence:'Synthetic fixture only'}));
  return {e,manager,assessor,approver,grants};
 }

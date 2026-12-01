@@ -1,0 +1,756 @@
+{
+  "asOf": "2026-12-01T06:02:41.567Z",
+  "sourceElapsedSeconds": 668,
+  "sourceStatus": "running",
+  "ingest": {
+    "derived": 34,
+    "added": 34,
+    "replayed": 0
+  },
+  "localChecks": 18,
+  "replay": {
+    "derived": 34,
+    "added": 0,
+    "replayed": 34
+  },
+  "summary": {
+    "total": 34,
+    "states": {
+      "local_checked": 18,
+      "waiting_model": 16
+    },
+    "waitingModelReady": 16,
+    "modelConnected": false,
+    "independentReview": false,
+    "productionAuthorized": false,
+    "additionalSpendKrw": 0
+  },
+  "jobs": [
+    {
+      "id": "J-4675be6ad0da7e43a70f76a1d2bc8f37316eae87",
+      "kind": "audit_calendar_event",
+      "target": "CP01",
+      "evidence": {
+        "id": "CP01",
+        "date": "2026-12-01",
+        "startsAt": "2026-12-01T18:00:00+09:00",
+        "precision": "instant",
+        "verifiedStoredDeadline": true,
+        "state": "due_today"
+      },
+      "mode": "deterministic",
+      "priority": 100,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-6da3b4a6bde0f4245cddc6d73c433694bfa65d05",
+      "kind": "verify_deadline",
+      "target": "CP05",
+      "evidence": {
+        "reason": "stored official deadline unverified"
+      },
+      "mode": "gpt",
+      "priority": 95,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-f5faf771e2646252a1cd38abad7e3e3aac961eb4",
+      "kind": "verify_deadline",
+      "target": "CP04",
+      "evidence": {
+        "reason": "stored official deadline unverified"
+      },
+      "mode": "gpt",
+      "priority": 95,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-bee30a3479cc60d5b6d565118aceaf56c5c26537",
+      "kind": "resolve_blocked_task",
+      "target": "CP05-R0",
+      "evidence": {
+        "reason": "research dependency or evidence gap"
+      },
+      "mode": "gpt",
+      "priority": 85,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-cd75638dc38bdae62e529302c119c9b429db4f09",
+      "kind": "resolve_blocked_task",
+      "target": "CP04-R0",
+      "evidence": {
+        "reason": "research dependency or evidence gap"
+      },
+      "mode": "gpt",
+      "priority": 85,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-02375fbae77737f9bc4662333d783d09ce7c34ce",
+      "kind": "verify_notice_and_rules",
+      "target": "https://prompt2026.sto.or.kr/",
+      "evidence": {
+        "url": "https://prompt2026.sto.or.kr/",
+        "digest": "90d8201e68086c5ea21caef7739547fa1d2b80b7650f7fedcd8afda4c2f90c64",
+        "title": "Prompt/Seoul — 2026 서울관광 프롬프톤"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-f516705b24ee9f5a655e8049265415798ec0f234"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-560a0e72f71ca252b87d72e8bfbe40baf03cf2a0",
+      "kind": "verify_notice_and_rules",
+      "target": "https://prompt2026.sto.or.kr/%EC%B0%B8%EA%B0%80%EC%8B%A0%EC%B2%AD.html",
+      "evidence": {
+        "url": "https://prompt2026.sto.or.kr/%EC%B0%B8%EA%B0%80%EC%8B%A0%EC%B2%AD.html",
+        "digest": "5517eb8b9dcabf2f89d63223cf7da6771e6db2ba10f447e5b3a0ef63256c9099",
+        "title": "2026 서울관광 프롬프톤 | 참가 신청"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-bc56c27439cd7eae5c3862db9b50fe5f72790c58"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-79446e916f738c3910417b42d53c0f88769f5831",
+      "kind": "verify_notice_and_rules",
+      "target": "https://fipa.or.kr/fipa/index.do",
+      "evidence": {
+        "url": "https://fipa.or.kr/fipa/index.do",
+        "digest": "59c00045e7cfbe7a0f3d435739bc1c9fbfcd6405dc9a77c5758ef79e05199411",
+        "title": "한국어촌어항공단"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-256444bb2ef03e76b7443e210252116184095e86"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-8b90f28c409dc963ef319349a6d7ed61b67f3182",
+      "kind": "verify_notice_and_rules",
+      "target": "https://fipa.or.kr/fipa/bbs/i-326/list.do",
+      "evidence": {
+        "url": "https://fipa.or.kr/fipa/bbs/i-326/list.do",
+        "digest": "5a0d407372e7550288b6836426f05f5b12021b386f4cf1fb68e390a8f71df42f",
+        "title": "목록 | 공고/공모 | 새소식"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-dc4eb4ff177154c853402027962558e8615339e0"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-ae8c7e56c37bf3209e7ffb860594d1f2751873eb",
+      "kind": "verify_notice_and_rules",
+      "target": "https://smartcity-ai.kr/",
+      "evidence": {
+        "url": "https://smartcity-ai.kr/",
+        "digest": "5057303e367fbf2c69003a6af7b2c18aa21df686e8dca3beeb504c87d222e731",
+        "title": "2026 국가시범도시 AI 아이디어·기술 공모전"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-af79181f3c7f49584defc7c200b91631b9f90bc0"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-ba25aae374ae2dcc981c89ec90f94ef92af874d1",
+      "kind": "verify_notice_and_rules",
+      "target": "https://smartcity-ai.kr/notice",
+      "evidence": {
+        "url": "https://smartcity-ai.kr/notice",
+        "digest": "295f83115007c227634a288e02be8f96dd2a0017a5604fbc4c42448cdf77c1aa",
+        "title": "공모요강 | AI 아이디어·기술 공모전"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-29155488516f91da5c35e8c37b60b7935bfc2050"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-f65aef268c91f611684d8d95be60e0302fee57ce",
+      "kind": "verify_notice_and_rules",
+      "target": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "evidence": {
+        "url": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+        "digest": "52a17b0b68317b7872630beaaa63cfc1e9dbf4e538e40ca5421206f0dd46f8f1",
+        "title": "기획예산처"
+      },
+      "mode": "gpt",
+      "priority": 75,
+      "deps": [
+        "J-0359f76be137d428a8d266777dc0a96bc33616e6"
+      ],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-0359f76be137d428a8d266777dc0a96bc33616e6",
+      "kind": "inspect_capture",
+      "target": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+      "evidence": {
+        "url": "https://www.mpb.go.kr/web/main/bbs/b_0001/3125",
+        "digest": "52a17b0b68317b7872630beaaa63cfc1e9dbf4e538e40ca5421206f0dd46f8f1",
+        "title": "기획예산처"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-256444bb2ef03e76b7443e210252116184095e86",
+      "kind": "inspect_capture",
+      "target": "https://fipa.or.kr/fipa/index.do",
+      "evidence": {
+        "url": "https://fipa.or.kr/fipa/index.do",
+        "digest": "59c00045e7cfbe7a0f3d435739bc1c9fbfcd6405dc9a77c5758ef79e05199411",
+        "title": "한국어촌어항공단"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-29155488516f91da5c35e8c37b60b7935bfc2050",
+      "kind": "inspect_capture",
+      "target": "https://smartcity-ai.kr/notice",
+      "evidence": {
+        "url": "https://smartcity-ai.kr/notice",
+        "digest": "295f83115007c227634a288e02be8f96dd2a0017a5604fbc4c42448cdf77c1aa",
+        "title": "공모요강 | AI 아이디어·기술 공모전"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-af79181f3c7f49584defc7c200b91631b9f90bc0",
+      "kind": "inspect_capture",
+      "target": "https://smartcity-ai.kr/",
+      "evidence": {
+        "url": "https://smartcity-ai.kr/",
+        "digest": "5057303e367fbf2c69003a6af7b2c18aa21df686e8dca3beeb504c87d222e731",
+        "title": "2026 국가시범도시 AI 아이디어·기술 공모전"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-bc56c27439cd7eae5c3862db9b50fe5f72790c58",
+      "kind": "inspect_capture",
+      "target": "https://prompt2026.sto.or.kr/%EC%B0%B8%EA%B0%80%EC%8B%A0%EC%B2%AD.html",
+      "evidence": {
+        "url": "https://prompt2026.sto.or.kr/%EC%B0%B8%EA%B0%80%EC%8B%A0%EC%B2%AD.html",
+        "digest": "5517eb8b9dcabf2f89d63223cf7da6771e6db2ba10f447e5b3a0ef63256c9099",
+        "title": "2026 서울관광 프롬프톤 | 참가 신청"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-dc4eb4ff177154c853402027962558e8615339e0",
+      "kind": "inspect_capture",
+      "target": "https://fipa.or.kr/fipa/bbs/i-326/list.do",
+      "evidence": {
+        "url": "https://fipa.or.kr/fipa/bbs/i-326/list.do",
+        "digest": "5a0d407372e7550288b6836426f05f5b12021b386f4cf1fb68e390a8f71df42f",
+        "title": "목록 | 공고/공모 | 새소식"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-f516705b24ee9f5a655e8049265415798ec0f234",
+      "kind": "inspect_capture",
+      "target": "https://prompt2026.sto.or.kr/",
+      "evidence": {
+        "url": "https://prompt2026.sto.or.kr/",
+        "digest": "90d8201e68086c5ea21caef7739547fa1d2b80b7650f7fedcd8afda4c2f90c64",
+        "title": "Prompt/Seoul — 2026 서울관광 프롬프톤"
+      },
+      "mode": "deterministic",
+      "priority": 70,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "review_required",
+        "checks": {
+          "httpsIdentityShape": true,
+          "contentDigestFormat": true,
+          "noticeCurrentVerified": false,
+          "eligibilityVerified": false
+        },
+        "nextAction": "Verify official content and current rules, not merely HTML capture"
+      }
+    },
+    {
+      "id": "J-02617f5e3bf0ef3b6dd1a8aa41abf6c249908342",
+      "kind": "advance_project_research",
+      "target": "CP06",
+      "evidence": {
+        "reason": "model research required"
+      },
+      "mode": "gpt",
+      "priority": 65,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-21b8287e0b20818603624a26a8626a08ebe85cb3",
+      "kind": "advance_project_research",
+      "target": "CP07",
+      "evidence": {
+        "reason": "model research required"
+      },
+      "mode": "gpt",
+      "priority": 65,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-2f15ecd640f94ad961408a7f06cd8b1b00839899",
+      "kind": "advance_project_research",
+      "target": "CP03",
+      "evidence": {
+        "reason": "model research required"
+      },
+      "mode": "gpt",
+      "priority": 65,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-f24e1ec9564b9ed0ea0f7db6998a9ecd55c9e71d",
+      "kind": "advance_project_research",
+      "target": "CP01",
+      "evidence": {
+        "reason": "model research required"
+      },
+      "mode": "gpt",
+      "priority": 65,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-fb377dd4f8af3baee2eb0dfac1a858c27f946c49",
+      "kind": "advance_project_research",
+      "target": "CP02",
+      "evidence": {
+        "reason": "model research required"
+      },
+      "mode": "gpt",
+      "priority": 65,
+      "deps": [],
+      "state": "waiting_model",
+      "dependenciesReady": true,
+      "result": null
+    },
+    {
+      "id": "J-2242622436e72a2713b881bdc4ff985e7e34da86",
+      "kind": "diagnose_capture_failure",
+      "target": "candidate:fipa-3s-2026:6e0e920b9fc4c5ee90c85d94",
+      "evidence": {
+        "error": "official source redirect rejected"
+      },
+      "mode": "deterministic",
+      "priority": 60,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "diagnosed",
+        "category": "redirect_policy_rejected",
+        "nextAction": "Review redirect target and source registration; do not bypass network guard",
+        "retryAutomatically": false
+      }
+    },
+    {
+      "id": "J-49675070051324071ba7462b6d249c675bb23abf",
+      "kind": "audit_calendar_event",
+      "target": "CP07",
+      "evidence": {
+        "id": "CP07",
+        "date": "2027-01-15",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": true,
+        "state": "upcoming"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-4bea4e48fe36476bbee517a10f95c9d7a9aa4b53",
+      "kind": "audit_calendar_event",
+      "target": "CP09",
+      "evidence": {
+        "id": "CP09",
+        "date": "2026-11-27",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": false,
+        "state": "retrospective"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Verify official deadline",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-58dd400e23b32f60f9e217baeaf723cc088b0717",
+      "kind": "audit_calendar_event",
+      "target": "CP03",
+      "evidence": {
+        "id": "CP03",
+        "date": "2026-12-04",
+        "startsAt": "2026-12-04T18:00:00+09:00",
+        "precision": "instant",
+        "verifiedStoredDeadline": true,
+        "state": "upcoming"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-611fd9bd178975bfcc65527fe30cff0ed4577411",
+      "kind": "audit_calendar_event",
+      "target": "CP06",
+      "evidence": {
+        "id": "CP06",
+        "date": "2026-12-14",
+        "startsAt": "2026-12-14T18:00:00+09:00",
+        "precision": "instant",
+        "verifiedStoredDeadline": true,
+        "state": "upcoming"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-86c08faf6c2d8e6cfb169ed12d387f7d0ec5c07e",
+      "kind": "audit_calendar_event",
+      "target": "CP04",
+      "evidence": {
+        "id": "CP04",
+        "date": "2026-12-06",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": false,
+        "state": "verify_deadline"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Verify official deadline",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-8a5fee95093ede322c03857128b6ada6c1a46a4a",
+      "kind": "audit_calendar_event",
+      "target": "CP02",
+      "evidence": {
+        "id": "CP02",
+        "date": "2026-12-03",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": true,
+        "state": "upcoming"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-af99a9faeee3124d015ea213a1a08e922ea30fce",
+      "kind": "audit_calendar_event",
+      "target": "CP10",
+      "evidence": {
+        "id": "CP10",
+        "date": "2026-11-29",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": true,
+        "state": "retrospective"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Keep source version and track amendments",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-d8eba7b0a2dd3950e39acd7f8a5d56fd048fa5fa",
+      "kind": "audit_calendar_event",
+      "target": "CP08",
+      "evidence": {
+        "id": "CP08",
+        "date": "2026-11-30",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": false,
+        "state": "retrospective"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Verify official deadline",
+        "externalCalendarChanged": false
+      }
+    },
+    {
+      "id": "J-e2a5bc70c44208454580ba379e2401135d6b8817",
+      "kind": "audit_calendar_event",
+      "target": "CP05",
+      "evidence": {
+        "id": "CP05",
+        "date": "2026-12-10",
+        "startsAt": null,
+        "precision": "date",
+        "verifiedStoredDeadline": false,
+        "state": "verify_deadline"
+      },
+      "mode": "deterministic",
+      "priority": 55,
+      "deps": [],
+      "state": "local_checked",
+      "dependenciesReady": true,
+      "result": {
+        "outcome": "consistent_snapshot",
+        "checks": {
+          "dateValid": true,
+          "precisionPreserved": true,
+          "liveOfficialReverified": false
+        },
+        "nextAction": "Verify official deadline",
+        "externalCalendarChanged": false
+      }
+    }
+  ]
+}

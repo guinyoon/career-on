@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {assess,hard,expert,red} from './review.mjs';
+const keys=[...hard,...expert,...red],base=()=>({gates:Object.fromEntries(keys.map(k=>[k,'PASS'])),evidence:Object.fromEntries(keys.map(k=>[k,['synthetic:'+k]])),score:95,coreDuplicate:false});
+for(const k of keys)test('unknown '+k,()=>{const x=base();x.gates[k]='UNKNOWN';assert.equal(assess(x).decision,'HOLD')});
+for(const k of hard)test('hard fail '+k,()=>{const x=base();x.gates[k]='FAIL';assert.equal(assess(x).decision,'STOP')});
+for(const k of [...expert,...red])test('rework '+k,()=>{const x=base();x.gates[k]='FAIL';assert.equal(assess(x).decision,'REWORK')});
+test('duplicate',()=>assert.equal(assess({...base(),coreDuplicate:true}).decision,'REJECT_CANDIDATE'));
+test('duplicate assertion without evidence',()=>{const x=base();x.coreDuplicate=true;delete x.evidence.novelty;assert.equal(assess(x).decision,'HOLD')});
+test('missing evidence',()=>{const x=base();delete x.evidence.aiRules;assert.equal(assess(x).decision,'HOLD')});
+test('missing score',()=>assert.equal(assess({...base(),score:null}).decision,'HOLD'));
+test('low score',()=>assert.equal(assess({...base(),score:89}).decision,'HOLD'));
+test('candidate not approval',()=>assert.deepEqual(assess(base()),{decision:'REVIEW_CANDIDATE',reason:'research_only_not_final_approval',submissionAuthorized:false,executionAuthorized:false}));
+test('hard failure takes precedence',()=>{const x=base();x.coreDuplicate=true;x.gates.eligibility='FAIL';assert.equal(assess(x).decision,'STOP')});

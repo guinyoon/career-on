@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GUINYOON | 특별 지시</title><link rel="stylesheet" href="/command.css"><script type="module" src="/command.js"></script></head>
+<body>
+<header><div><span class="eyebrow">GUINYOON / FOUNDER OFFICE</span><h1>특별 지시 · 통합 업무 접수</h1></div><nav><a href="/company">경영 관제</a><a href="/messenger">사내 메신저</a><a href="/">프로젝트 · 일정</a></nav></header>
+<main>
+<section class="connection panel"><form id="connect"><label for="token">기업 전용 토큰</label><input id="token" type="password" autocomplete="off" required><button>연결</button></form><div class="actions"><button id="refresh" disabled>새로고침</button><button id="logout" disabled>연결 해제</button></div><p id="connection-status" role="status" aria-live="polite">토큰은 현재 페이지 메모리에만 보관됩니다.</p></section>
+<section id="desk" hidden>
+<section class="panel">
+<div class="section-head"><div><span class="eyebrow">ONE REQUEST → WORK ORDER</span><h2>새 특별 지시</h2></div><span class="tag">창립자 접수</span></div>
+<p class="muted">하고 싶은 일을 평소처럼 적어 주세요. 공모전·해커톤·개발·조사·사업 아이디어 링크를 본문에 붙여 넣으면 HTTPS 링크를 자동 추출합니다.</p>
+<form id="instruction-form">
+<label for="instruction">무엇을 진행할까요?</label>
+<textarea id="instruction" maxlength="8000" rows="7" placeholder="예: 이 공모전 링크를 분석하고 참가 자격, 마감, 심사 기준, 수상 전략부터 제출물 제작과 발표 준비까지 전체 업무를 구성해 줘.&#10;https://..."></textarea>
+<div class="form-foot"><span class="muted">최대 8,000자 · 링크 최대 10개 · 같은 링크 재접수는 중복 검토</span><button id="submit-instruction">접수하고 자동 분해</button></div>
+</form><p id="submit-status" role="status" aria-live="polite"></p>
+</section>
+<section class="panel"><div class="section-head"><div><span class="eyebrow">WORK ORDER REGISTER</span><h2>접수된 지시</h2></div><span id="count" class="muted"></span></div><div id="instruction-list" class="instruction-list"></div></section>
+<section id="detail" class="panel" hidden></section>
+</section>
+<footer>내부 업무 계획과 직무 라우팅을 기록합니다. 실제 AI 실행·외부 제출·비용 지출은 별도 보안·권한 게이트를 통과하기 전까지 차단됩니다.</footer>
+</main></body></html>

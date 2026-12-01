@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>GUINYOON | 사내 메신저</title>
+<link rel="stylesheet" href="/messenger.css">
+<script type="module" src="/messenger.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">GUINYOON <span>COMPANY OPERATING SYSTEM</span></a>
+  <div class="header-actions"><a href="/command">특별 지시</a><a href="/company">경영 관제</a><span class="local-label">LOCAL ONLY</span><button id="logout" class="quiet" disabled>로그아웃</button></div>
+</header>
+<main>
+  <section id="login-panel" class="panel login-panel">
+    <p class="eyebrow">SECURE LOCAL SESSION</p>
+    <h1>사내 메신저</h1>
+    <p>창립자 또는 직원 전용 인증 토큰으로 접속합니다. 토큰은 브라우저 저장소에 보관하지 않고 현재 탭 메모리에서만 사용합니다.</p>
+    <form id="login-form">
+      <label for="token">GUINYOON 인증 토큰</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required placeholder="창립자 또는 직원 전용 인증 토큰 붙여넣기">
+      <button class="primary" type="submit">로컬 회사에 연결</button>
+    </form>
+    <p id="login-error" class="error" role="status"></p>
+    <p class="security-note">이 화면은 127.0.0.1 전용입니다. API 키, 비밀번호, OAuth 토큰을 메시지나 계정 메타데이터에 입력하지 마세요.</p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="app-heading">
+      <div><p class="eyebrow">CAREER ON / INTERNAL WORKSPACE</p><h1>회사 업무 공간</h1><p id="session-label">인증된 로컬 세션</p></div>
+      <button id="refresh" class="quiet">새로고침</button>
+    </div>
+    <nav class="tabs" aria-label="업무 메뉴">
+      <button class="tab active" data-tab="chat-panel" aria-pressed="true">메신저</button>
+      <button class="tab" data-tab="accounts-panel" aria-pressed="false">AI 계정 기록</button>
+      <button class="tab" data-tab="ai-staff-panel" aria-pressed="false">AI 직원 배정 / GPT 업무</button>
+    </nav>
+
+    <section id="chat-panel" class="workspace">
+      <aside class="sidebar">
+        <div class="section-heading"><h2>채널</h2><span id="channel-count">0</span></div>
+        <div id="channel-list" class="channel-list"><p class="muted">채널을 불러오는 중입니다.</p></div>
+        <div class="section-heading roster-heading"><h2>회사 구성원</h2><span id="people-count">0</span></div>
+        <div id="roster-list" class="roster-list"></div>
+        <details class="create-box">
+          <summary>새 채널 만들기</summary>
+          <form id="create-channel-form">
+            <label for="channel-name">채널 이름</label>
+            <input id="channel-name" maxlength="80" required placeholder="예: 전체 공지">
+            <label for="channel-kind">채널 유형</label>
+            <select id="channel-kind">
+              <option value="general">전체 / 일반</option>
+              <option value="department">부서</option>
+              <option value="project">프로젝트</option>
+              <option value="direct">1:1 대화</option>
+            </select>
+            <div id="department-field" hidden>
+              <label for="channel-department">부서</label>
+              <select id="channel-department"></select>
+            </div>
+            <div id="project-field" hidden>
+              <label for="channel-project">프로젝트 ID</label>
+              <input id="channel-project" maxlength="80" placeholder="기존 프로젝트 ID">
+            </div>
+            <label for="channel-members">참여 직원</label>
+            <select id="channel-members" multiple size="5" aria-describedby="member-help"></select>
+            <p id="member-help" class="hint">선택한 직원과 현재 계정이 참여합니다. 프로젝트 채널은 해당 프로젝트의 유효한 업무 권한이 있는 직원만 추가할 수 있습니다.</p>
+            <button class="primary" type="submit">채널 생성</button>
+          </form>
+        </details>
+      </aside>
+
+      <section class="conversation">
+        <div class="conversation-heading">
+          <div><p class="eyebrow">CHANNEL</p><h2 id="active-channel-name">채널을 선택하세요</h2><p id="active-channel-meta" class="muted"></p></div>
+          <button id="archive-channel" class="quiet danger" disabled>채널 보관</button>
+        </div>
+        <div id="message-state" class="muted" role="status">왼쪽에서 채널을 선택하세요.</div>
+        <button id="load-older" class="quiet older" hidden>이전 메시지 불러오기</button>
+        <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+        <form id="send-form" class="composer">
+          <label class="sr-only" for="message-body">메시지</label>
+          <textarea id="message-body" rows="3" maxlength="4000" placeholder="메시지를 입력하세요. (Enter 전송, Shift+Enter 줄바꿈)" disabled></textarea>
+          <div class="composer-footer"><span id="message-hint" class="hint">텍스트 메시지만 지원합니다.</span><button id="send-message" class="primary" type="submit" disabled>보내기</button></div>
+        </form>
+      </section>
+    </section>
+
+    <section id="accounts-panel" class="workspace accounts-panel" hidden>
+      <div>
+        <p class="eyebrow">PROVIDER ACCOUNT REGISTRY</p>
+        <h2>AI 직원 계정 기록</h2>
+        <p class="muted">직원별 공급자 계정의 메타데이터와 작업 이력 화면입니다.</p>
+        <div id="account-list" class="account-list"><p class="muted">계정 기록을 불러오는 중입니다.</p></div>
+      </div>
+      <aside class="account-form-box">
+        <h2>계정 메타데이터 등록</h2>
+        <p class="security-note">Codex는 직원별 격리 Docker 볼륨에서 ChatGPT 기기 인증을 진행합니다. GPT 직원은 AI 직원 배정 탭에서 ChatGPT Plus 수동 전달 모드를 사용합니다. API 키나 비밀번호를 이 화면에 입력하지 마세요.</p>
+        <form id="account-form">
+          <label for="account-employee">직원</label>
+          <select id="account-employee" required></select>
+          <label for="account-provider">공급자</label>
+          <select id="account-provider">
+            <option value="codex" selected>Codex (ChatGPT 로그인)</option><option value="openai">OpenAI API (별도 과금 · 잠금)</option><option value="anthropic">Anthropic (메타데이터 전용)</option><option value="google">Google (메타데이터 전용)</option><option value="qwen">Qwen (메타데이터 전용)</option><option value="claude">Claude (메타데이터 전용)</option><option value="opencode">OpenCode (메타데이터 전용)</option><option value="orca">Orca (메타데이터 전용)</option>
+          </select>
+          <label for="account-label">계정 표시 이름</label>
+          <input id="account-label" maxlength="80" required placeholder="예: 연구팀 OpenAI">
+          <label for="account-method">인증 방식 예정값</label>
+          <select id="account-method"><option value="oauth" selected>ChatGPT 기기 로그인</option><option value="cli_session_reference">기존 CLI 세션 참조</option><option value="api_key_reference">API 키 참조 (Codex 연결 불가)</option><option value="service_account">서비스 계정 (메타데이터 전용)</option></select>
+          <label for="account-ref">자격 증명 참조명 (선택)</label>
+          <input id="account-ref" maxlength="120" placeholder="비밀값이 아닌 참조 식별자만">
+          <label for="account-scopes">요청 권한 범위 (쉼표 구분)</label>
+          <input id="account-scopes" maxlength="500" placeholder="responses:write">
+          <button class="primary" type="submit">연결 대기 기록 저장</button>
+        </form>
+      </aside>
+    </section>
+<section id="ai-staff-panel" class="workspace ai-staff-panel" hidden>
+      <div class="ai-assignment-box">
+        <p class="eyebrow">AI EMPLOYEE ROUTING</p>
+        <h2>직원별 AI 모델 배정</h2>
+        <p>직원 정체성과 모델을 분리합니다. 지금은 ChatGPT Plus 수동 전달만 사용할 수 있으며 Codex·Claude는 다음 단계에서 연결합니다.</p>
+        <div id="ai-assignment-list" class="ai-assignment-list"><p class="muted">직원 배정을 불러오는 중입니다.</p></div>
+        <div id="ai-assignment-audit" class="audit-list" hidden></div>
+        <form id="ai-assignment-form" class="ai-assignment-form">
+          <label for="assignment-employee">직원 선택</label>
+          <select id="assignment-employee" required></select>
+          <label for="assignment-provider">사용할 AI</label>
+          <select id="assignment-provider">
+            <option value="unassigned">미배정</option>
+            <option value="chatgpt_manual" selected>GPT · ChatGPT Plus (수동 전달)</option>
+            <option value="openai_api" disabled>GPT · OpenAI API (별도 과금 / 잠금)</option>
+            <option value="codex" disabled>Codex (다음 연결 단계)</option>
+            <option value="claude" disabled>Claude (다음 연결 단계)</option>
+          </select>
+          <p class="security-note">ChatGPT Plus 모드는 창립자의 ChatGPT 계정에서 프롬프트를 수동 처리한 뒤 결과를 다시 등록합니다. ChatGPT 대화 기록은 동일 계정에 남고, 직원별 업무·결과 이력은 GUINYOON에 분리 저장됩니다. ChatGPT 자체 대화 기록은 직원별 계정으로 분리되지 않으며, GPT가 GUINYOON에 직접 접속하거나 백그라운드에서 자동 실행하지 않습니다.</p>
+          <button class="primary" type="submit">직원 AI 배정 저장</button>
+        </form>
+      </div>
+      <aside class="gpt-handoff-box">
+        <p class="eyebrow">CHATGPT PLUS WORK HANDOFF</p>
+        <h2>GPT에게 업무 전달</h2>
+        <form id="gpt-handoff-form">
+          <label for="handoff-employee">배정된 GPT 직원</label>
+          <select id="handoff-employee" required></select>
+          <label for="handoff-task">내부 업무</label>
+          <select id="handoff-task" required><option value="">업무를 불러오는 중입니다.</option></select>
+          <p class="hint">접수·진행 중인 프로젝트의 미완료 업무를 전달합니다. GPT는 조사·분석·초안만 작성하며 외부 제출이나 파일 수정은 자동으로 수행되지 않습니다.</p>
+          <button class="primary" id="create-gpt-handoff" type="submit">GPT 업무 프롬프트 만들기</button>
+        </form>
+        <section id="gpt-handoff-detail" class="gpt-handoff-detail" hidden>
+          <p id="gpt-handoff-meta" class="hint"></p>
+          <div id="gpt-handoff-audit" class="audit-list"></div>
+          <label for="gpt-prompt">ChatGPT에 전달할 업무 프롬프트</label>
+          <textarea id="gpt-prompt" rows="12" readonly></textarea>
+          <div class="gpt-actions"><button id="copy-gpt-prompt" type="button">프롬프트 복사</button><a class="quiet-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기</a></div>
+          <details class="security-note"><summary>GPT 결과 JSON 일괄 가져오기</summary><p>Version 1 · results 배열 · handoffId, promptDigest, responseText · 최대 8건. 실제 모델 출처는 검증하지 않습니다.</p><input id="gpt-import-file" type="file" accept=".json,application/json"><button id="gpt-import-button" type="button">검수 대기열에 가져오기</button></details>
+          <form id="gpt-result-form">
+            <label for="gpt-response">ChatGPT 결과 붙여넣기</label>
+            <textarea id="gpt-response" rows="10" maxlength="40000" placeholder="ChatGPT가 작성한 결과를 여기에 붙여넣으세요."></textarea>
+            <button class="primary" type="submit">결과를 검수 대기열에 등록</button>
+          </form>
+          <p id="gpt-review-gate-note" class="security-note" hidden>결과가 독립 검수 대기열에 등록되었습니다. 작성자는 자기 결과를 검수할 수 없습니다. 별도 권한 계정으로 <a href="/reviewer" target="_blank" rel="noopener noreferrer">독립 검수·최종 승인 화면</a>에서 처리합니다.</p>
+        </section>
+        <div class="gpt-history-heading"><h3>GPT 업무 이력</h3><button id="refresh-gpt-handoffs" type="button" class="quiet">새로고침</button></div>
+        <div id="gpt-handoff-history" class="gpt-handoff-history"><p class="muted">업무 이력을 불러오는 중입니다.</p></div>
+        <p class="security-note">결과 등록·독립 검수·최종 승인은 업무 완료나 외부 제출을 의미하지 않습니다. 실제 업무 상태와 외부 제출은 별도 승인 절차가 필요합니다.</p>
+      </aside>
+    </section>
+    <p id="app-status" class="app-status" role="status"></p>
+  </section>
+</main>
+<footer>GUINYOON · Windows 개인 PC · Loopback only · 외부 연결 및 유료 실행 미승인</footer>
+</body>
+</html>

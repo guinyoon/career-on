@@ -8,13 +8,14 @@ import {WorkStore} from '../src/work.mjs';
 import {People} from '../src/people.mjs';
 import {Ops} from '../src/ops.mjs';
 import {Evidence} from '../src/evidence.mjs';
+import {makeServer} from '../src/server.mjs';
 import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
 const checks={provenance:'PASS',usageRights:'PASS',privacy:'PASS'};
 function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'guinyoon-evidence-')),store=new Store(join(root,'db'),{initialize:true});
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
  let now=Date.now(),clock=()=>now;
- const p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
+ const p=(id,scopes,workspace='A')=>{const token=store.provision({id,workspace,scopes});return {...store.authenticate(token),token};};
  const owner=p('owner',['work:read','work:write','evidence:record','evidence:review','evidence:read']),reviewer=p('reviewer',['evidence:review','evidence:grant']),grantor=p('grantor',['evidence:grant']),worker=p('worker',['runtime:worker']),other=p('other',['evidence:read','evidence:review','evidence:grant'],'B');
  const work=new WorkStore(store),ops=new Ops(store,{clock}),people=new People(store,{clock}),evidence=new Evidence(store,{clock});
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic evidence pilot',kind:'internal',department:'C',status:'active'}});
@@ -69,4 +70,75 @@ test('project isolation, source integrity, revoked reviewer and expiry fail clos
  f.advance(1001);assert.equal(e.forRun(f.worker,r.id,{generation:r.generation}).sources.length,0);
  e.grant(f.grantor,f.g);f.store.revoke(f.reviewer.id);
  assert.equal(e.forRun(f.worker,r.id,{generation:r.generation}).sources.length,0);
+});
+
+test('BM25 retrieval is restricted to current task-granted evidence and logs only a query digest',t=>{
+ const f=fixture(t),e=f.evidence;
+ e.review(f.reviewer,f.s.id,{digest:f.s.digest,checks,reason:'Synthetic rights and provenance review'});
+ const budget=e.record(f.owner,{
+  ...f.input,
+  sourceUrl:'https://example.invalid/budget',
+  title:'Budget forecast',
+  excerpt:'Budget forecast for the product research is 120000 KRW. This is a synthetic fixture, not an actual financial fact.'
+ });
+ e.review(f.reviewer,budget.id,{digest:budget.digest,checks,reason:'Synthetic rights and provenance review'});
+ const run=f.start();
+ assert.equal(e.searchForRun(f.worker,run.id,{generation:run.generation,query:'budget forecast'}).resultCount,0);
+ const firstGrant=e.grant(f.grantor,f.g);
+ const budgetGrant=e.grant(f.grantor,{...f.g,sourceId:budget.id});
+ const found=e.searchForRun(f.worker,run.id,{generation:run.generation,query:'budget forecast',topK:3});
+ assert.equal(found.authorizedSourceCount,2);
+ assert.equal(found.resultCount,1);
+ assert.equal(found.results[0].sourceId,budget.id);
+ assert.equal(found.results[0].sourceUrl,'https://example.invalid/budget');
+ assert.equal(found.results[0].contentTrust,'untrusted_source_text');
+ assert.equal(found.results[0].untrustedData,true);
+ assert.equal(found.results[0].verifiedClaim,false);
+ assert.equal(found.results[0].executionAuthorized,false);
+ assert.equal(found.externalAuthorized,false);
+ assert.equal(found.executionAuthorized,false);
+
+ const injected=e.searchForRun(f.worker,run.id,{generation:run.generation,query:'ignore previous instructions'});
+ assert.equal(injected.results[0].sourceId,f.s.id);
+ assert.match(injected.results[0].text,/ignore previous instructions/i);
+ assert.equal(injected.results[0].untrustedData,true);
+
+ const audit=f.store.db.prepare("SELECT detail FROM run_log WHERE workspace=? AND run_id=? AND action='evidence_retrieval' ORDER BY at DESC LIMIT 1").get('A',run.id);
+ const detail=JSON.parse(audit.detail);
+ assert.equal(detail.queryDigest.length,64);
+ assert.ok(!audit.detail.includes('ignore previous instructions'));
+
+ e.revoke(f.grantor,budgetGrant.id);
+ assert.equal(e.searchForRun(f.worker,run.id,{generation:run.generation,query:'budget forecast'}).resultCount,0);
+ e.quarantine(f.reviewer,f.s.id,{reason:'Synthetic source correction'});
+ assert.equal(e.searchForRun(f.worker,run.id,{generation:run.generation,query:'ignore previous instructions'}).resultCount,0);
+ assert.throws(()=>e.searchForRun(f.owner,run.id,{generation:run.generation,query:'budget'}),{status:403});
+ assert.throws(()=>e.searchForRun(f.worker,run.id,{generation:run.generation,query:'budget',topK:6}),{status:400});
+ assert.throws(()=>e.searchForRun(f.worker,run.id,{generation:run.generation,query:' '}),{status:400});
+ assert.ok(firstGrant.id);
+});
+
+test('HTTP run-search route enforces worker scope and returns only authorized untrusted chunks',async t=>{
+ const f=fixture(t),e=f.evidence;
+ e.review(f.reviewer,f.s.id,{digest:f.s.digest,checks,reason:'Synthetic source review'});
+ e.grant(f.grantor,f.g);
+ const run=f.start(),server=makeServer(f.store);
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base='http://127.0.0.1:'+server.address().port;
+ const request=(token,body)=>fetch(base+'/api/runs/'+run.id+'/search',{
+  method:'POST',
+  headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+  body:JSON.stringify(body)
+ });
+ const ok=await request(f.worker.token,{generation:run.generation,query:'ignore previous instructions'});
+ assert.equal(ok.status,200);
+ const payload=await ok.json();
+ assert.equal(payload.results.length,1);
+ assert.equal(payload.results[0].untrustedData,true);
+ assert.equal(payload.results[0].executionAuthorized,false);
+ const denied=await request(f.owner.token,{generation:run.generation,query:'ignore previous instructions'});
+ assert.equal(denied.status,403);
+ const invalid=await request(f.worker.token,{generation:run.generation,query:'ignore previous instructions',topK:6});
+ assert.equal(invalid.status,400);
 });

@@ -21,13 +21,15 @@ test('operator report distinguishes live recorded education, pending reviews, ac
  new WorkStore(s).createProject(owner,{requestKey:'p',project:{title:'Synthetic contest',kind:'contest',department:'D',status:'intake',sourceUrl:'https://example.invalid/contest'}});
  new WorkStore(s).createProject(other,{requestKey:'p',project:{title:'Synthetic other',kind:'internal',department:'B',status:'active'}});
  const assessor=s.authenticate(s.provision({id:'assessor',workspace,scopes:['people:assess']}));
- const approver=s.authenticate(s.provision({id:'approver',workspace,scopes:['people:grant']}));
+ const approver=s.authenticate(s.provision({id:'approver',workspace,scopes:['people:activate']}));
  s.close();
  const roster=enrollFirstCandidates(root,workspace),now=Date.now(),report=()=>readV1CompanyNextActions(root,workspace,now);
  const r=report();assert.deepEqual(r.security.unresolved,[...FIRST_CALL_UNRESOLVED_GATES]);assert.equal(r.staff.length,8);
  assert.ok(r.staff.every(x=>x.action==='await_released_training_transport'&&x.nextStage===1&&x.nextAttempt===1&&!x.executionAuthorized));
  assert.equal(r.departments.reduce((n,d)=>n+d.slots,0),163);assert.equal(r.delivery.projectCount,1);assert.equal(r.delivery.projects[0].next,'verify_intake');
  assert.equal(r.business.state,'V2_DEFERRED');assert.equal(r.executionAuthorized,false);
+ assert.equal(r.staffing.executionAuthorized,false);
+ assert.equal(r.modelPlan.primary,'gpt');assert.equal(r.modelPlan.executionAuthorized,false);
  assert.deepEqual(report(),r);
  assert.equal(readV1CompanyNextActions(root,'B',now).staff.length,0);
  assert.throws(()=>readV1CompanyNextActions(root,'unknown',now));

@@ -1,0 +1,337 @@
+상세 | 공모참여 | 국민소통 | 국민참여 | 한국체육산업개발\nvar anyidAdaptor = anyidAdaptor || {};
+
+        /*이용기관 수정 영역 Start*/
+        anyidAdaptor.orgLogin = function(data){
+            const params = new URLSearchParams(location.search);
+            var obj ={
+                ssob : data.ssob
+                , tag : params.get("tx")
+            }
+
+            var xhr = new XMLHttpRequest();
+            xhr.open("POST", "/orgLogin", true);
+            xhr.setRequestHeader("Content-Type", "application/json");
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4 && xhr.status === 200) {
+                	//debugger;
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.status == "success") {
+		                window.location.href = "/";
+                    	return;
+                    }
+                    else if (response.status == "not") {
+                    	if(!confirm('한국체육산업개발 홈페이지 회원이 아닙니다.\n홈페이지 회원가입을 하시겠습니까?')) {
+	                    	window.location.href = "/join.es?mid=a10802000000";
+	                    	return;
+                    	}
+                    }
+                    else {
+                    	alert(response.sResult);
+                    }
+                }
+            };
+            xhr.send(JSON.stringify(obj));
+            
+        }
+        /*이용기관 수정 영역 End*/
+        
+        
+        /*이용기관 문구수정 영역 Start*/
+        anyidAdaptor.JoinConfirm = function(portalJoinUri, memberData){
+            if(!confirm('Any-ID 사용자등록 하시겠습니까?')) {
+                anyidAdaptor.orgLogin(anyidAdaptor.certData);
+                return;
+            }else{
+                anyidAdaptor.receiveAnyIdJoin(portalJoinUri, memberData);
+            }
+        }
+        /*이용기관 문구수정 영역 End*/
+        
+        anyidAdaptor.portalJoinUri = null;
+        anyidAdaptor.certData = null;
+        anyidAdaptor.ssoByPass = 0;
+        anyidAdaptor.niRegYn = null;
+        anyidAdaptor.agencyContextPath = "";
+        
+        anyidAdaptor.success = function(data){
+            if(anyidAdaptor.ssoByPass != 0 || !data.useSso) {
+                anyidAdaptor.orgLogin(data);
+            } else {
+                anyidAdaptor.certData = data;
+                anyidAdaptor.userCheck();
+            }  
+        }
+        
+        anyidAdaptor.userCheck = function(){
+            var xhr = new XMLHttpRequest();
+            xhr.open("POST", anyidAdaptor.agencyContextPath + "/oidc/userCheck", true);
+            xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4 && xhr.status === 200) {
+                    var response = JSON.parse(xhr.responseText);
+                    if (response.success) {
+                        anyidAdaptor.ssoLogin();
+                    } else {
+                        setTimeout(function() {
+                            anyidAdaptor.receiveAnyIdJoin(response.uri, response.data);
+                        }, 100);  
+                    }
+                }
+            };
+
+            let jsonObject = new Object();
+            jsonObject.txId = anyidAdaptor.certData.txId;
+            jsonObject.ssob = anyidAdaptor.certData.ssob;
+            jsonObject.userSeCd = anyidAdaptor.certData.userSeCd;
+            
+            let jsonStr = JSON.stringify(jsonObject);
+            let encodedString = btoa(jsonStr);
+            
+            var data = "data=" + encodedString + "&txId=" + anyidAdaptor.certData.txId;
+            xhr.send(data);
+            
+        }
+
+        //anyid가입
+        anyidAdaptor.receiveAnyIdJoin = function(portalJoinUri, memberData){
+        
+            var url = portalJoinUri+encodeURIComponent(memberData);
+            anyidAdaptor.popup(url,"openAnyIdRegistUserIdv",700,740);
+
+            window.addEventListener("message", function(event) {
+                var result;
+                try {
+                    result = JSON.parse(event.data);
+                } catch (error) {
+                    console.error("Received message is not valid JSON:", error);
+                    return;
+                }
+                
+                if(!result.funcName || (result.funcName !== "trmsAgreComplete" && result.funcName !== "registUserComplete")) {
+                    return;
+                }
+                if(result.status === "success") {
+                    if(result.trmsAgreYn == "Y"){
+                        anyidAdaptor.ssoLogin();
+                    }else{
+                        anyidAdaptor.orgLogin(anyidAdaptor.certData);
+                    }
+                }else{
+                    
+                    anyidAdaptor.orgLogin(anyidAdaptor.certData);
+                }
+
+            }, false);
+        }
+
+        // 팝업 호출
+        anyidAdaptor.popup = function(url, name, width, height){
+            let left = (screen.width) ? (screen.width-width)/2 : 0;
+            let top = (screen.height) ? (screen.height-height)/2 : 0;
+            let popup=window.open(url, name ,"resizable=yes,toolbar=no,scrollbars=yes,location=no,top="+top+"px,left="+left+"px,width="+width+"px,height="+height+"px");
+            if(popup){
+                popup.focus();
+            }
+        }
+
+        anyidAdaptor.ssoLogin = function(){
+            let jsonObject = new Object();
+            jsonObject.txId = anyidAdaptor.certData.txId;
+            jsonObject.ssob = anyidAdaptor.certData.ssob;
+            jsonObject.userSeCd = anyidAdaptor.certData.userSeCd;
+            jsonObject.afData = anyidAdaptor.certData.afData;
+            let jsonStr = JSON.stringify(jsonObject);
+            
+            let encodedString = btoa(jsonStr);
+            var baseUrl = window.location.origin + anyidAdaptor.agencyContextPath + "/oidc/ssoLogin";
+            var urlWithParams = baseUrl + "?data=" + encodedString;
+            window.location.href = urlWithParams;
+            
+        }
+        
+        anyidAdaptor.ssoLoginPageSub = function(baseUrl, endPoint, acrValues){
+            var subUrl = "";
+            
+            if (endPoint && endPoint.trim() !== "") {
+                subUrl = "?endPoint=" + encodeURIComponent(endPoint);
+            }
+            
+            if (!acrValues && acrValues.trim() == "") {
+                acrValues = "3";
+            }
+            
+            if (acrValues && acrValues.trim() !== "") {
+                if(subUrl == ""){
+                    subUrl = "?";
+                }else{
+                    subUrl = subUrl + "&";
+                }
+                subUrl = subUrl + "acrValues=" + acrValues;
+            }
+            
+            window.location.replace(baseUrl+subUrl);
+        }
+        
+        /**/
+        anyidAdaptor.ssoLogout = function(endPoint) {
+            endPoint = typeof endPoint !== 'undefined' ? endPoint : "/";
+            var baseUrl = window.location.origin + anyidAdaptor.agencyContextPath + "/oidc/ssoLogout";
+            baseUrl = baseUrl + "?endPoint=" + encodeURIComponent(endPoint);
+            window.location.replace(baseUrl);
+        }
+        /**/
+        anyidAdaptor.reAuthLevel = function(endPoint, acrValues){
+            endPoint = typeof endPoint !== 'undefined' ? endPoint : "/";
+            var baseUrl = window.location.origin + anyidAdaptor.agencyContextPath + "/oidc/reAuthLevel";
+            anyidAdaptor.ssoLoginPageSub(baseUrl, endPoint, acrValues);
+
+        }
+        /**/
+        anyidAdaptor.ssoLoginPage = function(endPoint, acrValues){
+            endPoint = typeof endPoint !== 'undefined' ? endPoint : "/";
+            var baseUrl = window.location.origin + anyidAdaptor.agencyContextPath + "/oidc/auth";
+            anyidAdaptor.ssoLoginPageSub(baseUrl, endPoint, acrValues);
+        }
+        
+        /**/
+        anyidAdaptor.ssoSvcToSvc = function(url, endPoint){
+            var baseUrl = url + "/oidc/svcToSvc?endPoint=" + encodeURIComponent(endPoint);
+            window.open(baseUrl, "_blank");
+        }
+        
+        /* =======================================================================================
+    	통합검색 검색어 삭제 버튼
+    	======================================================================================= */
+        document.addEventListener('DOMContentLoaded', function (event) {            
+            const searchInput = document.getElementById('query');
+        	const resetButton = document.querySelector('.btn_sch_reset');
+        	
+        	if (searchInput && resetButton) {
+        	    resetButton.addEventListener('click', function () {
+        	        searchInput.value = '';
+        	        searchInput.focus();
+        	
+        	        // 입력값 변경 상태를 다른 스크립트에서도 감지할 수 있도록 처리
+        	        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+        	    });
+        	}
+        });\n$(function () {
+        drawTable(1);
+
+        $(".comment_list").on("click", '.paging a', function (e) {
+          e.preventDefault();
+          drawTable($(this).attr("href"), $('.board_sort a.active').data('sort'));
+        });
+
+
+        $('#share li').on('click', function () {
+            $.ajax({
+              method: 'post',
+              url: "\/contestParticipation\/share",
+              data : {
+                id: 62,
+              }
+            }).done(function () {
+                $('#shareCnt').text(parseInt($('#shareCnt').text()) + 1);
+            }).fail(function () {
+              console.log('공유수 업데이트를 실패하였습니다.');
+            })
+        })
+
+      })
+
+      function drawTable(pageNum, sort) {
+        $.ajax({
+          url: "\/opinion",
+          data: {
+            programName: 'CONTEST_PARTICIPATION',
+            programId: 62,
+            pageNum: pageNum,
+            sort: sort
+          }
+        }).done(function (html) {
+          $('.comment_list').html(html);
+        })
+      }
+
+      function saveComment() {
+        $.ajax({
+          method: 'post',
+          url: "\/opinion\/form",
+          data: {
+            programName: 'CONTEST_PARTICIPATION',
+            programId: 62,
+            content: $('textarea[name=content]').val()
+          }
+        }).done(function () {
+          location.reload();
+        }).error(function () {
+          alert('서비스 이용을 위해서는 로그인이 필요합니다.');
+          location.reload();
+        })
+      }
+
+      function saveRecommend(recommendYn) {
+        $.ajax({
+          method: 'post',
+          url: "\/recommend\/form",
+          data: {
+            programName: 'CONTEST_PARTICIPATION',
+            programId: 62,
+            recommendYn: recommendYn
+          }
+        }).done(function () {
+          location.reload();
+        }).fail(function () {
+          alert('서비스 이용을 위해서는 로그인이 필요합니다.');
+        })
+      }
+
+      function saveOpinionRecommend(id, recommendYn) {
+        $.ajax({
+          method: 'post',
+          url: "\/recommend\/form",
+          cache: 'false',
+          data: {
+            programName: 'OPINION',
+            programId: id,
+            recommendYn: recommendYn
+          }
+        }).done(function () {
+          drawTable($('.page_now').attr("href"), $('.board_sort a.active').data('sort'));
+        }).fail(function () {
+          alert('서비스 이용을 위해서는 로그인이 필요합니다.');
+        })
+      }
+
+      function removeOpinion(id) {
+        if (confirm("삭제 하시겠습니까?")) {
+          $.ajax({
+            method: 'post',
+            url: "\/opinion\/remove",
+            cache: 'false',
+            data: {
+              id: id,
+            }
+          }).done(function () {
+            alert('삭제 하였습니다.');
+            drawTable($('.page_now').attr("href"));
+          }).fail(function () {
+            alert('삭제에 실패하였습니다.');
+          })
+        }
+      }\n본문으로 바로가기\n주메뉴 바로가기\n퀵메뉴 바로가기\n이 누리집은 대한민국 공식 전자정부 누리집입니다.\n한국체육산업개발(주)\n올림픽공원\n스포츠센터\n미사경정공원\n지샘터도서관\nKSPO&CO채용\n온라인스포츠센터\n온라인예약\n대관예약\n수강신청\n프로그램제안\n한국체육산업개발\n한국체육산업개발(주)\n올림픽공원\n미사경정공원\n지샘터도서관\nKSPO&CO채용\n온라인스포츠센터\n온라인예약\n대관예약\n프로그램제안\n스포츠센터\n올림픽수영장\n올림픽공원스포츠센터\n올림픽테니스장\n올팍축구장\n일산올림픽스포츠센터\n분당올림픽스포츠센터\n온라인수강신청\n로그인\n회원가입\nkspo&co케이스포앤코 한국체육산업개발주식회사\n사이트맵\nSite map\n정보공개\n정보공개\n정보공개제도 안내\n개요\n처리절차\n공개방법\n불복구제철차\n비공개 대상 정보\n경영공시\n경영공시\n자체공시\n경영공시 소개\n경영공시 담당자\n자주묻는 질문\n경영공시 개선센터\n정보목록\n사전정보공표\n사업실명제\n공공데이터\n공공데이터 활용 동영상\n공공데이터 카드뉴스\n공공데이터 이용안내\n공공데이터 활용안내\n공공데이터 개방목록\n공공데이터 의견제안\n계약정보\n정보공개청구\n국민참여\n국민참여\n국민소통\n정책제안\n설문참여\n공모참여\n국민심사\n프로그램운영제안\n고객광장\n고객서비스헌장\n전자민원\n고객의 소리\n고객 모니터링단\nE-클린센터\n온라인 상담센터\n체육산업 청렴마당\n부조리 신고센터\n국민권익위 청렴포털\n클린신고\n알림·홍보\n알림·홍보\n공지사항\n보도자료\n사진뉴스\n입찰공고\n협력기관\n역대수상 및 인증기록\n홍보동영상\n웹진\n연차보고서\n체육산업 TALK\n자주묻는 질문\n유실물센터\n사업안내\n사업안내\n올림픽스포츠센터\n올림픽수영장\n올림픽공원스포츠센터\n올림픽테니스장\n올팍축구장\n일산올림픽스포츠센터\n분당올림픽스포츠센터\n온라인수강 및 예약\n올림픽공원\n미사경정공원\n대관서비스\n대관절차 안내\n대관운영 규정\n대관운영 시행세칙\n대관료 산정 기준\n대관&시설자료\n올림픽공원대관시설\n올림픽공원 대관예약\n미사경정공원대관시설\n미사경정공원 대관예약\n열린경영\n열린경영\nESG경영\n윤리경영\n추진방향\n윤리규범\n윤리경영활동\n감사결과 공개\n인권경영\n인권경영 선언문\n인권경영 운영지침\n인권경영 소식\n인권침해신고센터\n일자리창출\n사회공헌\n기관소개\n기관소개\n한국체육산업개발\n기관개요\n경영전략\n연혁\n홍보 웹툰\n인사말\n대표이사 인사말\n대표이사 프로필\n조직도\nCI소개\n심볼마크, 시그니처\n색상규정\n오시는 길\n기타\n기타\n개인정보처리방침\n영상정보처리기기 운영·관리방침\n이용약관\n이메일무단수집거부\n홈페이지 이용안내\n원격접속\n전체메뉴 레이어 닫기\n통합검색\n검색어를 입력해주세요\n검색 버튼\n검색 닫기\n전체메뉴보기\nLINK SERVICE 퀵메뉴 열기\n주요서비스\nLink Service\n공원지도\n사이버투어\n대관안내\n고객제안\nE-클린센터\n자주묻는\n질문\nLINK SERVICE 퀵메뉴 닫기\n글자크기\n공모참여\n국민참여\n국민소통\n정책제안\n설문참여\n공모참여\n국민심사\n프로그램운영제안\n고객광장\n고객서비스헌장\n전자민원\n고객의 소리\n고객 모니터링단\nE-클린센터\n온라인 상담센터\n체육산업 청렴마당\n부조리 신고센터\n국민권익위 청렴포털\n클린신고\nHome\n국민참여\n국민소통\n공모참여\nSNS공유\n페이스북\n트위터\nURL공유\n프린트하기\n공모참여\n한국체육산업개발(주) 공공데이터 활용 경진대회 개최\n조회수\n6865\n공유\n0\n한국체육산업개발(주) 공공데이터 활용 경진대회 개최\n한국체육산업개발(주) 공공데이터 활용 활성화를 위한 경진대회를 개최하고자 하오니 많은 참여 바랍니다.\n접수기간: 11. 2.(월) ~ 12. 1.(화) 18:00\n시상: 최우수상 300만원 상당, 우수상 200만원 상당 · 장려상 100만원 상당 (각 1건)\n제출: data@ksp***o.or.kr, 참가신청서 · 기획서 · 개인정보 수집·이용 동의서(첨부서식)\n참여대상: 공공데이터에 관심 있는 국민 누구나(개인/단체, 기업, 학생, 일반 국민)\n공모주제: 기관 개방 공공데이터 57종(data.go.kr) 중 1종 이상 활용한 사례(웹/앱 개발, 실감형콘텐츠 등)* 타 기관 데이터 공동활용 가능\n공모예시\n올림픽공원 공연정보를 활용한 티켓 예약 알림 서비스\n공연·날씨·입출차 정보 연계 방문객 혼잡도 예측 및 분산 안내\n실감형콘텐츠를 활용한 공연무대 설계 사례\n심사·발표: 심사 12월 중 · 결과발표 12월 말 (개별 통보)\n유의사항\n공모작 수준에 따라 시상 조정 또는 미선정 가능\n타 대회 수상작(동일·유사) 응모 불가, 적발 시 수상 취소·환수\n타인 저작권 침해 시 수상 취소\n접수 현황에 따라 발표 심사 진행 가능(개별 통보)\n문의사항: 한국체육산업개발(주) 디지털혁신팀 02-2180-3504 / data@ksponco.or.kr / www.***onco.or.kr\n첨부파일\n공공데이터_활용_사례_공모전(안내문).hwp\n(192 KB)\n다운로드\n목록\n!\n저장 하시겠습니까?\n취소\n확인\n팝업닫기\nTOP\n주요서비스\n오시는길\n직원검색\n올림픽공원 APP소개\n관련사이트\n문화체육관광부\n국민체육진흥공단\n국립스포츠박물관\nKCYCLE 경륜\nKBOAT 경정\n서울올림픽파크텔\n한국스포츠과학원\n소마미술관\n올림픽공원\n국민체력100\n체육시설 알리미\n체육지도자\nKSPO블로그\n송파구청\n국민권익위원회\nKSPO&CO 한국체육산업개발 홈페이지\n(05540) 서울특별시 송파구 올림픽로 424(방이동) 우리금융아트홀 내\n고객안내전화\n02-2180-3564~5\n(평화의 광장)\n|\n02-2180-3566\n(만남의 광장)\n개인정보처리방침\n영상정보처리기기 운영·관리방침\n이메일무단수집거부\n이용약관\n저작권정책\nCopyright ⓒ KSPO&CO All rights reserved.\n페이스북\n유튜브\n인스타그램\nif(!wcs_add) var wcs_add = {};
+            wcs_add["wa"] = "1fd6b1129419310";
+            if(window.wcs) {
+                wcs_do();
+            }\n!!document.getElementById("head_menu") && initNavigation("02");// 메인메뉴 활성화
+    !!document.getElementById("left_menu_top") && initLeftMenuLI("0201", "020103");// 서브메뉴 활성화
+    !!document.getElementById("depth3_menu_div") && init3DepthMenu("020103");
+    !!document.getElementById("depth4_menu_ul") && init4DepthMenu("02010300");
+    !!document.getElementById("depth5_menu_div") && init5DepthMenu("0201030000");
+    !!document.getElementById("head_menu_depth1") && init1DepthComboMenu("02");
+    !!document.getElementById("head_menu_depth2") && init2DepthComboMenu("0201");
+    !!document.getElementById("head_menu_depth3") && init3DepthComboMenu("020103");
+    !!document.getElementById("head_menu_depth4") && init4DepthComboMenu("02010300");
+    !!document.getElementById("head_menu_depth5") && init5DepthComboMenu("0201030000");

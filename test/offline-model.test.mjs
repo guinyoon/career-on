@@ -34,14 +34,14 @@ test('pinned image accepts classic config identity or exact containerd manifest 
  for(const x of [{...image,descriptor:null},{...image,architecture:'arm64'},{...image,repoDigests:[]},{...image,id:'sha256:'+'0'.repeat(64)},{...image,descriptor:{...image.descriptor,digest:'sha256:'+'0'.repeat(64)}}])assert.equal(pinnedImageMatches(x),false);
 });
 
-test('manual development smoke gate permits short active tests only with AC, RAM, disk and low CPU',()=>{
- assert.equal(developmentResourceGate(sample,now).allowed,true);
- for(const patch of [{ac:false},{cpuPercent:35},{cpuPercent:null},{ramFreeMiB:767},{diskFreeMiB:5119},{cpuTempC:75},{cpuTempC:null},{at:now-16000}])assert.equal(developmentResourceGate({...sample,...patch},now).allowed,false);
- const unknownTemperature={...sample,cpuTempC:null,cpuPercent:8};
- assert.equal(developmentResourceGate(unknownTemperature,now).allowed,false);
+test('manual run treats unknown temperature, active use, CPU load and recommended capacity as warnings',()=>{
+ const r=developmentResourceGate({...sample,cpuTempC:null,cpuPercent:90,idleSeconds:0,ramFreeMiB:435,diskFreeMiB:1000},now);
+ assert.equal(r.allowed,true);
+ assert.deepEqual(r.warnings,['cpu_busy_or_unknown','cpu_temperature_unknown','below_recommended_model_ram','below_recommended_disk_or_unknown']);
+ for(const patch of [{ac:false},{cpuTempC:75},{ramFreeMiB:255},{diskFreeMiB:255},{at:now-16000}])assert.equal(developmentResourceGate({...sample,...patch},now).allowed,false);
+ assert.equal(offlineResourceGate({...sample,cpuTempC:null,cpuPercent:90,ramFreeMiB:435,idleSeconds:0},now).allowed,false);
 });
-
-test('1.5B local candidate is separately pinned and refuses execution below its larger host RAM budget',()=>{
+test('1.5B local candidate remains pinned with advisory model RAM recommendation',()=>{
  const id='qwen2.5-1.5b-instruct-q4_k_m',profile=MODEL_PROFILES[id];
  assert.ok(profile);assert.equal(profile.meta.license,'Apache-2.0');assert.equal(profile.meta.modelDigest,'6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e');
  assert.equal(profile.containerMemoryMiB,2048);assert.equal(profile.minFreeRamMiB,4096);
@@ -50,7 +50,7 @@ test('1.5B local candidate is separately pinned and refuses execution below its 
  assert.ok(args.includes('2048m'));assert.ok(args.includes('0.5'));assert.ok(args.includes(profile.meta.image));assert.ok(args.includes('never'));assert.ok(args.includes('none'));
  assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(),{modelId:id}));
  assert.throws(()=>offlineContainerArgs(name,modelPathForPilot(id),{modelId:id,prompt:'x'.repeat(5001)}));
- assert.equal(developmentResourceGate({...sample,ramFreeMiB:3072},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,false);
- assert.equal(developmentResourceGate({...sample,cpuTempC:null,ramFreeMiB:4096},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,false);
+ assert.ok(developmentResourceGate({...sample,ramFreeMiB:3072},now,{minRamFreeMiB:profile.minFreeRamMiB}).warnings.includes('below_recommended_model_ram'));
+ assert.equal(developmentResourceGate({...sample,cpuTempC:null,ramFreeMiB:4096},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,true);
  assert.equal(developmentResourceGate({...sample,ramFreeMiB:4096},now,{minRamFreeMiB:profile.minFreeRamMiB}).allowed,true);
 });

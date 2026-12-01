@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "observedDate": "2026-12-01",
+  "contestNotice": {
+    "count": 57,
+    "source": "https://www.ksponco.or.kr/contestParticipation/62?mid=a10201030000",
+    "asOf": "contest notice 2026-11-02"
+  },
+  "dataGoSearch": {
+    "resultCount": 60,
+    "exactProviderNameCount": 58,
+    "otherProviderCount": 2,
+    "inventoryFile": "artifacts/CP01/provider-dataset-inventory.json",
+    "searchUrl": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%ED%95%9C%EA%B5%AD%EC%B2%B4%EC%9C%A1%EC%82%B0%EC%97%85%EA%B0%9C%EB%B0%9C"
+  },
+  "officialProviderSite": {
+    "displayedCount": 45,
+    "url": "https://www.ksponco.or.kr/pubData?mid=a10106020000"
+  },
+  "reconciled": false,
+  "interpretation": "Different source surfaces and crawl dates may have different inclusion, version, and pagination rules. Do not claim 57/58/45 are interchangeable. Dataset 15110953 is individually confirmed on the provider's official list and data.go.kr.",
+  "nextAction": "Compare official notice's 57 IDs against data.go.kr provider list and provider-site 45 entries; identify version duplicates, newly added records, external-linked datasets, and records excluded from contest scope."
+}

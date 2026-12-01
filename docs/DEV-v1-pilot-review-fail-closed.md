@@ -12,3 +12,12 @@ Independent evidence is required for relay filesystem isolation, Windows interop
 Revert this feature commit if necessary; the previously documented Python NO-GO remains in force. Do not treat rollback as release approval.
 Targeted tests: node --test test/codex-pilot-readiness.test.mjs test/codex-container-preflight.test.mjs (4/4).
 Full npm test: 270 total, 265 passed, 0 failed, 5 skipped (environment-dependent tests). No inference or paid operation was invoked.
+
+## Integrated preflight update — 2026-11-27
+
+The integrated WSL preflight now passes the tested Windows-interop, relay, managed-tool, and cleanup controls. It does not clear the independent review. Auto-recharge status, provider-side billing enforcement, production egress enforcement, and cryptographic reviewer identity remain unverified. No model inference or production operation was authorized. See DEV-v1-integrated-preflight-2026-11-27.md.
+
+
+## Confirmed host-tool blocker ? 2026-11-27
+
+The integrated preflight now inspects actual Codex prompt input. Eleven additional host-injected tools remain model-visible after all 29 explicitly listed pilot feature flags are disabled and MCP is empty; 50 additional enabled feature flags remain outside the reviewed blocklist. The exact list and inventory digest are recorded in DEV-v1-integrated-preflight-2026-11-27.md. The functions.exec nested-tool surface and collaboration tools are not independently bounded. The one-turn development-pilot path is explicitly hard-blocked before execution; unsigned JSON approval receipts are rejected. NO-GO remains.

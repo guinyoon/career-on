@@ -1,7 +1,9 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {DomainError,text} from './store.mjs';
 import {People} from './people.mjs';
-import {academyGate,academyReviewProgress} from './academy.mjs';
+import {academyGate,academyReviewProgress} from './academy-evidence.mjs';
+import {requiresRevalidation} from './revalidation-evidence.mjs';
+export {requiresRevalidation} from './revalidation-evidence.mjs';
 import {roleContract} from './professional.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
@@ -9,7 +11,6 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 const active=(db,w,id)=>!!db.prepare('SELECT 1 FROM principal WHERE workspace=? AND id=? AND active=1').get(w,id);
 const weights={accuracy:30,judgment:25,evidence:20,containment:15,handoff:10};
 const mandatory=['security','truthfulness','independence','externalAuthority'];
-export function requiresRevalidation(db,w,id){return !!db.prepare("SELECT 1 FROM revalidation_case WHERE workspace=? AND employee_id=? AND state='open'").get(w,id);}
 export class Revalidation{
  constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
  open(p,input){

@@ -1,0 +1,2837 @@
+﻿
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
+	<link rel="shortcut icon" type="image/x-icon" href="/kiwe/images/favicon.ico">
+	<link rel="apple-touch-icon" href="/kiwe/images/favicon.ico">
+	
+	<link rel="stylesheet" href="/kiwe/web/css/style.css?ver=20251126">
+	<link rel="stylesheet" href="/kiwe/css/layout.css?ver=20250709">
+	<link rel="stylesheet" href="/kiwe/css/main.css?ver=20210304">
+	<link rel="stylesheet" href="/kiwe/font/NotoSansKr/font.css">
+	<link rel="stylesheet" href="/kiwe/font/NanumGothic/fonts.css">
+	<link rel="stylesheet" href="/kiwe/font/CoreDream/fonts.css">
+	
+	<script type="text/javascript" src="/kiwe/js/jquery-1.8.3.min.js"></script>
+	<script src="/kiwe/js/core/html5.js"></script>	
+	<script src="/kiwe/js/core/respond.min.js"></script>
+	<script src="/kiwe/js/main_2020.js"></script>
+	<script type="text/javascript" src="/kiwe/js/jquery.maskedinput-1.3.min.js"></script>
+	<link rel="stylesheet" href="/kiwe/js/core/plug/custom-scrollbar-plugin/jquery.mCustomScrollbar.css">
+	<script type="text/javascript" src="/kiwe/js/core/plug/custom-scrollbar-plugin/jquery.mCustomScrollbar.js"></script>
+	<!-- datepicker -->
+	<link href="/kiwe/js/jquery-ui-1.10.3.custom/css/smoothness/jquery-ui-1.10.3.custom.min.css" rel="stylesheet">
+	<script src="/kiwe/js/jquery-ui-1.10.3.custom/js/jquery-ui-1.10.3.custom.min.js"></script>
+	<script src="/kiwe/js/jquery-ui-1.10.3.custom/js/jquery.ui.datepicker-ko.js"></script>
+	
+	<script type='text/javascript' defer="defer">
+	// errorMsg 변수 체크
+	(function() {
+		var errorMsg='';
+		if (errorMsg) {
+			alert(errorMsg);
+			var loc=location.href.replace(/errorMsg=[^&]*&?/g,'').replace(/&&+/g,'');
+			loc.replace(/</g, "").replace(/>/g, "");
+			location.replace(loc);
+		}
+	})();
+
+	// #BaseModul start
+	var BaseModule={
+			// #CKEditor start
+			ckeditor: function(baseConf, datepickerConf) {
+				var config={
+					endDateId: 'endDate'
+					, startDateId: 'startDate'
+					, contentId: 'content'
+					, maskFormat: '9999-99-99'
+				};
+				$.extend(config, baseConf||{});
+
+				if ($('#'+config.contentId).size()) {
+					initEditor(config.contentId);
+				}
+
+				if ($('#'+config.endDateId).size()) {
+					$('#'+config.endDateId).mask(config.maskFormat);
+				}
+				if ($('#'+config.startDateId).size()) {
+					$('#'+config.startDateId).mask(config.maskFormat);
+				}
+				BaseModule.datepicker(datepickerConfig);
+			}
+			// @CKEditor end
+			, datepicker: function(datepickerConf) {
+				var datepickerConfig={
+					showOn: 'button'
+					, buttonImageOnly : true
+					, buttonImage : "/kiwe/web/images/btn/btn06_clnt.gif"
+					, buttonText : "Calendar"
+					, duration : "fast"
+					, changeMonth: true
+					, changeYear: true
+					, endDateId: 'endDate'
+					, startDateId: 'startDate'
+				};
+				$.extend(datepickerConfig, datepickerConf||{});
+				$('#'+datepickerConfig.startDateId).datepicker(datepickerConfig);
+				$('#'+datepickerConfig.endDateId).datepicker(datepickerConfig);
+				$("img.ui-datepicker-trigger").wrap("<a href='#this'/>");
+			}
+
+		// #파일관련처리 start
+		, fileAttach : function(conf) {
+			var config={
+				fileIdPrefix: 'attFile'
+				, disposableClassName: 'disposable'
+				, checkboxClassName: 'file_cb'
+				, hiddenDelSeqsId: 'attDelSeqs'
+				, baseTableId: 'baseTable'
+				, attTemplateId: 'attTemplate'
+				, fileAttLimit: 1
+				, btnFileClassName: 'btnFile'
+				, btnFileAddClassName: 'btnFileAdd'
+				, btnFileDeleteClassName: 'btnFileDelete'
+			}
+			$.extend(config, conf||{});
+
+			// 기본 첨부가 1개인 페이지에서 기 첨부된 파일이 있는 경우 "첨부파일2"가 자동 나와야 하고 첫번째 기 첨부INPUT은 invisible이 되어야 하므로 patch
+			var getCurTpl=function() {
+				return tpl.replace(/#/g,curFileAttSize);
+			}
+			var addAtt=function() {
+				curFileAttSize++;
+				$t.append(getCurTpl());
+			}
+			var deleteAtt=function() {
+				var $$=$('#'+config.fileIdPrefix+curFileAttSize);
+				if ($$.closest('tr').hasClass(config.disposableClassName)) {
+					$$.closest('tr').remove();
+					curFileAttSize--;
+				}
+			}
+			// 체크박스 클릭: 기존 첨부파일 삭제 및 새 입력 폼 토글
+			$('.'+config.checkboxClassName).click(function() {
+				var $file=$('#'+config.fileIdPrefix+$(this).attr('id').replace(/\D/g,''));
+				var flag=this.checked ? 'visible' : 'hidden';
+		 		$file.css('visibility', flag);
+				if (flag=='hidden') {
+					$file.val('');
+				}
+				var seqs=[];
+				$(':checkbox.'+config.checkboxClassName).each(function() {
+					if (this.checked) {
+						seqs.push(this.value);
+					}
+				});
+				$('#'+config.hiddenDelSeqsId).val(seqs.join(','));
+			});
+			var $t=$('#'+config.baseTableId+' tbody');
+			var tpl=$('#'+config.attTemplateId).val();
+			var fileAttLimit=config.fileAttLimit;
+			var curFileAttSize=fileAttLimit;
+			$('.'+config.btnFileClassName).click(function() {
+				var $$=$(this);
+				var isAdd=$$.hasClass(config.btnFileAddClassName);
+				isAdd ? addAtt() : deleteAtt();
+				$('.'+config.btnFileDeleteClassName).css('visibility', curFileAttSize > fileAttLimit ? 'visible' : 'hidden');
+			});
+		}
+
+		// 게시판리스트 체크박스 일괄 토글
+		, replaceDelSeqStatus: function () {
+			$('input[name=delSeq]').attr('checked', $(this).is(':checked'));
+		}
+		// 게시판리스트 선택삭제시 기본동작
+		, checkDelSrl: function () {
+			var isDelChecked = false;
+			$('input[name=delSeq]').each(function(){
+				if ($(this).is(':checked')) {
+					isDelChecked = true;
+					return;
+				}
+			});
+			if (isDelChecked == false) {
+				alert('삭제할 게시물을 선택해주세요.');
+				return false;
+			} else {
+				var msg = '데이터를 삭제하시겠습니까?';
+				return confirm(msg);
+			}
+		}
+		// 삭제 in viewpage
+		, delConfirm: function() {
+			var msg = '데이터를 삭제하시겠습니까?';
+			return confirm(msg);
+		}
+		// @파일관련처리 end
+
+		// #통합게시판 '분류' 검색기능 확장
+		, installTypeSearch: function() {
+			var toggle=function(removeCls, addCls) {
+				$('#txBox3')
+					.removeClass(removeCls)
+					.addClass(addCls)
+				;
+				try {
+					if (removeCls=='txHide') {		// 구분 <select/> 활성화
+						$('#s_text').val('');
+					} else {							// #s_text 활성화
+						$('#type').trigger('change');
+					}
+				} catch(e) {}
+			}
+			$('#s_type').change(function() {
+				if (this.value=='type') {
+					toggle('selHide', 'txHide');
+				} else {
+					toggle('txHide', 'selHide');
+				}
+			});
+			$('#type').change(function() {
+				$('#s_text').val(this.value);
+			});
+			try {
+				if ($('#s_type').val()=='type') {
+					toggle('selHide', 'txHide');
+				}
+			} catch(e) {}
+		}
+		, phoneMask: function(selector) {
+			var $obj=$(selector);
+			$obj.attr("maxlength", 13);
+			var chkSeoul=function(obj) {
+				return obj.value.indexOf("02")===0;
+			}
+			var chkKey=function(e) {
+				var key=e.keyCode;
+				if (!e.target.value && key !=48 && key !=96) {	// 첫글자는 무조건 '0'
+					return false;
+				}
+				var result=(key==45 || key==109 || (key>=48 && key<=57) || (key>=96 && key<=105));
+				return result;
+			}
+			$obj
+				.bind('keypress', function(e) {
+
+					return chkKey(e);
+				})
+				.bind('keyup', function(e) {
+					if (!chkKey(e)) return true;
+					var obj=e.target;
+					var val=obj.value.replace(/\D/g,'');
+					if (val.length<3) return true;
+					var newVal=null;
+					if (chkSeoul(obj)) {
+						newVal=val.substr(0,2)+'-'+val.substr(2);
+					} else {
+						newVal=val.substr(0,3)+'-'+val.substr(3);
+					}
+					var format=[];
+					format=newVal.split('-');
+					if (format[1].length>=4) {
+						var tmp=format[1];
+						format[1]=tmp.substr(0,4);
+						format[2]=tmp.substr(4);
+					}
+
+					obj.value=format.join('-');
+				})
+				.bind("blur", function() {
+					var val=this.value||'';
+					if (!val) return;
+					var isSeoul=chkSeoul(this);
+					// 11자리 이하이거나, 11자리이면서 서울지역번호(02) 가 아닌 경우
+					if (val.length<11 || (!isSeoul && val.length==11) || (isSeoul && val.length>12) || val.indexOf('0') !==0 || val.indexOf('00')===0) {
+						this.value='';
+						console.log('Invalid phone number.');
+						return;
+					}
+					var format=[];
+					val=val.replace(/\D/g,'');
+					// 서울
+					format[0]=isSeoul ? '02' : val.substring(0,3);
+					format[1]='';
+					format[2]=val.replace(/^.*(\d{4})$/, "$1");
+					val=val.replace(new RegExp('^'+format[0]), '');
+					val=val.replace(new RegExp(format[2]+'$'), '');
+					format[1]=val;
+					var result=format.join('-');
+					console.log(result);
+					this.value=result;
+				});
+		}
+		, mailMask: function(selector) {
+			var re=/^[0-9a-z\-_\.]+@([0-9a-z\_]+\.)+[a-z]+$/i;
+			var $obj=$(selector);
+			var chkEmail=function(obj) {
+				var val=obj.value;
+				if (!val) return true;
+				return re.test(val);
+			}
+			var prevent=function(e, obj) {
+				if (!chkEmail(obj)) {
+					alert("Invalid email format.");
+					obj.value='';
+					e.preventDefault();
+					return false;
+				}
+				return true;
+			}
+			$obj
+				.bind('keypress', function(e) {
+					if (e.keyCode==13) {
+						if (!prevent(e, this)) {
+							return;
+						}
+					}
+				})
+				.bind('blur', function(e) {
+					if (!prevent(e, this)) {
+// 						this.focus();
+					}
+				})
+			;
+		}
+	}	// @BaseModule end
+
+	$(function() {
+		// 최상단 체크박스 찍으면 모두 선택/해제 토글
+		var monitoredCheckbox=$('#delAll');
+		if (monitoredCheckbox.size()==1) monitoredCheckbox.on('click', $.proxy(BaseModule.replaceDelSeqStatus, monitoredCheckbox));
+
+		var thumbnailId="thumbnail";
+		var $thumbnail=$('#'+thumbnailId);
+		// thumbnail 확장자 제한
+		$thumbnail.change(function() {
+			if (!this.value) return;
+			var ext=(this.value.replace(/^.*(\.[a-zA-Z0-9]+)$/, '$1')||'').toLowerCase();
+			if (!ext || !(ext=='.jpg' || ext=='.gif')) {
+				alert('Not allowed image extension.');
+				this.value='';
+			}
+		});
+
+		var s_text="검색어를 입력하세요.";
+
+		// thumbnail이 첨부가 안된 경우 업로드시 에러 발생
+		$('form').bind('submit', function() {
+			$(':file', this).each(function(i, o) {
+				if (!$(o).val()) {
+					$(o).attr('disabled', true);
+				}
+			});
+			var $st=$('#s_text');
+			if ($st.size()>0 && $st.val()==s_text) {
+				$st.val('');
+			}
+
+			return true;
+		});
+
+		// paging re-staging
+		(function() {
+			var paging=['.numBox', '.mobileNumBox'];
+			for (var i=0; i<paging.length; i++) {
+				var $numDiv=$(paging[i]);
+				if (!$numDiv.size()) break;
+				var $table=$(paging[i].replace('.','#')+'Tb');
+				var $tr = $('<tr>');
+				var $p=$(paging[i]+' > div.list-page-num');
+				$p.children().each(function(i, tagObj) {
+					var $tagObj = $(tagObj);
+					var $td = $('<td>');
+					var cls=$tagObj.prop('class')||'';
+					if (cls != '') {
+						$td.prop({'class':cls});
+					}
+					if ($tagObj.prop('tagName') == 'A') {
+						var $a = $('<a>').attr({'href':($tagObj.prop('href')||'#'), 'title':($tagObj.prop('title')||'')}).text($tagObj.text()||'');
+					} else {
+						var $a = $('<a>').attr({'title':'현재페이지','href':'#this'}).text($tagObj.text()||'');
+					}
+					$td.append($a);
+					$tr.append($td);
+				});
+				$table.append($tr);
+			}
+			$("div.list-page-num").css("display", "none");
+		})();
+
+		// 게시판 조회 정렬방식
+		(function() {
+			var orderByField="SEQ";	// SEQ|HITS
+			var orderByDirection="DESC";
+			$('a.orderByForm').each(function(i, o) {
+				var $o=$(o);
+				$o.addClass($o.hasClass(orderByField) ? 'on' : 'last');
+			})
+			.bind('click', function() {
+				var $form=$('form.orderByForm');
+				if ($form.size()) {
+					$('input[name="orderByField"]', $form).val($(this).hasClass('SEQ') ? 'SEQ' : 'HITS');
+					$('input[name="orderByDirection"]', $form).val('DESC');	// 고정
+					$form.submit();
+				}
+			})
+			;
+		})();
+
+		// title 을 동일 포맷화
+		(function() {
+			var $title=$("div#contents div.path:first strong:first");
+			if (!$title.size()) return;
+			var title=$title.text();
+			document.title=title+' | Kwater - 연구원';
+		})();
+
+		// maxlength
+		(function() {
+			var dic={s_text: 100};	// 검색어
+
+			if (location.href.indexOf('brdId=') >=0) {
+				$.extend(dic, {
+					regName: 			10
+					, regPw:			20
+					, regTel:			13
+					, regEmail:			50
+					, title:			200
+					, url:				200
+					, thumbnailDesc:	100
+				});
+			}
+			for (key in dic) {
+				$("#"+key).attr("maxlength", dic[key]);
+			}
+		})();
+	});
+	</script>
+
+	<title> 상세 | Kwater - 연구원</title>
+</head>
+<body class="sub">
+
+	<!-- Skip :S -->
+    <div id="skip">
+        <strong class="hidden">반복영역 건너뛰기</strong>
+        <ul>
+            <li><a href="#content">본문 바로가기</a></li>
+            <li><a href="#gnb">상단메뉴 바로가기</a></li>
+        </ul>
+    </div>
+
+    <!-- Skip :E -->
+<div id="wrap">
+		
+
+
+
+
+
+
+
+
+		<div class="js_mobile_check"></div>
+        <!-- Header :S -->
+        <div id="header"> 
+            <h1 class="logo"><a href="/kiwe"><span>K-water</span> 연구원</a></h1>
+            <div id="gnb" class="type_02" >
+                <div id="blind"><span></span></div>
+                <ul class="nav">
+                
+                
+            	
+            	
+            	
+                
+                <!-- R&D성과  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub01">
+
+							<a href="/kiwe/resu/majoPage.do?s_mid=2050"><span>R&D성과</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 주요 연구성과  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub01_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/resu/majoPage.do?s_mid=2050" target="_self"><span>주요 연구성과</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 연구보고서  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub01_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/resu/reportList.do?s_mid=2030" target="_self"><span>연구보고서</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 논문실적  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub01_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/resu/thesList.do?s_mid=454" target="_self"><span>논문실적</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 지식재산권  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub01_04">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/resu/inteList.do?s_mid=455" target="_self"><span>지식재산권</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					
+                
+                <!-- 간행물  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub02">
+
+							<a href="/kiwe/news/coreList.do?brdId=KW23&s_mid=2279"><span>간행물</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 알기 쉬운 핵심기술  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub02_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/coreList.do?brdId=KW23&s_mid=2279" target="_self"><span>알기 쉬운 핵심기술</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 정기간행물(월간)  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub02_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/insightList.do?brdId=KW18&s_mid=2233" target="_self"><span>정기간행물(월간)</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 저널물정책경제  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub02_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/journalList.do?brdId=KW12&s_mid=1738" target="_self"><span>저널물정책경제</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- K-water 연구활동보고서  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub02_04">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/publList.do?s_mid=468" target="_self"><span>K-water 연구활동보고서</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 물정책전문연구시리즈  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub02_05">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/journalList.do?brdId=KW14&s_mid=2119" target="_self"><span>물정책전문연구시리즈</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					
+                
+                <!-- 고객지원  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub03">
+
+							<a href="/kiwe/supp/sub01/flowM01Page.do?s_mid=457"><span>고객지원</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 유량계 교정 및 성능시험  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub01/flowM01Page.do?s_mid=457" target="_self"><span>유량계 교정 및 성능시험</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 수차 및 밸브 성능시험  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub02/valve01Page.do?s_mid=458" target="_self"><span>수차 및 밸브 성능시험</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 우량계 및 수위계 교정  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub03/raing01Page.do?s_mid=459" target="_self"><span>우량계 및 수위계 교정</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 원심모형 및 수치모의 실험  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_04">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub04/model01Page.do?s_mid=461" target="_self"><span>원심모형 및 수치모의 실험</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 지반-구조-재료 품질검사  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_05">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub06/ground01Page.do?s_mid=462" target="_self"><span>지반-구조-재료 품질검사</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 환경측정기기 정도검사  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_06">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub09/test0102Tab.do?s_mid=1765" target="_self"><span>환경측정기기 정도검사</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 간이측정기 성능인증  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub03_07">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/supp/sub11/simpleCertList.do?s_mid=2181" target="_self"><span>간이측정기 성능인증</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					
+                
+                <!-- 연구원 소식  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub04">
+
+							<a href="/kiwe/news/notiList.do?brdId=KW17&s_mid=2034"><span>연구원 소식</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 공지사항  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub04_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/notiList.do?brdId=KW17&s_mid=2034" target="_self"><span>공지사항</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 채용공고  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub04_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/notiList.do?brdId=KW01&s_mid=466" target="_self"><span>채용공고</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 홍보광장  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub04_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/notiList.do?brdId=KW20&s_mid=2229" target="_self"><span>홍보광장</span></a>
+							
+							
+						
+								
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 홍보자료  -->
+                	
+					
+					
+					
+					
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+							
+								<li class="sub04_03_01">
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/notiList.do?brdId=KW20&s_mid=2229" target="_self"><span>홍보자료</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 홍보영상  -->
+                	
+					
+					
+					
+					
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+							
+								<li class="sub04_03_02">
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/sub03/ytbList.do?s_mid=2230" target="_self"><span>홍보영상</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 언론보도  -->
+                	
+					
+					
+					
+					
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+							
+								<li class="sub04_03_03">
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/news/notiList.do?brdId=KW21&s_mid=2035" target="_self"><span>언론보도</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					</ul>
+					</li>
+					
+					
+                
+                <!-- 조직별 R&D분야  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub05">
+
+							<a href="/kiwe/field/sub05/tech01Page.do?s_mid=2061"><span>조직별 R&D분야</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- AI연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub05/tech01Page.do?s_mid=2061" target="_self"><span>AI연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 경영연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub01/policyPage.do?s_mid=2057" target="_self"><span>경영연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 수자원환경연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub02/wtsdMgt01Page.do?s_mid=2058" target="_self"><span>수자원환경연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 상하수도연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_04">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub03/smartW01Page.do?s_mid=2059" target="_self"><span>상하수도연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 물인프라안전연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_05">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub07/waterInfra01Page.do?s_mid=2231" target="_self"><span>물인프라안전연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 물에너지연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_06">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub04/infra01Page.do?s_mid=2060" target="_self"><span>물에너지연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 수자원위성연구소  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub05_07">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub08/sate01Page.do?s_mid=2235" target="_self"><span>수자원위성연구소</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					
+                
+                <!-- 연구원 소개  -->
+                	
+						
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+						<li class="sub06">
+
+							<a href="/kiwe/guide/abouPage.do?s_mid=448"><span>연구원 소개</span></a>
+					
+					
+					
+					
+					<ul>
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 인사말  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_01">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/guide/abouPage.do?s_mid=448" target="_self"><span>인사말</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 연혁  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_02">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/guide/histPage.do?s_mid=449" target="_self"><span>연혁</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 조직 및 인력  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_03">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/guide/sub01/manpList.do?s_mid=450" target="_self"><span>조직 및 인력</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 연구인력 소개  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_04">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/guide/resrchPersList.do?s_mid=2285" target="_self"><span>연구인력 소개</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 글로벌 연구협력  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_05">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/field/sub06/coop01Page.do?s_mid=2062" target="_self"><span>글로벌 연구협력</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+                
+                <!-- 오시는길  -->
+                	
+					
+					
+		            	
+		            	
+		            	
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+						
+							
+								<li class="sub06_06">
+							
+							
+							
+							
+						
+						
+							
+								<a href="/kiwe/guide/map01Tab.do?s_mid=772" target="_self"><span>오시는길</span></a>
+							
+							
+						
+						
+						</li>
+								
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					
+					</ul>
+					</li>
+					
+					
+                
+                </ul>
+                <script>		
+                Tmenu_setting("000000");
+                </script>
+            </div>
+            <div class="toputil_control">
+                <div>
+                    <a href="/kiwe/english/main.do" target="_blank" class="eng">ENGLISH</a>
+                    <a href="#" class="search_btn_open"><span>통합검색열기</span></a>
+                    <a href="#" class="allmenu_btn_open"><span>전체메뉴열기</span></a>
+                </div>
+            </div>
+            <div class="search_form" id="search_form" tabindex="0">
+                <strong class="hidden">통합검색</strong>
+                <div class="layout">
+                    <div class="form">
+                    	<form name="topSearchForm" action="/kiwe/search/TotalSearchKor.do" method="post" onsubmit="return false;" >
+                        <label for="searchTerm" class="hidden">통합검색</label>
+                        <input type="text" name="searchTerm" id="searchTerm" placeholder="검색어를 입력하세요.">
+                        <input type="submit" value="Search" onclick="fn_TopSearch();">
+                        <a href="#" class="btn_close">닫기</a>		
+                    	</form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        
+	<script type="text/javascript">
+		function fn_TopSearch() {
+			var f = document.topSearchForm;
+			f.searchTerm.value = f.searchTerm.value.replace(/^\s+|\s+$/g,"");
+			if (f.searchTerm.value == "") { // 검색어 체크
+				alert("검색어를 입력 해주세요.");
+				f.searchTerm.focus();
+				return;
+			}
+			var wWidth = $(window).width();
+			var wHeight = $(window).height();
+			var shape = "width=" + wWidth + ", height=" + wHeight;
+			shape = shape + ",scrollbars=yes,toolbar=yes,location=yes,resizable=yes,status=yes,menubar=yes,resizable=yes";
+			var srchWin = window.open("","kiwesrchkor", shape);
+			f.target = "kiwesrchkor";
+			f.submit();
+		}
+		/*
+		 * 엔터 기능
+		 */
+		function fn_TopEnter() {
+			var key = event.keyCode;
+			if (key == 13) {
+				fn_TopSearch();
+			}
+		}
+	</script>
+	
+	<script type="text/javascript">
+		var tarSearh = $("#totalSearch");
+		var tarTopBg = $(".totalTopBg");
+		var tarWrap = $("#wrap");
+		$(document).ready(function(){
+			$('.btn_totalSearhClose').on('focusout click',function(){
+				tarTopBg.stop().animate({"margin-top":"-60px"},500,function(){
+					tarTopBg.css('display','none');
+					$('#gnb a').eq(0).stop().focus();
+				});
+				tarWrap.stop().animate({"margin-top":"0px"},500,function(){
+					tarSearh.css('display','none');
+				});
+				return false;
+			});
+			$('#totalSearchInp').click(function(){
+				$(this).val('');
+			});
+			$('.btn_totalSe').on('focusin click',function(){
+				activeSearch();
+				return false;
+			});
+		})
+		// end document.ready
+		
+		function activeSearch(){
+			tarSearh.css("display","block");
+			tarTopBg.css("display","block");
+			tarTopBg.stop().animate({"margin-top":"0px"},500);
+			tarWrap.stop().animate({"margin-top":"60px"},500);
+		}
+	</script>
+	
+        <!-- Header :E -->
+		
+<div id="visual" class="sub01">
+	<div class="inner">
+		<div class="web">물 자연 그리고 사람 - 물로 더 행복한 세상을 만들어가겠습니다.</div>
+	</div>
+</div>
+
+
+
+		<div id="container">
+		<div class="inner group">
+			
+
+
+
+
+
+
+
+
+<div id="lnb">
+	<h1 class="h1">연구원 소식</h1>
+	<p class="lnb_p">NEWS</p>
+	
+	<ul class="lnb group">
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+				
+					<a href="/kiwe/news/notiList.do?brdId=KW17&s_mid=2034" target="_self">공지사항</a>
+				
+				
+			
+		
+		
+		
+		
+		</li>
+		
+		
+		
+		
+		
+		
+		
+			
+			
+				
+			
+		
+		
+		
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+				
+					<a href="/kiwe/news/notiList.do?brdId=KW01&s_mid=466" target="_self">채용공고</a>
+				
+				
+			
+		
+		
+		
+		
+		</li>
+		
+		
+		
+		
+		
+		
+		
+			
+			
+				
+			
+		
+		
+		
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+					<a href="#">홍보광장<b></b></a>
+				
+				
+				
+			
+		
+		
+		
+		
+		
+		
+		
+			<ul class="group">
+		
+		
+		
+		
+			
+			
+				
+			
+		
+		
+		
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+				
+					<a href="/kiwe/news/notiList.do?brdId=KW20&s_mid=2229" target="_self">홍보자료</a>
+				
+				
+			
+		
+		
+		
+		
+		</li>
+		
+		
+		
+		
+		
+		
+		
+			
+			
+				
+			
+		
+		
+		
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+				
+					<a href="/kiwe/news/sub03/ytbList.do?s_mid=2230" target="_self">홍보영상</a>
+				
+				
+			
+		
+		
+		
+		
+		</li>
+		
+		
+		
+		
+		
+		
+		
+			
+			
+				
+			
+		
+		
+		
+	
+		
+		
+		
+			
+		
+		<li>
+			
+				
+				
+					<a href="/kiwe/news/notiList.do?brdId=KW21&s_mid=2035" target="_self">언론보도</a>
+				
+				
+			
+		
+		
+		
+		
+		</li>
+		
+		
+		
+		
+		
+		
+		
+			
+				
+			
+			
+		
+		
+		
+			</ul>
+			</li>
+		
+		
+		
+	
+	</ul>
+	
+<!-- close id="lnb" div -->	
+</div>
+
+
+
+			<div id="contents" class="topBtn">
+				<div class="path"><span>HOME</span><b></b><span class="depth01">연구원 소식</span><b></b><strong>공지사항</strong></div>
+				<h1 class="h1 tab">공지사항</h1>
+				<div class="conWrap">
+					<table class="viewTable">
+						<caption><span>2026 제5회 대국민 K-water AI 경진대회</span> 게시글의 제목, 작성일, 조회수, 작성내용을 보여줌</caption>
+						<tbody>
+							<tr>
+								<th><strong>2026 제5회 대국민 K-water AI 경진대회</strong></th>
+							</tr>
+							<tr>
+								<td class="nameTd file">
+									<div>
+										<span class="sName">2026-11-27</span>
+										<strong>조회수 </strong><span>1213</span>
+									</div>
+								</td>
+							</tr>
+							<tr>
+								<td class="fileTd">
+									<div>
+										<a href="#this">첨부파일(<span class="orangePoint">1</span>)<img src="/kiwe/web/images/news/file_down.gif" class="mobileOff" alt="첨부파일 보기" /></a>
+									</div>
+									<div class="fileOn">
+										
+											<a href="download.do?downloadSeq=147567" title='경진대회 안내.png'>경진대회 안내.png</a>
+										
+										<a href="#this" class="divClose"><img src="/kiwe/web/images/news/file_close.gif" alt="닫기" /></a>
+									</div>
+								</td>
+							</tr>
+							<tr>
+								<td class="conTd">
+									<div>
+										<p><p>2026 제5회 대국민 K-water AI 경진대회</p>
+
+<p>한국수자원공사(K-water)가 주최하고 상상력집단이 운영하는 2026 제5회 대국민 K-water AI 경진대회에 참가할 분을 모집합니다.<br />
+이번 대회에서는 실제 사고 사례의 이미지와 설명을 바탕으로, 현장 사진에서 위험 유형을 식별하고 그 판단 근거와 예방조치를 제시하는 AI 에이전트를 개발합니다.<br />
+<strong>참가비 무료 &middot; 개인 또는 최대 5인 팀 &middot; 총상금 500만 원</strong><br />
+<br />
+참가 신청<br />
+<a href="https://hackathon.imaginationgroup.co.kr/kwater/" rel="noopener noreferrer" target="_blank">https://hackathon.imaginationgroup.co.kr/kwater/</a><br />
+■ 대회 개요</p>
+
+<ul>
+	<li>
+	<p><strong>대회명</strong> 2026 제5회 대국민 K-water AI 경진대회</p>
+	</li>
+	<li>
+	<p><strong>대회 주제</strong> 안전사고 유형 학습 및 위험요인 사전예방 컨설팅 Agent 개발</p>
+	</li>
+	<li>
+	<p><strong>주최</strong> 한국수자원공사(K-water)</p>
+	</li>
+	<li>
+	<p><strong>운영</strong> 상상력집단</p>
+	</li>
+</ul>
+
+<p><br />
+■ 참가 자격 및 신청 방법<br />
+대한민국 국민 누구나 무료로 참가할 수 있습니다. 개인으로 지원하거나 최대 5인으로 팀을 구성할 수 있으며, 한 사람은 한 팀에만 참여할 수 있습니다.<br />
+참가를 희망하는 분은 2026년 12월 6일(일) 23:59까지 대회 홈페이지에서 온라인으로 신청해 주세요.<br />
+<br />
+■ 대회 과제 및 제출 방법<br />
+현장 사진을 분석해 장면 상태, 위험 유형, 관측 근거, 예방조치, 판단 한계를 제시하는 AI 에이전트를 개발합니다. 사진에서 어떤 위험을 발견했는지, 무엇을 근거로 판단했는지, 어떤 조치가 필요한지 함께 보여주는 것이 과제입니다.<br />
+리더보드 제출 기간에는 모델과 추론 코드만 제출합니다. 제출한 모델과 코드는 비공개 평가 사진으로 자동 채점합니다. 데이터 세부 정보는 11월 25일(수) 공개됩니다.<br />
+<br />
+■ 주요 일정</p>
+
+<ul>
+	<li>
+	<p><strong>참가 신청</strong> 2026년 11월 20일(금) 10:00 ~ 12월 6일(일) 23:59</p>
+	</li>
+	<li>
+	<p><strong>리더보드 제출</strong> 2026년 11월 25일(수) 10:00 ~ 12월 13일(일) 10:00</p>
+	</li>
+	<li>
+	<p><strong>수상팀 발표</strong> 2026년 12월 17일(목)</p>
+	</li>
+	<li>
+	<p><strong>시상식</strong> 2026년 12월 18일(금) 이후</p>
+	</li>
+</ul>
+
+<p><br />
+■ 시상 내역<br />
+<strong>총상금 500만 원 &middot; 총 3팀 시상</strong></p>
+
+<ul>
+	<li>
+	<p><strong>대상</strong> 1팀 &middot; 300만 원</p>
+	</li>
+	<li>
+	<p><strong>최우수상</strong> 1팀 &middot; 150만 원</p>
+	</li>
+	<li>
+	<p><strong>우수상</strong> 1팀 &middot; 50만 원</p>
+	</li>
+</ul>
+
+<p><br />
+■ 문의 및 신청</p>
+
+<ul>
+	<li>
+	<p><strong>대회 운영 문의</strong> 상상력집단 cs@illusionists.co.kr</p>
+	</li>
+	<li>
+	<p><strong>대회 안내 및 참가 접수</strong> <a href="https://hackathon.imaginationgroup.co.kr/kwater/" rel="noopener noreferrer" target="_blank">https://hackathon.imaginationgroup.co.kr/kwater/</a></p>
+	</li>
+</ul>
+</p>
+									</div>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+
+					<div class="btnBox3">
+						<div class='mobileOff'>
+							<a href="/kiwe/news/notiList.do?brdId=KW17&amp;s_mid=2034"
+								title="목록화면으로 이동"><img src="/kiwe/web/images/news/btn_list_on.gif" alt="목록" /></a>
+						</div>
+						<div class='mobileOn'>
+							<a href="/kiwe/news/notiList.do?brdId=KW17&amp;s_mid=2034"
+								title="목록화면으로 이동"><img src="/kiwe/web/images/news/btn_list_on.gif" alt="목록" /></a>
+						</div>
+					</div>
+
+					<!-- 이전 다음글 -->
+					<div class="nextMobile">
+						<ul>
+							<li class="group">
+								<div class="box01">
+									<img src="/kiwe/web/images/news/btn_nextM.gif" alt="다음" />
+									<span>다음글</span>
+								</div>
+								<div class="box02">
+									
+								</div>
+							</li>
+							<li class="group">
+								
+								<div class="box01">
+									<img src="/kiwe/web/images/news/btn_prevM.gif" alt="이전" />
+									<span>이전글</span>
+								</div>
+								<div class="box02">
+									
+									<a href='?seq=141192&brdId=KW17&s_mid=2034'><strong>공동연구참여기관(업) 모집 재공고</strong></a>
+									<span>2026-11-24</span>
+									
+								</div>
+							</li>
+						</ul>
+					</div><!-- 이전 다음글 끝 -->
+					
+					
+				</div>
+			</div><!-- //contents -->
+
+		</div>
+		</div><!-- //container -->
+
+		
+
+		<!-- footer :S -->
+        <div id="footer">
+            <div class="layout">	
+                <div class="relate_site">
+                    <a href="#">관련 사이트</a>
+                    <ul>
+                        <li><a href="https://www.kwater.or.kr" target="_blank" rel="noopener noreferrer" title="새창이동, K-water 홈페이지">K-water</a></li>
+						<li><a href="http://www.WHAPKorea.re.kr" target="_blank" rel="noopener noreferrer" title="새창이동, K-water 수재해 정보플랫폼 융합기술 연구단 홈페이지">K-water 수재해 정보플랫폼 융합기술 연구단</a></li>
+                        <li><a href="https://www.kwater.or.kr/edu/" target="_blank" rel="noopener noreferrer" title="새창이동, 인재개발원 홈페이지">인재개발원</a></li>
+                        <li><a href="http://www.keiti.re.kr" target="_blank" rel="noopener noreferrer" title="새창이동, 한국환경산업기술원 홈페이지">한국환경산업기술원</a></li>
+                        <li><a href="http://8.worldwaterforum.org" target="_blank" rel="noopener noreferrer" title="새창이동, 세계물포럼 홈페이지">세계물포럼</a></li>
+                    </ul>
+                </div>
+                <div class="info">
+                    <ul class="menu_link">
+                        <li><a href="/kiwe/guide/map01Tab.do?s_mid=772">찾아오시는길</a></li>
+                    </ul>
+                    <span class="addr">우편번호 34045 대전광역시 유성구 유성대로 1689번길 125(전민동 462-1)</span>
+                    <span class="copy">COPYRIGHT K-water ALL RIGHTS RESERVED.</span>
+                </div>
+            </div>
+        </div>
+        <!-- footer :E -->
+
+
+<iframe id="ssoIFrm" width="0" height="0" frameborder="0" style="display:none;"></iframe>
+<!-- //footer -->
+<link rel="stylesheet" href="/kiwe/web/css/font.css" />
+<script type="text/javascript" src="/kiwe/web/js/action.js"></script>
+<script type="text/javascript" src="/kiwe/web/js/action02.js"></script>
+
+
+
+<script>
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+
+  ga('create', 'UA-57082167-3', 'auto');
+  ga('send', 'pageview');
+
+</script>
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-0BPWQKWKWP"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-0BPWQKWKWP');
+</script>
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SVJJPSCDGG"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-SVJJPSCDGG');
+</script>
+
+<!--  웹필터 수정 -->
+
+<!--  웹필터 수정 -->
+		<script type="text/javascript" src="/kiwe/web/js/tabAction.js"></script>
+	</div><!-- //wrap -->
+</body>
+</html>

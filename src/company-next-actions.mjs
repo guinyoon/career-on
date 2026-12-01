@@ -1,7 +1,9 @@
-import {academyGate,CURRICULUM,academyReviewProgress} from './academy.mjs';
+import {academyGate,CURRICULUM,academyReviewProgress} from './academy-evidence.mjs';
 import {ROLE_CAPACITY} from './roster.mjs';
 import {FIRST_CALL_UNRESOLVED_GATES} from './codex-pilot-readiness.mjs';
 import {v1Readiness} from './v1-readiness.mjs';
+import {v1StaffingPlan} from './v1-staffing-plan.mjs';
+import {v1ProviderPlan} from './v1-model-plan.mjs';
 // Candidate dates are informational only. Do not synthesize an exact deadline
 // for a date-only source or automatically schedule/approve a submission.
 function intakeTriage(project,now){
@@ -49,7 +51,7 @@ export function companyNextActions(db,workspace,now=Date.now()){
  const intakeReview=projects.filter(p=>p.intakeTriage).sort((a,b)=>rank[a.intakeTriage.priority]-rank[b.intakeTriage.priority]||a.intakeTriage.candidateDeadlineDay.localeCompare(b.intakeTriage.candidateDeadlineDay)||a.id.localeCompare(b.id)).map(p=>({id:p.id,...p.intakeTriage}));
 
  const last=db.prepare('SELECT at FROM management_cycle WHERE workspace=? ORDER BY at DESC LIMIT 1').get(workspace);
- return {workspace,observedAt:now,release:'V1',security:{noGo:true,unresolved:[...FIRST_CALL_UNRESOLVED_GATES],independentReviewRequired:true},staff,departments,
+ return {workspace,observedAt:now,release:'V1',security:{noGo:true,unresolved:[...FIRST_CALL_UNRESOLVED_GATES],independentReviewRequired:true},staff,departments,staffing:v1StaffingPlan(db,workspace,now),modelPlan:v1ProviderPlan(),
   operations:{lastCycleAt:last?.at??null,recentCycleObserved:!!last&&last.at<=now&&now-last.at<=600000,queued:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status IN ('queued','retry_wait')"),running:count("SELECT count(*) AS n FROM run WHERE workspace=? AND status='running'"),accepted:count("SELECT count(*) AS n FROM artifact_decision WHERE workspace=? AND decision='accept'"),openIssues:count("SELECT count(*) AS n FROM management_issue WHERE workspace=? AND state='open'")},
   delivery:{projectCount:v1.projectCount,truncated:v1.truncated,projects,intakeReview},
   business:{state:'V2_DEFERRED',recordedSignals:count('SELECT count(*) AS n FROM market_signal WHERE workspace=?'),recordedHypotheses:count('SELECT count(*) AS n FROM business_hypothesis WHERE workspace=?'),recordedIntakes:count('SELECT count(*) AS n FROM business_intake WHERE workspace=?'),marketValidated:false},

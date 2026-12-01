@@ -1,0 +1,388 @@
+//<![CDATA[
+var incmsMberLogin ="./login.do?callbackUrl="+window.location.pathname+window.location.search;
+	//게시물수정
+	$(document).on('click','#btnUpdt',function(){
+		var user_conn_id = $(this).data('user-conn-id');
+		console.log(user_conn_id)
+		var mber_id = '';
+		if(user_conn_id =="" || mber_id ==""){
+			alert("[로그인 및 본인인증] 정보가 있어야 이용하실 수 있는 서비스 입니다.");
+			return false;
+		}else if(user_conn_id !=mber_id){
+			alert("[본인]의 작성한 게시물만 수정 가능한 서비스입니다.\n다른 서비스를 이용 하시길 바랍니다.");
+			return false;
+		}else{
+			
+			
+				alert("["+$(this).data('sj')+"] 게시물은 수정 하실 수 없는 게시물입니다.");
+				return false;
+			
+			
+			
+			
+		}
+	//게시물삭제
+	}).on('click','#btnDelt',function(){
+		var user_conn_id = $(this).data('user-conn-id');
+		var mber_id = '';
+		if(user_conn_id =="" || mber_id ==""){
+			alert("[로그인 및 본인인증] 정보가 있어야 이용하실 수 있는 서비스 입니다.");
+			return false;
+		}else if(user_conn_id !=mber_id){
+			alert("[본인]의 작성한 게시물만 삭제 가능한 서비스입니다.\n다른 서비스를 이용 하시길 바랍니다.");
+			return false;
+		}else{
+			
+			
+				alert("["+$(this).data('sj')+"] 게시물은 삭제하실 수 없는 게시물입니다.");
+				return false;
+			
+			
+			
+			
+		}
+		
+	
+	
+	//게시글 공감버튼클릭
+	}).on('click','#nttAgreeBtn',function(){
+		 if($(this).attr("class") == "active"){
+			 $.post("./deleteBbsNttAgree.do",{
+				 bbs_id    : "1022"		//게시판ID
+				 ,ntt_sn    : "9444"			//게시물 일련
+			 },
+			 function(result) {//성공
+					if(typeof(result.data)=='undefined'){
+						alert("[공감취소] 처리 실패되었습니다.");
+						return false;
+					}else if(result.data =='fail'){
+						alert("[공감취소] 처리 실패되었습니다.");
+						return false;
+					}else if(result.data =='crtfc'){
+						alert("접속정보가 유효하지 않습니다.");
+						return false;
+					}else if(result.data >= 0){
+						$("#nttAgreeBtn").text(result.data);
+						$("#nttAgreeBtn").removeAttr("class");
+					}
+				 	return false;
+				});
+				return false;
+		 }else{
+			 $.post("./insertBbsNttAgree.do",{
+				 bbs_id    : "1022"		//게시판ID
+				 ,ntt_sn    : "9444"			//게시물 일련
+			},
+			 function(result) {//성공
+				if(typeof(result.data)=='undefined'){
+					alert("[공감] 처리 실패되었습니다.");
+					return false;
+				}else if(result.data =='fail'){
+					alert("[공감] 처리 실패되었습니다.");
+					return false;
+				}else if(result.data =='crtfc'){
+					alert("접속정보가 유효하지 않습니다.");
+					return false;
+				}else if(result.data == 'dplct'){
+					alert("이미 공감한 게시물입니다.");
+					return false;
+				}else if(result.data > 0){
+					$("#nttAgreeBtn").text(result.data);
+					$("#nttAgreeBtn").attr("class","active");
+				}
+			 	return false;
+			});
+			return false;
+		 }
+	}).on("click",".cmmntAgreeBtn",function(){
+		var btn_Id = $(this).data("cnt-id");
+		var cmmnt_Id = $(this).data("cmmnt-sn");
+		var this_Id = $(this).attr("id");
+		
+		if($(this).hasClass("active") === true){
+			 $.post("./deleteBbsCmmntAgree.do",{
+				 bbs_id    : "1022"		//게시판ID
+				 ,ntt_sn    : "9444"			//게시물 일련
+				,cmmnt_sn  : cmmnt_Id
+			 },
+			 function(result) {//성공
+					if(typeof(result.data)=='undefined'){
+						alert("[댓글공감취소] 처리 실패되었습니다.");
+						return false;
+					}else if(result.data =='fail'){
+						alert("[댓글공감취소] 처리 실패되었습니다.");
+						return false;
+					}else if(result.data >= 0){
+						$("#"+this_Id).attr("class","btn_like ml-5 cmmntAgreeBtn")
+						$("#"+btn_Id).contents()[1].textContent= " "+result.data+"명";
+					}
+				 	return false;
+				});
+				return false;
+		}else{
+			 $.post("./insertBbsCmmntAgree.do",{
+				 bbs_id    : "1022"		//게시판ID
+				 ,ntt_sn    : "9444"			//게시물 일련
+				 ,cmmnt_sn  : cmmnt_Id
+			},
+			 function(result) {//성공
+				if(typeof(result.data)=='undefined'){
+					alert("[댓글공감] 처리 실패되었습니다.");
+					return false;
+				}else if(result.data =='fail'){
+					alert("[댓글공감] 처리 실패되었습니다.");
+					return false;
+				}else if(result.data =='crtfc'){
+					alert("접속정보가 유효하지 않습니다.");
+					return false;
+				}else if(result.data == 'dplct'){
+					alert("이미 공감한 댓글입니다.");
+					return false;
+				}else if(result.data > 0){
+					$("#"+this_Id).attr("class","btn_like ml-5 active cmmntAgreeBtn")
+					$("#"+btn_Id).contents()[1].textContent= " "+result.data+"명";
+				}
+			 	return false;
+			});
+			return false;
+		}
+	});
+	
+	//게시판 표준산업분류코드 스크립트 Start
+	/*
+	$(document).ready(function(){
+		var param = {site_id: 'fipa',lnkag_gbn_cd: 'B',lnkag_gbn_sn: $("#ntt_sn").val(),lnkag_info_id: $("#bbs_id").val()};
+		Ajax.post("/fipa/reltd/ajax/bbs-front-info.do",setBbsSuc,setBbsFail,{data : JSON.stringify(param)});
+	});
+
+	var setBbsSuc = function(data){
+		$("empty-atea").empty();
+		makeReltdSet(data);
+	}
+	
+	var setBbsFail = function(xhr,status,error){
+		console.log(xhr+" : "+status+" : "+error);
+	}
+	
+	var makeReltdSet = function(data){
+		console.log(data);
+		var makeHtml = "";
+		if(data.industList != null){
+			$.each(data.industList,function(i,v){
+				makeHtml += '<span>'+v.cl_cd_name+'</span>';
+			});
+		}
+		if(data.themaList != null){
+			$.each(data.themaList,function(i,v){
+				makeHtml += '<span>'+v.wrd_name+'</span>';
+			});
+		}
+		
+		$("#bbs-meta-info").append(makeHtml);
+	}
+	*/
+	//게시판 표준산업분류코드 스크립트 End
+	
+//]]>
+
+
+	//<![CDATA[
+	/*
+	게시판 통계 스크립트 시작
+	*/
+	// 프린트 카운트
+	$(document).ready(function(){
+		
+		var length = '';
+		$(".print button").click(function() {
+		var param = {down_id : "print",reg_id:'incms',site_id: 'fipa' ,lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			$.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			});
+		});
+	//pdf 카운트
+		$(".pdf button").click(function() {
+			var param = {down_id : "pdf",site_id: 'fipa',reg_id:'incms',lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			$.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			});
+		});
+	//이미지 카운트
+		$(".img button").click(function() {
+			var param = {down_id : "img",site_id: 'fipa',reg_id:'incms',lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			$.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			});
+		});
+			
+	//페이스북 카운트
+		$(".facebook").click(function() {
+			var param = {down_id : "facebook",site_id: 'fipa',reg_id:'incms',lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			 $.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			}); 
+		});
+	//트위터 카운트
+		$(".twitter").click(function() {
+			var param = {down_id : "twitter",site_id: 'fipa',reg_id:'incms',lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			$.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			});
+		});
+	//카카오 카운트
+		$(".kakao").click(function() {
+			var param = {down_id : "kakao",site_id: 'fipa',reg_id:'incms',lang_gbn_cd: '',bbs_id: '1022',ntt_sn: 9444};
+			$.ajax({
+				url : 'clickCnt.do',
+				type : 'POST',
+				data : JSON.stringify(param),
+				async: false,
+				contentType : 'application/json; charset=UTF-8',
+	    		success : function(data) {
+					console.log("param",param);
+				},
+				error : function(xhr,status,error,data){
+					console.log("param",param);
+					console.log(xhr+" : "+status+" : "+error);
+				}
+			});
+		});
+
+	});
+	/*
+	게시판 통계 스크립트 끝
+	*/
+	
+
+	$(document).on("click",".e-preview-pop",function(e){
+		e.preventDefault();
+		var param = new Object();
+		
+		param.atfile_sn = $(this).data("file-sn");
+		param.data_ty_cd = $(this).data("file-ty");
+		param.ntt_sn = $(this).data("ntt-sn");
+		param.bbs_id = $(this).data("bbs-id");
+			Ajax.post("/fipa/preview/file/preview-bbs.do",viewSuc,viewFail,{data : JSON.stringify(param)});
+	});
+
+	var viewSuc = function(data){
+		console.log(data);
+		var winpop = window.open("/streamdocs/view/sd;streamdocsId="+data.streamdocsId,"e-preview","width=700,height=1200");
+		//var winpop = window.open(data.alink,"e-preview","width=700,height=1200");
+		if(winpop != null){
+// 			setTimeout(function(){
+// 				Ajax.get("/fipa/preview/file/preview-delete.do?streamdocsId="+data.streamdocsId,delAndViewSuc,delAndViewFail)
+// 			},10000);
+		}
+	}
+
+	var viewFail = function(xhr,status,error){
+		console.log(error);
+		var msg = "문서변환에 오류가 발생했습니다. 잠시 후 이용해주세요.";
+		if("/fipa" == "ik-en"){
+			msg = "An error occurred in document conversion. Please check later.";
+		}else if("/fipa" == "ik-ch"){
+			msg = "文件转换发生错误。 请稍后再检查。";
+		}else if("/fipa" == "ik-jp"){
+			msg = "ドキュメントの変換中にエラーが発生しました。 後で確認してください。";
+		}
+		alert(msg);
+	}
+
+	var delAndViewSuc = function(){}
+
+	var delAndViewFail = function(xhr,status,error){
+		console.log(error);
+	}
+	$(document).on('click',".sortBtn",function(){
+		$("#searchOrderSort").val($(this).val());
+		$('form[name=frmBbs]').submit();
+	});\n상세 | 공고/공모 | 새소식\n본문 바로가기\n주메뉴 바로가기\n정지\n시작\n검색어 입력\n검색\n페이스북 바로가기\n인스타그램 바로가기\n유튜브 바로가기\n블로그 바로가기\n카카오톡 바로가기\nFIPA 한국어촌어항공단\n검색\n메뉴열기\n메뉴 닫기\n정보공개\n정보공개\n정보공개제도\n정보공개제도 안내\n정보공개 청구절차\n사전정보공표\n사업실명제\n공공데이터\n안내\n제공목록\n제공신청\n경영공시\n어촌정보\n정의\n어촌정책추진방향\n어항정보\n어항소개\n국가어항 현황\n지방어항 현황\n정주어항 현황\n시대별 어항변천\n자료실\n서식자료\n통계자료\n참여·민원\n참여·민원\n제안센터\n국민참여 모니터링 안내\n모니터링 제안하기\n규제입증요청\n안전 고객의견제안\n개방형 고객의견제안\n신고센터\n민원/부패·공익신고\n교육상담\n낚시전문 교육\n수산공익직불제 교육\n바다해설사 신규양성 교육\n어촌체험휴양마을 안전·위생 교육\n귀어귀촌 지원교육\n고객민원\n고객서비스헌장\n자주하는 질문\n질문과 답변\n칭찬합니다\n알림·소식\n알림·소식\n새소식\n공고/공모\n공지사항\n타기관\n입찰정보\n채용정보\n홍보자료\n보도자료\n카드뉴스\n홍보영상\n간행물\n사보\n브로슈어\n기타\n공모전\n공모전\n수상작\n사업안내\n사업안내\n어촌해양본부\n어촌관광 활성화\n국가중요어업유산\n귀어귀촌 촉진\n낚시산업 선진화\n수산공익직불제 교육\n수산식품 인력양성\n어촌특화발전지원(6차산업화)\n어항본부\n어항 안전점검\n어항 유지보수\n어항관리선 운영\n관리시스템 구축\n국가어항 기초조사\n어장양식본부\n청정어장 재생\n연근해어장 개선\n수산부산물 통계·실태조사\n양식장 실태조사\n친환경/스마트양식\n양식장 임대\n수산물 자조금 단체 운영·관리\n어촌어항재생사업단\n어촌어항재생사업\n어촌개발\nESG\nESG\nESG경영\n비전 및 추진전략\n환경경영방침\nESG 자료실\n환경정보공개\n안전경영\n비전 및 추진전략\n안전보건경영방침\n안전제안제도\n안전상생 정보통\n윤리경영\n윤리헌장\n윤리강령\n행동강령\n준법윤리 경영방침\n징계현황\n윤리경영 자료실\n인권경영\n비전 및 추진전략\n인권경영 헌장\n인권경영 자료실\n인권침해 행위 구제절차\n사회공헌\n공단소개\n공단소개\n인사말\n이사장 동정\n일반현황\n설립목적\n주요업무\n비전과 전략\n연혁\n조직 및 연락처\n조직도\n직원검색\nCI 소개\n관련누리집\n찾아오시는 길\n본사\n지사\n특화지원센터\n귀어귀촌종합센터\n사이트맵\n알림·소식\n새소식\n공고/공모\n공지사항\n타기관\n입찰정보\n공고/공모\n공지사항\n타기관\n채용정보\n공고/공모\n공지사항\n타기관\n홍보자료\n공고/공모\n공지사항\n타기관\n간행물\n공고/공모\n공지사항\n타기관\n공모전\n공고/공모\n공지사항\n타기관\n공고/공모\n프린트\npdf
+										다운로드\n이미지
+										다운로드\n링크복사\n공유하기 열기\n페이스북 공유하기\n트위터 공유하기\n카카오스토리 공유하기\n홈\n알림·소식\n새소식\n공고/공모\n$(document).ready(function(){
+var menu_sn = [16,300,0,326];
+
+	$.each(menu_sn,function(i,v){
+		if($('#ul-'+v+' > li').length == 0){
+			$('#ul-'+v).remove();
+		}else{
+			$('#a-'+v).trigger("click");
+			$('#ul-'+v).addClass("active");
+		}
+	});
+});\n2026년 FiPA 3S 아이디어 공모전 안내\n등록일 :\n2026.11.18\n조회수 :\n4479\n한국어촌어항공단은\nESG·\n혁신\n·\n안전 분야의 실천 가능한 아이디어를 발굴하고자\n「\n2026\n년\nFiPA 3S(Sustainable·Smart·Safe)\n아이디어 공모전\n」\n을 개최합니다\n.\n국민 여러분의 많은 관심과 참여를 바랍니다\n.\n■\n공모 개요\nㅇ\n(\n공모기간\n)\n2026. 11. 18.(\n수\n) ~ 12. 3.(\n목\n)\nㅇ\n(\n참가자격\n)\n국민 누구나\nㅇ\n(\n응모기준\n)\n개인 또는\n3\n인 이내 팀으로 분야별\n1\n건\n,\n최대\n3\n건 응모 가능\nㅇ\n(\n접수방법\n)\n붙임\n2\n의 국민 아이디어 제안서 양식을 작성하여 구글폼에 첨부\n·\n제출\n-\n온라인 접수 바로가기\n:\nhttps://forms.gle/9XTS9UEEZJ7x6MbB7\n■\n공모 분야 및 주제\nㅇ\n(\nESG\n분야\n)\n친환경 실천을 즐겁게\n/\n인권존중을 일상에 가깝게\n/\n모두 함께 더 청렴하게\nㅇ\n(\n혁신 분야\n)\n국민의 참여를 더 활발하게\n/ AI\n로 더 똑똑하게\nㅇ\n(\n안전 분야\n)\n안전활동을 더 다양하게\n/\n새로운 기술로 더 안전하게\n■\n시상 규모\nㅇ 우수 아이디어 최대\n3\n건 선정\n(\n총\n220\n만 원 상당\n)\n-\n대상\n1\n건\n100\n만 원\n/\n금상\n1\n건\n70\n만 원\n/\n은상\n1\n건\n50\n만 원\n※\n수상자에게 상장을 수여하며\n,\n포상금은 온누리상품권으로 지급\n■\n공모 일정\nㅇ 접수\n(11. 18. ~ 12. 3.)\n→\n사전 검토\n(12\n월\n1\n주\n)\n→\n심사 및 선정\n(12\n월\n4\n주까지\n)\n→\n결과 발표\n(12\n월 말\n)\n※\n결과는 공단 누리집에 게시하고 수상자에게 개별 통보\n※\n공모 일정은 변경될 수 있으며\n,\n변경 사항은 접수 시 기재한 이메일\n(\n팀은 대표자 이메일\n)\n로 안내\n■\n유의사항\nㅇ 분야 간 동일 제안 또는 응모자 간 동일\n·\n유사 제안은 최초 접수 건 우선 인정\nㅇ 동일인 또는 팀이 복수 응모한 경우 심사 결과 최상위\n1\n건만 포상\nㅇ 심사 결과에 따라 수상작을 선정하지 않을 수 있음\nㅇ 저작권\n·\n초상권 등 타인의 권리 침해에 따른 법적 책임은 응모자에게 있음\n※\n분야별 세부 주제와 심사 제외 기준 등 자세한 내용은 붙임\n1\n안내문 참조\n※\n공모전 문의\n: 02-6098-0887 /\ninnovation@fipa.or.kr\n첨부파일\n[붙임1] 2026년 FiPA 3S 아이디어 공모전 안내문.hwp\n[다운로드]\n[붙임2] 국민 아이디어 제안서(양식) (1).hwp\n[다운로드]\n[붙임3] 2026년 FiPA 3S 아이디어 공모전 포스터.png\n[다운로드]\n목록\n기관소개\n찾아오시는 길\n개인정보 처리방침\n영상정보처리기기 운영방침\n관련기관 바로가기\n관련기관 선택\n해양수산부\n바다여행\n낚시누리\n수산교육포털\n귀어귀촌 종합센터\n강원 귀어귀촌지원센터\n경상남도 귀어귀촌지원센터\n인천어촌특화지원센터\n경남어촌특화지원센터\n충남어촌특화지원센터\n한국어촌어항공단 서해지사\n한국어촌어항공단 남서해지사\n한국어촌어항공단 남동해지사\n한국어촌어항공단 동해지사\n한국어촌어항공단 제주지사\n이동\nFIPA 한국어촌어항공단\n주소.\n(08588) 서울시 금천구 가산디지털2로 53, 한라시그마밸리 12층\nTel.\n02-6098-0700\nFax.\n02-6098-0708\nCOPYRIGHT©FIPA. ALL RIGHTS RESERVED.\n개인정보처리방침\n서해\n지사\n남서해\n지사\n남동해\n지사\n동해\n지사\n제주\n지사\n$(document).ready(function(){
+	Ajax.get('/fipa/pgm/ajax/ntify/front/list.do?bbs_id=1022&ntify_yn=N',setSuc,setFail,false);
+});
+var setSuc = function(data){
+	$("#ntify-area").empty();
+var html = '';
+	$.each(data.data,function(i,v){
+		html += '<div class="swiper-slide"><a href="'+v.index_menu_url+'" class="header_notice">'+v.sj+'</a></div>';
+	});
+	$("#ntify-area").append(html);
+	noticeSlide();
+}
+
+var setFail = function(xhr,status,error){
+	console.log(xhr+" : "+status+" : "+error);
+}\nwindow.dataLayer = window.dataLayer || []; 
+	function gtag(){
+		dataLayer.push(arguments);
+	} 
+	gtag('js', new Date()); 
+	gtag('config', 'G-B63MP64CEP');

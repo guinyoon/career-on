@@ -18,6 +18,8 @@ test('company control center assets and read-only scoped endpoints',async t=>{
  }
  const headers={Authorization:'Bearer '+token};
  const r=await fetch(base+'/api/company/readiness',{headers});assert.equal(r.status,200);assert.equal((await r.json()).productionReady,false);
+ assert.equal((await fetch(base+'/api/review-inbox/summary',{headers})).status,200);
+ assert.equal((await fetch(base+'/api/staff/service-grant-readiness',{headers})).status,200);
  assert.equal((await fetch(base+'/api/finance/report',{headers})).status,403);
  assert.equal((await fetch(base+'/api/business/hypotheses',{headers})).status,403);
  assert.equal((await fetch(base+'/api/company/readiness')).status,401);
@@ -34,7 +36,7 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  const owner=actor('fixture-owner',['work:write','work:read','finance:record','business:research','business:propose']);
  const review=actor('fixture-reviewer',['finance:review','work:review']),final=actor('fixture-final',['work:approve']);
  const worker=actor('fixture-worker',['runtime:worker']);
- const fullToken=store.provision({id:'full-reader',workspace:'A',scopes:['work:read','work:review','work:approve','finance:read','knowledge:read','business:read','performance:read','research:read']});
+ const fullToken=store.provision({id:'full-reader',workspace:'A',scopes:['work:read','work:review','work:approve','finance:read','knowledge:read','business:read','performance:read','research:read','agent-account:read']});
  const work=new WorkStore(store),ops=new Ops(store),quality=new Quality(store),finance=new Finance(store),business=new Business(store),rec=new Reconciliation(store);
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic fixture project',kind:'internal',department:'H',status:'active'}});
  work.createProject(owner,{requestKey:'v1-contest',project:{title:'Synthetic V1 contest',kind:'contest',department:'D',status:'intake',sourceUrl:'https://example.invalid/contest'}});
@@ -75,10 +77,11 @@ test('actual Chromium dashboard login, permission display, logout and cleared DO
  await evaluate("document.getElementById('logout').click()");
  assert.equal(await evaluate("document.getElementById('dashboard').hidden && document.getElementById('metrics').textContent==='' && document.getElementById('finance').textContent===''"),true);
  await evaluate("document.getElementById('token').value="+JSON.stringify(fullToken)+"; document.getElementById('connect').requestSubmit();");
- await until(()=>evaluate("document.getElementById('business').textContent.includes('Synthetic populated hypothesis') && document.getElementById('finance').textContent.includes('123,456') && document.getElementById('incidents').textContent.includes('감사 후 포기') && document.querySelectorAll('#review-inbox tbody tr').length===1 && document.querySelectorAll('#approval-inbox tbody tr').length===1"));
+ await until(()=>evaluate("document.getElementById('business').textContent.includes('Synthetic populated hypothesis') && document.getElementById('finance').textContent.includes('123,456') && document.getElementById('incidents').textContent.includes('감사 후 포기') && document.querySelectorAll('#review-summary .metric strong').length===2"));
+ const reviewCounts=await evaluate("Array.from(document.querySelectorAll('#review-summary .metric strong')).map(x=>x.textContent)");assert.deepEqual(reviewCounts,['1','1']);
  assert.equal(await evaluate("document.getElementById('incidents').textContent.includes('미확인') && document.getElementById('incidents').textContent.includes('미허용')"),true);
  assert.equal(await evaluate("document.querySelectorAll('#knowledge .metric').length===3"),true);
  await evaluate("document.getElementById('logout').click()");
- assert.equal(await evaluate("['v1-projects','optimization-live','incidents','review-inbox','approval-inbox','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
+ assert.equal(await evaluate("['v1-projects','optimization-live','incidents','review-summary','coordination','coordination-departments','roster','assignments','grant-readiness','agent-accounts','business','finance','knowledge'].every(id=>document.getElementById(id).textContent==='')"),true);
 
 });

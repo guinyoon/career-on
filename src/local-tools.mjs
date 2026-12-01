@@ -41,7 +41,7 @@ export class LocalTools{
   p=this.store.require(p,'work:read');
   return {catalog:LOCAL_TOOLS,plans:this.db.prepare('SELECT p.task_id,p.task_version,p.project_version,p.tool,p.version,p.digest,a.actor AS approver FROM tool_plan p LEFT JOIN tool_approval a ON a.workspace=p.workspace AND a.task_id=p.task_id AND a.task_version=p.task_version WHERE p.workspace=? ORDER BY p.at,p.task_id LIMIT 200').all(p.workspace),liveModelsEnabled:false,externalAuthorized:false};
  }
- execute(p,id,input){
+ execute(p,id,input,computedBody=null){
   p=this.store.require(p,'runtime:worker');exact(input,['generation']);
   if(!Number.isSafeInteger(input.generation)||input.generation<1)fail(400,'generation required');
   return this.ops.tx(()=>{
@@ -50,6 +50,7 @@ export class LocalTools{
    if(!plan||plan.project_version!==plan.pv||JSON.parse(plan.pd).kind!=='internal'||JSON.parse(plan.pd).status!=='active'||!active(this.db,p.workspace,plan.actor)||!active(this.db,p.workspace,plan.approver)||[plan.actor,plan.approver].includes(p.id)||plan.actor===plan.approver)fail(409,'current independently approved tool plan required');
    if(plan.digest!==sha(JSON.stringify([plan.tool,plan.version,plan.input,plan.task_id,plan.task_version,plan.project_version])))fail(409,'tool plan integrity mismatch');
    const value=executeLocalTool(plan.tool,plan.version,JSON.parse(plan.input)),body=JSON.stringify({...value,inputDigest:plan.digest});
+   if(computedBody!==null&&computedBody!==body)fail(409,'parallel computation verification mismatch');
    this.db.prepare('INSERT INTO tool_receipt VALUES(?,?,?,?,?,?,?,?,?)').run(p.workspace,r.id,r.generation,plan.tool,plan.version,plan.digest,sha(body),p.id,now);
    this.db.prepare("UPDATE run SET status='result_ready',lease_actor=NULL,lease_until=NULL,updated_at=?,result=?,last_error=NULL WHERE workspace=? AND id=?").run(now,body,p.workspace,r.id);
    this.ops.log(p,r.id,'result_ready','deterministic-tool:'+plan.tool);

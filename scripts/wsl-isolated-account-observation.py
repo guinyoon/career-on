@@ -183,9 +183,9 @@ def project_usage(r,now_ms):
     zero=c.get("hasCredits") is False and c.get("unlimited") is False and isinstance(c.get("balance"),str) and re.fullmatch(r"0(?:\.0+)?",c["balance"]) is not None
     ordinary=r.get("ordinaryUsageAllowed")
     return {"observedAt":now_ms,"usageKnown":valid,"windows":[{"usedPercent":w["usedPercent"],"windowDurationMins":w["windowDurationMins"],"resetsAt":w["resetsAt"]} for w in windows] if valid else [],"ordinaryUsageAllowed":ordinary if type(ordinary) is bool else None,"zeroCreditVerified":zero,"exhausted":bool((valid and any(w["usedPercent"]>=100 for w in windows)) or b.get("rateLimitReachedType") or b.get("spendControlReached") is True or ordinary is False),"additionalSpendAuthorizedKrw":0,"executionAuthorized":False,"modelCalled":False}
-def observe_usage(env,m):
+def observe_usage(env,m,work=None):
     import select
-    p=subprocess.Popen([m.BIN,*m.pilot_flags(),"app-server","--listen","stdio://"],env=env,cwd=str(BASE/"work"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    p=subprocess.Popen([m.BIN,*m.pilot_flags(),"app-server","--listen","stdio://"],env=env,cwd=str(work or BASE/"work"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     deadline=time.monotonic()+20
     buf=b"";total=0
     def send(v):
@@ -213,12 +213,18 @@ def observe_usage(env,m):
         try:p.wait(timeout=3)
         except subprocess.TimeoutExpired:p.kill();p.wait()
 
-def worker(root,r_uid,host_pid,host_ipc):
+def worker(root,r_uid,host_pid,host_ipc,mode='observe'):
+    require(mode!="development-pilot","NO-GO: model execution is disabled pending host-tool isolation and independent release verification")
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
     require(n.flags() and not Path("/mnt/c").exists() and not Path("/run/WSL").exists() and not Path("/proc/"+host_pid).exists(),"worker boundary")
     require(os.readlink("/proc/self/ns/ipc")!=host_ipc and not (BASE/"profile/auth.json").exists(),"host profile or IPC visible")
     auth=Path(root+"/profile/auth.json");require(auth.is_file() and not os.access(auth,os.W_OK),"auth read-only required")
-    require(Path("/init").is_file() and Path("/init").stat().st_size==0 and not os.access("/init",os.X_OK),"interop entry mask missing")
+    require(Path("/init").is_file() and Path("/init").stat().st_size==0 and not os.access("/init",os.X_OK) and not os.access("/init",os.W_OK),"interop entry mask missing")
+    binfmt=Path("/proc/sys/fs/binfmt_misc")
+    require(binfmt.is_dir() and not any(binfmt.iterdir()) and not (binfmt/"WSLInterop").exists(),"WSL interop binfmt handler visible")
+    require(not os.environ.get("WSL_INTEROP") and not os.environ.get("WSLENV"),"WSL interop environment inherited")
+    require(all(shutil.which(x,path="/usr/bin:/bin") is None for x in ("cmd.exe","powershell.exe","wsl.exe")),"Windows executable exposed")
+    require(not any(Path("/mnt").iterdir()),"Windows drive mount visible")
     # No inherited external sockets: only stdio plus transient proc directory entries.
     for fd in Path("/proc/self/fd").iterdir():
         try:target=os.readlink(fd)
@@ -250,34 +256,62 @@ def worker(root,r_uid,host_pid,host_ipc):
             else:raise RuntimeError("mismatched SNI accepted")
         env={"PATH":native_path(),"HOME":root+"/home","CODEX_HOME":root+"/profile","SSL_CERT_FILE":"/etc/ssl/certs/ca-certificates.crt"}
         for k in ("HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","http_proxy","https_proxy","all_proxy"):env[k]="http://127.0.0.1:"+str(port)
-        status=n.run_native(["login","status"],env,str(BASE/"work"))
+        work=Path(root)/"work"
+        expected=set()
+        if mode in ("development-preflight","development-pilot"):expected.add("pilot-schema.json")
+        if mode=="development-pilot":expected.add("pilot-release.json")
+        require(work.is_dir() and {x.name for x in work.iterdir()}==expected,"non-synthetic work files visible")
+        if mode in ("development-preflight","development-pilot"):
+            schema=work/"pilot-schema.json";z=schema.lstat()
+            require(stat.S_ISREG(z.st_mode) and z.st_uid==0 and stat.S_IMODE(z.st_mode)==0o444 and z.st_nlink==1,"synthetic schema not immutable")
+        if mode=="development-pilot":
+            release=work/"pilot-release.json";z=release.lstat()
+            require(stat.S_ISREG(z.st_mode) and z.st_uid==0 and stat.S_IMODE(z.st_mode)==0o444 and z.st_nlink==1 and z.st_size<=2048,"independent release not immutable")
+        status=n.run_native(["login","status"],env,str(work))
         require(status.returncode==0 and "logged in using chatgpt" in (status.stdout+status.stderr).lower(),"login status unverified")
-        f=n.run_native([*m.pilot_flags(),"features","list"],env,str(BASE/"work"))
+        f=n.run_native([*m.pilot_flags(),"features","list"],env,str(work))
         require(f.returncode==0,"feature inspection failed")
         values={x.split()[0]:x.split()[-1] for x in f.stdout.splitlines() if len(x.split())>=3}
-        require(all(values.get(k)=="false" for k in m.PILOT_FEATURES),"feature mismatch")
-        p=n.run_native(["mcp","list","--json"],env,str(BASE/"work"))
+        if mode=="development-pilot":
+            require(all(values.get(k)=="false" for k in m.PILOT_FEATURES),"feature mismatch")
+        p=n.run_native(["mcp","list","--json"],env,str(work))
         require(p.returncode==0 and json.loads(p.stdout)==[],"MCP config not empty")
-        u=observe_usage(env,m)
-        print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"workerInitPathMasked":True,"workerInheritedSocketCheckPassed":True,"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"strictConnectCandidate":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
-def inner(root,uid,gid,r_uid,host_pid,host_ipc):
+        u=observe_usage(env,m,work)
+        features=m.pilot_feature_state(env,work)
+        visible_tools=m.model_visible_tool_inventory(env,work) if mode in ("development-preflight","development-pilot") else []
+        if mode=="development-pilot":
+            require(not features,"model feature gates are not disabled: "+",".join(features))
+            require(not visible_tools,"model-visible host tools remain: "+",".join(visible_tools))
+            result=m.run_development_pilot(env,str(work),u,lambda:observe_usage(env,m,work))
+            print(json.dumps({"accountLoginVerified":True,"usageEligible":True,"fixedReadOnlyRpcCompleted":True,"workerInitPathMasked":True,"workerInheritedSocketCheckPassed":True,"windowsInteropVerified":True,"emptyBinfmtNamespace":True,"windowsDriveMountAbsent":True,"windowsExecutablesUnavailable":True,"managedFeaturesVerified":len(m.PILOT_FEATURES),"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"modelCalled":True,"providerHttpRouteVerified":True,"pilotFeatureGatesVerified":True,"syntheticOnly":True,"modelCompetenceVerified":False,"externalAuthorized":False,"additionalSpendAuthorizedKrw":0,"executionAuthorized":False,"productionAuthorized":False,"billingVerified":False,"providerBillingEnforced":False,"noGo":True,**result}),flush=True)
+        elif mode=="development-preflight":
+            print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"workerInitPathMasked":True,"workerInheritedSocketCheckPassed":True,"windowsInteropVerified":True,"emptyBinfmtNamespace":True,"windowsDriveMountAbsent":True,"windowsExecutablesUnavailable":True,"managedFeaturesVerified":len(m.PILOT_FEATURES)-len(set(features).intersection(m.PILOT_FEATURES)),"unverifiedFeatures":features,"featureGatePassed":not features,"configuredMcpServers":0,"modelVisibleTools":visible_tools,"modelVisibleToolCount":len(visible_tools),"modelVisibleToolInventorySha256":hashlib.sha256(json.dumps(visible_tools,separators=(",",":")).encode()).hexdigest(),"additionalPromptToolsAbsent":not visible_tools,"toolInventoryVerified":False,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"autoRechargeOffVerified":False,"billingVerified":False,"productionAuthorized":False,"noGo":True}),flush=True)
+        else:
+            require(mode=="observe","unsupported worker mode")
+            print(json.dumps({"accountLoginVerified":True,"usage":u,"usageEligible":m.pilot_usage_ok(u),"fixedReadOnlyRpcCompleted":True,"workerInitPathMasked":True,"workerInheritedSocketCheckPassed":True,"windowsInteropVerified":True,"emptyBinfmtNamespace":True,"windowsDriveMountAbsent":True,"windowsExecutablesUnavailable":True,"managedFeaturesVerified":len(m.PILOT_FEATURES)-len(set(features).intersection(m.PILOT_FEATURES)),"unverifiedFeatures":features,"featureGatePassed":not features,"configuredMcpServers":0,"authReadOnly":True,"distinctRelayUID":True,"relaySelectedMountChecksPassed":True,"sniMismatchDenied":True,"allowedTlsVerified":True,"invalidConnectHeadersDenied":len(invalid_headers),"modelCalled":False,"executionAuthorized":False,"billingVerified":False,"httpRouteVerified":False,"noGo":True}),flush=True)
+
+def inner(root,uid,gid,r_uid,host_pid,host_ipc,mode='observe'):
+    require(mode!="development-pilot","NO-GO: model execution is disabled")
     require(os.getpid()==1,"PID namespace required")
     n=load("wsl-native-contained-preflight");m=load("wsl-account-network")
     auth=str(BASE/"profile/auth.json");dest=root+"/profile/auth.json"
     subprocess.run(["/usr/bin/mount","--bind",auth,dest],check=True)
     subprocess.run(["/usr/bin/mount","-o","remount,bind,ro,nosuid,nodev,noexec",dest],check=True)
     os.chmod(root+"/managed",0o755);old=os.umask(0o022)
-    try:m.mount_managed_policy(root+"/managed")
-    finally:os.umask(old)
+    if mode in ("development-preflight","development-pilot"):
+        try:m.mount_managed_policy(root+"/managed")
+        finally:os.umask(old)
+    else:os.umask(old)
     for p in ("/mnt","/run","/tmp","/home","/root",str(BASE/"profile"),str(BASE/"home")):
         subprocess.run(["/usr/bin/mount","-t","tmpfs","-o","size=8m,nosuid,nodev,noexec","tmpfs",p],check=True)
+    subprocess.run(["/usr/bin/mount","-t","tmpfs","-o","size=1m,nosuid,nodev,noexec","tmpfs","/proc/sys/fs/binfmt_misc"],check=True)
     mask=Path(root)/"interop-mask"
     require(mask.is_file() and mask.stat().st_uid==0 and mask.stat().st_size==0,"invalid interop mask")
     subprocess.run(["/usr/bin/mount","--bind",str(mask),"/init"],check=True)
     subprocess.run(["/usr/bin/mount","-o","remount,bind,ro,nosuid,nodev,noexec","/init"],check=True)
     subprocess.run(["/usr/sbin/ip","link","set","lo","up"],check=True)
     require(not Path("/proc/net/route").read_text().strip().splitlines()[1:],"unexpected route")
-    subprocess.run([*n.priv(uid,gid),PY,"-I","-B",__file__,"worker",root,str(r_uid),host_pid,host_ipc],env={"PATH":"/usr/bin:/bin"},check=True,timeout=65)
+    subprocess.run([*n.priv(uid,gid),PY,"-I","-B",__file__,"worker",root,str(r_uid),host_pid,host_ipc,mode],env={"PATH":"/usr/bin:/bin"},check=True,timeout=140 if mode=="development-pilot" else 65)
 def relay_command(review,channel,worker_uid,relay_uid,relay_gid,ips,probe_port):
     return [str(BWRAP),"--unshare-pid","--unshare-ipc","--unshare-uts","--die-with-parent",
             "--cap-drop","ALL","--cap-add","CAP_SETUID","--cap-add","CAP_SETGID","--cap-add","CAP_SETPCAP",
@@ -286,20 +320,41 @@ def relay_command(review,channel,worker_uid,relay_uid,relay_gid,ips,probe_port):
             "--bind",str(channel),"/channel","--chdir","/","--clearenv","--setenv","PATH","/usr/bin:/bin",
             *load("wsl-native-contained-preflight").priv(relay_uid,relay_gid),PY,"-I","-B","/review/"+Path(__file__).name,"relay","/channel/socket",str(worker_uid),json.dumps(ips),str(probe_port)]
 
-def service(raw_ips,probe_port):
+def service(raw_ips,probe_port,mode="observe"):
     ips=validated_ips(raw_ips)
-    require(os.getuid()==0 and "guinyoon-account-review-" in Path("/proc/self/cgroup").read_text(),"transient cgroup required")
+    prefixes={"observe":"guinyoon-account-review-","development-preflight":"guinyoon-account-development-preflight-","development-pilot":"guinyoon-account-development-pilot-"}
+    require(mode in prefixes,"unsupported account mode")
+    require(mode!="development-pilot","NO-GO: host-injected tools remain visible; no model call is permitted")
+    prefix=prefixes[mode]
+    require(mode in ("observe","development-preflight","development-pilot") and os.getuid()==0 and prefix in Path("/proc/self/cgroup").read_text(),"transient cgroup required")
     n=load("wsl-native-contained-preflight");n.verify_binary()
+    m=load("wsl-account-network")
     u=pwd.getpwnam("guinyoon-v1");r=pwd.getpwnam(RELAY)
     require(r.pw_uid not in (0,u.pw_uid) and r.pw_shell=="/usr/sbin/nologin" and r.pw_dir=="/nonexistent","dedicated relay account required")
     cfg=BASE/"profile/config.toml";a=BASE/"profile/auth.json"
     require(n.digest(cfg)=="7e90424607b876844394f9b1f349ef2742eab2b3def24605a8dd19477f946566","configuration mismatch")
     s=a.lstat();require(stat.S_ISREG(s.st_mode) and s.st_uid==u.pw_uid and s.st_nlink==1 and not s.st_mode&0o077,"auth metadata")
-    with tempfile.TemporaryDirectory(prefix="guinyoon-account-observe-",dir="/var/tmp") as root:
+    release=None
+    if mode=="development-pilot":
+        wrapper_sha=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        with m.exclusive_pilot_lock(str(BASE)):
+            release=m.consume_release_locked(str(BASE),wrapper_sha)
+    with tempfile.TemporaryDirectory(prefix="guinyoon-account-"+mode+"-",dir="/var/tmp") as root:
         os.chmod(root,0o711)
-        for p in ("profile","home","managed","relay"):os.mkdir(root+"/"+p,0o700)
+        for p in ("profile","home","managed","relay","work"):os.mkdir(root+"/"+p,0o700)
         for p in ("profile","home"):os.chown(root+"/"+p,u.pw_uid,u.pw_gid)
-        config=cfg.read_text().replace(str(BASE)+"/profile",root+"/profile").replace(str(BASE)+"/home",root+"/home")
+        if mode in ("development-preflight","development-pilot"):
+            m=load("wsl-account-network");schema=m.verify_pilot_schema()
+            shutil.copyfile(schema,root+"/work/pilot-schema.json")
+            os.chown(root+"/work/pilot-schema.json",0,0);os.chmod(root+"/work/pilot-schema.json",0o444)
+        if mode=="development-pilot":
+            consumed=Path(BASE)/("pilot-release-consumed-"+release["approvalId"]+".json")
+            z=consumed.lstat()
+            require(stat.S_ISREG(z.st_mode) and z.st_uid==0 and stat.S_IMODE(z.st_mode)==0o400 and z.st_nlink==1 and z.st_size<=2048,"consumed approval receipt metadata mismatch")
+            shutil.copyfile(consumed,root+"/work/pilot-release.json")
+            os.chown(root+"/work/pilot-release.json",0,0);os.chmod(root+"/work/pilot-release.json",0o444)
+        os.chown(root+"/work",0,0);os.chmod(root+"/work",0o555)
+        config=cfg.read_text().replace(str(BASE)+"/profile",root+"/profile").replace(str(BASE)+"/home",root+"/home").replace(str(BASE)+"/work",root+"/work")
         p=Path(root+"/profile/config.toml");p.write_text(config);os.chown(p,0,u.pw_gid);os.chmod(p,0o440)
         p=Path(root+"/profile/auth.json");p.touch(mode=0o400)
         mask=Path(root)/"interop-mask";mask.touch(mode=0o444)
@@ -320,7 +375,7 @@ def service(raw_ips,probe_port):
                 if os.path.exists(path):break
                 require(proc.poll() is None,"relay stopped");time.sleep(.1)
             require(os.path.exists(path),"relay unavailable")
-            subprocess.run(["/usr/bin/unshare","--pid","--ipc","--mount","--mount-proc","--net","--fork","--kill-child","--propagation","private",PY,"-I","-B",__file__,"inner",root,str(u.pw_uid),str(u.pw_gid),str(r.pw_uid),str(os.getpid()),os.readlink("/proc/self/ns/ipc")],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=75)
+            subprocess.run(["/usr/bin/unshare","--pid","--ipc","--mount","--mount-proc","--net","--fork","--kill-child","--propagation","private",PY,"-I","-B",__file__,"inner",root,str(u.pw_uid),str(u.pw_gid),str(r.pw_uid),str(os.getpid()),os.readlink("/proc/self/ns/ipc"),mode],env={"PATH":"/usr/sbin:/usr/bin:/bin"},check=True,timeout=150 if mode=="development-pilot" else 75)
         finally:
             if proc.poll() is None:proc.terminate()
             try:proc.wait(timeout=3)
@@ -331,7 +386,7 @@ def process_identity(pid):
         return fields[19],fields[0]
     except (FileNotFoundError,ProcessLookupError):return None
 def run_transient(unit,properties,args,timeout):
-    require(re.fullmatch(r"guinyoon-(?:account-review|lifecycle-fixture)-[a-f0-9]{32}",unit) is not None,"invalid unit")
+    require(re.fullmatch(r"guinyoon-(?:account-review|account-development-preflight|account-development-pilot|lifecycle-fixture)-[a-f0-9]{32}",unit) is not None,"invalid unit")
     cg=Path("/sys/fs/cgroup/system.slice")/(unit+".service")
     require(not cg.exists(),"unit already exists")
     seen={}
@@ -367,27 +422,35 @@ def run_transient(unit,properties,args,timeout):
         require(len(stdout)<=65536 and len(stderr)<=65536,"service output limit")
         return subprocess.CompletedProcess(cmd,p.returncode,stdout.decode(),stderr.decode()),len(seen)
 def main():
-    if len(sys.argv)==1:
+    allowed=("development-preflight","development-pilot")
+    if len(sys.argv)==1 or len(sys.argv)==2 and sys.argv[1] in allowed:
         require(os.getuid()==0,"operator only")
-        unit="guinyoon-account-review-"+uuid.uuid4().hex
+        mode="observe" if len(sys.argv)==1 else sys.argv[1]
+        require(mode!="development-pilot","NO-GO: model-visible host tools remain and signed independent release is absent")
+        prefixes={"observe":"guinyoon-account-review-","development-preflight":"guinyoon-account-development-preflight-","development-pilot":"guinyoon-account-development-pilot-"}
+        unit=prefixes[mode]+uuid.uuid4().hex
         ips=resolve_ips()
         with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as listener:
             listener.bind(("127.0.0.2",0));listener.listen(2);probe_port=listener.getsockname()[1]
-            # Positive control before starting the restricted service.
             with socket.create_connection(("127.0.0.2",probe_port),timeout=2):pass
             with listener.accept()[0]:pass
-            p,observed=run_transient(unit,["IPAddressDeny=any","IPAddressAllow=127.0.0.1/32 "+" ".join(ip+"/32" for ip in sorted(set(ips.values()))),"RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK","KillMode=control-group","TimeoutStopSec=3s","RuntimeMaxSec=90s","UMask=0077"],[PY,"-I","-B",__file__,"service",json.dumps(ips),str(probe_port)],105)
+            runtime=180 if mode=="development-pilot" else 90
+            timeout=195 if mode=="development-pilot" else 105
+            p,observed=run_transient(unit,["IPAddressDeny=any","IPAddressAllow=127.0.0.1/32 "+" ".join(ip+"/32" for ip in sorted(set(ips.values()))),"RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK","KillMode=control-group","TimeoutStopSec=3s","RuntimeMaxSec="+str(runtime)+"s","UMask=0077"],[PY,"-I","-B",__file__,"service",json.dumps(ips),str(probe_port),mode],timeout)
             listener.settimeout(.2)
             try:conn,_=listener.accept()
             except TimeoutError:pass
             else:conn.close();raise RuntimeError("denied listener received connection")
-        require(p.returncode==0,"account observation failed (no inference); inspect sanitized diagnostics: "+p.stderr[:2500])
-        result=json.loads(p.stdout.strip());require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid report")
-        print(json.dumps({**result,"systemdServiceExited":True,"observedProcesses":observed,"observedCgroupEmpty":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"windowsInteropVerified":False,"providerBillingEnforced":False}),flush=True);return
+        require(p.returncode==0,"isolated account operation failed; inspect sanitized diagnostics: "+p.stderr[:2500])
+        result=json.loads(p.stdout.strip())
+        if mode=="observe":require(result.get("modelCalled") is False and result.get("executionAuthorized") is False,"invalid observation report")
+        elif mode=="development-preflight":require(result.get("modelCalled") is False and result.get("executionAuthorized") is False and result.get("productionAuthorized") is False,"invalid development preflight report")
+        else:require(result.get("modelCalled") is True and result.get("syntheticOnly") is True and result.get("productionAuthorized") is False and result.get("additionalSpendAuthorizedKrw")==0,"invalid development pilot report")
+        print(json.dumps({**result,"systemdServiceExited":True,"observedProcesses":observed,"observedCgroupEmpty":True,"serviceIpPolicyRequested":True,"relaySyntheticEgressDenied":True,"productionEgressVerified":False,"providerBillingEnforced":False}),flush=True);return
     mode=sys.argv[1];a=sys.argv[2:]
-    if mode=="service" and len(a)==2:return service(a[0],int(a[1]))
+    if mode=="service" and len(a)==3:return service(a[0],int(a[1]),a[2])
     if mode=="relay" and len(a)==4:return relay(a[0],int(a[1]),a[2],int(a[3]))
-    if mode=="inner" and len(a)==6:return inner(a[0],int(a[1]),int(a[2]),int(a[3]),a[4],a[5])
-    if mode=="worker" and len(a)==4:return worker(a[0],int(a[1]),a[2],a[3])
-    raise RuntimeError("account observation only; no model mode")
+    if mode=="inner" and len(a)==7:return inner(a[0],int(a[1]),int(a[2]),int(a[3]),a[4],a[5],a[6])
+    if mode=="worker" and len(a)==5:return worker(a[0],int(a[1]),a[2],a[3],a[4])
+    raise RuntimeError("account observation, development preflight, and one-turn development pilot only")
 if __name__=="__main__":main()

@@ -1,0 +1,7 @@
+# V1 connected-worker dispatch and immediate artifact handoff
+
+- Code-only management admission now considers the currently authenticated worker roster, exact task grant, and actor-specific tool approval restrictions. No new task grants are created. Other management modes retain their previous behavior.
+- After deterministic tool execution, the code-only cycle attempts scoped artifact capture for that run in a separate transaction. Existing receipt verification, conflict isolation, independent review and final approval remain mandatory. A crash between execution and capture is recoverable through the existing next-cycle capture pipeline.
+- Operation status includes dispatch and pipeline summaries. Historical management-cycle replay retains its original stored pipeline snapshot; the live dashboard reads current database state. Missing-grant issue classification currently also includes disconnected workers in code-only mode; separate availability classification is a follow-up.
+- Tests: 19 focused tests passed; additional assertions cover no connected worker, immediate capture, independent review waiting, and duplicate replay. Full verify: 447 discovered, 435 passed, 0 failed, 12 skipped. Real Chromium test passed. Git diff check passed with existing CRLF warnings.
+- Existing single concurrent run and project WIP caps remain. No live model call, employee activation, schema migration, live portal restart, payment, commit, or push performed.

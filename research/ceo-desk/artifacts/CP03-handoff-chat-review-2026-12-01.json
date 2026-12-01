@@ -1,0 +1,28 @@
+{
+  "taskId": "CP03-R1",
+  "packetDigest": "0628a158f220f45806c291b48df9d7c9455c1446ae31d888f33839c0475bb71e",
+  "taskDigest": "971a75a88092f92a58521362941fa3ecb88fb7588d2ea9a40a69775c14a2fec8",
+  "findings": [
+    {
+      "kind": "observation",
+      "claim": "저장된 조사 기록은 충남 투어패스 및 서천 야간관광·문화유산 행사를 기존 사례로 분류한다. 현행 기능을 이번 세션에서 독립 확인하지는 않았다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP03].existingProducts"
+      ]
+    },
+    {
+      "kind": "inference",
+      "claim": "강도가 다른 공동 체험과 휴식 전환 시 구매 가치 보존 후보는 기존 접근성 상품, 유연 예약·환불 방식과 비교해야 한다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP03].candidates"
+      ]
+    },
+    {
+      "kind": "unknown",
+      "claim": "공급자 운영 절차, 실제 방문객 수요, 정산 및 소비자 약관의 구체적 근거가 부족하므로 차별성과 경제성은 확정하지 않는다.",
+      "evidenceRefs": [
+        "cycle-005-research.json#contestUpdates[CP03].candidates"
+      ]
+    }
+  ]
+}

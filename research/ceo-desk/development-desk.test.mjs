@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {DevelopmentDesk} from './development-desk.mjs';
+const spec={title:'Fix scheduler',problem:'Regression detected',baseCommit:'a'.repeat(40),scope:['research/ceo-desk/company-loop.mjs'],acceptance:['Regression test passes']};
+const make=()=>new DevelopmentDesk(new DatabaseSync(':memory:'));
+const response=(h,paths=h.spec.scope)=>({id:h.id,attempt:h.attempt,baseCommit:h.spec.baseCommit,changedPaths:paths,summary:'Proposed fix',claims:[{kind:'observation',claim:'Tests passed',evidence:[{sourceId:'log',quote:'Test suite passed'}]}]});
+test('plan deduplicates; stable handoff; result never grants release',()=>{const d=make();try{const {id}=d.plan(spec);assert.equal(d.plan(spec).id,id);assert.equal(d.list().length,1);const h=d.handoff(id);assert.deepEqual(h,d.handoff(id));assert.equal(h.executionAuthorized,false);const r=d.receive(id,response(h),[{id:'log',bodyText:'Test suite passed'}]);assert.equal(r.gate,'UNKNOWN');assert.equal(r.productionAuthorized,false);assert.equal(d.inspect(id).receipts[0].result.testsVerified,false);assert.throws(()=>d.receive(id,response(h)));}finally{d.db.close();}});
+test('reject path traversal, credential scope, stale result and unexpected changes',()=>{const d=make();try{for(const p of ['../outside','src/.env','/absolute','src/secrets/key'])assert.throws(()=>d.plan({...spec,scope:[p]}));const h=d.handoff(d.plan(spec).id);assert.throws(()=>d.receive(h.id,response(h,['other.mjs'])));assert.throws(()=>d.receive(h.id,{...response(h),attempt:2}));assert.equal(d.inspect(h.id).state,'handed_off');}finally{d.db.close();}});
+test('rework capped at three attempts and rejected results retained',()=>{const d=make();try{const id=d.plan(spec).id;for(let i=1;i<=3;i++){const h=d.handoff(id);assert.equal(h.attempt,i);d.receive(id,response(h));d.rework(id,'Evidence insufficient');}assert.equal(d.inspect(id).state,'closed');assert.equal(d.inspect(id).receipts.length,3);assert.throws(()=>d.handoff(id));}finally{d.db.close();}});

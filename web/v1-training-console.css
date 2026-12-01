@@ -1,0 +1,50 @@
+.training-header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:34px max(24px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line,#dfe5eb)}
+.training-header h1{margin:8px 0;font-size:clamp(28px,4vw,42px)}
+.training-header p{margin:0;color:var(--muted,#657184)}
+.training-header nav{display:flex;gap:16px;flex-wrap:wrap}
+.training-main{max-width:1180px;margin:28px auto;padding:0 22px 56px}
+.training-login,.training-toolbar,.candidate-card,.training-request,.training-footer{background:var(--surface,#fff);border:1px solid var(--line,#dfe5eb);border-radius:16px;padding:20px}
+.training-login{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.training-login form{display:grid;grid-template-columns:minmax(220px,360px) auto;gap:8px 12px;align-items:end;flex:1}
+.training-login label{grid-column:1/-1;font-weight:650}
+.training-login input,.provider-select,.prompt-text,.response-text{width:100%;border:1px solid var(--line,#dfe5eb);border-radius:10px;padding:12px;font:inherit;background:var(--surface,#fff);color:inherit}
+.training-login button,.training-actions button,.request-actions button,.training-request>button{border:0;border-radius:10px;padding:11px 16px;background:var(--accent,#1d5e8c);color:#fff;font:inherit;font-weight:650;cursor:pointer}
+.training-login button:disabled,.training-actions button:disabled,.training-request button:disabled{opacity:.55;cursor:not-allowed}
+#logout{background:transparent;color:inherit;border:1px solid var(--line,#dfe5eb)}
+#status{flex-basis:100%;margin:0;color:var(--muted,#657184)}
+#status[data-kind=error]{color:#a32929}
+#status[data-kind=success]{color:#20734b}
+#status[data-kind=warning]{color:#9a6511}
+.training-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:24px 0 14px}
+.training-toolbar h2{margin:0 0 6px;font-size:22px}
+.training-toolbar p{margin:0;color:var(--muted,#657184)}
+.training-actions{display:flex;gap:8px;flex-wrap:wrap}
+.candidate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.candidate-card{padding:16px}
+.candidate-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.candidate-state{font-size:12px;color:var(--muted,#657184);background:var(--soft,#f3f6f8);padding:5px 8px;border-radius:999px}
+.candidate-progress{margin:14px 0}
+.candidate-progress>span{font-size:13px;color:var(--muted,#657184)}
+.progress-track{height:7px;background:var(--soft,#edf1f4);border-radius:999px;margin-top:7px;overflow:hidden}
+.progress-fill{display:block;height:100%;background:var(--accent,#1d5e8c);border-radius:999px}
+.candidate-details{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:12px 0 0;font-size:13px}
+.candidate-details dt{color:var(--muted,#657184)}
+.candidate-details dd{margin:0;font-weight:600}
+.training-queue-heading{margin-top:30px}
+.queue-summary{padding:12px 16px;background:var(--soft,#f3f6f8);border-radius:12px;margin-bottom:12px}
+.queue-summary p{margin:6px 0 0;color:var(--muted,#657184);font-size:13px}
+.queue-list{display:grid;gap:16px}
+.training-request{display:grid;gap:10px}
+.training-request h3{margin:0}
+.request-meta{margin:0;color:var(--muted,#657184);font-size:12px}
+.training-request label{font-weight:650;font-size:14px}
+.prompt-text,.response-text{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.55}
+.prompt-text{background:var(--soft,#f7f9fb)}
+.request-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.request-actions a{font-weight:650}
+.provider-select{max-width:360px}
+.submission-result{margin:0;color:var(--muted,#657184);font-size:13px}
+.empty-state{padding:18px;color:var(--muted,#657184);background:var(--soft,#f7f9fb);border-radius:12px}
+.training-footer{margin-top:28px}
+.training-footer p{margin-bottom:0;color:var(--muted,#657184);line-height:1.6}
+@media(max-width:720px){.training-header{align-items:flex-start;flex-direction:column}.training-login form{grid-template-columns:1fr}.training-login form button{grid-column:1}.training-toolbar{align-items:flex-start;flex-direction:column}.training-actions{width:100%}.training-actions button{flex:1}}

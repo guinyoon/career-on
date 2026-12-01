@@ -1,0 +1,48 @@
+{
+  "CP04": {
+    "findings": [
+      {
+        "kind": "observation",
+        "access": "official_search_index",
+        "url": "https://m.kwater.or.kr/kiwe/news/notiView.do?brdId=KW17&s_mid=2034&seq=141216",
+        "claim": "한국수자원공사 2026-11-27 공지 색인: 참가신청 2026-12-06 23:59 KST, 리더보드 제출 2026-12-13 10:00 KST, 결과 발표 12월 17일."
+      },
+      {
+        "kind": "observation",
+        "access": "official_search_index",
+        "url": "https://m.kwater.or.kr/kiwe/news/notiView.do?brdId=KW17&s_mid=2034&seq=141216",
+        "claim": "대한민국 국민 누구나, 개인 또는 최대 5인, 무료. 현장 사진에서 위험 유형·근거·예방조치·판단 한계를 제시하는 에이전트. 모델과 추론 코드 제출."
+      },
+      {
+        "kind": "unknown",
+        "access": "unavailable",
+        "url": "https://hackathon.imaginationgroup.co.kr/kwater/",
+        "claim": "운영 사이트 직접 접근 실패. 데이터 라이선스·세부 평가·추론 환경·미성년자 관련 세부 조건은 미확인."
+      }
+    ],
+    "followup": "공식 운영 페이지와 최신 규칙·데이터 사용 조건·평가 환경·제출 규격 원문을 확인하고 허용된 실험 범위를 정한다."
+  },
+  "CP05": {
+    "findings": [
+      {
+        "kind": "observation",
+        "access": "official_search_index",
+        "url": "https://bigtori.kalis.or.kr/contest/ai-idea-contest",
+        "claim": "공식 국토안전 빅데이터 플랫폼 공고 색인: 2026-12-10 24:00 KST 접수 마감(정규화 2026-12-11T00:00:00+09:00), 심사 12월 14~17일, 발표 12월 18일 예정."
+      },
+      {
+        "kind": "observation",
+        "access": "official_search_index",
+        "url": "https://bigtori.kalis.or.kr/contest/ai-idea-contest",
+        "claim": "국민 누구나(기관 임직원 제외), 1인 1개 부문 1건. AI·공공데이터·정보공개 3개 부문. 부문별 최우수 20만원/우수 10만원. 참가신청서·아이디어 기획서·서약서 제출."
+      },
+      {
+        "kind": "unknown",
+        "access": "unavailable",
+        "url": "https://bigtori.kalis.or.kr/contest/ai-idea-contest",
+        "claim": "공식 페이지 직접 열기 시간 초과. 심사 배점표와 양식·개정 여부는 미확인."
+      }
+    ],
+    "followup": "공식 원문 직접 접근을 재시도하고 심사 배점표 및 제출 양식과 실제 안전업무 데이터 결손 근거를 확인한다."
+  }
+}

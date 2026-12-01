@@ -22,7 +22,7 @@ test('isolated company rehearsal: eight candidates, 56 synthetic stages, three d
  const principal=(id,scopes)=>s.authenticate(s.provision({id,workspace,scopes}));
  const owner=principal('fixture-owner',['work:read','work:write','tool:configure']);
  const assessor=principal('fixture-assessor',['people:assess']);
- const approver=principal('fixture-approver',['people:grant']);
+ const approver=principal('fixture-approver',['people:activate','people:grant']);
  const toolApprover=principal('fixture-tool-approver',['tool:approve']);
  const reviewer=principal('fixture-reviewer',['work:review']);
  const final=principal('fixture-final',['work:approve']);

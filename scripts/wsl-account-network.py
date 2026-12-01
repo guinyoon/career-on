@@ -55,46 +55,10 @@ def exclusive_pilot_lock(base):
         os.close(fd)
 
 def consume_release_locked(base, wrapper_sha, now=None):
-    """Caller must hold exclusive_pilot_lock; trusted root writers must obey same lock.
-    No production caller while review is NO-GO. Never creates an approval.
-    """
-    now = int(time.time()) if now is None else now
-    if not re.fullmatch(r"[a-f0-9]{64}", wrapper_sha):
-        raise RuntimeError("invalid wrapper digest")
-    source = os.path.join(base, "pilot-release.json")
-    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
-        s = os.fstat(fd)
-        if not stat.S_ISREG(s.st_mode) or s.st_uid != os.geteuid() or stat.S_IMODE(s.st_mode) != 0o400 or s.st_nlink != 1 or not 1 <= s.st_size <= 2048:
-            raise RuntimeError("invalid independent release metadata")
-        raw = os.read(fd, 2049)
-        if len(raw) != s.st_size:
-            raise RuntimeError("release size changed")
-        r = strict_json(raw)
-        expected = {"approvalId", "reviewer", "independentReview", "autoRechargeOff", "wrapperSha256", "expiresAt", "scope"}
-        if not isinstance(r, dict) or set(r) != expected or r["independentReview"] is not True or r["autoRechargeOff"] is not True or r["scope"] != "one_synthetic_turn" or not isinstance(r["reviewer"], str) or not 1 <= len(r["reviewer"].strip()) <= 120 or type(r["expiresAt"]) is not int or not now < r["expiresAt"] <= now+3600 or r["wrapperSha256"] != wrapper_sha or not isinstance(r["approvalId"], str) or not re.fullmatch(r"[a-f0-9]{32}", r["approvalId"]):
-            raise RuntimeError("independent release missing or stale")
-        t = os.lstat(source)
-        if (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns) != (t.st_dev,t.st_ino,t.st_size,t.st_mtime_ns,t.st_ctime_ns):
-            raise RuntimeError("release changed before consumption")
-        target = os.path.join(base, "pilot-release-consumed-"+r["approvalId"]+".json")
-        # Exclusive durable receipt; never overwrite an earlier approval ID.
-        # If interrupted before unlink, retry fails closed on the existing receipt.
-        out = os.open(target, os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW, 0o400)
-        try:
-            with os.fdopen(out, "wb") as f:
-                f.write(raw);f.flush();os.fsync(f.fileno())
-            os.unlink(source)
-            directory = os.open(base, os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-            try: os.fsync(directory)
-            finally: os.close(directory)
-        except BaseException:
-            # Do not delete the consumed record on failure.
-            raise
-        return {"approvalId":r["approvalId"],"releaseSha256":hashlib.sha256(raw).hexdigest()}
-    finally:
-        os.close(fd)
+    raise RuntimeError("NO-GO: unsigned JSON release receipts are not accepted")
 
+def verify_development_release(work, wrapper_sha, now=None):
+    raise RuntimeError("NO-GO: unsigned reviewer attestations are not accepted")
 
 BASE = "/opt/guinyoon-v1"
 BIN = BASE + "/runtime/vendor/x86_64-unknown-linux-musl/bin/codex"
@@ -180,9 +144,9 @@ def sandbox_checks(env,path,port):
     n=run([PY,"-c",code,str(port),path])
     if not denied or n.returncode!=0 or n.stdout.strip()!="DENIED":raise RuntimeError("nested sandbox boundary failed: profileDenied="+str(denied)+" networkExit="+str(n.returncode)+" networkMarker="+str(n.stdout.strip()=="DENIED")+" diagnostic="+n.stderr[:200])
     return {"nativeReadVerified":True,"nativeProfileDenied":True,"nativeRelayDenied":True}
-def usage(env):
+def usage(env,work=None):
     import math,re
-    p=subprocess.Popen([BIN,"app-server","--listen","stdio://"],env=env,cwd=BASE+"/work",stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+    p=subprocess.Popen([BIN,"app-server","--listen","stdio://"],env=env,cwd=work or BASE+"/work",stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     deadline=time.monotonic()+20
     buf=b"";total=0
     def send(v):
@@ -222,7 +186,14 @@ def usage(env):
         except subprocess.TimeoutExpired:p.kill();p.wait()
 
 # Fixed first-model pilot; no arbitrary input, no project access.
-PILOT_FEATURES=("shell_tool","unified_exec","multi_agent","multi_agent_v2","apps","plugins","hooks","image_generation","browser_use","browser_use_external","browser_use_full_cdp_access","code_mode_host","fast_mode","ultrafast_mode","skill_mcp_dependency_install","computer_use","in_app_browser")
+PILOT_FEATURES=(
+    "apps","auth_elicitation","browser_use","browser_use_external","browser_use_full_cdp_access",
+    "code_mode","code_mode_host","code_mode_only","code_mode_tool_search","collaboration_modes",
+    "computer_use","fast_mode","hooks","image_generation","in_app_browser","multi_agent",
+    "multi_agent_v2","multi_agent_v2_dynamic_tools","plugin_sharing","plugins","remote_plugin",
+    "request_permissions_tool","send_message_to_user_async","shell_tool","skill_mcp_dependency_install",
+    "sleep_tool","ultrafast_mode","unified_exec","unified_exec_tty"
+)
 PILOT_PROMPT="Return exactly a JSON object with draft equal to GUINYOON_PILOT_OK and uncertainties equal to an empty array. Do not use tools or inspect files."
 PILOT_SCHEMA={"type":"object","additionalProperties":False,"required":["draft","uncertainties"],"properties":{"draft":{"type":"string","const":"GUINYOON_PILOT_OK"},"uncertainties":{"type":"array","maxItems":0,"items":{"type":"string"}}}}
 def pilot_flags():
@@ -247,11 +218,55 @@ def parse_pilot(raw):
         else:raise RuntimeError("unexpected pilot event; reconcile before retry")
     if state!=3 or message!={"draft":"GUINYOON_PILOT_OK","uncertainties":[]}:raise RuntimeError("pilot expectation not met")
     return {"pilotResultVerified":True,"modelCalled":True,"syntheticOnly":True,"productionAuthorized":False,"submissionAuthorized":False}
-def pilot_feature_state(env):
-    p=subprocess.run([BIN,*pilot_flags(),"features","list"],env=env,cwd=BASE+"/work",capture_output=True,text=True,timeout=10)
+def pilot_feature_state(env,work=None):
+    p=subprocess.run([BIN,*pilot_flags(),"features","list"],env=env,cwd=work or BASE+"/work",capture_output=True,text=True,timeout=10)
     if p.returncode!=0 or len(p.stdout)>65536:raise RuntimeError("feature observation failed")
-    values={x.split()[0]:x.split()[-1] for x in p.stdout.splitlines() if len(x.split())>=3}
-    return [k for k in PILOT_FEATURES if values.get(k)!="false"]
+    values={x.split()[0]:x.split()[-1] for x in p.stdout.splitlines() if len(x.split())>=3 and x.split()[-1] in ("true","false")}
+    missing=[k for k in PILOT_FEATURES if values.get(k)!="false"]
+    enabled=[k for k,v in values.items() if v=="true"]
+    return sorted(set(missing+enabled))
+def parse_model_visible_tool_inventory(raw):
+    if isinstance(raw,str):raw=raw.encode("utf-8")
+    if not isinstance(raw,bytes) or len(raw)>262144:raise RuntimeError("tool inventory size limit")
+    entries=strict_json(raw)
+    if not isinstance(entries,list) or len(entries)>256:raise RuntimeError("invalid prompt-input structure")
+    names=[]
+    for entry in entries:
+        if not isinstance(entry,dict):raise RuntimeError("invalid prompt-input entry")
+        if entry.get("type")!="additional_tools":continue
+        groups=entry.get("tools")
+        if not isinstance(groups,list) or len(groups)>64:raise RuntimeError("invalid additional tool namespaces")
+        for group in groups:
+            if not isinstance(group,dict) or not isinstance(group.get("name"),str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}",group["name"]) or not isinstance(group.get("tools"),list):
+                raise RuntimeError("invalid additional tool namespace")
+            for tool in group["tools"]:
+                if not isinstance(tool,dict) or not isinstance(tool.get("name"),str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,96}",tool["name"]):
+                    raise RuntimeError("invalid additional tool entry")
+                names.append(group["name"]+"."+tool["name"])
+    if len(names)!=len(set(names)):raise RuntimeError("duplicate model-visible tool")
+    return sorted(names)
+
+def model_visible_tool_inventory(env,work=None):
+    p=subprocess.run([BIN,*pilot_flags(),"debug","prompt-input",PILOT_PROMPT],env=env,cwd=work or BASE+"/work",capture_output=True,text=True,timeout=15)
+    if p.returncode!=0 or len(p.stdout.encode("utf-8"))>262144:
+        raise RuntimeError("model-visible tool inventory unavailable")
+    return parse_model_visible_tool_inventory(p.stdout)
+def development_pilot_args(work):
+    if not os.path.isabs(work) or not os.path.isdir(work) or os.path.realpath(work)!=work:
+        raise RuntimeError("isolated synthetic work directory required")
+    schema=os.path.join(work,"pilot-schema.json")
+    s=os.lstat(schema)
+    if not stat.S_ISREG(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o444 or s.st_nlink!=1 or s.st_size>4096:
+        raise RuntimeError("synthetic schema metadata mismatch")
+    if json.load(open(schema))!=PILOT_SCHEMA:raise RuntimeError("synthetic schema mismatch")
+    return [BIN,*pilot_flags(),"exec","--json","--color","never","--sandbox","read-only","--ephemeral","--skip-git-repo-check","--output-schema",schema,"--model","gpt-6.2-sol",PILOT_PROMPT]
+
+def run_development_pilot(env,work,usage_before,read_usage):
+    # A prompt-input inspection found host-injected functions/clock/collaboration tools.
+    # CLI feature flags and an empty MCP list cannot remove this host tool surface.
+    visible=model_visible_tool_inventory(env,work)
+    if visible:raise RuntimeError("NO-GO: model-visible host tools remain: "+",".join(visible))
+    raise RuntimeError("NO-GO: signed independent release and billing evidence are not verified")
 def run_pilot(env):
     raise RuntimeError("NO-GO: independent review failed; inference disabled in this candidate")
 

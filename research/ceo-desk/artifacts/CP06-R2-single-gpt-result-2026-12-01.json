@@ -1,0 +1,44 @@
+{
+  "packetDigest": "71902ec9e67cb7cb1d48aedfc6778c8fc7880b5e39692cb08c53dbbe3a521ee6",
+  "taskDigest": "f4183999421fd38e0d0a97acc5ba883fa46d381f9b27d4a55d6e7e233560874e",
+  "taskId": "CP06-R2",
+  "findings": [
+    {
+      "kind": "observation",
+      "claim": "The UK ORR 2024-25 survey reported that 11 percent of respondents received none of their booked assistance. This is not a Korean prevalence estimate.",
+      "evidenceRefs": [
+        "https://www.orr.gov.uk/search-news/orr-report-shows-satisfaction-assisted-rail-travel-remains-unchanged-it-sets-out-new"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "Existing ORR handover protocols and electronic handovers overlap with the proposed concept; TOMP already specifies travel assistance and alternative journey guarantee types.",
+      "evidenceRefs": [
+        "https://www.orr.gov.uk/communications-between-stations-when-assisting-passengers",
+        "https://github.com/TOMP-WG/TOMP-API/blob/master/TOMP-API-1-CORE.yaml"
+      ]
+    },
+    {
+      "kind": "observation",
+      "claim": "In ten synthetic cases a reservation-only toy baseline matched two expected outcomes and the proposed rule matched ten. Eleven unit tests passed. This is not field evidence or AI performance.",
+      "evidenceRefs": [
+        "artifacts/CP06-handoff-poc-results-2026-12-01.json",
+        "cp06-handoff-poc.test.mjs"
+      ]
+    },
+    {
+      "kind": "inference",
+      "claim": "Retain only the narrower cross-service responsibility and readiness verification research candidate; do not claim novelty or submission readiness.",
+      "evidenceRefs": [
+        "artifacts/CP06-single-gpt-cycle-2026-12-01.md"
+      ]
+    },
+    {
+      "kind": "unknown",
+      "claim": "Pilot city operating workflow, accessible backup availability, integration rights, actual model data and comparative novelty remain unverified.",
+      "evidenceRefs": [
+        "artifacts/CP06-single-gpt-cycle-2026-12-01.md"
+      ]
+    }
+  ]
+}

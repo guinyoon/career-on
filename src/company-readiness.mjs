@@ -1,6 +1,6 @@
 import {Professional} from './professional.mjs';
 import {ROLE_CAPACITY} from './staff.mjs';
-import {CURRICULUM,academyGate} from './academy.mjs';
+import {CURRICULUM,academyGate} from './academy-evidence.mjs';
 import {ProviderReadiness} from './provider-readiness.mjs';
 import {Resources} from './resources.mjs';
 import {GPT_FIRST_POLICY} from './model-routing.mjs';

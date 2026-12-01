@@ -1,0 +1,468 @@
+{
+  "datasetId": "15110953",
+  "fileName": "한국체육산업개발주식회사_올림픽스포츠센터 강좌정보_20260601",
+  "fileBytes": 261297,
+  "sha256": "1a08d0ca9a71aec87aae3f950432c8dffd2899c7d80107d543b75c9aec8550ee",
+  "encoding": "cp949",
+  "rowCount": 2137,
+  "fieldCount": 13,
+  "fields": [
+    "일련번호",
+    "강좌일련번호",
+    "강좌서브일련번호",
+    "수강월",
+    "종목",
+    "강좌명",
+    "수강시간",
+    "정원",
+    "수강요일",
+    "수강대상",
+    "수강금액",
+    "수강시작일",
+    "수강종료일"
+  ],
+  "blankByField": {
+    "일련번호": 0,
+    "강좌일련번호": 0,
+    "강좌서브일련번호": 0,
+    "수강월": 0,
+    "종목": 1,
+    "강좌명": 0,
+    "수강시간": 0,
+    "정원": 0,
+    "수강요일": 0,
+    "수강대상": 1891,
+    "수강금액": 1,
+    "수강시작일": 0,
+    "수강종료일": 0
+  },
+  "blankRates": {
+    "일련번호": 0.0,
+    "강좌일련번호": 0.0,
+    "강좌서브일련번호": 0.0,
+    "수강월": 0.0,
+    "종목": 0.0005,
+    "강좌명": 0.0,
+    "수강시간": 0.0,
+    "정원": 0.0,
+    "수강요일": 0.0,
+    "수강대상": 0.8849,
+    "수강금액": 0.0005,
+    "수강시작일": 0.0,
+    "수강종료일": 0.0
+  },
+  "dateRangeOverlapAsOfReferenceDate": 1344,
+  "referenceDate": "2026-12-01",
+  "sourceSnapshotDate": "2026-06-01",
+  "uniqueSportAll": 39,
+  "sportsAll": [
+    {
+      "value": "테니스",
+      "count": 1192
+    },
+    {
+      "value": "당구",
+      "count": 259
+    },
+    {
+      "value": "골프",
+      "count": 227
+    },
+    {
+      "value": "실내승마교실",
+      "count": 54
+    },
+    {
+      "value": "탁구",
+      "count": 53
+    },
+    {
+      "value": "로드사이클",
+      "count": 43
+    },
+    {
+      "value": "댄스스포츠",
+      "count": 40
+    },
+    {
+      "value": "배드민턴",
+      "count": 32
+    },
+    {
+      "value": "탁구단기속성",
+      "count": 25
+    },
+    {
+      "value": "방학특강",
+      "count": 22
+    },
+    {
+      "value": "농구",
+      "count": 18
+    },
+    {
+      "value": "실내축구",
+      "count": 18
+    },
+    {
+      "value": "요가",
+      "count": 18
+    },
+    {
+      "value": "배드민턴 단기속성",
+      "count": 18
+    },
+    {
+      "value": "검도",
+      "count": 17
+    }
+  ],
+  "sportsDateRangeOverlap": [
+    {
+      "value": "테니스",
+      "count": 1051
+    },
+    {
+      "value": "당구",
+      "count": 70
+    },
+    {
+      "value": "골프",
+      "count": 68
+    },
+    {
+      "value": "실내축구",
+      "count": 18
+    },
+    {
+      "value": "실내승마교실",
+      "count": 16
+    },
+    {
+      "value": "탁구",
+      "count": 12
+    },
+    {
+      "value": "로드사이클",
+      "count": 12
+    },
+    {
+      "value": "댄스스포츠",
+      "count": 11
+    },
+    {
+      "value": "스피닝바이크",
+      "count": 8
+    },
+    {
+      "value": "배드민턴",
+      "count": 7
+    },
+    {
+      "value": "농구",
+      "count": 6
+    },
+    {
+      "value": "요가",
+      "count": 6
+    },
+    {
+      "value": "검도",
+      "count": 5
+    },
+    {
+      "value": "필라테스",
+      "count": 5
+    },
+    {
+      "value": "배드민턴 단기속성",
+      "count": 5
+    }
+  ],
+  "weekdaysDateRangeOverlap": [
+    {
+      "value": "토,일",
+      "count": 547
+    },
+    {
+      "value": "월,화,목",
+      "count": 432
+    },
+    {
+      "value": "수",
+      "count": 81
+    },
+    {
+      "value": "월,수,금",
+      "count": 65
+    },
+    {
+      "value": "월,화,수,목,금",
+      "count": 51
+    },
+    {
+      "value": "화,목",
+      "count": 47
+    },
+    {
+      "value": "화,목,토",
+      "count": 22
+    },
+    {
+      "value": "월,화,수,목,금,토,일",
+      "count": 18
+    },
+    {
+      "value": "토",
+      "count": 16
+    },
+    {
+      "value": "월,화,수,목,금,(토),(일)",
+      "count": 12
+    },
+    {
+      "value": "월,화,수,목,금,토",
+      "count": 10
+    },
+    {
+      "value": "월,수",
+      "count": 7
+    },
+    {
+      "value": "일",
+      "count": 6
+    },
+    {
+      "value": "월,화,목,금",
+      "count": 6
+    },
+    {
+      "value": "월,화,목,금,(토)",
+      "count": 5
+    }
+  ],
+  "timesDateRangeOverlap": [
+    {
+      "value": "14:30-15:00",
+      "count": 25
+    },
+    {
+      "value": "07:30-08:00",
+      "count": 24
+    },
+    {
+      "value": "10:00-10:30",
+      "count": 24
+    },
+    {
+      "value": "14:00-14:30",
+      "count": 24
+    },
+    {
+      "value": "09:30-10:00",
+      "count": 23
+    },
+    {
+      "value": "11:30-12:00",
+      "count": 23
+    },
+    {
+      "value": "11:00-11:30",
+      "count": 23
+    },
+    {
+      "value": "09:00-09:30",
+      "count": 23
+    },
+    {
+      "value": "07:00-07:30",
+      "count": 23
+    },
+    {
+      "value": "10:30-11:00",
+      "count": 23
+    },
+    {
+      "value": "16:30-17:00",
+      "count": 22
+    },
+    {
+      "value": "17:00-17:30",
+      "count": 22
+    },
+    {
+      "value": "17:30-18:00",
+      "count": 22
+    },
+    {
+      "value": "15:00-15:30",
+      "count": 22
+    },
+    {
+      "value": "08:00-08:30",
+      "count": 21
+    }
+  ],
+  "feesDateRangeOverlap": [
+    {
+      "value": "215000",
+      "count": 252
+    },
+    {
+      "value": "165000",
+      "count": 182
+    },
+    {
+      "value": "189000",
+      "count": 166
+    },
+    {
+      "value": "255000",
+      "count": 166
+    },
+    {
+      "value": "195000",
+      "count": 110
+    },
+    {
+      "value": "147000",
+      "count": 105
+    },
+    {
+      "value": "125000",
+      "count": 61
+    },
+    {
+      "value": "100000",
+      "count": 37
+    },
+    {
+      "value": "65000",
+      "count": 31
+    },
+    {
+      "value": "95000",
+      "count": 27
+    },
+    {
+      "value": "150000",
+      "count": 23
+    },
+    {
+      "value": "50000",
+      "count": 21
+    },
+    {
+      "value": "60000",
+      "count": 19
+    },
+    {
+      "value": "70000",
+      "count": 16
+    },
+    {
+      "value": "175000",
+      "count": 16
+    }
+  ],
+  "capacityDateRangeOverlap": [
+    {
+      "value": "1",
+      "count": 765
+    },
+    {
+      "value": "2",
+      "count": 303
+    },
+    {
+      "value": "8",
+      "count": 55
+    },
+    {
+      "value": "3",
+      "count": 50
+    },
+    {
+      "value": "5",
+      "count": 26
+    },
+    {
+      "value": "15",
+      "count": 24
+    },
+    {
+      "value": "40",
+      "count": 18
+    },
+    {
+      "value": "4",
+      "count": 16
+    },
+    {
+      "value": "60",
+      "count": 14
+    },
+    {
+      "value": "30",
+      "count": 14
+    },
+    {
+      "value": "12",
+      "count": 13
+    },
+    {
+      "value": "35",
+      "count": 13
+    },
+    {
+      "value": "50",
+      "count": 9
+    },
+    {
+      "value": "10",
+      "count": 5
+    },
+    {
+      "value": "20",
+      "count": 5
+    }
+  ],
+  "targetDateRangeOverlap": [
+    {
+      "value": "(blank)",
+      "count": 1214
+    },
+    {
+      "value": "성인남여",
+      "count": 109
+    },
+    {
+      "value": "청소년",
+      "count": 11
+    },
+    {
+      "value": "전체",
+      "count": 7
+    },
+    {
+      "value": "성인남여및청소년",
+      "count": 2
+    },
+    {
+      "value": "어린이/성인",
+      "count": 1
+    }
+  ],
+  "dateRange": {
+    "minStart": "1990-01-01",
+    "maxStart": "2026-06-01"
+  },
+  "duplicateCompositeKeys": 0,
+  "limits": [
+    "The date-range overlap count is arithmetic only. It does not establish that a class is actually operating or accepting registrations on 2026-12-01.",
+    "The source snapshot is 2026-06-01; the portal says semiannual update and lists next registration 2026-12-29.",
+    "This is a published course catalogue, not registrations, attendance, waitlists, cancellations, instructor assignments, actual seat availability or utilization.",
+    "The target field is blank in 1,891 of 2,137 rows; do not infer target groups from missing values.",
+    "The dataset describes the Olympic Sports Center course catalogue; it does not by itself represent all 57 provider datasets or all facilities."
+  ]
+}

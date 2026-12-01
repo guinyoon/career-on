@@ -1,5 +1,5 @@
 // Routing preference only. A fresh model session is not an independent human release.
-export const GPT_FIRST_POLICY=Object.freeze({primary:'gpt',development:'codex',offlineAuxiliary:'qwen',optionalReview:Object.freeze(['gpt','codex']),separateReviewSession:true,independentHumanReleaseRequired:true,additionalSpendKrw:0,paidFallback:false,automaticPurchase:false});
+export const GPT_FIRST_POLICY=Object.freeze({primary:'gpt',subscriptionMode:'chatgpt_manual',directApiProvider:'openai_api',directApiEnabled:false,providerSelectionPerEmployee:true,development:'codex',offlineAuxiliary:'qwen',optionalReview:Object.freeze(['gpt','codex']),separateReviewSession:true,independentHumanReleaseRequired:true,additionalSpendKrw:0,paidFallback:false,automaticPurchase:false});
 const kinds=Object.freeze(['development','planning','research','review','writing','management']);
 export function reviewRoute({producer,producerSession,reviewerSession}={}){
  if(!['gpt','codex'].includes(producer)||typeof producerSession!=='string'||!producerSession.trim()||producerSession.length>160)return {status:'invalid_producer',executionAuthorized:false};

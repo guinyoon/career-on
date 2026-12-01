@@ -17,8 +17,11 @@ export const FIRST_CALL_UNRESOLVED_GATES=Object.freeze([
  'windows_interop_denial_unverified',
  'provider_http_route_unverified',
  'effective_model_tool_inventory_unverified',
+ 'host_injected_tool_surface_unbounded',
  'integrated_failure_cleanup_unverified',
+ 'production_egress_enforcement_unverified',
  'provider_billing_enforcement_unverified',
+ 'signed_reviewer_attestation_unverified',
  'installed_release_independent_integrity_unverified'
 ]);
 export function codexPilotReadiness({usage,profileVerified=false,sandboxProbe=null,independentReview=false,autoRechargeOff=false,now=Date.now()}={}){

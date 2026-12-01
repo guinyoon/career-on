@@ -14,7 +14,7 @@ test('academy operations routes require scoped actors and preserve assessment/ac
  t.after(async()=>{await new Promise(ok=>server.close(ok));s.close();rmSync(dir,{recursive:true,force:true});});
  const origin='http://127.0.0.1:'+server.address().port;
  const provision=(id,workspace,scopes)=>{const token=s.provision({id,workspace,scopes});return {token,p:s.authenticate(token)};};
- const w='fixture',worker=provision('worker',w,['runtime:worker']),manager=provision('manager',w,['people:manage']),assessor=provision('assessor',w,['people:assess','people:grant']),approver=provision('approver',w,['people:grant']),foreign=provision('foreign','other',['people:assess','people:grant']);
+ const w='fixture',worker=provision('worker',w,['runtime:worker']),manager=provision('manager',w,['people:manage']),assessor=provision('assessor',w,['people:assess','people:grant']),approver=provision('approver',w,['people:activate']),foreign=provision('foreign','other',['people:assess','people:grant']);
  const people=new People(s),e=people.register(manager.p,{roleSlot:'H-R002',principalId:worker.p.id});
  const call=(path,who,body)=>fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{...(who?{Authorization:'Bearer '+who.token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
  const qual='/api/employees/qualification-pending',activation='/api/employees/activation-pending';
@@ -29,8 +29,8 @@ test('academy operations routes require scoped actors and preserve assessment/ac
  assert.deepEqual((await get(activation,approver)).employees,[]);
  assert.equal((await call('/api/employees/'+e.id+'/assess',assessor,{criteria:allCriteria,evidence:'Synthetic assessment test only'})).status,200);
  assert.deepEqual((await get(qual,assessor)).employees,[]);
- assert.deepEqual((await get(activation,assessor)).employees,[]);
- assert.deepEqual((await get(activation,foreign)).employees,[]);
+ assert.equal((await call(activation,assessor)).status,403);
+ assert.equal((await call(activation,foreign)).status,403);
  assert.deepEqual((await get(activation,approver)).employees,[{id:e.id,roleSlot:'H-R002'}]);
  assert.equal((await call('/api/employees/'+e.id+'/activate',assessor,{})).status,403);
  assert.equal((await call('/api/employees/'+e.id+'/activate',approver,{})).status,200);

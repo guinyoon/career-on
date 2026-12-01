@@ -10,7 +10,7 @@ const departments=Object.keys(roleCapacity);
 const projectStates=['intake','active','on_hold','completed','cancelled'];
 const terminal=['completed','cancelled'];
 const taskStates=['open','in_progress','blocked','in_review','rework','completed','cancelled'];
-const transitions={open:['in_progress','blocked','cancelled'],in_progress:['blocked','in_review','cancelled'],blocked:['open','cancelled'],rework:['in_progress','blocked','cancelled'],in_review:[],completed:[],cancelled:[]};
+export const TASK_TRANSITIONS=Object.freeze({open:Object.freeze(['in_progress','blocked','cancelled']),in_progress:Object.freeze(['blocked','in_review','cancelled']),blocked:Object.freeze(['open','cancelled']),rework:Object.freeze(['in_progress','blocked','cancelled']),in_review:Object.freeze([]),completed:Object.freeze([]),cancelled:Object.freeze([])});
 const key=v=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,80}$/.test(v))bad('invalid identifier');return v;};
 const version=v=>{if(!Number.isInteger(v)||v<1)bad('expected version required');return v;};
 const fields=(x,allowed)=>{if(!x||typeof x!=='object'||Array.isArray(x))bad('object required');for(const k of Object.keys(x))if(!allowed.includes(k))bad('unknown field '+k);return x;};
@@ -132,7 +132,7 @@ export class WorkStore {
   return this.transaction(()=>{
    const old=this.row(p,'task',id),data=JSON.parse(old.data),project=asObject(this.row(p,'project',old.project_id));
    if(old.version!==v)conflict('version conflict');
-   if(!transitions[data.status].includes(target))conflict('invalid state transition');
+   if(!TASK_TRANSITIONS[data.status].includes(target))conflict('invalid state transition');
    // A duplicate candidate may be investigated but not prepared for submission.
    if(project.status==='on_hold'&&target==='in_progress'&&id!=='INTAKE-'+project.id+'-VERIFY')conflict('resolve project hold first');
    if(terminal.includes(project.status))conflict('terminal project');

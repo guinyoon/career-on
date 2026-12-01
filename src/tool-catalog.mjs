@@ -5,16 +5,18 @@ import {normalizePaperInput,simulatePaperInvestment} from './paper-investment.mj
 import {normalizeSchedule,analyzeSchedule} from './schedule-analysis.mjs';
 import {normalizeCashflow,forecastCashflow} from './cashflow-forecast.mjs';
 import {normalizeConversion,compareConversions} from './conversion-analysis.mjs';
+import {DEPARTMENT_TOOLS,normalizeDepartmentToolInput,executeDepartmentTool} from './department-tools.mjs';
 export const LOCAL_TOOLS=Object.freeze({
  'sample-summary':Object.freeze({version:'1',purpose:'Descriptive analysis of supplied numeric sample',unit:'input units'}),
  'unit-economics':Object.freeze({version:'1',purpose:'Hypothetical KRW pricing and break-even scenario',unit:'KRW'}),
  'conversion-analysis':Object.freeze({version:'1',purpose:'Compare supplied conversion counts with approximate uncertainty intervals',unit:'proportion'}),
  'cashflow-forecast':Object.freeze({version:'1',purpose:'Finance cash reserve and downside forecast from supplied monthly assumptions',unit:'hypothetical KRW'}),
  'project-schedule':Object.freeze({version:'1',purpose:'Critical-path and slack analysis of supplied task duration estimates',unit:'minutes'}),
- 'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'})
+ 'paper-investment':Object.freeze({version:'1',purpose:'Finance department: one-year virtual stock portfolio, hypothetical fees and taxes',unit:'virtual KRW'}),
+ ...DEPARTMENT_TOOLS
 });
 // Bounded light V1 automation. Virtual investment remains outside V1.
-export const V1_CODE_TOOLS=Object.freeze(['sample-summary','project-schedule','unit-economics','conversion-analysis','cashflow-forecast']);
+export const V1_CODE_TOOLS=Object.freeze(['sample-summary','project-schedule','unit-economics','conversion-analysis','cashflow-forecast','portfolio-priority','evidence-register','contest-requirement-audit','asset-rights-check','migration-readiness','access-review','incident-triage','trend-signal-analysis','problem-validation-scorecard']);
 // Shared policy for discovery, configuration, approval, admission and result verification.
 // A candidate is a learning/selection hint, never an execution grant.
 const TOOL_POLICY=Object.freeze({
@@ -23,7 +25,16 @@ const TOOL_POLICY=Object.freeze({
  'conversion-analysis':{departments:['C','E','F','K'],role:null,optionalProject:false},
  'cashflow-forecast':{departments:['I'],role:null,optionalProject:false},
  'project-schedule':{departments:['B'],role:null,optionalProject:false},
- 'paper-investment':{departments:['I'],role:'I-R006',optionalProject:true}
+ 'paper-investment':{departments:['I'],role:'I-R006',optionalProject:true},
+ 'portfolio-priority':{departments:['A','B'],role:null,optionalProject:false},
+ 'evidence-register':{departments:['C','J','L'],role:null,optionalProject:false},
+ 'contest-requirement-audit':{departments:['D'],role:null,optionalProject:false},
+ 'asset-rights-check':{departments:['G'],role:null,optionalProject:false},
+ 'migration-readiness':{departments:['H'],role:null,optionalProject:false},
+ 'access-review':{departments:['M','N'],role:null,optionalProject:false},
+ 'incident-triage':{departments:['N'],role:null,optionalProject:false},
+ 'trend-signal-analysis':{departments:['E'],role:null,optionalProject:false},
+ 'problem-validation-scorecard':{departments:['F'],role:null,optionalProject:false}
 });
 if(Object.keys(LOCAL_TOOLS).sort().join(',')!==Object.keys(TOOL_POLICY).sort().join(','))throw Error('tool policy catalog mismatch');
 export function roleMayConfigureTool(tool,task){
@@ -39,6 +50,7 @@ export function toolCandidatesForRole(id){
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function normalizeToolInput(tool,v){
+ if(Object.hasOwn(DEPARTMENT_TOOLS,tool))return normalizeDepartmentToolInput(tool,v);
  if(tool==='conversion-analysis')return normalizeConversion(v);
  if(tool==='cashflow-forecast')return normalizeCashflow(v);
  if(tool==='project-schedule'){const normalized=normalizeSchedule(v);analyzeSchedule(normalized);return normalized;}
@@ -57,7 +69,8 @@ export function normalizeToolInput(tool,v){
 export function executeLocalTool(tool,version,input){
  if(!Object.hasOwn(LOCAL_TOOLS,tool)||LOCAL_TOOLS[tool].version!==version)throw Error('unknown tool version');
  const v=normalizeToolInput(tool,input);let result;
- if(tool==='conversion-analysis')result=compareConversions(v);
+ if(Object.hasOwn(DEPARTMENT_TOOLS,tool))result=executeDepartmentTool(tool,v).result;
+ else if(tool==='conversion-analysis')result=compareConversions(v);
  else if(tool==='cashflow-forecast')result=forecastCashflow(v);
  else if(tool==='project-schedule')result=analyzeSchedule(v);
  else if(tool==='paper-investment')result=simulatePaperInvestment(v);
