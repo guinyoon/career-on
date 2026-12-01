@@ -1,0 +1,25 @@
+# 로컬 검증 명령과 동일 (career-on docs/program/WORKFLOW.md §1).
+# 주의: P0-04 완료 전까지 DISCORD_TOKEN 의존 테스트 9개가 실패한다(기존 실패). 운영 토큰을 CI에 넣어 통과시키지 않는다.
+# push 전이라 GitHub 실행 이력 없음.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci
+      - name: typecheck
+        run: npx tsc --noEmit -p .
+      - name: test
+        run: npm test
