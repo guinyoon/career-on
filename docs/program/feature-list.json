@@ -482,11 +482,16 @@
     "jebris/tools/run-tests.ps1",
     "jebris/tools/run-tests.sh",
     "jebris/tools/servlet-api.sha256",
-    "jebris/.github/workflows/ci.yml",
-    "jebris/README.md"
+    "jebris/.github/workflows/ci.yml"
    ],
-   "evidence": null,
-   "notes": " | 2026-12-02 병렬 착수: GUINYOON/.worktrees/jebris-P0-05"
+   "evidence": {
+    "command": "powershell -NoProfile -File tools/run-tests.ps1 -FetchServletApi; bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "각 러너 Java 17 대상 전체 29개 소스 컴파일, 테스트 2/2. 작업자 깨끗한 캐시 다운로드·재사용 및 잘못된 SHA 차단 검증. 결합 시 기존 배포 가드 30/30",
+    "date": "2026-12-02",
+    "commit": "86813e7"
+   },
+   "notes": "build/P0-05-pinned-servlet-compile 로컬 검증. SHA-256을 고정하고 다운로드는 명시 옵션으로 실행. GitHub CI 실제 실행은 푸시 후 확인."
   },
   {
    "id": "P0-06",
@@ -1713,7 +1718,13 @@
   },
   {
    "status": "in_progress",
-   "evidence": null,
+   "evidence": {
+    "command": "node --test test/official-opportunity-discovery.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "집중 17/17. 전체 651개 중 639 통과·0 실패·12 skip",
+    "date": "2026-12-02",
+    "commit": "c3f4dcc"
+   },
    "id": "P1-B2",
    "phase": "P1",
    "repo": "career-on",
@@ -1730,7 +1741,7 @@
     "src/official-opportunity-discovery.mjs",
     "test/official-opportunity-discovery.test.mjs"
    ],
-   "notes": "P1-B 에이전트 발견 | 2026-12-02 병렬 착수: GUINYOON/.worktrees/career-on-P1-B2"
+   "notes": "fix/P1-B2-snapshot-document-identity 로컬 검증. 이전 파일명 호환. 이전 방식에서 이미 덮어쓴 메타데이터는 복구할 수 없음. 실제 수집 호출 없음."
   },
   {
    "status": "todo",
@@ -1929,8 +1940,14 @@
     "jebris/src/test/java/jebris/service/OpportunityBriefTest.java"
    ],
    "reqs": [],
-   "notes": "P2-A 판단: 현재는 날짜만 비교 | 2026-12-02 병렬 착수: GUINYOON/.worktrees/jebris-P2-A2",
-   "evidence": null
+   "notes": "fix/P2-A2-seoul-deadline-time 로컬 검증. 시각 정밀도 판단은 새 Instant 오버로드를 사용. 기존 LocalDate 호출은 서울 기준 그날 시작을 전달. 실제 알림 연결은 후속.",
+   "evidence": {
+    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (UTC·America/Los_Angeles JVM, Jakarta Servlet API 6.0.0)",
+    "exit": 0,
+    "result": "각 러너 클래스 2/2 및 전체 컴파일. 서울 마감 전·정각·직후, 날짜 정밀도 자정 경계 검증",
+    "date": "2026-12-02",
+    "commit": "7e31da4"
+   }
   },
   {
    "id": "P1-L",

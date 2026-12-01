@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-02 · Codex · 컴파일·스냅샷·마감 시각 병렬 묶음
+
+| 작업 · 로컬 커밋 | 검증 증거 |
+|---|---|
+| P0-05 · `86813e7` | `powershell -NoProfile -File tools/run-tests.ps1 -FetchServletApi`와 Git Bash `tools/run-tests.sh --fetch-servlet-api` 각 exit 0. Java 17 대상 소스 29개 컴파일, 테스트 클래스 2/2. 별도 작업자 검증에서 다운로드·캐시 재사용·잘못된 SHA 차단을 확인했다. GitHub Actions의 실제 실행은 미확인이다. |
+| P1-B2 · `c3f4dcc` | `node --test test/official-opportunity-discovery.test.mjs` 수정 전 exit 1(14 통과·3 실패), 수정 후 exit 0(17 통과). `npm run verify` exit 0, 639 통과·0 실패·12 skip. 합성 응답과 임시 저장소만 사용했다. |
+| P2-A2 · `7e31da4` | 서울 마감 직후에도 추천되던 문제를 회귀 테스트로 재현했다. 수정 후 PowerShell(UTC)과 Git Bash(America/Los_Angeles) 러너가 각각 exit 0, 2/2와 Servlet 전체 컴파일을 통과했다. |
+
+- [확인] `63c48af`의 임시 체크아웃에 P0-07, P0-05, P2-A2 패치를 적용했다. PowerShell `-FetchServletApi`와 Bash `--fetch-servlet-api` 각 exit 0, 전체 컴파일 29개. 이 실행은 검증된 캐시를 썼다. Bash의 P0-07 배포 가드는 30/30이었고 SSH·SCP 호출 0건이었다. P0-05와 이미 준비된 P0-07의 Bash 러너 변경이 함께 적용되는 것을 확인했다.
+- P0-05는 러너·CI·체크섬 파일만 수정했다. P1-B2는 문서 URL별로 HTML과 메타데이터를 분리한다. 구 형식 읽기를 지원하지만 이전에 이미 덮어쓴 기록은 복원되지 않는다. 롤백 시 새 파일을 보관한다. P2-A2는 `Instant` 호출에서 서울 마감 시각을 적용한다. `LocalDate` 호출은 그날 시작 시각을 뜻하며 실제 알림 연동은 후속이다.
+- [확인] GitHub API는 구인윤·이설·제브리스 원본의 마일스톤을 각각 0개로 반환했다. 제브리스 포크 이슈는 비활성이다. 로컬 단계와 의존성은 `feature-list.json`에서 확인했다.
+- 세 브랜치는 로컬 검토용이며 작업별 커밋이 롤백 단위다. 운영 배포와 운영 DB 접속은 없었다.
+
+---
+
 ## 2026-12-02 · Codex · 복수 마감·확장·계약 병렬 묶음
 
 - [확인] P1-G는 구인윤 `af6f60e`, P2-B와 P0-03은 제브리스 `63c48af`에서 각각 분리했다. 수정 경로를 나눴고 P2-B는 정상 채팅 경로 연결에 필요한 `AssistantService.java`를 범위에 포함했다. 세 작업 브랜치의 상태는 로컬 통합 전이다.

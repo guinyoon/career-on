@@ -40,10 +40,17 @@ npm test                     # P0-04 반영 후: 토큰 없이 148/148 [확인, 
 ## 4. 제브리스 (`jebris`)
 
 ```bash
-bash tools/run-tests.sh                        # [확인] Oracle·Tomcat 불필요
-# Windows PowerShell: powershell -File tools/run-tests.ps1   [확인]
-JEBRIS_SERVLET_API=/path/to/jakarta.servlet-api.jar bash tools/run-tests.sh   # 전체 컴파일 검사 (jar 미보유, 미실행)
+bash tools/run-tests.sh
+bash tools/run-tests.sh --fetch-servlet-api
 ```
+
+```powershell
+powershell -NoProfile -File tools/run-tests.ps1
+powershell -NoProfile -File tools/run-tests.ps1 -FetchServletApi
+```
+
+- 두 번째 명령은 P0-05 브랜치 `86813e7`에 추가됐다. Jakarta Servlet API 6.0.0을 Maven Central에서 받아 `tools/servlet-api.sha256`으로 확인한 뒤 `build/dependencies/`에 저장한다. 이후 같은 명령은 캐시를 다시 검증해 사용한다. 이미 받은 JAR은 `JEBRIS_SERVLET_API`에 경로를 지정한다. 이 경로도 같은 SHA-256 검사를 거친다. 검증에 실패한 캐시 파일만 제거하고 다시 실행한다.
+- 전체 컴파일은 Java 17을 대상으로 한다. Oracle·Tomcat 실행은 필요 없다. [Jakarta Servlet 6.0 배포 좌표](https://jakarta.ee/specifications/servlet/6.0/)
 - 웹앱 실행: `start_jebris.bat`. Tomcat 10.1(`C:\tomcat`), Oracle 11g XE, `src/main/java/config.properties`(예시 파일에서 복사, AI Hub 키)가 필요하다. 이 PC에는 Tomcat이 없다 [확인] (HANDOVER B6).
 - `sql/02_schema.sql`은 기존 테이블을 DROP한다. 운영 DB에 실행하지 않는다.
 
