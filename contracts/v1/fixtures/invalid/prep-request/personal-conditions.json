@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "requestId": "PRQ-example-01",
+  "opportunityId": "OPP-1",
+  "revision": 1,
+  "userRef": "usr_example01",
+  "minimalConditions": {
+    "schoolLevel": "high_school",
+    "teamSize": 3,
+    "schoolName": "가상학교",
+    "email": "student@example.org"
+  },
+  "requestedAction": "draft_proposal"
+}

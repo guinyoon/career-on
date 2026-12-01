@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/prep-request.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "requestId",
+    "opportunityId",
+    "revision",
+    "userRef",
+    "minimalConditions",
+    "requestedAction"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "requestId": {
+      "$ref": "./common.schema.json#/$defs/requestKey"
+    },
+    "opportunityId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "revision": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "userRef": {
+      "$ref": "./common.schema.json#/$defs/userRef"
+    },
+    "minimalConditions": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "schoolLevel": {
+          "enum": [
+            "elementary_school",
+            "middle_school",
+            "high_school",
+            "university",
+            "other"
+          ]
+        },
+        "teamSize": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "requestedAction": {
+      "const": "draft_proposal"
+    }
+  },
+  "additionalProperties": false
+}

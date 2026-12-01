@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "eventId": "EVT-2",
+  "sequence": 2,
+  "type": "opportunity.revised",
+  "subjectRef": {
+    "kind": "opportunity",
+    "id": "OPP-1",
+    "revision": 2
+  },
+  "occurredAt": "2026-12-02T09:00:00+09:00",
+  "payload": {
+    "schemaVersion": 1,
+    "revisionReason": "deadline_changed",
+    "previousRevision": 1,
+    "profile": {
+      "email": "student@example.org"
+    }
+  }
+}

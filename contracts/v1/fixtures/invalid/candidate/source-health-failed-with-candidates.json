@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "batchId": "B-iseol-0001",
+  "producer": "iseol.contest-feed@2.0.0",
+  "observedAt": "2026-12-02T09:00:00+09:00",
+  "sourceHealth": "failed",
+  "candidates": [
+    {
+      "listingId": "iseol:listing-1",
+      "title": "합성 장학금 공고",
+      "sourceUrl": "https://example.org/opportunities/1",
+      "organizerUrlHint": null,
+      "attachments": [
+        {
+          "name": "guide.pdf",
+          "url": "https://example.org/guide.pdf",
+          "sha256": null
+        }
+      ],
+      "evidenceRefs": [
+        "ev:listing-1"
+      ]
+    }
+  ]
+}

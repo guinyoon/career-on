@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/extension-manifest.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "displayName",
+    "keywords",
+    "intents",
+    "permissions",
+    "endpoint",
+    "auth",
+    "outputs",
+    "ai",
+    "timeoutMs"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$"
+    },
+    "displayName": {
+      "$ref": "./common.schema.json#/$defs/text"
+    },
+    "keywords": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/text"
+      },
+      "uniqueItems": true
+    },
+    "intents": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/id"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$"
+      },
+      "uniqueItems": true
+    },
+    "endpoint": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s]+$"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\$\\{CAREERON_API\\}/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+$"
+        }
+      ]
+    },
+    "auth": {
+      "const": "extension-token"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "voice",
+          "card"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "ai": {
+      "type": "object",
+      "required": [
+        "use"
+      ],
+      "properties": {
+        "use": {
+          "enum": [
+            "none",
+            "summary_only"
+          ]
+        },
+        "cacheKey": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/id"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "use": {
+            "const": "summary_only"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "cacheKey"
+        ],
+        "properties": {
+          "cacheKey": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3000
+    }
+  },
+  "additionalProperties": false
+}

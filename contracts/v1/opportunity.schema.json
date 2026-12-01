@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/opportunity.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "opportunityId",
+        "revision",
+        "state",
+        "category",
+        "title",
+        "sourceRefs",
+        "observedAt",
+        "verifiedAt",
+        "eligibility",
+        "deadlines",
+        "revisionReason",
+        "updatedAt"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "opportunityId": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "revision": {
+          "$ref": "./common.schema.json#/$defs/revision"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "needs_review",
+            "closed",
+            "cancelled",
+            "merged"
+          ]
+        },
+        "category": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "title": {
+          "$ref": "./common.schema.json#/$defs/text"
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "url",
+              "checkedAt"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "url": {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              "checkedAt": {
+                "$ref": "./common.schema.json#/$defs/timestamp"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "observedAt": {
+          "$ref": "./common.schema.json#/$defs/timestamp"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eligibility": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "condition",
+              "value",
+              "verification",
+              "evidenceRefs"
+            ],
+            "properties": {
+              "condition": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "verification": {
+                "enum": [
+                  "verified",
+                  "unknown",
+                  "conflicted"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "./common.schema.json#/$defs/id"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "if": {
+              "properties": {
+                "verification": {
+                  "const": "verified"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ],
+                  "minLength": 1
+                },
+                "evidenceRefs": {
+                  "minItems": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        "deadlines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "deadlineId",
+              "type",
+              "date",
+              "datetime",
+              "timezone",
+              "precision",
+              "evidenceRefs",
+              "state"
+            ],
+            "properties": {
+              "deadlineId": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "$ref": "./common.schema.json#/$defs/date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "datetime": {
+                "anyOf": [
+                  {
+                    "$ref": "./common.schema.json#/$defs/timestamp"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "timezone": {
+                "const": "Asia/Seoul"
+              },
+              "precision": {
+                "enum": [
+                  "date",
+                  "minute",
+                  "unknown"
+                ]
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "./common.schema.json#/$defs/id"
+                }
+              },
+              "state": {
+                "enum": [
+                  "confirmed",
+                  "unknown",
+                  "conflict"
+                ]
+              },
+              "changedAtRevision": {
+                "$ref": "./common.schema.json#/$defs/revision",
+                "description": "Opportunity revision in which this occurrence of the deadline was first observed."
+              }
+            },
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "properties": {
+                  "state": {
+                    "const": "confirmed"
+                  },
+                  "precision": {
+                    "const": "date"
+                  },
+                  "date": {
+                    "$ref": "./common.schema.json#/$defs/date"
+                  },
+                  "datetime": {
+                    "type": "null"
+                  },
+                  "evidenceRefs": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": {
+                    "const": "confirmed"
+                  },
+                  "precision": {
+                    "const": "minute"
+                  },
+                  "date": {
+                    "$ref": "./common.schema.json#/$defs/date"
+                  },
+                  "datetime": {
+                    "$ref": "./common.schema.json#/$defs/timestamp"
+                  },
+                  "evidenceRefs": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unknown",
+                      "conflict"
+                    ]
+                  },
+                  "precision": {
+                    "const": "unknown"
+                  },
+                  "date": {
+                    "type": "null"
+                  },
+                  "datetime": {
+                    "type": "null"
+                  }
+                }
+              }
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "conflict"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "evidenceRefs": {
+                      "minItems": 2,
+                      "uniqueItems": true
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "revisionReason": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "updatedAt": {
+          "$ref": "./common.schema.json#/$defs/timestamp"
+        },
+        "mergedInto": {
+          "$ref": "./common.schema.json#/$defs/id"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "state": {
+            "const": "merged"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "mergedInto"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "mergedInto"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "opportunityId",
+        "revision",
+        "state"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "opportunityId": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "revision": {
+          "$ref": "./common.schema.json#/$defs/revision"
+        },
+        "state": {
+          "const": "tombstone"
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

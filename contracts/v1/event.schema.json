@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/event.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "sequence",
+    "occurredAt",
+    "type",
+    "subjectRef",
+    "payload"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "sequence": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "occurredAt": {
+      "$ref": "./common.schema.json#/$defs/timestamp"
+    },
+    "type": {
+      "enum": [
+        "opportunity.created",
+        "opportunity.revised",
+        "opportunity.state_changed",
+        "prep.task_state_changed",
+        "proposal.published",
+        "decision.recorded",
+        "team.task_changed",
+        "team.scrum_submitted",
+        "team.vote_finalized",
+        "activity.recorded"
+      ]
+    },
+    "subjectRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "revision": {
+          "$ref": "./common.schema.json#/$defs/revision"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "opportunity.created",
+            "opportunity.revised",
+            "opportunity.state_changed"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "opportunity"
+            }
+          },
+          "required": [
+            "revision"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "prep.task_state_changed"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "prep"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "proposal.published"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "proposal"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "decision.recorded"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "decision"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "team.task_changed"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "task"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "team.scrum_submitted"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "scrum"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "team.vote_finalized"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "vote"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "enum": [
+            "activity.recorded"
+          ]
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "activity"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "if": {
+    "properties": {
+      "type": {
+        "const": "opportunity.revised"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "revisionReason",
+          "previousRevision"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "revisionReason": {
+            "$ref": "./common.schema.json#/$defs/id"
+          },
+          "previousRevision": {
+            "$ref": "./common.schema.json#/$defs/revision"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "payload": {
+        "type": "object",
+        "required": [
+          "schemaVersion"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

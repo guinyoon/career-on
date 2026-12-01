@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/proposal.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "proposalId",
+    "version",
+    "opportunityRevision",
+    "digest",
+    "role",
+    "goal",
+    "constraints",
+    "currentApproach",
+    "alternatives",
+    "trialSteps",
+    "evidence",
+    "assumptions",
+    "cost",
+    "scope",
+    "doneCriteria",
+    "contestAiRules",
+    "createdAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "proposalId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "version": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "opportunityRevision": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "digest": {
+      "$ref": "./common.schema.json#/$defs/digest"
+    },
+    "role": {
+      "$ref": "./common.schema.json#/$defs/text"
+    },
+    "goal": {
+      "$ref": "./common.schema.json#/$defs/text"
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/text"
+      }
+    },
+    "currentApproach": {
+      "$ref": "./common.schema.json#/$defs/text"
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "tradeoffs"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "tradeoffs": {
+            "$ref": "./common.schema.json#/$defs/text"
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "trialSteps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "description"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "$ref": "./common.schema.json#/$defs/text"
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim",
+          "evidenceRefs"
+        ],
+        "properties": {
+          "claim": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "./common.schema.json#/$defs/id"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/text"
+      }
+    },
+    "cost": {
+      "type": "object",
+      "required": [
+        "timeHours",
+        "moneyKrw",
+        "burden"
+      ],
+      "properties": {
+        "timeHours": {
+          "type": "number",
+          "minimum": 0
+        },
+        "moneyKrw": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "burden": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "unknown"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "in",
+        "out"
+      ],
+      "properties": {
+        "in": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/text"
+          }
+        },
+        "out": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/text"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "doneCriteria": {
+      "type": "array",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/text"
+      },
+      "minItems": 1
+    },
+    "contestAiRules": {
+      "type": "object",
+      "required": [
+        "allowed",
+        "evidenceRefs"
+      ],
+      "properties": {
+        "allowed": {
+          "enum": [
+            true,
+            false,
+            "unknown"
+          ]
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/id"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "createdAt": {
+      "$ref": "./common.schema.json#/$defs/timestamp"
+    }
+  },
+  "additionalProperties": false
+}
