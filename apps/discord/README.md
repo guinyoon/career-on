@@ -117,6 +117,8 @@ docker compose logs -f iseol
 docker compose down
 ```
 
+호스트의 웹훅 포트는 127.0.0.1에만 게시합니다. 공개 HTTPS 콜백은 승인된 역방향 프록시에서 연결합니다.
+
 `data/` 런타임 상태는 Docker named volume `iseol-data`에 영속 저장됩니다.
 
 ---
@@ -495,6 +497,7 @@ DISCORD_GUILD_ID=
 ISEOL_REVIEW_COLLECTOR_REF=
 GEMINI_API_KEY=
 GITHUB_WEBHOOK_SECRET=
+WEBHOOK_HOST=127.0.0.1
 WEBHOOK_PORT=
 ISEOL_PORT=8787
 ```

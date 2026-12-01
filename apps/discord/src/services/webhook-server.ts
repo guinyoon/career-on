@@ -1,4 +1,6 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { Client, EmbedBuilder, TextChannel } from "discord.js";
 import { config } from "../config.js";
 import { FigmaWebhookService, NO_FIGMA_VERSION, type FigmaComment, type FigmaVersion } from "./figma.js";
@@ -13,7 +15,7 @@ import {
   exchangeGoogleAuthorizationCode,
 } from "./calendar/google-oauth.js";
 import { GitHubScheduleSyncService } from "./github-schedule-sync.js";
-import { shouldReviewPullRequestAction, verifyGitHubSignature } from "./github-webhook.js";
+import { GitHubDeliveryStore, shouldReviewPullRequestAction, verifyGitHubSignature } from "./github-webhook.js";
 import { refreshProjectHubForProject } from "./project-experience/project-hub.js";
 import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
@@ -234,8 +236,9 @@ async function dispatchGitHubAutomation(client: Client, event: string, payload: 
       const result = await reviewer.reviewPullRequest(fullName, pullNumber, headSha);
       if (!result.skipped) await notifyGitHubAutomation(client, project, side, "🤖 PR #" + pullNumber + " 이설 코드리뷰 완료 · inline " + result.findings + "개");
     } catch (error) {
-      console.error("PR 자동 리뷰 실패 (" + fullName + "#" + pullNumber + ")", error);
+      console.error("PR 자동 리뷰 실패 (" + fullName + "#" + pullNumber + ")");
       await notifyGitHubAutomation(client, project, side, "❌ PR #" + pullNumber + " 이설 코드리뷰 실패 · 서버 로그를 확인해주세요.");
+      throw error;
     }
     return;
   }
@@ -320,17 +323,39 @@ async function handleGoogleOAuthCallback(client: Client, req: IncomingMessage, r
   }
 }
 
-function startIntegrationHttpServer(client: Client): void {
+// Loopback by default; a container or approved reverse proxy opts in via WEBHOOK_HOST.
+export function resolveWebhookHost(env: Record<string, string | undefined> = process.env): string {
+  return env.WEBHOOK_HOST?.trim() || "127.0.0.1";
+}
+
+type IntegrationHttpOptions = {
+  host?: string;
+  port?: number;
+  githubSecret?: string;
+  deliveryDatabase?: string;
+  dispatchGitHub?: (event: string, payload: unknown) => Promise<void>;
+};
+
+export function startIntegrationHttpServer(client: Client, options: IntegrationHttpOptions = {}): Server {
   const redirectUri = buildGoogleOAuthRedirectUri(config.publicBaseUrl, config.googleRedirectUri);
   const googleEnabled = Boolean(config.googleClientId && config.googleClientSecret && redirectUri);
-  const githubEnabled = Boolean(config.githubWebhookSecret);
+  const githubSecret = options.githubSecret ?? config.githubWebhookSecret;
+  const githubEnabled = Boolean(githubSecret);
+  const host = options.host ?? resolveWebhookHost();
+  const dispatchGitHub = options.dispatchGitHub ?? ((event, payload) => dispatchGitHubAutomation(client, event, payload));
+  let deliveries: GitHubDeliveryStore | undefined;
+  if (githubEnabled) {
+    const path = options.deliveryDatabase ?? "data/github-deliveries.sqlite";
+    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    deliveries = new GitHubDeliveryStore(path);
+  }
 
   let googleCallbackPath = "/google/oauth/callback";
   if (redirectUri) {
     try { googleCallbackPath = new URL(redirectUri).pathname; } catch { /* use default */ }
   }
 
-  const port = Number(process.env.WEBHOOK_PORT || process.env.PORT || "8787");
+  const port = options.port ?? Number(process.env.WEBHOOK_PORT || process.env.PORT || "8787");
   const server = createServer((req, res) => {
     const path = req.url?.split("?")[0] ?? "/";
     if (req.method === "GET" && path === "/healthz") {
@@ -347,7 +372,8 @@ function startIntegrationHttpServer(client: Client): void {
       return;
     }
 
-    if (req.method !== "POST" || path !== "/github/events" || !githubEnabled) {
+    const deliveryStore = deliveries;
+    if (req.method !== "POST" || path !== "/github/events" || !deliveryStore) {
       res.writeHead(404).end("not found");
       return;
     }
@@ -364,28 +390,52 @@ function startIntegrationHttpServer(client: Client): void {
       if (tooLarge) { res.writeHead(413).end("payload too large"); return; }
       const body = Buffer.concat(chunks);
       const signature = req.headers["x-hub-signature-256"];
-      if (!verifyGitHubSignature(config.githubWebhookSecret, body, Array.isArray(signature) ? signature[0] : signature)) {
+      if (typeof signature !== "string" || !verifyGitHubSignature(githubSecret, body, signature)) {
         res.writeHead(401).end("invalid signature");
         return;
       }
       let payload: unknown;
       try { payload = JSON.parse(body.toString("utf8")); }
       catch { res.writeHead(400).end("invalid json"); return; }
-      const eventHeader = req.headers["x-github-event"];
-      const event = Array.isArray(eventHeader) ? eventHeader[0] : eventHeader;
+      const event = req.headers["x-github-event"];
+      const delivery = req.headers["x-github-delivery"];
+      if (typeof event !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(event)
+          || typeof delivery !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(delivery)) {
+        res.writeHead(400).end("invalid delivery headers");
+        return;
+      }
+      const deliveryId = delivery.toLowerCase();
+      try {
+        const claim = deliveryStore.claim(deliveryId, event, body);
+        if (claim === "conflict") { res.writeHead(409).end("delivery conflict"); return; }
+        if (claim === "duplicate") { res.writeHead(202).end("accepted"); return; }
+      } catch {
+        console.error("GitHub webhook delivery 기록 실패");
+        res.writeHead(503).end("delivery store unavailable");
+        return;
+      }
       res.writeHead(202).end("accepted");
-      if (event) void dispatchGitHubAutomation(client, event, payload).catch((error) => console.error("GitHub webhook 처리 실패 (" + event + ")", error));
+      // Keep an admitted delivery claimed even if an external effect has an unknown outcome.
+      void dispatchGitHub(event, payload).then(
+        () => deliveryStore.finish(deliveryId, "completed"),
+        () => {
+          console.error("GitHub webhook 처리 결과 미확인", deliveryId);
+          deliveryStore.finish(deliveryId, "unknown");
+        },
+      ).catch(() => console.error("GitHub webhook 처리 상태 기록 실패", deliveryId));
     });
   });
 
-  server.listen(port, () => {
+  server.once("close", () => deliveries?.close());
+  server.listen(port, host, () => {
     const routes = [
       "/healthz",
       githubEnabled ? "/github/events" : null,
       googleEnabled ? googleCallbackPath : null,
     ].filter(Boolean).join(", ");
-    console.log(`Integration HTTP server listening: :${port} · ${routes}`);
+    console.log(`Integration HTTP server listening: ${host}:${port} · ${routes}`);
   });
+  return server;
 }
 
 export function startWebhookServer(client: Client): NodeJS.Timeout {

@@ -19,7 +19,8 @@ test("docker image builds TypeScript on Node 22 and runs compiled production out
 test("compose persists runtime data and exposes only the integration http port", async () => {
   const compose = await text("docker-compose.yml");
   assert.match(compose, /env_file:\s*\n\s*- \.env/);
-  assert.match(compose, /8787:8787|\$\{ISEOL_PORT:-8787\}:8787/);
+  assert.match(compose, /127\.0\.0\.1:\$\{ISEOL_PORT:-8787\}:8787/);
+  assert.match(compose, /WEBHOOK_HOST:\s*"0\.0\.0\.0"/);
   assert.match(compose, /\/app\/data/);
   assert.match(compose, /restart: unless-stopped/);
 });
