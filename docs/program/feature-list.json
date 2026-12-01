@@ -359,7 +359,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "공통 계약 v1 JSON Schema와 fixture",
    "acceptance": [
     "contracts/v1/: candidate, opportunity, prep-request, proposal, decision, event, activity, extension-manifest",
@@ -373,13 +373,13 @@
     "contracts/"
    ],
    "evidence": {
-    "command": "python \"$env:TEMP/codex-validate-career-contracts.py\"; npm run verify",
+    "command": "node --test test/contracts-fixtures.test.mjs; npm run verify (coordinator, rebased)",
     "exit": 0,
-    "result": "스키마 문서 9개(계약 8종+공유 정의), 정상 12·비정상 10·시나리오 3. 구인윤 629 통과·0 실패·12 skip",
+    "result": "7/7; 648 tests, 636 pass, 0 fail, 12 skip",
     "date": "2026-12-02",
-    "commit": "4d76792"
+    "commit": "career-on 665f6a2"
    },
-   "notes": "feat/P0-01-contracts-v1 로컬 커밋 및 독립 리뷰 반영. 통합 대기. P0-02/P0-03 소비자 검증은 후속 작업."
+   "notes": "미정 항목 다수는 contracts/v1/README.md \"미정\" 목록. ajv 일회성 확인은 저장소 밖 캐시로만 수행(참고용)"
   },
   {
    "id": "P0-02",
@@ -410,7 +410,8 @@
    "title": "제브리스 계약 소비자 테스트",
    "acceptance": [
     "같은 fixture를 jebris.util.Json으로 파싱·검증하는 테스트",
-    "tools/run-tests에 포함"
+    "tools/run-tests에 포함",
+    "계약 precision 값(unknown|date|minute)과 제브리스 OpportunityBrief.Precision(DATE|DATETIME) 매핑 테스트 (minute↔DATETIME)"
    ],
    "depends_on": [
     "P0-01",
@@ -1448,7 +1449,7 @@
     "jebris/deploy_server.bat",
     "jebris/tools/server_deploy.sh"
    ],
-   "notes": "fix/P0-07-deploy-committed-only 로컬 커밋, 독립 리뷰 반영. 배포 변경 승인·통합 대기. 운영 JDBC 위치와 첫 전환 복원 절차 확인 필요.",
+   "notes": "fix/P0-07-deploy-committed-only 로컬 커밋, 독립 리뷰 반영. 배포 변경 승인·통합 대기. 운영 JDBC 위치와 첫 전환 복원 절차 확인 필요. | 조율자 재검증: guard tests 30/30, run-tests exit 0, bat CP949·CRLF 유지(114 CRLF, lone LF 0), guard에 ssh/scp 호출 0. bat 전체 실행은 미실행(운영 접속). risk:external-effect → 창업자 확인 대기",
    "evidence": {
     "command": "powershell -NoProfile -File tools/test-prepare-deployment.ps1; bash -n tools/server_deploy.sh; bash \"$env:TEMP/codex-jebris-mock-deploy.sh\"",
     "exit": 0,
