@@ -52,8 +52,8 @@ Get-Content -Raw -Encoding UTF8 .\research-leads.json | npm run --silent opportu
 ### 1. 저장소 준비
 
 ```bash
-git clone https://github.com/sunwoo162/iseol-bot.git
-cd iseol-bot
+git clone https://github.com/guinyoon/career-on.git
+cd career-on/apps/discord
 cp .env.example .env
 ```
 
@@ -567,3 +567,7 @@ git diff --check
 ```
 
 테스트에는 Calendar, Scrum, GitHub identity, project migration/repair, task sync, Code Review aggregation, OAuth, setup doctor, Docker deployment contract가 포함됩니다.
+
+## 구인윤 워크스페이스
+
+이 앱은 구인윤 저장소의 npm workspace `apps/discord`입니다. 출처 커밋과 통합 후 변경, GitHub·Google SDK 배치 결정은 [`ORIGIN.md`](ORIGIN.md)에 있습니다. 저장소 루트에서 `npm run typecheck:discord`, `npm run test:discord`로 검증합니다.

@@ -1,7 +1,7 @@
 # AGENTS.md — 이설 (iseol-bot)
 
-Discord 프로젝트 자동화 봇과 공고 수집기. **구인윤(`guinyoon/career-on`)의 `apps/discord`로 통합될 예정이다** (ADR-012, 작업 P1-C). 통합 전까지는 이 저장소에서 작업하고, 통합 후에는 이 저장소를 보존용으로 둔다.
-여러 저장소 공통 기준은 `../career-on-codex/docs/program/`에 있다. 세션을 시작하면 그 폴더의 README.md 루틴을 먼저 따른다.
+구인윤의 `apps/discord`에서 실행하는 Discord 프로젝트 자동화 봇과 공고 수집기다 (ADR-012, P1-C). 출처는 `ORIGIN.md`에 있다. 원본 이설 저장소의 운영 전환은 별도 승인 후에 진행한다.
+여러 저장소 공통 기준은 `../../docs/program/`에 있다. 세션을 시작하면 그 폴더의 README.md 루틴을 먼저 따른다.
 
 ## 구조
 - `src/commands/` — 슬래시 명령. `src/services/` — 도메인과 Discord 표시. 표시 코드는 `*-discord.ts`로 분리되어 있다
