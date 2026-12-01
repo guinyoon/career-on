@@ -17,6 +17,8 @@ const fields=(x,allowed)=>{if(!x||typeof x!=='object'||Array.isArray(x))bad('obj
 const asObject=r=>({id:r.id,version:r.version,updatedAt:r.updated_at,...JSON.parse(r.data)});
 const now=()=>new Date().toISOString();
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+// Canonical JSON (sorted object keys, array order kept, undefined members dropped as JSON.stringify does) for order-independent batch digests.
+const canonicalJson=v=>Array.isArray(v)?'['+v.map(x=>x===undefined?'null':canonicalJson(x)).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canonicalJson(v[k])).join(',')+'}':JSON.stringify(v);
 
 export function projectData(input){
  fields(input,['title','kind','department','sourceUrl','notes','duplicateCandidate','status']);
@@ -168,8 +170,14 @@ export class WorkStore {
  importIntake(p,batch){
   p=this.require(p,'work:write');this.require(p,'calendar:write');
   return this.transaction(()=>{
-   const batchId=key(batch.id);
-   if(this.db.prepare('SELECT 1 FROM intake_receipt WHERE workspace=? AND batch_id=?').get(p.workspace,batchId))return {alreadyImported:true,projects:0,tasks:0,events:0};
+   const batchId=key(batch.id),payloadDigest=createHash('sha256').update(canonicalJson(batch)).digest('hex');
+   const receipt=this.db.prepare('SELECT d.payload_digest AS digest FROM intake_receipt r LEFT JOIN intake_receipt_digest d ON d.workspace=r.workspace AND d.batch_id=r.batch_id WHERE r.workspace=? AND r.batch_id=?').get(p.workspace,batchId);
+   if(receipt){
+    // Legacy (pre-v13) receipts carry no digest, so a resend cannot be proven identical: fail closed, never assume a match.
+    if(receipt.digest==null)conflict('intake batch receipt has no payload digest; manual reconciliation required');
+    if(receipt.digest!==payloadDigest)conflict('intake batch already imported with a different payload');
+    return {alreadyImported:true,projects:0,tasks:0,events:0};
+   }
    let tasks=0,events=0;
    // Insert projects first so every linked schedule and task has a parent.
    for(const item of batch.items)this.insertProject(p,key(item.id),projectData(item.project));
@@ -182,6 +190,7 @@ export class WorkStore {
     }
    }
    this.db.prepare('INSERT INTO intake_receipt VALUES(?,?,?)').run(p.workspace,batchId,now());
+   this.db.prepare('INSERT INTO intake_receipt_digest VALUES(?,?,?)').run(p.workspace,batchId,payloadDigest);
    return {alreadyImported:false,projects:batch.items.length,tasks,events};
   });
  }

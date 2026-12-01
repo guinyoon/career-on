@@ -8,6 +8,7 @@ import { WorkStore } from '../src/work.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
 import { makeServer } from '../src/server.mjs';
 import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 import { DevelopmentDesk } from '../research/ceo-desk/development-desk.mjs';
 
 const all=['work:read','work:write','work:review','calendar:read','calendar:write'];
@@ -48,6 +49,39 @@ test('failed batch rolls back projects, tasks and receipt',t=>{
  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM intake_receipt').get().n,0);
  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM work_outbox').get().n,0);
  assert.equal(work.importIntake(a.p,INITIAL_INTAKE).projects,10);
+});
+const intakeState=store=>Object.fromEntries(['project','task','calendar','calendar_history','work_history','work_outbox','intake_receipt'].map(n=>[n,store.db.prepare('SELECT * FROM '+n+' ORDER BY rowid').all()]));
+const reorder=v=>Array.isArray(v)?v.map(reorder):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).reverse().map(k=>[k,reorder(v[k])])):v;
+test('P1-A: same batchId with same payload digest is idempotent regardless of key order',t=>{
+ const {store,work,a}=fixture(t);
+ work.importIntake(a.p,INITIAL_INTAKE);const before=intakeState(store);
+ assert.deepEqual(work.importIntake(a.p,reorder(structuredClone(INITIAL_INTAKE))),{alreadyImported:true,projects:0,tasks:0,events:0});
+ assert.deepEqual(intakeState(store),before);
+});
+test('P1-A: same batchId with a different payload is a 409 conflict with zero data change',t=>{
+ const {store,work,a}=fixture(t);
+ work.importIntake(a.p,INITIAL_INTAKE);const before=intakeState(store);
+ const corrected=structuredClone(INITIAL_INTAKE);corrected.items[0].project.title='Corrected title';
+ assert.throws(()=>work.importIntake(a.p,corrected),e=>e.status===409&&/different payload/.test(e.message));
+ const added=structuredClone(INITIAL_INTAKE);added.items.push({...structuredClone(added.items[0]),id:'IN-EXTRA'});
+ assert.throws(()=>work.importIntake(a.p,added),e=>e.status===409);
+ assert.deepEqual(intakeState(store),before);
+ assert.equal(work.getProject(a.p,'IN-001').title,INITIAL_INTAKE.items[0].project.title);
+});
+test('P1-A: receipt stores the canonical SHA-256 payload digest',t=>{
+ const {store,work,a}=fixture(t);
+ work.importIntake(a.p,INITIAL_INTAKE);
+ const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+ const row=store.db.prepare('SELECT payload_digest FROM intake_receipt_digest WHERE workspace=? AND batch_id=?').get('A',INITIAL_INTAKE.id);
+ assert.equal(row.payload_digest,createHash('sha256').update(canonical(INITIAL_INTAKE)).digest('hex'));
+});
+test('P1-A: legacy receipt without a digest fails closed as 409 instead of silently succeeding',t=>{
+ const {store,work,a}=fixture(t);
+ const batch={id:'LEGACY-BATCH',items:[{id:'LEGACY-P',project:{...project,sourceUrl:'https://example.org/legacy'},task:{title:'Verify',department:'D',acceptance:'Evidence'}}]};
+ store.db.prepare('INSERT INTO intake_receipt VALUES(?,?,?)').run('A','LEGACY-BATCH','2026-11-01T00:00:00.000Z');
+ const before=intakeState(store);
+ assert.throws(()=>work.importIntake(a.p,batch),e=>e.status===409&&/no payload digest/.test(e.message));
+ assert.deepEqual(intakeState(store),before);
 });
 
 test('three-service rehearsal preserves one contest, a read-only date and a review-required handoff',t=>{

@@ -32,3 +32,12 @@ CREATE TABLE IF NOT EXISTS intake_receipt (
  PRIMARY KEY(workspace,batch_id)
 );
 `;
+// Schema v13 (P1-A): payload digest per intake receipt. Separate table because migrations are additive only;
+// legacy receipts have no row here and importIntake treats them as unverifiable (409), never as a match.
+export const INTAKE_DIGEST_SCHEMA = `
+CREATE TABLE IF NOT EXISTS intake_receipt_digest (
+ workspace TEXT NOT NULL, batch_id TEXT NOT NULL,
+ payload_digest TEXT NOT NULL CHECK(length(payload_digest)=64),
+ PRIMARY KEY(workspace,batch_id), FOREIGN KEY(workspace,batch_id) REFERENCES intake_receipt(workspace,batch_id)
+);
+`;

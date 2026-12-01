@@ -1,6 +1,6 @@
 # 구인윤(career-on) ERD — 자동 생성
 
-생성: `node scripts/generate-erd.mjs` · 테이블 105개 · 외래키 114개
+생성: `node scripts/generate-erd.mjs` · 테이블 106개 · 외래키 115개
 실제 스키마(`src/*-schema.mjs`, `store.mjs`)로 임시 DB를 만들어 읽은 결과다. 손으로 고치지 말고 스크립트를 다시 실행한다.
 
 대부분의 테이블은 `workspace` 열로 격리되고, JSON `data` 열에 도메인 값을 담는다. 외래키가 선언되지 않은 논리 관계(예: id 참조)는 아래 그림에 나타나지 않는다.
@@ -74,6 +74,7 @@ erDiagram
   learning_case ||--o{ improvement_plan : "workspace+baseline_id"
   knowledge_record ||--o{ improvement_review : "workspace+candidate_id"
   improvement_plan ||--o{ improvement_review : "workspace+baseline_id"
+  intake_receipt ||--o{ intake_receipt_digest : "workspace+batch_id"
   issue_delegation ||--o{ issue_decision : "workspace+grant_id"
   employee ||--o{ issue_delegation : "workspace+employee_id"
   management_issue ||--o{ issue_delegation : "workspace+issue_key"
@@ -790,6 +791,14 @@ erDiagram
 | workspace | TEXT | 1 | Y |
 | batch_id | TEXT | 2 | Y |
 | imported_at | TEXT |  | Y |
+
+### intake_receipt_digest
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| batch_id | TEXT | 2 | Y |
+| payload_digest | TEXT |  | Y |
 
 ### issue_decision
 
