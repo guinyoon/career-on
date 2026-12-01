@@ -1711,7 +1711,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 웹 보안 기본기",
    "acceptance": [
     "상태 변경 POST에 CSRF 토큰",
@@ -1725,9 +1725,12 @@
    "owns": [
     "jebris/src/main/java/jebris/util/Web.java",
     "jebris/src/main/java/jebris/controller/",
-    "jebris/src/main/java/jebris/filter/"
+    "jebris/src/main/java/jebris/filter/",
+    "jebris/src/main/webapp/",
+    "jebris/src/main/java/jebris/service/AssistantService.java",
+    "jebris/src/test/java/jebris/web/"
    ],
-   "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고",
+   "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고 | 2026-12-02 착수: worktree GUINYOON/.worktrees/jebris-P2-G (fix/P2-G-web-security, base a2ccc24)",
    "evidence": null,
    "risk": [
     "security"
