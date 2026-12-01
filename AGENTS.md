@@ -25,3 +25,4 @@ Distinguish observed facts, assumptions, proposals and unverified results. Repor
 - iseol-bot is being merged here as the npm workspace `apps/discord` (ADR-012). The root `src/` must keep zero external dependencies; never import from `apps/*` into `src/`.
 - Commands: `npm run verify` (baseline 621 pass / 0 fail / 12 skip on 2026-12-01), `node scripts/check-feature-list.mjs`, `node scripts/generate-erd.mjs`.
 - Branches, commits, PRs, Definition of Done and evidence rules: `docs/program/WORKFLOW.md`.
+- Save the session handoff before the remaining token budget reaches 3%. See `docs/program/WORKFLOW.md` §12 for early checkpoints and what to record when the remaining budget is unavailable.
