@@ -1,3 +1,5 @@
+import { buildOpportunityCandidateBatch, type OpportunityResearchLead } from "./opportunity-candidates.js";
+
 const REQUEST_TIMEOUT_MS = 15_000;
 const DETAIL_CONCURRENCY = 6;
 
@@ -22,6 +24,8 @@ export type Contest = {
   homepage?: string;
   attachments: ContestAttachment[];
   status?: string;
+  opportunityTopic?: "software" | "needs_review";
+  detailStatus?: "available" | "unavailable";
 };
 
 type Candidate = {
@@ -186,7 +190,7 @@ function isItCategory(value: string): boolean {
     || ASCII_IT_PATTERN.test(normalized);
 }
 
-function extractCandidates(html: string, source: SourceDefinition): Candidate[] {
+function extractCandidates(html: string, source: SourceDefinition, discovery: boolean): Candidate[] {
   const candidates: Candidate[] = [];
   const anchorPattern = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
@@ -197,6 +201,7 @@ function extractCandidates(html: string, source: SourceDefinition): Candidate[] 
 
     const url = normalizeUrl(href, source.baseUrl);
     if (!url || !source.detailUrlPattern.test(url)) continue;
+    if (discovery && new URL(url).origin !== new URL(source.baseUrl).origin) continue;
 
     const title = stripTags(body);
     if (!title || title.length < 2) continue;
@@ -212,14 +217,14 @@ function extractCandidates(html: string, source: SourceDefinition): Candidate[] 
   return candidates;
 }
 
-async function fetchHtml(url: string): Promise<string> {
+async function fetchHtml(url: string, discovery: boolean): Promise<string> {
   const response = await fetch(url, {
     headers: {
       Accept: "text/html,application/xhtml+xml",
       "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.7",
       "User-Agent": "Mozilla/5.0 (compatible; IseolBot/1.0; +Discord contest aggregator)",
     },
-    redirect: "follow",
+    redirect: discovery ? "error" : "follow",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
@@ -227,27 +232,27 @@ async function fetchHtml(url: string): Promise<string> {
   return response.text();
 }
 
-async function collectSourceCandidates(source: SourceDefinition): Promise<Candidate[]> {
+async function collectSourceCandidates(source: SourceDefinition, discovery: boolean) {
   const all = new Map<string, Candidate>();
 
   for (let page = 1; page <= source.maxPages; page += 1) {
     let html: string;
     try {
-      html = await fetchHtml(source.buildListUrl(page));
+      html = await fetchHtml(source.buildListUrl(page), discovery);
     } catch (error) {
       if (page === 1) throw error;
-      break;
+      return { candidates: [...all.values()], listComplete: false };
     }
 
-    const candidates = extractCandidates(html, source);
-    if (candidates.length === 0) break;
+    const candidates = extractCandidates(html, source, discovery);
+    if (candidates.length === 0) return { candidates: [...all.values()], listComplete: true };
 
     const before = all.size;
     for (const candidate of candidates) all.set(candidate.url, candidate);
-    if (all.size === before) break;
+    if (all.size === before) return { candidates: [...all.values()], listComplete: true };
   }
 
-  return [...all.values()];
+  return { candidates: [...all.values()], listComplete: false };
 }
 
 function escapeRegex(value: string): string {
@@ -402,7 +407,7 @@ function extractPeriod(lines: string[]): string | undefined {
   return candidate?.replace(/\s+/g, " ").trim();
 }
 
-function parseDetail(candidate: Candidate, html: string): Contest | null {
+function parseDetail(candidate: Candidate, html: string, discovery: boolean): Contest | null {
   const lines = htmlToLines(html);
   const text = lines.join("\n");
 
@@ -414,11 +419,8 @@ function parseDetail(candidate: Candidate, html: string): Contest | null {
     .trim();
 
   const field = extractField(lines);
-  if (field) {
-    if (!isItCategory(field)) return null;
-  } else if (!candidate.trustItCategory) {
-    return null;
-  }
+  const software = field ? isItCategory(field) : Boolean(candidate.trustItCategory);
+  if (!discovery && !software) return null;
 
   const hostCombined = findValue(lines, ["주최 . 주관", "주최·주관", "주최/주관", "주최기관"]);
   const organizers = [
@@ -446,7 +448,7 @@ function parseDetail(candidate: Candidate, html: string): Contest | null {
     title,
     url: candidate.url,
     sources: [candidate.source],
-    field: field ?? "웹/모바일/IT",
+    field: field ?? (software ? "웹/모바일/IT" : ""),
     target,
     host,
     sponsor,
@@ -456,6 +458,7 @@ function parseDetail(candidate: Candidate, html: string): Contest | null {
     homepage,
     attachments,
     status,
+    ...(discovery ? { opportunityTopic: software ? "software" : "needs_review", detailStatus: "available" } : {}),
   };
 }
 
@@ -481,20 +484,24 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-async function loadSource(source: SourceDefinition): Promise<Contest[]> {
-  const candidates = await collectSourceCandidates(source);
+async function loadSource(source: SourceDefinition, discovery: boolean) {
+  const { candidates, listComplete } = await collectSourceCandidates(source, discovery);
   const unique = [...new Map(candidates.map((candidate) => [candidate.url, candidate])).values()];
+  let detailFailures = 0;
 
   const details = await mapWithConcurrency(unique, DETAIL_CONCURRENCY, async (candidate) => {
     try {
-      return parseDetail(candidate, await fetchHtml(candidate.url));
+      return parseDetail(candidate, await fetchHtml(candidate.url, discovery), discovery);
     } catch (error) {
       console.warn(`공모전 상세 조회 실패 (${candidate.source} - ${candidate.title})`, error);
-      return null;
+      detailFailures++;
+      if (!discovery) return null;
+      return { title: candidate.title, url: candidate.url, sources: [candidate.source], field: "",
+        attachments: [], detailStatus: "unavailable" } satisfies Contest;
     }
   });
 
-  return details.filter((contest): contest is Contest => contest !== null);
+  return { listings: details.filter((contest): contest is Contest => contest !== null), listComplete, detailFailures };
 }
 
 function richerValue(current?: string, incoming?: string): string | undefined {
@@ -526,24 +533,39 @@ function mergeContest(current: Contest, incoming: Contest): Contest {
   };
 }
 
-export async function listActiveItContests(): Promise<Contest[]> {
-  const settled = await Promise.allSettled(SOURCES.map((source) => loadSource(source)));
-  const merged = new Map<string, Contest>();
+async function collectActiveItContestListings(discovery: boolean) {
+  const settled = await Promise.allSettled(SOURCES.map((source) => loadSource(source, discovery)));
+  const listings: Contest[] = [];
+  const failedSources: ContestSource[] = [];
+  const partialSources: { source: ContestSource; listComplete: boolean; detailFailures: number }[] = [];
 
   settled.forEach((result, index) => {
     const source = SOURCES[index];
     if (result.status === "rejected") {
       console.warn(`공모전 출처 조회 실패 (${source?.source ?? "알 수 없음"})`, result.reason);
+      if (source) failedSources.push(source.source);
       return;
     }
-
-    for (const contest of result.value) {
-      const key = normalizeTitle(contest.title);
-      if (!key) continue;
-      const current = merged.get(key);
-      merged.set(key, current ? mergeContest(current, contest) : contest);
-    }
+    const { listings: sourceListings, listComplete, detailFailures } = result.value;
+    if (source && (!listComplete || detailFailures > 0)) partialSources.push({ source: source.source, listComplete, detailFailures });
+    listings.push(...sourceListings);
   });
+  return { listings, failedSources, partialSources };
+}
 
+export async function collectOpportunityCandidateBatch(researchLeads: readonly OpportunityResearchLead[] = []) {
+  const { listings, failedSources, partialSources } = await collectActiveItContestListings(true);
+  return { ...buildOpportunityCandidateBatch(listings, new Date(), researchLeads), failedSources, partialSources };
+}
+
+export async function listActiveItContests(): Promise<Contest[]> {
+  const { listings } = await collectActiveItContestListings(false);
+  const merged = new Map<string, Contest>();
+  for (const contest of listings) {
+    const key = normalizeTitle(contest.title);
+    if (!key) continue;
+    const current = merged.get(key);
+    merged.set(key, current ? mergeContest(current, contest) : contest);
+  }
   return [...merged.values()].sort((a, b) => a.title.localeCompare(b.title, "ko"));
 }

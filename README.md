@@ -30,6 +30,19 @@ Discord 안에서 프로젝트 생성부터 작업, Scrum, GitHub, Calendar, 코
 - 프로젝트 상태 진단/자동 복구/빠른 연동 도우미
 - Docker Compose 배포 및 `npm run doctor` 설치 진단
 
+## 공고 후보 JSON 내보내기
+
+`npm run --silent opportunity:export`는 이설의 기존 등록 수집처에서 공고 후보를 읽어 JSON으로 출력한다. 분류가 애매한 공고와 상세 조회에 실패한 목록 항목은 검토용 후보로 남긴다. 첫 목록 조회에 실패한 출처는 `failedSources`에, 이후 목록 조회가 끝나지 않았거나 상세 조회가 실패한 출처는 `partialSources`에 기록한다.
+
+GPT 등으로 공식 사이트에서 찾은 후보는 JSON 배열로 저장하고 표준 입력으로 합칠 수 있다. 각 항목에 `title`, 발견 링크인 `sourceUrl`, 알고 있다면 `organizerUrlHint`를 넣는다.
+
+```powershell
+Get-Content -Raw -Encoding UTF8 .\research-leads.json | npm run --silent opportunity:export -- --with-research
+Get-Content -Raw -Encoding UTF8 .\research-leads.json | npm run --silent opportunity:export -- --research-only
+```
+
+`--research-only`는 입력만 읽고 등록 수집처를 조회하지 않는다. 같은 공식 공고 링크 후보와 같은 제목을 가진 항목은 `possibleDuplicates`로 함께 표시한다. 각 후보의 원래 링크와 출처는 유지하며, 자격과 마감은 공식 원문 확인 전까지 미검증이다.
+
 ---
 
 ## 5분 빠른 시작
