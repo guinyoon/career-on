@@ -276,9 +276,17 @@ export function initializeOfficialDiscovery(input){
  const root=validateRoot(input),dir=storeDirectory(root);
  return {initialized:true,directory:dir,sourceCount:OFFICIAL_OPPORTUNITY_SOURCES.length,networkUsed:false,modelCalled:false,externalAuthorized:false};
 }
+// Document identity = the validated requested URL. Page-declared canonical URLs are not used:
+// they are page-controlled and many boards declare one canonical for every notice.
+// Legacy metadata without documentUrl derives it from requestedUrl; invalid or missing yields null (never compared).
+function documentIdentity(sourceId,item){
+ try{return typeof item?.requestedUrl==='string'?resolveOfficialSourceUrl(sourceId,item.requestedUrl):null;}catch{return null;}
+}
 export function persistOfficialCapture(input,capture,rawHtml){
  const root=validateRoot(input),entry=source(capture?.sourceId),dir=storeDirectory(root);
  check(Buffer.isBuffer(rawHtml)&&rawHtml.length===capture.byteLength&&sha(rawHtml)===capture.contentDigest,'capture bytes and digest must match');
+ const documentUrl=documentIdentity(entry.id,capture);
+ check(!!documentUrl,'capture requested URL must be a registered official document URL');
  const sourceDir=join(dir,entry.id);
  if(!existsSync(sourceDir))mkdirSync(sourceDir,{mode:0o700});
  check(plain(sourceDir,true),'plain source snapshot directory required');
@@ -286,17 +294,17 @@ export function persistOfficialCapture(input,capture,rawHtml){
  let previous=null;
  for(const name of files){
   const path=join(sourceDir,name);if(!plain(path,false)||lstatSync(path).size>65536)continue;
-  try{const item=JSON.parse(readFileSync(path,'utf8'));if(item.sourceId===entry.id&&Number.isSafeInteger(item.observedAt)&&(!previous||item.observedAt>previous.observedAt))previous=item;}catch{}
+  try{const item=JSON.parse(readFileSync(path,'utf8'));if(item.sourceId===entry.id&&documentIdentity(entry.id,item)===documentUrl&&Number.isSafeInteger(item.observedAt)&&(!previous||item.observedAt>previous.observedAt))previous=item;}catch{}
  }
  const changed=!!previous&&previous.contentDigest!==capture.contentDigest;
- const metadata={...capture,previousDigest:previous?.contentDigest??null,changeDetection:!previous?'first_capture':changed?'content_changed':'unchanged',affectedFieldsInvalidated:changed,rawFile:capture.contentDigest+'.html',storedAt:Date.now()};
+ const metadata={...capture,documentUrl,previousDigest:previous?.contentDigest??null,changeDetection:!previous?'first_capture':changed?'content_changed':'unchanged',affectedFieldsInvalidated:changed,rawFile:capture.contentDigest+'.html',storedAt:Date.now()};
  const rawPath=join(sourceDir,metadata.rawFile),metaPath=join(sourceDir,capture.contentDigest+'.json');
  if(!existsSync(rawPath))writeExclusive(rawPath,rawHtml);
  if(existsSync(metaPath))check(plain(metaPath,false),'official capture metadata must be a plain file before refresh');
  writeFileSync(metaPath,Buffer.from(JSON.stringify(metadata,null,2)+'\n','utf8'),{flag:'w',mode:0o600});
  check(plain(rawPath,false)&&plain(metaPath,false),'stored official capture files must be plain files');
  check(sha(readFileSync(rawPath))===capture.contentDigest,'stored official source digest mismatch');
- return {sourceId:entry.id,contentDigest:capture.contentDigest,changeDetection:metadata.changeDetection,affectedFieldsInvalidated:metadata.affectedFieldsInvalidated,metadataPath:metaPath,rawPath,reviewRequired:true,officialFactsVerified:false,submissionAuthorized:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
+ return {sourceId:entry.id,documentUrl,contentDigest:capture.contentDigest,changeDetection:metadata.changeDetection,affectedFieldsInvalidated:metadata.affectedFieldsInvalidated,metadataPath:metaPath,rawPath,reviewRequired:true,officialFactsVerified:false,submissionAuthorized:false,modelCalled:false,externalAuthorized:false,additionalSpendAuthorizedKrw:0};
 }
 export function readOfficialDiscoveryState(input){
  const root=validateRoot(input),dir=storeDirectory(root),captures=[];
@@ -314,7 +322,7 @@ export function readOfficialDiscoveryState(input){
     if(item.rawFile!==item.contentDigest+'.html'||name!==item.contentDigest+'.json')continue;
     const rawPath=join(sourceDir,item.rawFile);
     if(!plain(rawPath,false)||lstatSync(rawPath).size!==item.byteLength||sha(readFileSync(rawPath))!==item.contentDigest)continue;
-    captures.push({sourceId:item.sourceId,organizer:item.organizer,title:item.title,description:item.description,bodyText:String(item.bodyText??'').slice(0,4000),keywordSignals:item.keywordSignals??[],candidateFacts:item.candidateFacts??{},observedAt:item.observedAt,contentDigest:item.contentDigest,changeDetection:item.changeDetection,captureStatus:item.captureStatus,reviewRequired:true,requestedUrl:item.requestedUrl,canonicalUrl:item.canonicalUrl,relatedLinks:item.relatedLinks??[],attachmentCandidates:item.attachmentCandidates??[],fieldLedger:item.fieldLedger,claims:item.claims});
+    captures.push({sourceId:item.sourceId,organizer:item.organizer,title:item.title,description:item.description,bodyText:String(item.bodyText??'').slice(0,4000),keywordSignals:item.keywordSignals??[],candidateFacts:item.candidateFacts??{},observedAt:item.observedAt,contentDigest:item.contentDigest,changeDetection:item.changeDetection,captureStatus:item.captureStatus,reviewRequired:true,requestedUrl:item.requestedUrl,canonicalUrl:item.canonicalUrl,documentUrl:documentIdentity(entry.id,item),relatedLinks:item.relatedLinks??[],attachmentCandidates:item.attachmentCandidates??[],fieldLedger:item.fieldLedger,claims:item.claims});
    }catch{}
   }
  }
