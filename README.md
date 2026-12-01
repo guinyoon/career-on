@@ -680,3 +680,7 @@ Career On을 완성 또는 자율 운영 가능이라고 표현하려면 최소�
 ---
 
 *Last updated: 2026-12-01 KST. Re-run the verification commands before relying on this snapshot.*
+
+## 이설 Discord 앱
+
+이설은 [`apps/discord`](apps/discord/README.md)에서 별도 프로세스로 실행합니다. 구인윤 루트 `src/`는 Node 기본 모듈과 내부 코드만 사용합니다.

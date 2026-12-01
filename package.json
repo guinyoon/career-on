@@ -7,12 +7,14 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.mjs\" \"research/**/*.test.mjs\"",
     "start": "node src/server.mjs",
     "init": "node src/init.mjs",
     "import:intake": "node src/import-intake.mjs",
     "import:observations": "node src/import-observations.mjs",
-    "verify": "node scripts/verify-project.mjs && node --test",
+    "verify": "node scripts/verify-project.mjs && npm test",
+    "test:discord": "npm test --workspace apps/discord",
+    "typecheck:discord": "npm run typecheck --workspace apps/discord",
     "docs:departments": "node scripts/generate-department-operating-model.mjs",
     "docs:erd": "node scripts/generate-erd.mjs",
     "program:check": "node scripts/check-feature-list.mjs",
@@ -62,5 +64,8 @@
     "authority:activate": "node scripts/provision-review-authority.mjs --activate",
     "authority:copy-token": "node scripts/provision-review-authority.mjs --copy-token",
     "gpt:attach-messenger": "node scripts/attach-gpt-founder.mjs --attach"
-  }
+  },
+  "workspaces": [
+    "apps/discord"
+  ]
 }

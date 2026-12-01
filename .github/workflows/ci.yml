@@ -20,5 +20,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: verify
         run: npm run verify
+      - name: typecheck Discord workspace
+        run: npm run typecheck:discord
+      - name: test Discord workspace
+        run: npm run test:discord
       - name: progress tracker consistency
         run: node scripts/check-feature-list.mjs

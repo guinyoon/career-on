@@ -1,0 +1,97 @@
+﻿import "dotenv/config";
+import { readFileSync } from "node:fs";
+
+type Env = Record<string, string | undefined>;
+
+function read(env: Env, name: string): string {
+  return env[name]?.trim() ?? "";
+}
+
+function missing(name: string, feature?: string): Error {
+  // 핵심 값의 메시지는 기존 문구를 그대로 유지한다. 선택 기능은 어떤 연동에 필요한지 덧붙인다.
+  return new Error(feature
+    ? `${name} 환경변수가 필요합니다. ${feature} 연동을 사용하려면 ${name}을(를) 설정하세요.`
+    : `${name} 환경변수가 필요합니다.`);
+}
+
+function storedGoogleRefreshToken(): string {
+  try {
+    const parsed = JSON.parse(readFileSync("data/google-oauth.json", "utf8")) as { refreshToken?: unknown };
+    return typeof parsed.refreshToken === "string" ? parsed.refreshToken.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+// 봇 실행에 꼭 필요한 값. 선언 순서가 곧 검사 순서다.
+const CORE_REQUIRED = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "GITHUB_TOKEN"] as const;
+
+export interface ConfigOptions {
+  readStoredGoogleRefreshToken?: () => string;
+}
+
+/**
+ * 환경변수에서 설정을 만든다. 값이 없어도 생성은 실패하지 않는다.
+ * 필수 값은 처음 읽을 때 검사한다. 그래서 설정이 필요 없는 모듈을 import하는 테스트는 토큰 없이 돈다.
+ *
+ * - `discordToken`을 읽으면 핵심 필수 값(DISCORD_TOKEN → DISCORD_CLIENT_ID → GITHUB_TOKEN)을 모두 검사한다.
+ *   봇(`index.ts`)과 명령 등록(`register-commands.ts`)은 시작할 때 이 값을 읽으므로 예전처럼 즉시 실패한다.
+ * - `figmaToken`, `notionToken`은 선택 기능용이다. 없으면 해당 기능을 쓰는 시점에 명확한 오류를 던진다.
+ */
+export function createConfig(env: Env = process.env, options: ConfigOptions = {}) {
+  const values = {
+    discordToken: read(env, "DISCORD_TOKEN"),
+    discordClientId: read(env, "DISCORD_CLIENT_ID"),
+    githubToken: read(env, "GITHUB_TOKEN"),
+    figmaToken: read(env, "FIGMA_TOKEN"),
+    notionToken: read(env, "NOTION_TOKEN"),
+  };
+  const coreValues: Record<(typeof CORE_REQUIRED)[number], string> = {
+    DISCORD_TOKEN: values.discordToken,
+    DISCORD_CLIENT_ID: values.discordClientId,
+    GITHUB_TOKEN: values.githubToken,
+  };
+
+  const requireCore = (): void => {
+    for (const name of CORE_REQUIRED) {
+      if (!coreValues[name]) throw missing(name);
+    }
+  };
+  const requireValue = (name: string, value: string, feature?: string): string => {
+    if (!value) throw missing(name, feature);
+    return value;
+  };
+  const readStoredToken = options.readStoredGoogleRefreshToken ?? storedGoogleRefreshToken;
+
+  return {
+    get discordToken(): string {
+      requireCore();
+      return values.discordToken;
+    },
+    get discordClientId(): string {
+      return requireValue("DISCORD_CLIENT_ID", values.discordClientId);
+    },
+    get githubToken(): string {
+      return requireValue("GITHUB_TOKEN", values.githubToken);
+    },
+    get figmaToken(): string {
+      return requireValue("FIGMA_TOKEN", values.figmaToken, "Figma");
+    },
+    get notionToken(): string {
+      return requireValue("NOTION_TOKEN", values.notionToken, "Notion");
+    },
+    discordGuildId: read(env, "DISCORD_GUILD_ID"),
+    figmaWebhookPasscode: read(env, "FIGMA_WEBHOOK_PASSCODE"),
+    publicBaseUrl: read(env, "PUBLIC_BASE_URL"),
+    googleClientId: read(env, "GOOGLE_CLIENT_ID"),
+    googleClientSecret: read(env, "GOOGLE_CLIENT_SECRET"),
+    googleRefreshToken: read(env, "GOOGLE_REFRESH_TOKEN") || readStoredToken(),
+    googleRedirectUri: read(env, "GOOGLE_REDIRECT_URI"),
+    geminiApiKey: read(env, "GEMINI_API_KEY"),
+    githubWebhookSecret: read(env, "GITHUB_WEBHOOK_SECRET"),
+  };
+}
+
+export type Config = ReturnType<typeof createConfig>;
+
+export const config: Config = createConfig();

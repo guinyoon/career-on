@@ -1,0 +1,19 @@
+services:
+  iseol:
+    build:
+      context: .
+    image: iseol-bot:local
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      WEBHOOK_PORT: "8787"
+      WEBHOOK_HOST: "0.0.0.0"
+    ports:
+      - "127.0.0.1:${ISEOL_PORT:-8787}:8787"
+    volumes:
+      - iseol-data:/app/data
+
+volumes:
+  iseol-data:
