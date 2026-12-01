@@ -557,7 +557,7 @@
    "title": "이설 코드를 apps/discord로 통합, 음악·음성 삭제",
    "acceptance": [
     "npm workspaces 구성, 루트 src/ 외부 의존성 0 유지",
-    "구인윤 기존 파일 해시 변경은 package.json·README만",
+    "이동 PR에서 구인윤 기존 파일 변경은 package.json, package-lock.json, README.md, scripts/verify-project.mjs, .github/workflows/ci.yml로 한정 (ADR-012 불변식)",
     "이설 테스트(음악·음성 제외) 전부 통과, npm run verify 기준선 유지",
     "출처 이력(원 저장소 커밋 SHA) 기록",
     "verify 단계에서 src/가 외부 패키지나 apps/*를 import하면 실패하는 검사 추가",
@@ -584,7 +584,7 @@
     "date": "2026-12-02",
     "commit": "b8bac8b"
    },
-   "notes": "feat/P1-C-iseol-into-apps-discord 로컬 작업 완료 및 검토 기록. 원본 f2faf21은 두 번째 부모. src/ 변경 0. 루트 lockfile·검증기·CI는 워크스페이스 검증에 필요해 변경. 별도 승인·통합 대기."
+   "notes": "feat/P1-C-iseol-into-apps-discord 로컬 작업 완료 및 검토 기록. 원본 f2faf21은 두 번째 부모. src/ 변경 0. 루트 lockfile·검증기·CI는 워크스페이스 검증에 필요해 변경. 별도 승인·통합 대기. | 조율자 재검증(develop 병합 후 d0e2baa): verify 648/636/0/12, core deps 618 imports only node:/src, typecheck:discord 0, test:discord 151/151 무토큰, 외부 패키지 import 프로브 → exit 1. 이설 이력 보존 위해 squash 금지(merge commit). risk:security(바인딩·웹훅 중복) → 창업자 확인 대기"
   },
   {
    "id": "P1-D",
@@ -1816,7 +1816,9 @@
    "acceptance": [
     "erd/iseol.md 배치안대로 엔티티별 이전",
     "파일 전체 재작성·무잠금 문제 해소",
-    "Google refresh token 평문 제거"
+    "Google refresh token 평문 제거",
+    "scripts/google-calendar-auth.ts OAuth state 검증",
+    "기존 data/google-oauth.json 설치 마이그레이션"
    ],
    "depends_on": [
     "P1-C"
@@ -1890,6 +1892,27 @@
    ],
    "reqs": [],
    "notes": "P2-A 판단: 현재는 날짜만 비교",
+   "evidence": null
+  },
+  {
+   "id": "P1-L",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "GitHub 웹훅 unknown·pending 배달 기록의 운영 처리",
+   "acceptance": [
+    "unknown 배달 목록 조회와 수동 재처리 절차",
+    "30일 보존 정책 확정"
+   ],
+   "depends_on": [
+    "P1-C"
+   ],
+   "owns": [
+    "apps/discord/src/services/github-webhook*"
+   ],
+   "reqs": [],
+   "notes": "P1-C 후속",
    "evidence": null
   }
  ]
