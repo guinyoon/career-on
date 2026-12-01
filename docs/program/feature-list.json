@@ -359,7 +359,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "공통 계약 v1 JSON Schema와 fixture",
    "acceptance": [
     "contracts/v1/: candidate, opportunity, prep-request, proposal, decision, event, activity, extension-manifest",
@@ -372,7 +372,8 @@
    "owns": [
     "contracts/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-01 착수: worktree GUINYOON/.worktrees/career-on-P0-01"
   },
   {
    "id": "P0-02",
@@ -545,7 +546,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "이설 코드를 apps/discord로 통합, 음악·음성 삭제",
    "acceptance": [
     "npm workspaces 구성, 루트 src/ 외부 의존성 0 유지",
@@ -565,9 +566,12 @@
    "owns": [
     "apps/discord/",
     "package.json",
-    "package-lock.json"
+    "package-lock.json",
+    "scripts/verify-project.mjs",
+    ".github/workflows/ci.yml"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-01 착수: worktree GUINYOON/.worktrees/career-on-P1-C"
   },
   {
    "id": "P1-D",
@@ -713,7 +717,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "OpportunityBrief 복수 마감·날짜 기준 상태",
    "acceptance": [
     "만료 OPEN 신규 추천 0",
@@ -728,7 +732,8 @@
     "jebris/src/main/java/jebris/service/OpportunityBrief.java",
     "jebris/src/test/java/jebris/service/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-01 착수: worktree GUINYOON/.worktrees/jebris-P2-A"
   },
   {
    "id": "P2-B",
@@ -1411,7 +1416,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "운영 배포를 커밋된 태그 기준으로",
    "acceptance": [
     "deploy_server.bat이 작업 트리가 깨끗하지 않으면 중단",
@@ -1425,7 +1430,7 @@
     "jebris/deploy_server.bat",
     "jebris/tools/server_deploy.sh"
    ],
-   "notes": "TECH-STACK 조사: 현재 커밋되지 않은 변경까지 서버로 올림. 제브리스 소유자 합의 필요(B2)",
+   "notes": "TECH-STACK 조사: 현재 커밋되지 않은 변경까지 서버로 올림. 제브리스 소유자 합의 필요(B2) | 2026-12-01 착수: worktree GUINYOON/.worktrees/jebris-P0-07",
    "evidence": null
   },
   {
