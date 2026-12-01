@@ -31,6 +31,15 @@ main      ← 릴리스 전용. 창업자 승인 PR로만 갱신한다
 - 오래 사는 브랜치를 만들지 않는다. 작업 하나는 PR 하나로 끝낸다. 하루 넘게 걸리면 쪼갠다.
 - `develop`의 변경을 따라갈 때는 rebase를 쓴다. 공유 중인 브랜치를 force-push해야 하면 소유자 확인을 받는다.
 
+### 2.1 제브리스 포크 운영 (D14)
+
+- 원격: `origin` = `sunwoo162/jebris`(포크), `upstream` = `yeondon125/jebris`(원본, 같은 팀).
+- 원본 변경 받아오기: 최소 주 1회 `git fetch upstream && git merge upstream/main`을 `develop`에 반영한다. 충돌은 바로 해결한다.
+  - 이유: 오래 벌어질수록 마지막 합치기가 어려워진다.
+- 원본에 합치기: 작업 단위(feature-list ID)로 PR을 나눠 `upstream`에 보낸다. 한 PR은 리뷰 가능한 크기로 한다.
+- 팀원의 기여 이력(커밋 작성자)을 보존한다. 이력을 버리는 복사나 squash로 기록을 지우지 않는다.
+- 학교 서버 배포(`deploy_server.bat`)는 원본에 합친 뒤에만 한다.
+
 ## 3. 병렬 작업
 
 - **git worktree**로 작업마다 독립된 폴더를 쓴다: `git worktree add ../.worktrees/<repo>-<TASK-ID> -b <branch> develop`.

@@ -1795,6 +1795,27 @@
    "reqs": [],
    "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음",
    "evidence": null
+  },
+  {
+   "id": "S0-18",
+   "phase": "S0",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "blocked",
+   "title": "제브리스 포크와 upstream 동기화 세팅",
+   "acceptance": [
+    "sunwoo162/jebris 포크 생성",
+    "로컬 remote: origin=포크, upstream=원본",
+    "첫 upstream 동기화 기록",
+    "팀원에게 포크 개발·PR 계획 공유(창업자)"
+   ],
+   "depends_on": [],
+   "owns": [
+    "jebris git remotes"
+   ],
+   "reqs": [],
+   "notes": "D14. 포크 생성은 외부 작업이라 창업자 승인 대기",
+   "evidence": null
   }
  ]
 }
