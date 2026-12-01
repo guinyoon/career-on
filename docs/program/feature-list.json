@@ -127,7 +127,7 @@
    "phase": "S0",
    "repo": "jebris",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "제브리스 테스트 실행 스크립트",
    "acceptance": [
     "tools/run-tests.ps1, tools/run-tests.sh 한 줄 실행으로 src/test/java 전체 컴파일·실행",
@@ -138,7 +138,13 @@
    "owns": [
     "jebris/tools/run-tests.*"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "bash tools/run-tests.sh; powershell tools/run-tests.ps1; failing probe injected",
+    "exit": 0,
+    "result": "passed=1 failed=0 exit 0 (both); probe → failed=1 exit 1",
+    "date": "2026-12-01",
+    "commit": "jebris 4d0cd54"
+   },
    "notes": "[확인 2026-12-01] bash tools/run-tests.sh exit=0 (16 main + 1 test, passed=1), tools/run-tests.ps1 exit=0, 실패 프로브 테스트 주입 시 exit=1. 커밋 대기(B1)"
   },
   {
@@ -146,7 +152,7 @@
    "phase": "S0",
    "repo": "all",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "저장소별 에이전트 하네스: AGENTS.md, CLAUDE.md",
    "acceptance": [
     "세 저장소 모두 AGENTS.md(검증 명령, 구조, 금지사항, 핸드북 링크)와 CLAUDE.md(@AGENTS.md)",
@@ -159,7 +165,13 @@
     "*/AGENTS.md",
     "*/CLAUDE.md"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "review of AGENTS.md/CLAUDE.md in 3 repos",
+    "exit": 0,
+    "result": "created; career-on existing AGENTS.md content preserved (append only)",
+    "date": "2026-12-01",
+    "commit": "career-on 117e4d1, iseol b8c2724, jebris 4d0cd54"
+   },
    "notes": "AGENTS.md(이설·제브리스 신규, 구인윤 섹션 추가), CLAUDE.md(@AGENTS.md) 작성. 커밋 대기(B1)"
   },
   {
@@ -167,7 +179,7 @@
    "phase": "S0",
    "repo": "all",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "GitHub 템플릿·라벨·CI",
    "acceptance": [
     "각 저장소 .github/PULL_REQUEST_TEMPLATE.md, ISSUE_TEMPLATE/*, labels.yml, workflows/ci.yml",
@@ -180,7 +192,13 @@
    "owns": [
     "*/.github/"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "python yaml.safe_load over */.github/**/*.yml",
+    "exit": 0,
+    "result": "12 files parsed, 0 errors; GitHub Actions run 미실행(push 승인 전)",
+    "date": "2026-12-01",
+    "commit": "career-on 117e4d1, iseol b8c2724, jebris 4d0cd54"
+   },
    "notes": "세 저장소 .github 작성, YAML 12개 파싱 정상. GitHub 실행은 push 후(승인 필요)"
   },
   {
@@ -207,10 +225,10 @@
    "phase": "S0",
    "repo": "all",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "develop 브랜치 생성",
    "acceptance": [
-    "각 저장소 develop = 기준선 커밋",
+    "각 저장소 develop = 기준선 커밋 위 S0 세팅 커밋",
     "이설은 기존 origin/develop과의 관계 기록"
    ],
    "depends_on": [
@@ -219,7 +237,13 @@
    "owns": [
     "git refs"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "git branch -f develop HEAD (after setup commit)",
+    "exit": 0,
+    "result": "develop: career-on 117e4d1, iseol b8c2724 (descendant of origin/develop), jebris 4d0cd54",
+    "date": "2026-12-01",
+    "commit": "117e4d1 / b8c2724 / 4d0cd54"
+   }
   },
   {
    "id": "S0-11",
@@ -262,7 +286,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "통합 결정 ADR-012~015",
    "acceptance": [
     "ADR-012 저장소 통합, ADR-013 제브리스 확장, ADR-014 규칙 우선 AI, ADR-015 계약 버전 정책",
@@ -275,7 +299,13 @@
     "docs/architecture/ADR-014*",
     "docs/architecture/ADR-015*"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "ADR files written per ADR-TEMPLATE",
+    "exit": 0,
+    "result": "ADR-012..015 present; independent review via handbook review",
+    "date": "2026-12-01",
+    "commit": "career-on 117e4d1"
+   },
    "notes": "ADR-012~015 작성. 독립 리뷰 대기"
   },
   {
@@ -300,7 +330,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "npm 스크립트와 진입 문서 연결",
    "acceptance": [
     "package.json에 docs:erd",
@@ -314,8 +344,14 @@
     "README.md",
     "GUINYOON/README.md"
    ],
-   "evidence": null,
-   "notes": "package.json docs:erd, program:check 추가(의존성 0 유지). npm run verify 621/0/12 exit=0 재확인. README 링크 남음"
+   "evidence": {
+    "command": "npm run program:check; npm run docs:erd; README/GUINYOON README links",
+    "exit": 0,
+    "result": "scripts run OK (76 items consistent; 105 tables/114 FKs); links resolve",
+    "date": "2026-12-01",
+    "commit": "this commit (docs: record S0 progress)"
+   },
+   "notes": "package.json 스크립트, README 링크, GUINYOON/README 배너 완료"
   },
   {
    "id": "P0-01",
@@ -382,7 +418,7 @@
    "phase": "P0",
    "repo": "iseol",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "이설 테스트를 DISCORD_TOKEN 없이 실행",
    "acceptance": [
     "npm test 86개 전부 실행, 실패 0",
@@ -396,7 +432,8 @@
     "iseol-bot/src/config.ts",
     "iseol-bot/tests/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/iseol-P0-04"
   },
   {
    "id": "P0-05",
@@ -441,7 +478,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "importIntake 배치 digest 멱등·충돌",
    "acceptance": [
     "같은 batchId+같은 digest → alreadyImported",
@@ -456,7 +493,7 @@
     "src/work-schema.mjs",
     "test/work.test.mjs"
    ],
-   "notes": "src/work.mjs:172",
+   "notes": "src/work.mjs:172 | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/career-on-P1-A",
    "evidence": null
   },
   {
@@ -464,7 +501,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "공식 원문 비교 키를 sourceId+문서 URL로",
    "acceptance": [
     "같은 기관의 다른 URL 스냅샷끼리 비교하지 않음",
@@ -478,7 +515,7 @@
     "src/official-opportunity-discovery.mjs",
     "test/official-opportunity-discovery*.test.mjs"
    ],
-   "notes": "src/official-opportunity-discovery.mjs:289",
+   "notes": "src/official-opportunity-discovery.mjs:289 | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/career-on-P1-B",
    "evidence": null
   },
   {
@@ -1494,7 +1531,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "AI Hub 프롬프트 개인정보 최소화",
    "acceptance": [
     "일정이 필요 없는 요청은 일정·메모를 프롬프트에 넣지 않음",
@@ -1508,7 +1545,7 @@
    "owns": [
     "jebris/src/main/java/jebris/service/AssistantService.java"
    ],
-   "notes": "[확인] AssistantService.java:136-149 매 메시지마다 이름·14일 일정·메모를 flash-next에 전송. 학교 AI Hub 데이터 정책 미확인(B4). risk:privacy",
+   "notes": "[확인] AssistantService.java:136-149 매 메시지마다 이름·14일 일정·메모를 flash-next에 전송. 학교 AI Hub 데이터 정책 미확인(B4). risk:privacy | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/jebris-P2-F",
    "evidence": null
   },
   {

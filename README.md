@@ -1,7 +1,8 @@
 # Career On — GUINYOON Enterprise
 
 > **최종 인수인계 기준:** 2026-12-01 (KST)
-> **현재 브랜치:** feat/v1-development-execution
+> **통합 프로그램(제브리스·구인윤·이설) 진행 기준:** [`docs/program/`](docs/program/README.md) — 인수인계, 아키텍처, 작업 규칙, 작업 목록. 통합 작업 줄기는 `develop` 브랜치다.
+> **기존 V1 작업 브랜치:** feat/v1-development-execution
 > **상태:** 로컬 개발·V1 rehearsal 단계. 운영 완성 또는 무인 AI 회사로 승인된 상태가 아니다.
 
 Career On은 AI·자동화 기반 회사 운영 플랫폼의 제품/회사명이다. GUINYOON은 현재 저장소와 운영 프로그램의 명칭이며, 천상천하유아독존은 자체 LLM 연구개발 트랙의 이름이다.
