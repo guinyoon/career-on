@@ -469,7 +469,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 전체 컴파일 재현성",
    "acceptance": [
     "servlet-api 등 컴파일 의존성을 버전 고정해 CI에서 전체 소스 컴파일",
@@ -479,10 +479,14 @@
     "S0-06"
    ],
    "owns": [
-    "jebris/tools/",
-    "jebris/.github/workflows/"
+    "jebris/tools/run-tests.ps1",
+    "jebris/tools/run-tests.sh",
+    "jebris/tools/servlet-api.sha256",
+    "jebris/.github/workflows/ci.yml",
+    "jebris/README.md"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": " | 2026-12-02 병렬 착수: GUINYOON/.worktrees/jebris-P0-05"
   },
   {
    "id": "P0-06",
@@ -1708,7 +1712,7 @@
    "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed)"
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "P1-B2",
    "phase": "P1",
@@ -1723,9 +1727,10 @@
     "P1-B"
    ],
    "owns": [
-    "src/official-opportunity-discovery.mjs"
+    "src/official-opportunity-discovery.mjs",
+    "test/official-opportunity-discovery.test.mjs"
    ],
-   "notes": "P1-B 에이전트 발견"
+   "notes": "P1-B 에이전트 발견 | 2026-12-02 병렬 착수: GUINYOON/.worktrees/career-on-P1-B2"
   },
   {
    "status": "todo",
@@ -1910,7 +1915,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "시각 마감의 당일 경과 판단",
    "acceptance": [
     "change/reminders가 현재 시각(Asia/Seoul)을 받아 당일 시각이 지난 DATETIME 마감을 만료로 처리",
@@ -1920,10 +1925,11 @@
     "P2-A"
    ],
    "owns": [
-    "jebris/src/main/java/jebris/service/OpportunityBrief.java"
+    "jebris/src/main/java/jebris/service/OpportunityBrief.java",
+    "jebris/src/test/java/jebris/service/OpportunityBriefTest.java"
    ],
    "reqs": [],
-   "notes": "P2-A 판단: 현재는 날짜만 비교",
+   "notes": "P2-A 판단: 현재는 날짜만 비교 | 2026-12-02 병렬 착수: GUINYOON/.worktrees/jebris-P2-A2",
    "evidence": null
   },
   {
