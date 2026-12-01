@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "proposalId": "PRP-1",
+  "version": 1,
+  "opportunityRevision": 1,
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "role": "조사",
+  "goal": "지원 조건 확인",
+  "constraints": [],
+  "currentApproach": "공식 원문 읽기",
+  "alternatives": [
+    {
+      "title": "문서 검토",
+      "tradeoffs": "준비 시간이 짧아요."
+    },
+    {
+      "title": "일정 역산",
+      "tradeoffs": "추천일 확인이 필요해요."
+    }
+  ],
+  "trialSteps": [
+    {
+      "step": 1,
+      "description": "조건을 확인해요."
+    },
+    {
+      "step": 2,
+      "description": "마감을 기록해요."
+    }
+  ],
+  "evidence": [
+    {
+      "claim": "공식 공고가 있어요.",
+      "evidenceRefs": [
+        "ev:official-1"
+      ]
+    }
+  ],
+  "assumptions": [],
+  "cost": {
+    "timeHours": 2,
+    "moneyKrw": 0,
+    "burden": "low"
+  },
+  "scope": {
+    "in": [
+      "공고 검토"
+    ],
+    "out": [
+      "외부 제출"
+    ]
+  },
+  "doneCriteria": [
+    "조건과 마감 기록"
+  ],
+  "contestAiRules": {
+    "allowed": "unknown",
+    "evidenceRefs": []
+  },
+  "createdAt": "2026-12-02T09:00:00+09:00"
+}

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/activity.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "items"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "activityId",
+              "actorRef",
+              "occurredAt",
+              "url",
+              "projectId",
+              "taskId",
+              "aiAssisted",
+              "source",
+              "repo",
+              "kind"
+            ],
+            "properties": {
+              "activityId": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "actorRef": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "occurredAt": {
+                "$ref": "./common.schema.json#/$defs/timestamp"
+              },
+              "url": {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              "projectId": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "$ref": "./common.schema.json#/$defs/id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "aiAssisted": {
+                "enum": [
+                  true,
+                  false,
+                  "unknown"
+                ]
+              },
+              "source": {
+                "const": "github"
+              },
+              "repo": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "commit",
+                  "pr",
+                  "ci",
+                  "comment"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "activityId",
+              "actorRef",
+              "occurredAt",
+              "url",
+              "projectId",
+              "taskId",
+              "aiAssisted",
+              "source",
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "activityId": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "actorRef": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "occurredAt": {
+                "$ref": "./common.schema.json#/$defs/timestamp"
+              },
+              "url": {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              "projectId": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "$ref": "./common.schema.json#/$defs/id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "aiAssisted": {
+                "enum": [
+                  true,
+                  false,
+                  "unknown"
+                ]
+              },
+              "source": {
+                "const": "figma"
+              },
+              "file": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "design_version",
+                  "comment"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 500
+    }
+  },
+  "additionalProperties": false
+}

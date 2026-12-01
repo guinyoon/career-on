@@ -43,7 +43,7 @@ Related: docs/program/ARCHITECTURE.md §3, docs/program/API.md, feature-list P0-
 
 ## Verification evidence
 
-구현 전이다 (P0-01, P0-02, P0-03).
+P0-01 로컬 브랜치 `4d76792`에서 계약 8종과 공유 정의 1개를 작성하고 정상 12건, 비정상 10건과 시나리오 3건을 검증했다. 소비자·서비스 경계 검증은 P0-02/P0-03에 남는다.
 
 ## Rollback
 

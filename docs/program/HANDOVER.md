@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-01 KST · 단계: **S0 개발 전 세팅**
+최종 갱신: 2026-12-02 KST · 단계: **두 번째 기능 묶음 로컬 검증**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -31,45 +31,39 @@
 | D16 | 첫 병렬 묶음(P1-A, P1-B, P0-04, P2-F)을 develop에 통합한다. P1-A(risk:data-migration), P2-F(risk:privacy) 포함 | PROGRESS 2026-12-01 |
 | D13 | REQUIREMENTS의 [제안] 수치(재시도 5회, circuit 10분, 재경보 6시간, 입력 2,000토큰, 재작업 2회)는 초기값으로 채택하고, 운영 기록을 보고 조정한다 | REQUIREMENTS |
 
-## 3. 저장소 현황 [확인] (2026-12-01)
+## 3. 저장소 현황 [확인] (2026-12-02)
 
-| 저장소 | 원격 | 작업 브랜치 | 기준 HEAD | 검증 결과 |
-|---|---|---|---|---|
-| 구인윤 `career-on-codex` | guinyoon/career-on | `chore/baseline-2026-12-01` (원래 `feat/v1-development-execution`) | 86e01e5 + 미커밋 540개 파일 | `npm run verify`: 633개 중 621 통과, 실패 0, skip 12 (Node v22.23.2, 약 41초) |
-| 이설 `iseol-bot` | sunwoo162/iseol-bot | `chore/baseline-2026-12-01` (원래 `feat/opportunity-candidate-export`) | 9b2bdab + 미커밋 6개 | `npx tsc --noEmit` 종료 0 / `npm test`: 86개 중 77 통과, 9 실패 (모두 `DISCORD_TOKEN 환경변수가 필요합니다`) |
-| 제브리스 `jebris` | yeondon125/jebris | `chore/baseline-2026-12-01` (원래 `feat/opportunity-brief`) | 3197f9c + 미커밋 2개 | OpportunityBrief 단독: `OpportunityBriefTest passed`. 웹앱 전체(Tomcat 10.1, Oracle 11g XE)는 [미확인] |
+| 저장소 | 로컬 통합 기준 | 기준선 재실행 |
+|---|---|---|
+| 구인윤 `career-on-codex` | 로컬 `develop`의 두 번째 묶음 시작 기록 `5d787cc`. P1-A·P1-B 포함 | `npm run verify` exit 0, 629 통과·0 실패·12 skip |
+| 이설 `iseol-bot` | 로컬 `develop` `f2faf21`. P0-04 포함 | 토큰 없이 타입 검사 exit 0, 148 통과·0 실패 |
+| 제브리스 `jebris` | 로컬 `develop` `b348e27`. P2-F 포함 | 테스트 클래스 2 통과·0 실패. Servlet 전체 및 Oracle·Tomcat 미검증 |
 
-- 기준선 커밋 [확인]: 구인윤 `fe579eb`(540 파일), 이설 `89ca3e9`(6), 제브리스 `4001c77`(2). 브랜치 `chore/baseline-2026-12-01`. 그 위에 S0 세팅 커밋이 있고, `develop`은 세팅 커밋에서 만든다.
-- 비밀값 스캔 [확인]: 스테이지된 파일에서 API 키, 토큰, 개인키 패턴 0건. 공식 공고 원문 HTML에 주최 기관 연락처(공개 정보)가 있다. 원격 게시 전에 저작권과 개인정보를 재검토한다 (`S0-09`).
-- 확인된 결함 [확인]:
-  - `career-on-codex/src/work.mjs:172` `importIntake`가 같은 batchId면 payload가 달라도 `alreadyImported:true`로 반환한다 (`P1-A`).
-  - `career-on-codex/src/official-opportunity-discovery.mjs:289` 이전 스냅샷을 `sourceId`만으로 고른다 (`P1-B`).
-- 그 밖의 관찰 [확인]:
-  - 제브리스 `AssistantService.handle`은 모든 메시지마다 flash-next를 호출한다.
-  - 제브리스에는 빌드 도구와 자동 테스트 실행 체계가 없다.
-  - 제브리스 `.claude/skills/README.md`가 존재하지 않는 스킬(code-review, test, api-design 등)과 Kotlin/Spring 규칙을 안내한다. 실제 스택은 Java Servlet/JSP다.
-  - 세 저장소 모두 `.github/`(CI, PR 템플릿)가 없었다. S0-08에서 추가했다.
-  - **개인정보:** 제브리스는 매 메시지마다 회원 이름, 14일치 일정, 일정 메모를 flash-next 프롬프트에 넣는다 (`AssistantService.java:136-149`). 학교 AI Hub의 데이터 정책은 미확인이다 → P2-F (P0 우선).
-  - **동시 작업 상한은 두 종류다:** 연구 데스크 `CompanyLoop`는 최대 10개 (`research/ceo-desk/company-loop.mjs:5`), 본체 회사 운영 루프는 최대 2개 (`src/v1-parallel-cycle.mjs:33`, `src/ops.mjs:122`). 이전 인수인계의 "최대 10개 병렬"은 앞의 것을 가리킨다.
-  - `vision.js`는 MediaPipe 자세·손 인식이다. 공고 포스터 촬영 기능은 아직 없다 (F-15는 신규 구현).
-  - 용어 충돌: 이설의 `needs_review`(SW 분류 미상)와 제브리스의 `NEEDS_REVIEW`(확인 필요)는 다른 뜻이다. GLOSSARY에서 "분류 미상"과 "확인 필요"로 구분했다.
-  - 보류 결정의 표기는 계약 기준 `defer`로 통일한다. ROADMAP의 `all_defer`는 "모든 안 보류"를 뜻하며, 같은 `defer`를 각 안에 적용한 것이다.
+- 제브리스의 포크와 원본 원격 `main`은 모두 `3197f9c`다. 로컬 `upstream`의 push 차단이 유지되어 있다.
+- 구인윤 원본 작업 사본과 회사 플랫폼 DEV-01 / CAL-01 PR #1은 보존했다. 이 통합 프로그램에서 쓴 승인은 D9 범위이며 별도 회사 플랫폼 G0/G1의 완료를 기록한 근거는 확인되지 않았다.
+- 구인윤 핵심 `src/`는 P1-C 작업 전과 동일하다. 이설의 별도 운영 프로세스는 전환 승인 전까지 기존 원본을 사용한다.
 
 ## 4. 현재 상태와 다음 할 일
 
-- **지금 단계: S0 개발 전 세팅.** 하네스, 문서, 작업 목록, 규칙을 세팅한다. 제품 동작은 바꾸지 않는다.
-- **착수 조건:** 단계 단위로 기다리지 않는다. 작업마다 `depends_on`이 모두 `done`이면 시작한다 (WORKFLOW §3). P0·P1 일부는 이미 진행 중이다.
-- 우선순위 순서: `S0` 세팅 → `P0` 계약·테스트 기반 → `P1` 수집·근거 신뢰성 → `P2` 제브리스 연결 → `P3` 기획 체험·승인 → `P4` AI Hub·자동 개발 → `P5` 통합 출시 검증. 출입구(`X`)와 추가 기능(`F`)은 의존성이 풀리는 대로 병렬로 진행한다.
+| 작업 | 기존 worktree | 검토할 커밋과 상태 |
+|---|---|---|
+| P0-01 공통 계약 | `.worktrees/career-on-P0-01` | `4d76792` · JSON Schema 8종과 합성 fixture 검증. 소비자 테스트는 P0-02/P0-03. |
+| P1-C 이설 통합 | `.worktrees/career-on-P1-C` | `b8bac8b` · 이설 이력 보존, 앱 150개 통과. GitHub·Google Calendar SDK는 앱에 유지. 운영 전환 승인 대기. |
+| P2-A 제브리스 알림 | `.worktrees/jebris-P2-A` | `41b608c` · 복수 마감·재전송·D12 판단 검증. 실제 알림함 연결에는 마감별 변경 revision과 마지막 OPEN 이력이 필요. |
+| P0-07 태그 배포 | `.worktrees/jebris-P0-07` | `3208354` · 임시 저장소 8건, 모의 서버 전환·복원 2건 검증. 운영 서버 접속과 배포 승인 대기. |
+
+네 항목은 코드와 독립 검토를 반영한 로컬 브랜치다. 통합은 WORKFLOW §5.1에 따라 별도 조율자가 재검증하고 승인 뒤 진행한다. 의존 작업은 `feature-list.json`의 항목별 상태를 따른다.
 
 ## 5. 막힌 것 · 결정 대기 [미확인]
 
 | ID | 내용 | 필요한 것 |
 |---|---|---|
-| B2 | 제브리스: 포크 `sunwoo162/jebris` 생성 완료 [확인]. 남은 것: 팀원에게 포크 개발·PR 계획 공유, 라이선스 합의 (원본은 라이선스 없음) | 창업자 |
+| B2 | 제브리스: 포크 `sunwoo162/jebris` 생성 완료 [확인]. 팀 공지 채널 확인 대기(공개 GitHub 이슈 또는 팀 비공개 채널). 라이선스 합의 대기 | 창업자 |
 | B3 | 운영 중인 이설 봇(Docker/pm2)을 통합본으로 전환하는 시점 | 통합 테스트 통과 후 창업자 승인 |
 | B4 | AI Hub(flash-next) 학교 측 이용 허가와 정책, 키 만료(2026-12-31) | 학교 확인 |
 | B5 | 나이스 학사일정 API 키 발급 | 창업자 승인 |
 | B6 | 제브리스 전체 웹앱 테스트 환경 (Tomcat 10.1, Oracle XE) 재현 | 로컬 설치 확인 또는 CI용 대체 DB 결정. 이 PC에는 `C:\tomcat`이 없다 [확인] |
+| B7 | 새 제브리스 배포 경로의 서버 JDBC와 첫 전환 복원 환경 미확인 | 별도 배포 승인 후 운영자가 `/etc/jebris/lib/ojdbc6.jar`와 복원 절차 확인 |
 
 ## 6. 승인 범위 (무엇이 허용되고 무엇이 별도 승인인가)
 

@@ -1,0 +1,38 @@
+[
+  {
+    "schema": "candidate",
+    "inputs": [
+      "valid/candidate/batch.json",
+      "valid/candidate/batch.json"
+    ],
+    "expected": [
+      "created",
+      "replayed"
+    ]
+  },
+  {
+    "schema": "candidate",
+    "inputs": [
+      "valid/candidate/batch.json",
+      "valid/candidate/batch-collision-same-id-different-payload.json"
+    ],
+    "expected": [
+      "created",
+      "idempotency_conflict"
+    ],
+    "conflictStatus": 409
+  },
+  {
+    "schema": "opportunity",
+    "inputs": [
+      "valid/opportunity/revision-1.json",
+      "valid/opportunity/revision-2-deadline-changed.json",
+      "valid/opportunity/tombstone.json"
+    ],
+    "expected": [
+      "created",
+      "deadline_changed",
+      "tombstone"
+    ]
+  }
+]

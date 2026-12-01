@@ -5,6 +5,32 @@
 
 ---
 
+## 2026-12-02 · Codex · 두 번째 기능 묶음 로컬 검증
+
+**범위와 기준선**
+
+- [확인] Claude의 네 worktree에 미커밋 변경이나 작업 커밋이 없었다. 구인윤 작업은 `6f74fc4`, 제브리스 작업은 `b348e27`에서 이어받았다. 구인윤 원본 작업 사본의 미커밋 파일과 기존 DEV-01 / CAL-01 원격 PR #1은 보존했다.
+- [확인] `git ls-remote --symref`로 구인윤 원격 main `88482c3`, 이설 원격 develop `9b2bdab`, 제브리스 포크와 원본의 main `3197f9c` 일치를 확인했다. `sunwoo162/chwippo`는 원격 HEAD 메타데이터만 확인했다. 이설 이동은 소유자 승인 D10 범위에서 수행했다. 제브리스 팀 라이선스 합의는 B2에 남는다.
+- [확인] 수정 전 구인윤 `npm run verify` exit 0, 629 통과·0 실패·12 skip. 이설 `npx --no-install tsc --noEmit` exit 0, Discord 토큰 없이 `npm test` exit 0, 148 통과. 제브리스 `powershell -NoProfile -File tools/run-tests.ps1` exit 0, 테스트 클래스 2 통과. 격리된 worktree와 합성 fixture를 사용했다.
+- [결정] 통합 개발은 D9 범위다. 별도 회사 플랫폼 G0/G1 완결과 운영 승인에는 기존 게이트를 적용한다.
+
+| 작업 · 로컬 커밋 | 변경 및 검증 증거 |
+|---|---|
+| P0-01 · `4d76792` | 계약 8종과 공유 정의를 추가했다. `python "$env:TEMP/codex-validate-career-contracts.py"` exit 0. Draft 2020-12 문서 9개, 정상 12건·비정상 10건, 개정·재전송·충돌 시나리오 3건. `npm run verify` exit 0, 629 통과·0 실패·12 skip. |
+| P1-C · `b8bac8b` | 이설 `f2faf2199643bd9969cdb6445e2c3d03dbe96a5f`의 510개 이력을 통합 커밋의 두 번째 부모에 보존했다. 음악·음성 관련 경로만 기능에서 제거했다. `npm ci --ignore-scripts --no-audit --no-fund` exit 0. `npm run build --workspace apps/discord` exit 0. 운영 토큰 없이 `npm test --workspace apps/discord` exit 0, 150 통과·0 실패. `npm run verify` exit 0, 629 통과·0 실패·12 skip. `node scripts/verify-project.mjs`는 합성 외부·워크스페이스·동적·CommonJS import 프로브 4개를 각각 exit 1로 거절했다. `git diff --name-only HEAD^1 HEAD -- src` 출력 없음. |
+| P2-A · `41b608c` | 안정적인 마감 ID, 학교 추천·학생 접수·본선, 마지막 OPEN revision 비교와 D12를 반영했다. `powershell -NoProfile -File tools/run-tests.ps1` 수정 전 새 테스트 컴파일 exit 1, 수정 후 exit 0, 테스트 클래스 2 통과. A→B→A, 재전송 키, 만료, 관심 없음과 저장·지원 예외를 합성 데이터로 확인했다. |
+| P0-07 · `3208354` | Git 태그 아카이브, 미커밋 변경 중단, 릴리스 기록과 복원 절차를 추가했다. `powershell -NoProfile -File tools/test-prepare-deployment.ps1` exit 0, 임시 Git 저장소 8건. Git Bash `-n tools/server_deploy.sh` exit 0. Git Bash `"$env:TEMP/codex-jebris-mock-deploy.sh"` exit 0, 성공 배포와 헬스 실패 후 복원 2건. 후자는 시스템 명령과 헬스 응답을 대체한 임시 저장소 시뮬레이션이다. |
+
+**독립 검토와 인계**
+
+- P0-01 · 엄격한 발행·쓰기 요청 검사와 수신 응답의 알려진 필드 추출 방식을 문서화했다. 충돌 마감은 두 개 이상의 증빙 참조와 함께 제공한다. KST 날짜·시각 일치와 실제 409 응답은 서비스 경계에서 확인할 부분이다. 소비자 검증은 P0-02/P0-03에 남는다. 롤백은 계약 브랜치 반영을 보류하거나 도입 커밋을 되돌린다.
+- P1-C · GitHub·Google Calendar SDK는 `apps/discord`에 둔다. 로컬 HTTP는 기본 loopback이며 Compose는 호스트 loopback에만 포트를 게시한다. 서명 확인 뒤 delivery ID를 원장에 기록한다. 처리 결과가 불명확한 웹훅은 운영자가 외부 효과를 대사할 때까지 보존한다. 자동 재실행은 중복 알림·리뷰를 만들 수 있다. 새 Google OAuth 연결은 비밀 저장소에서 주입한 키가 필요하다. 기존 봇과 원본 이설은 운영 전환 전까지 유지한다.
+- P2-A · 다음 연결 작업은 버전이 있는 마감 구성과 마지막 OPEN 스냅샷을 전달해야 한다. 단일 마감 호환 생성자는 변경 이력 없이 임박 알림의 이전 발생을 판별할 수 없다. 현재 변경 범위는 판단과 알림 키이며 실제 알림함·발송 연결은 후속 작업이다. 웹앱 Servlet 전체 컴파일, Tomcat·Oracle 실행은 미검증이다. 롤백은 판단 코드 커밋을 되돌린다.
+- P0-07 · 승인된 배포 전에 운영자의 JDBC 경로 `/etc/jebris/lib/ojdbc6.jar`와 첫 전환의 복원 절차를 확인해야 한다. `tools/deployment.md`에 태그·SHA 기록과 이전 애플리케이션 복원 방법을 남겼다. 학교 서버 SSH·배포와 실제 Tomcat·Oracle 검증은 미실행이다.
+- 네 로컬 브랜치는 검토 결과를 반영한 상태로 보존했다. `develop` 반영과 원격 작업은 별도 승인 대기다. 제브리스 팀 공지는 공개 GitHub 이슈와 팀 비공개 채널 중 공유 위치 확인 대기다.
+
+---
+
 ## 2026-12-01 (밤) · Claude (조율자) · 첫 병렬 묶음 통합
 
 **한 일**

@@ -432,12 +432,12 @@
 - **형식**: 요청·응답 `application/json; charset=utf-8`. ICS 피드만 `text/calendar`.
 - **필드 이름**: JSON은 `camelCase`. ID는 접두사+UUID(`OPP-…`, `REV-…` 대신 정수 revision). enum 값은 `snake_case` 소문자.
 - **schemaVersion**: 모든 응답 최상위와 이벤트 payload에 `schemaVersion`(정수, 현재 `1`). 요청 본문에도 필수(`candidates`, `decisions`, `activity`). 서버는 모르는 major를 422 `unsupported_schema_version`으로 거부.
-- **알 수 없는 필드**: 요청은 거부(400 `unknown_field`) — 현재 `exact()` 관행 유지. 응답은 소비자가 모르는 필드를 무시해야 한다(추가는 비호환 변경 아님).
+- **알 수 없는 필드**: 요청은 거부(400 `unknown_field`) — 현재 `exact()` 관행 유지. 응답 소비자는 자신이 아는 필드만 추려 검사하고 모르는 필드는 저장하거나 전달하지 않는다. 발행 스키마는 공개 필드를 명시하는 데 사용한다.
 - **미확인 값**: 값을 모르면 `null`, 판정은 `"unknown"`. 빈 문자열로 대체 금지.
 
 ### 2.1.2 시각
 - **시점(instant)**: ISO-8601 + offset 필수. 서버 출력은 `+09:00`(KST)로 통일. 예: `"2026-12-10T18:00:00+09:00"`. offset 없는 입력은 400 (현재 `store.mjs:60-61` 규칙과 동일).
-- **날짜 정밀도**: 마감이 날짜만 알려진 경우 `{"date":"2026-12-10","datetime":null,"timezone":"Asia/Seoul","precision":"day"}`. `precision` ∈ `unknown|month|day|minute`. 날짜만 있는 값을 자정 시각으로 바꾸지 않는다.
+- **날짜 정밀도**: 마감이 날짜만 알려진 경우 `{"date":"2026-12-10","datetime":null,"timezone":"Asia/Seoul","precision":"date"}`. `precision` ∈ `unknown|date|minute`. 날짜만 있는 값에는 시각을 추가하지 않는다. 월까지만 확인된 값은 원문 증빙으로 보존한다.
 - epoch ms는 외부 계약에 쓰지 않는다(현재 채팅 `createdAt` epoch ms는 `/api` 내부용으로 남긴다).
 
 ### 2.1.3 인증·권한
@@ -551,6 +551,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 {
   "schemaVersion": 1,
   "items": [{
+    "schemaVersion": 1,
     "opportunityId": "OPP-7f2c…",
     "revision": 4,
     "state": "open",
@@ -575,7 +576,8 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
   "nextCursor": null
 }
 ```
-- 삭제는 없다. 취소·중복 병합은 `state` 전이(`cancelled`, `merged` + `mergedInto`) 또는 tombstone(`{opportunityId, revision, state:"tombstone"}`)으로 내려준다.
+- 마감의 `changedAtRevision`을 제공하면 해당 마감 날짜가 바뀐 revision을 담는다. `state:"conflict"`이면 날짜와 시각은 `null`이고 상충하는 근거는 `evidenceRefs`에서 확인한다. `precision:"minute"`이면 서울 시간으로 바꾼 `datetime`의 날짜와 `date`가 같아야 한다.
+- 삭제는 없다. 취소·중복 병합은 `state` 전이(`cancelled`, `merged` + `mergedInto`) 또는 tombstone(`{schemaVersion:1, opportunityId, revision, state:"tombstone"}`)으로 내려준다.
 
 **GET `/v1/opportunities/{opportunityId}`** — 최신 revision. `?revision=N`이면 그 revision. 응답 헤더 `ETag: "OPP-…:4"`. `If-None-Match` 일치 시 304.
 
@@ -590,6 +592,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 {
   "schemaVersion": 1,
   "items": [{
+    "schemaVersion": 1,
     "eventId": "EVT-…", "sequence": 18234,
     "type": "opportunity.revised",
     "subjectRef": { "kind": "opportunity", "id": "OPP-7f2c…", "revision": 4 },
@@ -630,7 +633,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 ```
 - 201 `{"schemaVersion":1,"requestId":"PRQ-…","taskId":"TSK-…","state":"queued"}`. 같은 `requestId`+같은 내용 → 200 재생, 다른 내용 → 409.
 - 422 `stale_revision`: `revision`이 최신이 아니고 그 사이 마감·자격이 바뀐 경우(`details.latestRevision`). 
-- `minimalConditions`는 허용 목록 키만(개인정보 최소화). 이름·연락처·학교명 등은 400.
+- `minimalConditions`는 학교 단계와 팀 규모만 허용한다. 미확인 조건은 생략한다. 이름·연락처·학교명 등은 400.
 - **GET `/v1/prep-requests/{requestId}`** → `{requestId, taskId, state(queued|in_progress|proposal_ready|failed|cancelled), proposalId|null, updatedAt}`.
 
 ### 2.2.6 기획안 (proposal)

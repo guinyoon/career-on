@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-01",
+ "updatedAt": "2026-12-02",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -359,7 +359,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "공통 계약 v1 JSON Schema와 fixture",
    "acceptance": [
     "contracts/v1/: candidate, opportunity, prep-request, proposal, decision, event, activity, extension-manifest",
@@ -372,7 +372,14 @@
    "owns": [
     "contracts/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --test test/contracts-fixtures.test.mjs; npm run verify (coordinator, rebased)",
+    "exit": 0,
+    "result": "7/7; 648 tests, 636 pass, 0 fail, 12 skip",
+    "date": "2026-12-02",
+    "commit": "career-on 665f6a2"
+   },
+   "notes": "미정 항목 다수는 contracts/v1/README.md \"미정\" 목록. ajv 일회성 확인은 저장소 밖 캐시로만 수행(참고용)"
   },
   {
    "id": "P0-02",
@@ -403,7 +410,8 @@
    "title": "제브리스 계약 소비자 테스트",
    "acceptance": [
     "같은 fixture를 jebris.util.Json으로 파싱·검증하는 테스트",
-    "tools/run-tests에 포함"
+    "tools/run-tests에 포함",
+    "계약 precision 값(unknown|date|minute)과 제브리스 OpportunityBrief.Precision(DATE|DATETIME) 매핑 테스트 (minute↔DATETIME)"
    ],
    "depends_on": [
     "P0-01",
@@ -545,7 +553,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "이설 코드를 apps/discord로 통합, 음악·음성 삭제",
    "acceptance": [
     "npm workspaces 구성, 루트 src/ 외부 의존성 0 유지",
@@ -565,9 +573,18 @@
    "owns": [
     "apps/discord/",
     "package.json",
-    "package-lock.json"
+    "package-lock.json",
+    "scripts/verify-project.mjs",
+    ".github/workflows/ci.yml"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm ci --ignore-scripts --no-audit --no-fund; npm run build --workspace apps/discord; npm test --workspace apps/discord; npm run verify; node scripts/verify-project.mjs",
+    "exit": 0,
+    "result": "workspace 타입 빌드 exit 0, 이설 150 통과·0 실패, 구인윤 629 통과·0 실패·12 skip. 합성 금지 import 4건은 의도한 exit 1",
+    "date": "2026-12-02",
+    "commit": "b8bac8b"
+   },
+   "notes": "feat/P1-C-iseol-into-apps-discord 로컬 작업 완료 및 검토 기록. 원본 f2faf21은 두 번째 부모. src/ 변경 0. 루트 lockfile·검증기·CI는 워크스페이스 검증에 필요해 변경. 별도 승인·통합 대기."
   },
   {
    "id": "P1-D",
@@ -713,7 +730,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "OpportunityBrief 복수 마감·날짜 기준 상태",
    "acceptance": [
     "만료 OPEN 신규 추천 0",
@@ -728,7 +745,14 @@
     "jebris/src/main/java/jebris/service/OpportunityBrief.java",
     "jebris/src/test/java/jebris/service/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "bash tools/run-tests.sh (coordinator, develop after squash)",
+    "exit": 0,
+    "result": "passed=2 failed=0; red: new tests vs old class compile fail, 3 old defects reproduced by probe",
+    "date": "2026-12-02",
+    "commit": "jebris 63c48af"
+   },
+   "notes": "fix/P2-A-opportunity-brief-deadlines 로컬 커밋, 독립 리뷰 반영. 통합 대기. 실제 소비자는 변경 revision이 있는 마감과 마지막 OPEN 상태를 제공해야 함."
   },
   {
    "id": "P2-B",
@@ -1411,7 +1435,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "운영 배포를 커밋된 태그 기준으로",
    "acceptance": [
     "deploy_server.bat이 작업 트리가 깨끗하지 않으면 중단",
@@ -1425,8 +1449,14 @@
     "jebris/deploy_server.bat",
     "jebris/tools/server_deploy.sh"
    ],
-   "notes": "TECH-STACK 조사: 현재 커밋되지 않은 변경까지 서버로 올림. 제브리스 소유자 합의 필요(B2)",
-   "evidence": null
+   "notes": "fix/P0-07-deploy-committed-only 로컬 커밋, 독립 리뷰 반영. 배포 변경 승인·통합 대기. 운영 JDBC 위치와 첫 전환 복원 절차 확인 필요. | 조율자 재검증: guard tests 30/30, run-tests exit 0, bat CP949·CRLF 유지(114 CRLF, lone LF 0), guard에 ssh/scp 호출 0. bat 전체 실행은 미실행(운영 접속). risk:external-effect → 창업자 확인 대기",
+   "evidence": {
+    "command": "powershell -NoProfile -File tools/test-prepare-deployment.ps1; bash -n tools/server_deploy.sh; bash \"$env:TEMP/codex-jebris-mock-deploy.sh\"",
+    "exit": 0,
+    "result": "임시 저장소 준비 검증 8건, 모의 Tomcat 배포·복원 2건. 운영 서버 미접속",
+    "date": "2026-12-02",
+    "commit": "3208354"
+   }
   },
   {
    "id": "P0-08",
@@ -1839,6 +1869,27 @@
    ],
    "reqs": [],
    "notes": "포크 생성·remote 재설정·upstream push 차단 완료 [확인]. 팀원 공유는 창업자",
+   "evidence": null
+  },
+  {
+   "id": "P2-A2",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "시각 마감의 당일 경과 판단",
+   "acceptance": [
+    "change/reminders가 현재 시각(Asia/Seoul)을 받아 당일 시각이 지난 DATETIME 마감을 만료로 처리",
+    "DATE 정밀도 마감은 그날 끝까지 유효"
+   ],
+   "depends_on": [
+    "P2-A"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/OpportunityBrief.java"
+   ],
+   "reqs": [],
+   "notes": "P2-A 판단: 현재는 날짜만 비교",
    "evidence": null
   }
  ]

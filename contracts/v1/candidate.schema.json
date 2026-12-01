@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/candidate.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "batchId",
+    "producer",
+    "observedAt",
+    "sourceHealth",
+    "candidates"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "batchId": {
+      "$ref": "./common.schema.json#/$defs/requestKey"
+    },
+    "producer": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "observedAt": {
+      "$ref": "./common.schema.json#/$defs/timestamp"
+    },
+    "sourceHealth": {
+      "enum": [
+        "complete",
+        "partial",
+        "failed",
+        "not_run"
+      ]
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "listingId",
+          "title",
+          "sourceUrl",
+          "attachments",
+          "evidenceRefs"
+        ],
+        "properties": {
+          "listingId": {
+            "$ref": "./common.schema.json#/$defs/id"
+          },
+          "title": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "sourceUrl": {
+            "$ref": "./common.schema.json#/$defs/url"
+          },
+          "organizerUrlHint": {
+            "anyOf": [
+              {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "url",
+                "sha256"
+              ],
+              "properties": {
+                "name": {
+                  "$ref": "./common.schema.json#/$defs/text"
+                },
+                "url": {
+                  "$ref": "./common.schema.json#/$defs/url"
+                },
+                "sha256": {
+                  "anyOf": [
+                    {
+                      "$ref": "./common.schema.json#/$defs/sha256"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "./common.schema.json#/$defs/id"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 200
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "sourceHealth": {
+            "enum": [
+              "failed",
+              "not_run"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "candidates": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}

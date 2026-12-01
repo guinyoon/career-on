@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "proposalId": "PRP-1",
+  "version": 1,
+  "scope": "development",
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "decision": "approve",
+  "userRef": "student@example.org",
+  "idempotencyKey": "DEC-example-01"
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "activityId": "gh:delivery:example",
+      "source": "github",
+      "repo": "example/project",
+      "actorRef": "gh:example",
+      "kind": "pr",
+      "occurredAt": "2026-12-02T09:00:00+09:00",
+      "url": "https://example.org/pull/1",
+      "projectId": "PRJ-1",
+      "taskId": null,
+      "aiAssisted": "unknown"
+    },
+    {
+      "activityId": "figma:version:example",
+      "source": "figma",
+      "file": "file-example",
+      "actorRef": "figma:example",
+      "kind": "design_version",
+      "occurredAt": "2026-12-02T09:00:00+09:00",
+      "url": "https://example.org/design/1",
+      "projectId": "PRJ-1",
+      "taskId": null,
+      "aiAssisted": false
+    }
+  ]
+}

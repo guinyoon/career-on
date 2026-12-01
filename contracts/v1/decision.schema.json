@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/decision.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "proposalId",
+    "version",
+    "scope",
+    "digest",
+    "decision",
+    "userRef",
+    "idempotencyKey"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "proposalId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "version": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "scope": {
+      "const": "development"
+    },
+    "digest": {
+      "$ref": "./common.schema.json#/$defs/digest"
+    },
+    "decision": {
+      "enum": [
+        "approve",
+        "rework",
+        "reject",
+        "defer"
+      ]
+    },
+    "userRef": {
+      "$ref": "./common.schema.json#/$defs/userRef"
+    },
+    "idempotencyKey": {
+      "$ref": "./common.schema.json#/$defs/requestKey"
+    }
+  },
+  "additionalProperties": false
+}
