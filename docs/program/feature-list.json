@@ -386,7 +386,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "계약 테스트 하네스 (외부 의존성 0)",
    "acceptance": [
     "contracts/v1 fixture를 검증하는 node:test",
@@ -399,7 +399,14 @@
     "test/contracts*",
     "src/contract-validate.mjs"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --test test/contracts-fixtures.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "계약 검증 37 통과(정상 fixture 13, 비정상 fixture 16 포함). 전체 678 중 666 통과·0 실패·12 skip",
+    "date": "2026-12-02",
+    "commit": "94b5490"
+   },
+   "notes": "feat/P0-02-contract-test-harness 로컬 구현·검증. 승인된 v1 스키마 기능만 지원한다. 응답 소비자 투영과 서비스 경계 규칙은 별도. 통합 검토 대기."
   },
   {
    "id": "P0-03",
