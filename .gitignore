@@ -7,3 +7,4 @@ node_modules/
 *.sqlite-*
 coverage/
 .enterprise-staging/
+.ceo-research-state/
