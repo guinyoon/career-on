@@ -5,6 +5,24 @@
 
 ---
 
+## 2026-12-02 · Codex · 복수 마감·확장·계약 병렬 묶음
+
+- [확인] P1-G는 구인윤 `af6f60e`, P2-B와 P0-03은 제브리스 `63c48af`에서 각각 분리했다. 수정 경로를 나눴고 P2-B는 정상 채팅 경로 연결에 필요한 `AssistantService.java`를 범위에 포함했다. 세 작업 브랜치의 상태는 로컬 통합 전이다.
+
+| 작업 · 로컬 커밋 | 변경 및 검증 증거 |
+|---|---|
+| P1-G · `92e6b37` | 워크스페이스별 원장이 복수 마감, 날짜·시각 정밀도, 상태와 근거를 보존한다. 내용 변경의 revision과 이벤트를 같은 SQLite 트랜잭션에 기록하고 D-day 변화와 재전송은 제외한다. `$env:TZ='UTC'; node --test test/opportunity-revision.test.mjs` exit 0, 9개 통과. `npm run verify` exit 0, 645 통과·0 실패·12 skip. 작업자 합성 검사에서 snapshot과 event 각 4개가 v1 스키마를 통과했다. |
+| P2-B · `feba77b` | 검증된 manifest에 따라 본체가 먼저 규칙으로 확장을 선택한다. 일치한 질의 20건의 flash-next 호출은 0건이었다. 합성 transport에서 응답 오류·제한 시간이 본체 오류로 전파되지 않음을 확인했다. `powershell -NoProfile -File tools/run-tests.ps1`, Git Bash `tools/run-tests.sh` 개별 exit 0, 각 7개 클래스 통과. |
+| P0-03 · `5314768` | 공유 v1 fixture 18건으로 제브리스의 응답 필드 투영, 날짜→DATE, 시각→DATETIME, Seoul 날짜 일치, 미확인 마감과 revision 판단을 확인했다. 같은 PowerShell·Git Bash 명령을 `JEBRIS_CONTRACTS_DIR`과 Servlet API 6.0.0 JAR를 설정해 재실행했다. 각 exit 0, 클래스 3개 통과. |
+| 제브리스 결합 | `git archive`로 기준선 임시 체크아웃을 만들고 두 커밋의 패치를 `git apply --check` 후 적용했다. `powershell -NoProfile -File tools/run-tests.ps1`와 Git Bash `tools/run-tests.sh`를 같은 환경에서 실행해 각각 exit 0, 8개 클래스·공유 fixture 18건과 Servlet 전체 컴파일을 확인했다. |
+
+- P1-G는 검증된 데이터를 받는 내부 원장이다. 실제 수집기와 `/v1` 연결은 미구현이다. 같은 관측 시각에 이미 본 내용을 다시 받으면 재전송으로 취급한다. 새 관측 시각의 A→B→A는 revision을 남긴다.
+- P2-B는 기본 비활성이다. 확장을 활성화하려면 신뢰한 HTTPS 백엔드, 승인된 계정 참조와 확장별 토큰이 필요하다. 응답 음성 문구를 화면에 표시하며 카드·오디오 어댑터와 운영 지표는 후속 범위다. 기능을 끄고 재시작하면 기존 경로를 쓴다. 실제 백엔드와 모델은 호출하지 않았다.
+- P0-03은 독립 테스트 파일이다. 단독 Jebris 체크아웃에는 `JEBRIS_CONTRACTS_DIR`로 공유 fixture를 제공해야 한다. 잘못 지정한 경로는 실패하고, 경로가 없는 단독 체크아웃은 명시적으로 건너뛴다. Jebris만 체크아웃하는 현재 GitHub CI에는 계약 fixture가 없다.
+- 롤백 단위는 각 작업 커밋이다. 기존 운영 DB 변경이나 배포는 없었다.
+
+---
+
 ## 2026-12-02 · Codex · 최신 develop 인계와 P0-02
 
 - [확인] 구인윤 로컬 `develop` `0650611`에서 P0-01(`665f6a2`), 제브리스 로컬 `develop` `63c48af`에서 P2-A 반영을 확인했다. P1-C와 P0-07의 현재 브랜치는 각각 `d0e2baa`, `78bde24`다. 제브리스 포크와 원본 원격 main은 `3197f9c`로 일치한다.

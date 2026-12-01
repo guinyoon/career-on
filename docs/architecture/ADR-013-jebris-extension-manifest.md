@@ -55,7 +55,7 @@ Related: docs/program/ARCHITECTURE.md §6, feature-list P2-B · F-14 · X-3
 
 ## Verification evidence
 
-구현 전이다. 수락 기준은 feature-list P2-B에 있다.
+P2-B 로컬 커밋 `feba77b`의 합성 검증에서 일치한 질의 20건의 flash-next 호출은 0건이었다. 확장 오류와 시간 초과가 본체에 전파되지 않음을 확인했다. 운영 백엔드, 카드·오디오와 운영 지표는 미검증이다.
 
 ## Rollback
 

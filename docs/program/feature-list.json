@@ -427,8 +427,14 @@
    "owns": [
     "jebris/src/test/java/jebris/contract/"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/jebris-P0-03"
+   "evidence": {
+    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (JEBRIS_CONTRACTS_DIR와 JEBRIS_SERVLET_API 설정)",
+    "exit": 0,
+    "result": "개별 각 러너 클래스 3/3, 공유 fixture 18건, Servlet 전체 컴파일. P2-B 결합 각 러너 8/8",
+    "date": "2026-12-02",
+    "commit": "5314768"
+   },
+   "notes": "test/P0-03-shared-contracts 로컬 구현 및 검증. JEBRIS_CONTRACTS_DIR 설정 시 경로가 잘못되면 실패. Jebris만 체크아웃하는 GitHub CI에서는 현재 명시적으로 건너뜀."
   },
   {
    "id": "P0-04",
@@ -673,10 +679,17 @@
     "P1-B"
    ],
    "owns": [
-    "src/opportunity-revision*"
+    "src/opportunity-revision*",
+    "test/opportunity-revision.test.mjs"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/career-on-P1-G"
+   "evidence": {
+    "command": "$env:TZ='UTC'; node --test test/opportunity-revision.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "집중 9/9, 전체 657개 중 645 통과·0 실패·12 skip. 생성 snapshot·event 각 4건 v1 호환 확인",
+    "date": "2026-12-02",
+    "commit": "92e6b37"
+   },
+   "notes": "feat/P1-G-opportunity-revisions 로컬 구현 및 검증. 검증된 입력을 받는 워크스페이스별 SQLite 원장. 공식 수집과 /v1 연결 및 운영 초기화는 후속."
   },
   {
    "id": "P1-H",
@@ -782,10 +795,19 @@
    ],
    "owns": [
     "jebris/src/main/java/jebris/extension/",
-    "jebris/extensions/"
+    "jebris/extensions/",
+    "jebris/src/main/java/jebris/service/AssistantService.java",
+    "jebris/src/test/java/jebris/extension/",
+    "jebris/src/test/java/jebris/service/AssistantExtensionTest.java"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/jebris-P2-B"
+   "evidence": {
+    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (P0-03과 함께 임시 체크아웃, JEBRIS_SERVLET_API=6.0.0)",
+    "exit": 0,
+    "result": "결합 검증 각 러너 8/8, Servlet 전체 컴파일. 합성 매칭 20건의 flash-next 호출 0건",
+    "date": "2026-12-02",
+    "commit": "feba77b"
+   },
+   "notes": "feat/P2-B-extension-routing 로컬 구현 및 검증. 본체 AssistantService 호출 경로 포함. 기본 비활성, 승인된 HTTPS·계정 참조·토큰 설정 필요. 실제 백엔드 미호출."
   },
   {
    "id": "P2-C",
