@@ -7,6 +7,13 @@
 - 이 작업 사본의 `data/` 디렉터리는 비어 있다 [관찰] — 실제 운영 파일 내용은 확인하지 않았다(개인 데이터 비반입 원칙). 아래 형태는 TypeScript 타입 기준이다.
 - `google-oauth.json`에는 비밀값(refresh token)이 들어간다. 이 문서에는 형태만 적는다.
 
+2026-12-02 P1-C 로컬 통합 후보에는 아래 저장 상태가 추가된다. 이설 단독 운영 기준과 비교하기 위해 기존 관찰을 함께 둔다.
+
+| 로컬 통합 파일 | 내용 |
+|---|---|
+| `data/github-deliveries.sqlite` | `github_delivery` 테이블의 `id`(PK), `digest`, `seen_at`, `outcome`(pending/completed/unknown). 완료 건은 30일 보존한다. |
+| `data/google-oauth.enc` | 버전, nonce, 인증 태그, 암호화한 refresh token. 키는 별도 운영 비밀 저장소에서 환경 변수로 주입한다. |
+
 ## 1. 현재 상태 [관찰]
 
 ### 1.1 엔티티 그림
