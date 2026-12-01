@@ -11,7 +11,7 @@ Discord 프로젝트 자동화 봇과 공고 수집기. **구인윤(`guinyoon/ca
 
 ## 명령
 - 타입 검사: `npx tsc --noEmit -p .`
-- 테스트: `npm test`. 현재 `DISCORD_TOKEN` 없이 9개가 실패한다(기존 실패, P0-04에서 해결). 새로운 실패는 허용하지 않는다
+- 테스트: `npm test`. 토큰 없이 전부 통과해야 한다 (P0-04 이후 148/148). 실패 0을 유지한다
 - 후보 내보내기(네트워크 없음): `npm run --silent opportunity:export -- --research-only < leads.json`
 
 ## 반드시
