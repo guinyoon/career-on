@@ -729,7 +729,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "OpportunityBrief 복수 마감·날짜 기준 상태",
    "acceptance": [
     "만료 OPEN 신규 추천 0",
@@ -745,11 +745,11 @@
     "jebris/src/test/java/jebris/service/"
    ],
    "evidence": {
-    "command": "powershell -NoProfile -File tools/run-tests.ps1",
+    "command": "bash tools/run-tests.sh (coordinator, develop after squash)",
     "exit": 0,
-    "result": "테스트 클래스 2 통과·0 실패. 복수 마감, 마지막 OPEN 비교, A→B→A, D12 검증. Servlet 전체 검사 제외",
+    "result": "passed=2 failed=0; red: new tests vs old class compile fail, 3 old defects reproduced by probe",
     "date": "2026-12-02",
-    "commit": "41b608c"
+    "commit": "jebris 63c48af"
    },
    "notes": "fix/P2-A-opportunity-brief-deadlines 로컬 커밋, 독립 리뷰 반영. 통합 대기. 실제 소비자는 변경 revision이 있는 마감과 마지막 OPEN 상태를 제공해야 함."
   },
@@ -1868,6 +1868,27 @@
    ],
    "reqs": [],
    "notes": "포크 생성·remote 재설정·upstream push 차단 완료 [확인]. 팀원 공유는 창업자",
+   "evidence": null
+  },
+  {
+   "id": "P2-A2",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "시각 마감의 당일 경과 판단",
+   "acceptance": [
+    "change/reminders가 현재 시각(Asia/Seoul)을 받아 당일 시각이 지난 DATETIME 마감을 만료로 처리",
+    "DATE 정밀도 마감은 그날 끝까지 유효"
+   ],
+   "depends_on": [
+    "P2-A"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/OpportunityBrief.java"
+   ],
+   "reqs": [],
+   "notes": "P2-A 판단: 현재는 날짜만 비교",
    "evidence": null
   }
  ]
