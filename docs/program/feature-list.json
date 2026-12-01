@@ -419,7 +419,7 @@
    "phase": "P0",
    "repo": "iseol",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "이설 테스트를 DISCORD_TOKEN 없이 실행",
    "acceptance": [
     "npm test 86개 전부 실행, 실패 0",
@@ -433,7 +433,13 @@
     "iseol-bot/src/config.ts",
     "iseol-bot/tests/"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npx tsc --noEmit -p .; npm test with tokens unset (coordinator, develop)",
+    "exit": 0,
+    "result": "tsc exit 0; 148 tests, 148 pass, 0 fail",
+    "date": "2026-12-01",
+    "commit": "iseol 311d8a7"
+   },
    "notes": "2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/iseol-P0-04"
   },
   {
@@ -479,7 +485,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "importIntake 배치 digest 멱등·충돌",
    "acceptance": [
     "같은 batchId+같은 digest → alreadyImported",
@@ -498,14 +504,20 @@
     "test/schema-migration.test.mjs"
    ],
    "notes": "src/work.mjs:172 | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/career-on-P1-A",
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify (coordinator, develop after squash)",
+    "exit": 0,
+    "result": "641/629/0/12; red before fix 12/3 fail; schema v13",
+    "date": "2026-12-01",
+    "commit": "career-on 546983a"
+   }
   },
   {
    "id": "P1-B",
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "공식 원문 비교 키를 sourceId+문서 URL로",
    "acceptance": [
     "같은 기관의 다른 URL 스냅샷끼리 비교하지 않음",
@@ -520,7 +532,13 @@
     "test/official-opportunity-discovery*.test.mjs"
    ],
    "notes": "src/official-opportunity-discovery.mjs:289 | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/career-on-P1-B",
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify (coordinator, develop after squash)",
+    "exit": 0,
+    "result": "641 tests, 629 pass, 0 fail, 12 skip; red before fix 14/3 fail",
+    "date": "2026-12-01",
+    "commit": "career-on 383f637"
+   }
   },
   {
    "id": "P1-C",
@@ -1536,7 +1554,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "AI Hub 프롬프트 개인정보 최소화",
    "acceptance": [
     "일정이 필요 없는 요청은 일정·메모를 프롬프트에 넣지 않음",
@@ -1551,7 +1569,13 @@
     "jebris/src/main/java/jebris/service/AssistantService.java"
    ],
    "notes": "[확인] AssistantService.java:136-149 매 메시지마다 이름·14일 일정·메모를 flash-next에 전송. 학교 AI Hub 데이터 정책 미확인(B4). risk:privacy | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/jebris-P2-F",
-   "evidence": null
+   "evidence": {
+    "command": "bash tools/run-tests.sh (coordinator, develop)",
+    "exit": 0,
+    "result": "passed=2 failed=0",
+    "date": "2026-12-01",
+    "commit": "jebris b348e27"
+   }
   },
   {
    "id": "P2-G",
@@ -1801,7 +1825,7 @@
    "phase": "S0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "blocked",
+   "status": "in_progress",
    "title": "제브리스 포크와 upstream 동기화 세팅",
    "acceptance": [
     "sunwoo162/jebris 포크 생성",
@@ -1814,7 +1838,7 @@
     "jebris git remotes"
    ],
    "reqs": [],
-   "notes": "D14. 포크 생성은 외부 작업이라 창업자 승인 대기",
+   "notes": "포크 생성·remote 재설정·upstream push 차단 완료 [확인]. 팀원 공유는 창업자",
    "evidence": null
   }
  ]

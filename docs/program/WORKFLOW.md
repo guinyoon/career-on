@@ -8,11 +8,11 @@
 
 | 저장소 | 언어·런타임 | 한 번에 검증 | 현재 기준선 (2026-12-01) |
 |---|---|---|---|
-| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 633개 중 621 통과, 0 실패, 12 skip |
-| `iseol-bot` (→ `career-on/apps/discord`) | Node + TypeScript, `tsx --test` | `npx tsc --noEmit && npm test` | 타입 검사 통과 / 86개 중 77 통과, 9 실패 (`DISCORD_TOKEN` 없음) |
-| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | OpportunityBriefTest 통과, 웹앱 전체 미검증 |
+| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 641개 중 629 통과, 0 실패, 12 skip (develop 546983a, P1-A·P1-B 포함) |
+| `iseol-bot` (→ `career-on/apps/discord`) | Node + TypeScript, `tsx --test` | `npx tsc --noEmit && npm test` | 타입 검사 통과 / 148개 전부 통과, 토큰 없이 (develop 311d8a7, P0-04 포함) |
+| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | 테스트 클래스 2개 통과 (develop b348e27), 웹앱 전체 미검증 |
 
-- 규칙: **PR을 열기 전에 해당 저장소의 검증 명령이 초록이어야 한다.** 기준선에서 이미 실패하던 항목(이설 9개)은 해결 작업(P0-04)이 끝나기 전까지 "기존 실패"로 표시한다. 새로운 실패는 허용하지 않는다.
+- 규칙: **통합 전에 해당 저장소의 검증 명령이 초록이어야 한다.** 세 저장소 모두 현재 실패 0이다. 새로운 실패는 허용하지 않는다.
 - ERD는 손으로 그리지 않는다. 구인윤은 `npm run docs:erd`로 생성한다.
 
 ## 2. 브랜치 전략

@@ -5,6 +5,30 @@
 
 ---
 
+## 2026-12-01 (밤) · Claude (조율자) · 첫 병렬 묶음 통합
+
+**한 일**
+- 병렬 작업 4개를 각자 worktree에서 진행했다 (작업자: 별도 에이전트). 조율자가 rebase 후 직접 재검증하고 squash로 develop에 통합했다.
+  - 구인윤: P1-B `383f637`, P1-A `546983a`
+  - 이설: P0-04 `311d8a7`
+  - 제브리스: P2-F `b348e27`
+- 창업자 확인: P1-A(risk:data-migration), P2-F(risk:privacy), ADR-015 승인(D15), 통합 승인(D16).
+- 독립 리뷰(`reviews/2026-12-01-handbook-review.md`) 29건을 반영했다. 로컬 통합 절차(WORKFLOW §5.1), depends_on 기반 착수, SETUP.md, 누락 작업 5개를 추가했다.
+- `.gitattributes`로 LF를 고정했다 (S0-17). 새 worktree가 CRLF로 풀려 결정성 테스트가 실패하던 문제다.
+- 제브리스 포크 `sunwoo162/jebris`를 만들었다 (D14). remote는 origin=포크, upstream=원본(push 차단)이고 원본 main과 동기화 상태다.
+
+**확인한 증거 [확인]** (모두 조율자가 develop에서 다시 실행)
+- 구인윤 `npm run verify`: 641개 중 629 통과, 0 실패, 12 skip. 기준선 633 + P1-B 3 + P1-A 5.
+- 이설: `npx tsc --noEmit` exit 0. 토큰을 모두 지우고 `npm test` 실행: 148개 중 148 통과.
+- 제브리스: `bash tools/run-tests.sh` passed=2 failed=0.
+- 각 작업 모두 수정 전 red 테스트 실패를 기록했다 (P1-B 14개 중 3 실패, P1-A 12개 중 3 실패).
+
+**발견 → 후속 작업:** P1-A2(v13 운영 마이그레이션), P1-B2(동일 바이트 스냅샷 덮어쓰기), P0-09(Figma·Notion 사용 지점), P2-F2(대화 기록 속 일정, {{NAME}} 실호출).
+
+**다음 묶음:** P0-01 계약, P1-C 이설 → apps/discord, P2-A 알림 판단, P0-07 배포 안전화.
+
+---
+
 ## 2026-12-01 · Claude (Claude Code) · S0 개발 전 세팅
 
 **한 일**

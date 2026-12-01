@@ -1,6 +1,6 @@
 # ADR-015: 서비스 간 계약은 JSON Schema로 버전 관리하고, 소비자 테스트가 먼저 바뀐다
 
-Status: proposed (기술 제안. D1~D13에 없는 결정이므로 창업자 승인 전)
+Status: accepted (창업자 승인 2026-12-01, D15)
 Date: 2026-12-01
 Decision owner: 창업자 (제안자: 조율자)
 Related: docs/program/ARCHITECTURE.md §3, docs/program/API.md, feature-list P0-01 · P0-02 · P0-03
