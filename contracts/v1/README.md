@@ -2,7 +2,7 @@
 
 [ADR-015](../../docs/architecture/ADR-015-contract-versioning.md)와 [API 명세](../../docs/program/API.md)를 적용한 JSON Schema Draft 2020-12 계약이다. 각 스키마에 `schemaVersion: 1`을 둔다. `common.schema.json`은 공유 정의이며, 소비자는 상대 참조(`./common.schema.json#/$defs/...`)를 로컬 파일에 연결한다. 날짜·시각·URI는 format 검사를 활성화한다.
 
-스키마로 fixture를 실제 검증하는 경량 검증기는 P0-02에서 만든다. 지금 `test/contracts-fixtures.test.mjs`는 구조 불변식(스키마 파싱, `$schema`·`$id`, `$ref` 대상 존재, fixture 폴더와 스키마의 짝, 계약마다 valid·invalid fixture 1개 이상, 필수 시나리오 fixture의 형태)만 확인한다.
+`npm run verify`는 `test/contracts-fixtures.test.mjs`에서 계약 디렉터리 구조와 정상·비정상 fixture를 함께 검증한다. `src/contract-validate.mjs`는 현재 v1에서 쓰는 JSON Schema 기능과 로컬 참조, 날짜·시각·웹 URI를 Node 기본 모듈로 검사한다. 스키마에서 새 기능을 쓰면 검증기와 테스트도 함께 갱신한다. 응답 소비자의 필드 추출과 서비스 상태에 따른 규칙은 각 소비자와 서비스가 검사한다.
 
 ## 1. 계약과 생산자·소비자
 

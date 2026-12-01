@@ -1,12 +1,11 @@
-// Structural invariants for contracts/v1 (P0-01). This is deliberately NOT a
-// JSON Schema validator: schema-level validation of fixtures is P0-02. These
-// checks keep the contract directory consistent so a later validator, and
-// every consumer repository reading the same fixtures, can rely on its layout.
+// Consumers in other repositories rely on both the layout and the validation
+// results of these shared fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdirSync,readFileSync,statSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {validateContract} from '../src/contract-validate.mjs';
 
 const root=resolve(fileURLToPath(new URL('../contracts/v1/',import.meta.url)));
 const fixtures=join(root,'fixtures');
@@ -65,12 +64,12 @@ test('every fixture folder matches a schema and every contract has valid and inv
  }
 });
 
-test('every fixture parses as a JSON object carrying schemaVersion 1',()=>{
+test('every fixture parses as a JSON object, and valid fixtures carry schemaVersion 1',()=>{
  let count=0;
  for(const kind of ['valid','invalid'])for(const contract of dirs(join(fixtures,kind)))for(const name of jsonFiles(join(fixtures,kind,contract))){
   const value=readJson(join(fixtures,kind,contract,name));
   assert.equal(typeof value,'object',kind+'/'+contract+'/'+name);
-  assert.equal(value.schemaVersion,1,kind+'/'+contract+'/'+name);
+  if(kind==='valid') assert.equal(value.schemaVersion,1,kind+'/'+contract+'/'+name);
   count++;
  }
  assert.ok(count>=16);
@@ -103,7 +102,38 @@ test('scenario inputs point at existing valid fixtures',()=>{
   assert.equal(scenario.inputs.length,scenario.expected.length);
   for(const input of scenario.inputs){
    assert.ok(input.startsWith('valid/'+scenario.schema+'/'),input);
-   readJson(join(fixtures,input));
+   assert.equal(validateContract(scenario.schema,readJson(join(fixtures,input))),true,input);
   }
  }
+});
+
+for (const kind of ['valid','invalid']) {
+ for (const contract of contracts) {
+  for (const name of jsonFiles(join(fixtures,kind,contract))) {
+   const fixture=join(kind,contract,name);
+   test('contract fixture '+fixture,()=>{
+    assert.equal(validateContract(contract,readJson(join(fixtures,fixture))),kind==='valid');
+   });
+  }
+ }
+}
+
+test('contract formats reject normalized invalid dates, timestamps and web URLs',()=>{
+ const event=readJson(join(fixtures,'valid','event','opportunity-revised.json'));
+ for(const occurredAt of ['2024-02-29T12:00:00+09:00','2016-12-31T23:59:60Z','2017-01-01T08:59:60+09:00']){
+  assert.equal(validateContract('event',{...event,occurredAt}),true,occurredAt);
+ }
+ for(const occurredAt of ['2023-02-29T12:00:00+09:00','2024-02-29T24:00:00Z','2024-02-29T12:00:00+09:60','2024-02-29T12:00:60Z']){
+  assert.equal(validateContract('event',{...event,occurredAt}),false,occurredAt);
+ }
+ const batch=readJson(join(fixtures,'valid','candidate','batch.json'));
+ const withUrl=sourceUrl=>({...batch,candidates:[{...batch.candidates[0],sourceUrl}]});
+ assert.equal(validateContract('candidate',withUrl('https://[::1]/%EA%B3%B5%EA%B3%A0?q=a%20b#part')),true);
+ for(const sourceUrl of ['https:///example.org/post','https://example.org/%xx','https://example.org/공고','https://example.org/[x]','https://example.org/?x=[a]']){
+  assert.equal(validateContract('candidate',withUrl(sourceUrl)),false,sourceUrl);
+ }
+ assert.equal(validateContract('candidate',{...batch,schemaVersion:2}),false);
+ const {schemaVersion,...missingVersion}=batch;
+ assert.equal(validateContract('candidate',missingVersion),false);
+ assert.throws(()=>validateContract('../unknown',{}),/Unknown v1 contract/);
 });
