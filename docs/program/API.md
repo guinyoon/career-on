@@ -1,0 +1,767 @@
+# API 명세
+
+상태: 2026-12-01 작성. **1부는 코드에서 직접 확인한 현재 동작**, **2부는 [ARCHITECTURE.md §3·§6](ARCHITECTURE.md#3-인터페이스-계약) 계약에서 도출한 목표 설계([제안])** 이다.
+
+표기 규칙
+- `file:line` 은 해당 저장소 루트 기준 경로다. career-on은 `career-on-codex` 작업 사본, 제브리스는 `jebris`, 이설은 `iseol-bot` 이다.
+- **[관찰]** 코드에서 확인한 사실, **[제안]** 승인되지 않은 설계 제안, **[미확인]** 코드만으로 확정하지 못한 사항.
+- 비밀값(API 키, 토큰, OAuth refresh token, 웹훅 secret)은 이 문서에 적지 않는다. 설정 키 이름만 적는다.
+
+---
+
+# 1부. 현재 엔드포인트 (코드 기준)
+
+## 1.1 career-on 통합 백엔드 — `src/server.mjs`
+
+### 1.1.1 공통 동작 [관찰]
+
+| 항목 | 내용 | 근거 |
+|---|---|---|
+| 실행 | `node src/server.mjs` 직접 실행 시 `127.0.0.1:5186`, 데이터 `.enterprise-data` | `src/server.mjs:360-365` |
+| 다른 실행 경로 | V1 staging (`scripts/v1-staging.mjs serve <root> [port]`)이 같은 `makeServer`를 다른 루트·포트(기본 0=임의)로 띄운다. 외부 리서치 fetcher는 차단 | `scripts/v1-staging.mjs:13-18`, `src/v1-staging.mjs:94` |
+| 호스트 제한 | `Host`가 `127.0.0.1`/`localhost`(포트 선택)가 아니면 403 `local host required`. `Origin`이 있으면 `http://<Host>`와 같아야 함, 아니면 403 `origin forbidden` | `src/server.mjs:80-81` |
+| 보안 헤더 | `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, 엄격 CSP, `Referrer-Policy: no-referrer` | `src/server.mjs:73-76` |
+| 인증 | `Authorization: Bearer <token>`. 토큰은 정확히 43자 base64url(`[A-Za-z0-9_-]{43}`), DB에는 해시만 저장, `active=1` principal만 통과. 실패 시 401 `unauthorized`. **정적 파일을 제외한 모든 경로가 인증을 먼저 요구**한다(404 경로도 토큰이 없으면 401) | `src/server.mjs:87-88`, `src/store.mjs:132-136` |
+| 권한 | 각 도메인 메서드가 `store.require(p, '<scope>')`로 매 호출마다 DB의 현재 scope를 다시 확인. 없으면 403 `forbidden` | `src/store.mjs:138-142`, `src/store.mjs:47` |
+| scope 목록 | `calendar:read/write`, `work:read/write/review/approve`, `runtime:worker`, `people:manage/assess/grant/activate`, `provider:assess/review`, `resource:report`, `management:operate/delegate`, `knowledge:read/curate`, `finance:read/record/review`, `reward:propose/approve`, `performance:read`, `business:research/propose/review/approve/read`, `creative:configure/review`, `tool:configure/approve`, `evidence:record/review/grant/read`, `workflow:configure/approve`, `research:plan/approve/execute/read`, `contest:release-plan`, `development:approve`, `delivery:inspect`, `development:inspect`, `chat:read/write/manage`, `agent-account:read/manage` (총 51개) | `src/store.mjs:41` |
+| 워크스페이스 격리 | principal의 `workspace`로 모든 조회·쓰기를 한정 | `src/store.mjs:134-141` |
+| 요청 본문 | POST/PUT 본문은 `Content-Type: application/json` 필수(아니면 415 `JSON required`), 최대 16384 byte(초과 413 `request too large`), 파싱 실패 400 `invalid JSON` | `src/server.mjs:63-69` |
+| 오류 응답 | `{"error": "<message>"}`. `DomainError`는 그 status, 그 외 예외는 500 `internal error`. 매칭 경로 없음 404 `not found` | `src/server.mjs:356-357` |
+| 성공 응답 | JSON, `Content-Type: application/json; charset=utf-8`. 생성은 대부분 201, 그 외 200 | `src/server.mjs:77` |
+| 필드 검증 | 대부분의 쓰기는 `exact(input,[...])`/`fields(input,[...])`로 허용 필드 외 키를 400으로 거부 | 각 모듈, 아래 표의 "본문" 열 근거 |
+| 상관관계 ID·Rate limit·버전 | 없음 [관찰]. 응답에 correlation id, `schemaVersion`, 버전 prefix가 없다 | `src/server.mjs` 전체 |
+| 시각 표현 | 일정 입력은 `dateKind`(`unknown/day/time`), `time`이면 offset 명시 ISO-8601 필수, KST 날짜로 정규화. 업무·일정 `updatedAt`은 ISO 문자열, 채팅 `createdAt`은 epoch ms 정수 → **혼재** | `src/store.mjs:60-67,77-86`, `src/company-communication.mjs:145,166` |
+
+멱등성 패턴 [관찰]
+- **requestKey 원장**: 같은 (workspace, actor, operation, requestKey)에 같은 본문 digest면 저장된 결과를 그대로 반환, 다른 digest면 409 `request key already used with different data` (`src/work.mjs:61-69`). 프로젝트·업무 생성에 사용.
+- **채팅 메시지**: `(workspace, author, requestKey)` 유일. 같은 내용이면 `replayed:true`, 다르면 409 (`src/company-communication.mjs:153-180`).
+- **낙관적 잠금**: PUT은 `expectedVersion`이 현재 version과 다르면 409 `version conflict` (`src/work.mjs:85-89`, `src/store.mjs:149-166`).
+- **digest 확인**: 검토·승인 계열은 본문 `digest`가 현재 산출물 digest와 같아야 한다(예: `src/quality.mjs:66,84`, `src/business.mjs:96,111`).
+
+### 1.1.2 정적 화면 (인증 없음) [관찰]
+
+`GET` 22개: `/`, `/calendar.js`, `/style.css`, `/work.js`, `/ops.js`, `/command`, `/command.js`, `/command.css`, `/academy`, `/academy-operations.js`, `/academy-operations.css`, `/messenger`, `/messenger.js`, `/messenger.css`, `/gpt-workbench.js`, `/gpt-result-import.mjs`, `/reviewer`, `/reviewer.js`, `/reviewer.css`, `/company`, `/company.js`, `/company.css` — `src/server.mjs:83-86` (파일은 `web/`, `src/server.mjs:42-62`). 응답은 HTML/JS/CSS 원문.
+
+### 1.1.3 API 엔드포인트 (195개) [관찰]
+
+열 설명: **Scope** 는 메서드 안의 `require` 근거(`모듈:라인`). "worker 전용"은 `runtime:worker` 단일 scope principal만 허용(scope가 2개 이상이면 403 `dedicated worker required`). **본문** 은 허용 필드 근거. 공통 오류(400/401/403/404/409/413/415/500)는 1.1.1을 따르며, 표의 "특이 오류"에는 코드가 명시적으로 던지는 것만 적는다.
+
+#### (1) 회사 메신저 `/api/chat`
+
+| # | 메서드 · 경로 | 라우트 | Scope | 요청 | 응답 · 특이 오류 · 멱등 |
+|---|---|---|---|---|---|
+| 1 | GET `/api/chat/channels` | `server.mjs:89` | `chat:read` (`company-communication.mjs:132`) | — | 200 `{channels:[{id,name,kind,department,projectId,createdBy,createdAt,unreadCount,memberCount}]}` 본인이 멤버인 활성 채널만 |
+| 2 | POST `/api/chat/channels` | `server.mjs:90` | `chat:manage` (`:62`) | `{name,kind,department,projectId,memberPrincipalIds}` (`:63`) | 201 채널 객체 |
+| 3 | GET `/api/chat/people` | `server.mjs:91` | `chat:manage` (`:56`) | — | 200 `{people:[{employeeId,principalId,roleSlot,state,self}]}` (`:55-60`) |
+| 4 | POST `/api/chat/channels/{CH-uuid}/messages/{MSG-uuid}/read` | `server.mjs:92-93` | `chat:read` + 채널 멤버 (`:181-185`) | 본문 없음 | 200 읽음 영수증. 404 `message not found`. upsert라 반복 호출 안전 |
+| 5 | GET `/api/chat/channels/{CH}/messages?limit=&beforeAt=&beforeId=` | `server.mjs:94-101` | `chat:read` + 멤버 (`:143`) | `limit` 1~100(기본 50), 커서는 `beforeAt`(epoch ms)+`beforeId` 둘 다 또는 둘 다 없음 | 200 `{messages:[...오래된→최신], nextCursor:{createdAt,id}|null}`. 400 `compound message cursor required`/`invalid message page`/`invalid message cursor`. 비멤버는 404 `channel not found` (`:47-52`) |
+| 6 | POST `/api/chat/channels/{CH}/messages` | `server.mjs:102` | `chat:write` + 멤버 (`:154`) | `{body,requestKey,replyToId|null}` (`:155`) | 201 `{id,channelId,authorId,replyToId,body,createdAt,replayed}`. requestKey 멱등, 내용 다르면 409 `message request key conflict` |
+| 7 | POST `/api/chat/channels/{CH}/members` | `server.mjs:103-104` | `chat:manage` (`:97`) | `{principalIds}` (`:98`) | 200 |
+| 8 | POST `/api/chat/channels/{CH}/members/{principalId}/revoke` | `server.mjs:105-106` | `chat:manage` (`:118`) | 본문 없음 | 200 |
+| 9 | POST `/api/chat/channels/{CH}/archive` | `server.mjs:107-108` | `chat:manage` (`:127`) | 본문 없음 | 200 |
+
+#### (2) AI 계정 · 배정 · GPT 핸드오프 · 특별 지시
+
+| # | 메서드 · 경로 | 라우트 | Scope | 요청 | 응답 · 비고 |
+|---|---|---|---|---|---|
+| 10 | GET `/api/ai-assignments/{employeeId}/audit` | `server.mjs:109-112` | `agent-account:read` (`ai-assignments.mjs:24`) | — | 200 `{history}` |
+| 11 | GET `/api/ai-assignments` | `server.mjs:113` | `agent-account:read` (`ai-assignments.mjs:13`) | — | 200 `{assignments}` |
+| 12 | POST `/api/ai-assignments` | `server.mjs:114` | `agent-account:manage` (`ai-assignments.mjs:29`) | `{employeeId,provider,model}` (`:30`) | 200 |
+| 13 | GET `/api/gpt-handoffs` | `server.mjs:115` | `work:review` 또는 `work:approve` (`gpt-handoffs.mjs:61,141-143`) | — | 200 `{handoffs}` |
+| 14 | POST `/api/gpt-handoffs` | `server.mjs:116` | `work:write` + `agent-account:manage` (`gpt-handoffs.mjs:83`) | `{employeeId,taskId,expectedTaskVersion,requestKey}` (`:84`) | 201. requestKey 멱등 [미확인: 충돌 status 세부] |
+| 15 | GET `/api/gpt-handoffs/{GHT-uuid}/audit` | `server.mjs:117-120` | review/approve (`:150-153`) | — | 200 `{history:[{id,actor,action,at,detail}]}` 최대 100건 |
+| 16 | GET `/api/gpt-handoffs/{GHT}` | `server.mjs:121-122` | review/approve (`:145-148`) | — | 200 상세. 404 `handoff not found` |
+| 17 | POST `/api/gpt-handoffs/{GHT}/result` | `server.mjs:123` | `work:write` + `agent-account:manage` (`:156`) | `{responseText,requestKey}` (`:157`) | 200 |
+| 18 | POST `/api/gpt-handoffs/{GHT}/review` | `server.mjs:123` | `work:review` (`:174`) | `{decision,note}` (`:175`) | 200 |
+| 19 | POST `/api/gpt-handoffs/{GHT}/approve` | `server.mjs:123` | `work:approve` (`:195`) | `{note}` (`:196`) | 200 |
+| 20 | GET `/api/agent-accounts` | `server.mjs:124` | `agent-account:read` (`agent-accounts.mjs:47`) | — | 200 `{accounts}` |
+| 21 | POST `/api/agent-accounts` | `server.mjs:133` | `agent-account:manage` (`:29`) | `{employeeId,provider,accountLabel,accountRef,authMethod,requestedScopes}` (`:30`) | 201 |
+| 22 | GET `/api/agent-accounts/activity?employeeId=` | `server.mjs:134` | `agent-account:read` (`:132`) | query `employeeId` | 200 `{activity}` |
+| 23 | POST `/api/agent-accounts/{PAC-uuid}/cli-status` | `server.mjs:135-146` | `agent-account:manage` (`server.mjs:137`) | 본문 없음 | 200 `{account,modelCalled:false,executionAuthorized:false}`. 404 `provider account not found`, 409 `Codex CLI session is not configured` |
+| 24 | POST `/api/agent-accounts/{PAC}/cli-usage` | `server.mjs:147-151` | 동일 | 본문 없음 | 200 `{usage,...}`. 409 `interactive Codex login required` |
+| 25 | POST `/api/agent-accounts/{PAC}/cli-disconnect` | `server.mjs:152-154` | 동일 | 본문 없음 | 200 `{account,profile,...}` |
+| 26 | POST `/api/agent-accounts/{PAC}/revoke` | `server.mjs:156-157` | `agent-account:manage` (`agent-accounts.mjs:87`) | 본문 읽지 않음 (`json(req)`은 activity 분기에서만 평가) | 200. 잘못된 id 400 (`agent-accounts.mjs:88`) |
+| 27 | POST `/api/agent-accounts/{PAC}/activity` | `server.mjs:156-157` | worker (`agent-accounts.mjs:102`) | `{taskId,runId,generation,providerRequestId,model,action,status,inputDigest,outputDigest,inputTokens,outputTokens,costMicros,currency,metadata}` (`:103`) | 200 |
+| 28 | GET `/api/special-instructions` | `server.mjs:125` | `work:read` (`special-instructions.mjs:181`) | — | 200 `{instructions}` |
+| 29 | POST `/api/special-instructions` | `server.mjs:126` | `work:write`+`work:read` (`:130`) | `{requestKey,instruction,links}` (`:131`) | 201. requestKey 멱등 |
+| 30 | GET `/api/special-instructions/{SI-uuid}/audit` | `server.mjs:127-128` | `work:read` (`:188`) | — | 200 `{history}` |
+| 31 | POST `/api/special-instructions/{SI}/reconcile` | `server.mjs:129-130` | `work:write`+`work:read` (`:201`) | 본문 없음 | 200 |
+| 32 | GET `/api/special-instructions/{SI}` | `server.mjs:131-132` | `work:read` (`:185`) | — | 200 |
+
+#### (3) 창작 · 리서치 · 사업 · 재무 · 지식
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 |
+|---|---|---|---|---|
+| 33 | POST `/api/creative/brief` (201) | `server.mjs:158` | `creative:configure` (`creative.mjs:21`) | `{taskId,brief}` (`creative.mjs:21`) |
+| 34 | GET `/api/creative/artifacts/{id}` | `server.mjs:159-160` | `creative:review` (`creative.mjs:38`) | — |
+| 35 | POST `/api/creative/artifacts/{id}` (검토) | `server.mjs:161` | `creative:review` (`creative.mjs:44`) | `{digest,rubric,mandatory,evidence}` (`:44`) |
+| 36 | GET `/api/research/jobs` | `server.mjs:162` | `research:read` (`research-execution.mjs:60`) | — |
+| 37 | POST `/api/research/jobs` (201) | `server.mjs:163` | `research:plan` (`:34`) | `{projectId,projectVersion,sourceKey,purpose,expiresAt}` (`:34`) |
+| 38 | POST `/api/research/execute-next` | `server.mjs:164` | `research:execute` (`:70`) | 본문 없음. **외부 HTTP 호출**(주입된 fetcher) |
+| 39 | GET `/api/research/jobs/{id}` | `server.mjs:165-166` | `research:read` (`:64`) | — |
+| 40 | POST `/api/research/jobs/{id}/approve` | `server.mjs:167` | `research:approve` (`:49`) | `{digest}` (`:49`) |
+| 41 | POST `/api/research/jobs/{id}/adopt` | `server.mjs:167` | `evidence:record` (`:102`) | 본문 없음 |
+| 42 | GET `/api/business/signals` | `server.mjs:168` | `business:read` (`business.mjs:130`) | — → `{signals}` |
+| 43 | POST `/api/business/signals/from-evidence` (201) | `server.mjs:169` | `business:research`+`evidence:read` (`:65`) | `{sourceId,digest,sourceKind}` |
+| 44 | POST `/api/business/signals` (201) | `server.mjs:170` | `business:research` (`:53`) | `{sourceUrl,sourceKind,observedAt,claim,limitations}` |
+| 45 | GET `/api/business/hypotheses` | `server.mjs:171` | `business:read` (`:126`) | — → `{hypotheses}` |
+| 46 | POST `/api/business/hypotheses` (201) | `server.mjs:172` | `business:propose` (`:82`) | `{title,problem,customer,existingAlternative,hypothesis,experiment,successCriterion,stopCriterion,signalIds,additionalSpendKrw}` |
+| 47 | POST `/api/business/hypotheses/{id}/review` | `server.mjs:173-174` | `business:review` (`:96`) | `{digest,checks,evidence}` |
+| 48 | POST `/api/business/hypotheses/{id}/approve` | `server.mjs:173-174` | `business:approve` (`:111`) | `{digest,decision,reason}` |
+| 49 | GET `/api/finance/report` | `server.mjs:175` | `finance:read` (`finance.mjs:35`) | — |
+| 50 | POST `/api/finance/entries` (201) | `server.mjs:176` | `finance:record` (`:11`) | `{projectId,kind,amountKrw,evidenceRef}` |
+| 51 | POST `/api/finance/entries/{id}/review` | `server.mjs:177-178` | `finance:review` (`:23`) | `{decision,reason}` |
+| 52 | POST `/api/rewards/pool` (201) | `server.mjs:179` | `reward:propose` (`:48`) | `{taskId,taskVersion,points,reason}` |
+| 53 | POST `/api/rewards/approve` | `server.mjs:180` | `reward:approve` (`:59`) | `{taskId,taskVersion}` |
+| 54 | GET `/api/performance` | `server.mjs:181` | `performance:read` (`:69`) | — |
+| 55 | GET `/api/knowledge/report` | `server.mjs:182` | `knowledge:read` (`knowledge.mjs:33`) | — |
+| 56 | GET `/api/knowledge?projectId=` | `server.mjs:183` | `knowledge:read` (`:18`) | — → `{records}` |
+| 57 | POST `/api/knowledge/{id}/quarantine` | `server.mjs:184-185` | `knowledge:curate` (`:23`) | `{reason}` (`:24`) |
+
+#### (4) 근거(evidence) · 실행 단계 연결
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 |
+|---|---|---|---|---|
+| 58 | GET `/api/evidence?projectId=` | `server.mjs:186` | `evidence:read` (`evidence.mjs:46`) | — → `{sources}` |
+| 59 | POST `/api/evidence` (201) | `server.mjs:187` | `evidence:record` (`:19`) | `{projectId,sourceUrl,title,excerpt,observedAt,limitations}` |
+| 60 | POST `/api/evidence/grants` (201) | `server.mjs:188` | `evidence:grant` (`:58`) | `{sourceId,taskGrantId,expiresAt,reason}` |
+| 61 | GET `/api/evidence/{id}` | `server.mjs:189-190` | `evidence:review` (`:51`) | — |
+| 62 | POST `/api/evidence/{id}/review` | `server.mjs:191` | `evidence:review` (`:32`) | `{digest,checks,reason}` |
+| 63 | POST `/api/evidence/{id}/quarantine` | `server.mjs:191` | `evidence:review` (`:106`) | `{reason}` |
+| 64 | POST `/api/evidence/grants/{id}/revoke` | `server.mjs:192-193` | `evidence:grant` (`:99`) | 본문 없음 |
+| 65 | POST `/api/runs/{runId}/search` | `server.mjs:194-195` | worker (`evidence.mjs:74`) | JSON [미확인: 필드] |
+| 66 | POST `/api/runs/{runId}/sources` | `server.mjs:196-197` | worker (`evidence.mjs:110`) | `{generation}` |
+
+참고 [관찰]: `GET /api/evidence/grants`는 `sourceRoute` 정규식에 `id=grants`로 매칭되어 근거 상세 조회로 처리된다 (`server.mjs:189-190`).
+
+#### (5) 대회 · 개발 워크플로 · 대조 · 개선 · 자문
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 |
+|---|---|---|---|---|
+| 67 | GET `/api/development-workflow/{projectId}` | `server.mjs:198-199` | `work:read` (`development-workflow.mjs:100`) | — |
+| 68 | POST `/api/development-workflow/{projectId}` (201, 제안) | `server.mjs:200` | `workflow:configure` (`:68`) | `normalize(input)` 형식 [미확인: 필드, `development-workflow.mjs:67-68`] |
+| 69 | POST `/api/development-workflow/{projectId}/approve` (201) | `server.mjs:200` | `development:approve`+`work:write` (`:80`) | `{projectVersion,digest,reason,checks:{ownership,scope,baseline,isolation}}` (`:81`) |
+| 70 | GET `/api/contest-workflow/{projectId}` | `server.mjs:201-202` | `work:read` (`contest-workflow.mjs:166`) | — |
+| 71 | POST `/api/contest-workflow/{projectId}` (201, 제안) | `server.mjs:203` | `workflow:configure` (`:114`) | `{projectVersion,officialSourceIds,deadlineKst,eligibility,aiRules,submissionFormat,requirements,outputs,participationNotes,productionPolicy}` (`:15`) |
+| 72 | POST `/api/contest-workflow/{projectId}/approve` (201) | `server.mjs:203` | `workflow:approve`+`work:write` (`:128`) | `{projectVersion,digest,checks,reason}` (`:129`) |
+| 73 | POST `/api/contest-workflow/{projectId}/release-plan` (201) | `server.mjs:203` | `contest:release-plan` (`:152`) | `{projectVersion,artifactId,digest,reason}` (`:153`) |
+| 74 | GET `/api/reconciliation` | `server.mjs:204` | `work:read` (`reconciliation.mjs:65`) | — |
+| 75 | POST `/api/reconciliation/{run\|research}/{id}/review` | `server.mjs:205-206` | `work:review` (`:41`) | `{reason}` |
+| 76 | POST `/api/reconciliation/{run\|research}/{id}/approve` | `server.mjs:205-206` | `work:approve` (`:53`) | `{digest,reason}` |
+| 77 | GET `/api/improvement` | `server.mjs:207` | `work:read` (`improvement.mjs:57`) | — |
+| 78 | POST `/api/improvement/{id}/plan` | `server.mjs:208-209` | `people:assess` (`:23`) | `{changePlan}` |
+| 79 | POST `/api/improvement/{id}/review` | `server.mjs:208-209` | `people:assess` (`:39`) | `{candidateId,digest,decision,reason}` |
+| 80 | GET `/api/consultations` | `server.mjs:210` | `work:read` (`consultation.mjs:50`) | — → `{requests}` |
+| 81 | POST `/api/consultations` (201) | `server.mjs:211` | `workflow:configure` (`:22`) | `{taskId,taskVersion,sourceTaskId,sourceVersion,question}` |
+| 82 | POST `/api/consultations/{id}/approve` | `server.mjs:212-213` | `workflow:approve` (`:40`) | `{digest}` |
+| 83 | POST `/api/runs/{runId}/stage-handoff` | `server.mjs:214-215` | worker (`ops.mjs:167`) | `{generation,artifactId,digest}` |
+| 84 | POST `/api/runs/{runId}/consultations` | `server.mjs:216-217` | worker (`consultation.mjs:54`) | `{generation}` |
+
+#### (6) 직무 실습 · 전문성 · 아카데미 · 재검증
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 |
+|---|---|---|---|---|
+| 85 | POST `/api/specialist/gatekeeper/start` | `server.mjs:218` | worker, 역할 `D-R004` (`contest-gatekeeper-practice.mjs:104-113`) | 본문 없음 |
+| 86 | POST `/api/specialist/gatekeeper/submit` | `server.mjs:219` | 동일 | `{attemptId,assessment}` (`:82`) |
+| 87 | GET `/api/specialist/gatekeeper/own` | `server.mjs:220` | 동일 (`:155`) | — |
+| 88 | GET `/api/specialist/gatekeeper/report` | `server.mjs:221` | `work:read` (`:161`) | — |
+| 89 | POST `/api/specialist/start` | `server.mjs:222` | worker (`specialist-practice.mjs:25-33`) | 본문 없음. 변형 2회 소진 시 409 |
+| 90 | POST `/api/specialist/submit` | `server.mjs:223` | worker | `{attemptId,answers:[{id,choice}×2]}` (`:47`) |
+| 91 | GET `/api/specialist/own` | `server.mjs:224` | worker (`:62`) | — |
+| 92 | GET `/api/specialist/report` | `server.mjs:225` | `work:read` (`:64`) | — |
+| 93 | GET `/api/professional/expertise?department=` | `server.mjs:226` | `work:read` (`professional.mjs:27`) | — |
+| 94 | GET `/api/professional/consultation?from=&to=` | `server.mjs:227` | `work:read` (`:28`) | — |
+| 95 | GET `/api/academy/consultation?to=` | `server.mjs:228` | worker·candidate (`academy.mjs:39-44,49`) | —. 404 `collaboration study not available` |
+| 96 | GET `/api/professional` | `server.mjs:229` | `work:read` (`professional.mjs:24`) | — |
+| 97 | GET `/api/professional/roles/{A-N}-R{3자리}` | `server.mjs:230-231` | `work:read` (`:29`) | — |
+| 98 | GET `/api/professional/practices/{A-N}-P{2자리}` | `server.mjs:232-233` | `work:read` (`:30`) | — |
+| 99 | GET `/api/academy/practice/{A-N}-P{2자리}` | `server.mjs:234-235` | candidate (`academy.mjs:50-54`) | —. 404 `practice not available` |
+| 100 | GET `/api/academy/report` | `server.mjs:236` | `work:read` (`academy.mjs:142`) | — → `{enrollments}` |
+| 101 | GET `/api/academy/packet` | `server.mjs:237` | candidate (`:45-47`) | — |
+| 102 | GET `/api/academy/remediation-pending` | `server.mjs:238` | `people:assess` (`:133`) | — → `{attempts}` |
+| 103 | GET `/api/academy/pending` | `server.mjs:239` | `people:assess` (`:138`) | — → `{attempts}` |
+| 104 | POST `/api/academy/submit` (201) | `server.mjs:240` | candidate (`:55-58`) | `{stage,body}` (`:56`) |
+| 105 | POST `/api/academy/{employeeId}/enroll` | `server.mjs:241-242` | `people:manage` (`:25`) | 본문 없음 |
+| 106 | POST `/api/academy/{attemptId}/review` | `server.mjs:241-242` | `people:assess` (`:92`) | `{digest,rubric,mandatory,evidence}` |
+| 107 | POST `/api/academy/{attemptId}/remediate` | `server.mjs:241-242` | `people:assess` (`:111`) | `{digest,rubric,mandatory,evidence}` |
+| 108 | GET `/api/workflow/dependencies` | `server.mjs:243` | `work:read` (`dependencies.mjs:60`) | — → `{plans}` |
+| 109 | POST `/api/workflow/dependencies` (201) | `server.mjs:244` | `workflow:configure` (`:32`) | `{taskId,taskVersion,dependsOn}` |
+| 110 | POST `/api/workflow/dependencies/approve` | `server.mjs:245` | `workflow:approve` (`:49`) | `{taskId,taskVersion,digest}` |
+| 111 | GET `/api/revalidation/report` | `server.mjs:246` | `work:read` (`revalidation.mjs:105`) | — |
+| 112 | GET `/api/revalidation/packet` | `server.mjs:247` | worker (`:32-41`) | — |
+| 113 | GET `/api/revalidation/pending` | `server.mjs:248` | `people:assess` (`:56`) | — |
+| 114 | POST `/api/revalidation/open` (201) | `server.mjs:249` | `people:manage` (`:17`) | `{employeeId,kind,reason}` |
+| 115 | POST `/api/revalidation/submit` (201) | `server.mjs:250` | worker (`:43-44`) | `{caseId,body}` |
+| 116 | POST `/api/revalidation/{id}/review` | `server.mjs:251-252` | `people:assess` (`:60`) | `{digest,rubric,mandatory,evidence}` |
+| 117 | POST `/api/revalidation/{id}/release` | `server.mjs:251-252` | `people:grant` (`:76`) | `{attemptId,digest,reason}` |
+| 118 | POST `/api/revalidation/{id}/triage` | `server.mjs:251-252` | `people:assess` (`:92`) | `{disposition,reason}` |
+
+#### (7) 직원 · 서비스 워커 · 권한 부여 · 직책
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 |
+|---|---|---|---|---|
+| 119 | GET `/api/employees/qualification-pending` | `server.mjs:253` | `people:assess` (`people.mjs:19`) | — |
+| 120 | GET `/api/employees/activation-pending` | `server.mjs:254` | `people:activate` (`:23`) | — |
+| 121 | GET `/api/employees` | `server.mjs:255` | `work:read` (`:17`) | — → `{employees}` |
+| 122 | POST `/api/employees` (201) | `server.mjs:256` | `people:manage` (`:27`) | `{roleSlot,principalId}` |
+| 123 | GET `/api/service-workers` | `server.mjs:257` | `people:manage` (`:73`) | — → `{serviceWorkers}` |
+| 124 | POST `/api/service-workers` (201) | `server.mjs:258` | `people:manage` (`:48`) | `{roleSlot,principalId,allowedTools}` (`serviceSpec`, `people.mjs:11`) |
+| 125 | POST `/api/service-workers/provision` (201) | `server.mjs:259` | `people:manage` (`:65`) | 같은 `serviceSpec`. `runtime:worker` 단일 scope principal 토큰을 새로 발급(`people.mjs:66-67`) — 응답에 토큰 포함 여부 [미확인] |
+| 126 | POST `/api/service-workers/{id}/grant` | `server.mjs:260-261` | `people:grant` (`:77`) | `{taskId,expectedVersion,expiresAt,evidence}` |
+| 127 | POST `/api/service-workers/{id}/suspend` | `server.mjs:260-261` | `people:grant` (`:183`) | 본문 없음 |
+| 128 | POST `/api/employees/{id}/assess` | `server.mjs:262-266` | `people:assess` (`:98`) | `{criteria,evidence}` (criteria 값 PASS/FAIL/UNVERIFIED, `:100`) |
+| 129 | POST `/api/employees/{id}/activate` | `server.mjs:262-266` | `people:activate` (`:114`) | 본문 없음 |
+| 130 | POST `/api/employees/{id}/grant` | `server.mjs:262-266` | `people:grant` (`:125`) | `{taskId,expectedVersion,expiresAt,evidence}` |
+| 131 | POST `/api/employees/{id}/suspend` | `server.mjs:262-266` | `people:grant` (`:183`) | 본문 없음 |
+| 132 | POST `/api/grants/{id}/revoke` | `server.mjs:267-268` | `people:grant` (`:175`) | 본문 없음 |
+| 133 | GET `/api/staff/roster` | `server.mjs:269` | `work:read` (`staff.mjs:58`) | — |
+| 134 | GET `/api/staff/slots` | `server.mjs:270` | `work:read` (`:53`) | — |
+| 135 | GET `/api/staff/assignments` | `server.mjs:271` | `work:read` (`:84`) | — |
+| 136 | GET `/api/staff/service-grant-readiness` | `server.mjs:272` | `work:read` (`:65`) | — |
+
+#### (8) 검토함 · 산출물 · 알림 · 관리 · 조정
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 · 비고 |
+|---|---|---|---|---|
+| 137 | GET `/api/review-inbox/summary` | `server.mjs:273` | `work:read` (`pipeline.mjs:33`) | → `{reviewPending,approvalPending,externalAuthorized:false}` |
+| 138 | GET `/api/review-inbox?stage=review\|approve` | `server.mjs:274` | stage별 `work:review`/`work:approve` (`pipeline.mjs:28-31`) | 400 `invalid review stage` |
+| 139 | GET `/api/artifacts` | `server.mjs:275` | `work:read` (`quality.mjs:60`) | → `{artifacts}` |
+| 140 | POST `/api/artifacts` (201) | `server.mjs:276` | `work:write` (`:29`) | `{runId}` |
+| 141 | POST `/api/artifacts/{id}/inspect-repository` | `server.mjs:277-278` | `development:inspect`+`work:review` (`:74`) | `{digest}` (`:75`) |
+| 142 | POST `/api/artifacts/{id}/inspect-package` | `server.mjs:279-280` | `delivery:inspect`+`work:review` (`:65`) | `{digest}` (`:66`) |
+| 143 | GET `/api/artifacts/{id}` | `server.mjs:281-282` | `work:read` (`:63`) | — |
+| 144 | POST `/api/artifacts/{id}/review` | `server.mjs:283` | `work:review` (`:118`) | `{digest,checks,reason}` (checks 값 PASS/FAIL/UNVERIFIED, `:119-121`) |
+| 145 | POST `/api/artifacts/{id}/decide` | `server.mjs:283` | `work:approve` (`:83`) | `{digest,expectedVersion,decision,reason}` (`:84`) |
+| 146 | GET `/api/reminders` | `server.mjs:284` | `calendar:read`+`work:read` (`ops.mjs:28,44`) | → `{reminders}` |
+| 147 | POST `/api/reminders/ack` | `server.mjs:285` | `calendar:read` (`ops.mjs:49`) | `{key}` |
+| 148 | GET `/api/company/readiness` | `server.mjs:286` | `work:read` (`company-readiness.mjs:18`) | — |
+| 149 | GET `/api/management/report` | `server.mjs:287` | `work:read` (`coordination.mjs:93`) | — |
+| 150 | GET `/api/coordination/inbox` | `server.mjs:288` | worker 직원 (`coordination.mjs:55-59`) | → `{department,assigned,handoffs,externalAuthorized:false}` |
+| 151 | POST `/api/coordination/delegate` (201) | `server.mjs:289` | `management:delegate` (`:33`) | `{issueKey,employeeId,expiresAt,evidence}` |
+| 152 | POST `/api/coordination/decision` | `server.mjs:290` | worker 직원 (`:61-77`) | `{grantId,requestKey,action(acknowledge/progress/escalate),evidence}`. requestKey 멱등(`replayed:true`), 불일치 409 |
+| 153 | POST `/api/coordination/handoff/ack` | `server.mjs:291` | 부서장 worker (`:79-90`) | `{issueKey,issueEpoch}`. 409 `stale issue` |
+| 154 | POST `/api/coordination/delegation/{id}/revoke` | `server.mjs:292-293` | `management:delegate` (`:48`) | 본문 없음 |
+| 155 | GET `/api/management` | `server.mjs:294` | `work:read` (`management.mjs:25`) | — |
+| 156 | POST `/api/management/tick` | `server.mjs:295` | `management:operate` (`management.mjs:32`) | 본문 없음 |
+
+#### (9) 자원 · 공급자(provider) · 실행(run) · 도구
+
+| # | 메서드 · 경로 | 라우트 | Scope | 본문 · 비고 |
+|---|---|---|---|---|
+| 157 | GET `/api/resources/optimization` | `server.mjs:296` | `work:read` (`server.mjs:296`) | 감시 미설정이면 `{enabled:false,executionAuthorized:false}` |
+| 158 | GET `/api/resources` | `server.mjs:297` | `work:read` (`resources.mjs:19`) | → `{devices}` |
+| 159 | POST `/api/resources/sample` | `server.mjs:298` | `resource:report` 단일 scope 장치 principal (`resources.mjs:7-8`) | `validateSample` 형식 [미확인: 필드], 실패 400 `invalid telemetry` (`resources.mjs:9`) |
+| 160 | GET `/api/providers/readiness` | `server.mjs:299` | `work:read` (`provider-readiness.mjs:9`) | → `{readiness}` |
+| 161 | POST `/api/providers/{codex\|claude\|opencode\|orca}/readiness` | `server.mjs:300-301` | `provider:assess` (`:18`) | `{checks,evidence,version}` (`:20`) |
+| 162 | POST `/api/providers/{p}/readiness/review` | `server.mjs:300-301` | `provider:review` (`:38`) | `{reason}` (`:39`) |
+| 163 | POST `/api/providers/{p}/readiness/revoke` | `server.mjs:300-301` | `provider:review` (`:54`) | 본문 없음 |
+| 164 | GET `/api/providers` | `server.mjs:302` | `work:read` (`providers.mjs:15`) | — |
+| 165 | POST `/api/runs/{runId}/reserve` | `server.mjs:303-304` | worker (`providers.mjs:20`) | `{provider,generation}` (`:21`) |
+| 166 | GET `/api/runs` | `server.mjs:305` | `work:read` (`ops.mjs:101`) | → `{runs}` |
+| 167 | POST `/api/runs` (201, 대기열 추가) | `server.mjs:306` | `work:write` (`ops.mjs:79`) | `{taskId,expectedVersion,priority}` |
+| 168 | GET `/api/tools` | `server.mjs:307` | `work:read` (`local-tools.mjs:41`) | — |
+| 169 | POST `/api/tools/plan` (201) | `server.mjs:308` | `tool:configure` (`:18`) | `{taskId,taskVersion,tool,input}` |
+| 170 | POST `/api/tools/approve` | `server.mjs:309` | `tool:approve` (`:30`) | `{taskId,taskVersion,digest}` |
+| 171 | POST `/api/runs/claim-v1-baseline` | `server.mjs:310` | worker (`ops.mjs:117`) | 정확히 `{taskId:"DEV-<36hex>"}` 아니면 400 `exact baseline task required` |
+| 172 | POST `/api/runs/claim-v1-package` | `server.mjs:311` | worker | 정확히 `{taskId:"CST-<36hex>"}` |
+| 173 | POST `/api/runs/claim-v1` | `server.mjs:312` | worker | 본문 없음 → `{claim}` |
+| 174 | POST `/api/runs/claim-tool` | `server.mjs:313` | worker | 본문 없음 |
+| 175 | POST `/api/runs/{runId}/execute-tool` | `server.mjs:314-315` | worker (`local-tools.mjs:45`) | `{generation}` |
+| 176 | POST `/api/runs/claim-synthetic` | `server.mjs:316` | worker | 본문 없음 |
+| 177 | POST `/api/runs/claim` | `server.mjs:317` | worker | 본문 없음 |
+| 178 | POST `/api/runs/{runId}/heartbeat` | `server.mjs:318-319` | worker (`ops.mjs:181`) | `{generation,checkpoint}` |
+| 179 | POST `/api/runs/{runId}/finish` | `server.mjs:318-319` | worker (`ops.mjs:185`) | `{generation,outcome,result}` |
+
+`generation`은 claim 세대 번호로, 오래된 worker의 heartbeat/finish를 막는 fencing token 역할을 한다 [관찰: 필드 존재, 세부 검증은 `ops.mjs:180-190`].
+
+#### (10) 프로젝트 · 업무 · 일정
+
+| # | 메서드 · 경로 | 라우트 | Scope | 요청 | 응답 · 오류 · 멱등 |
+|---|---|---|---|---|---|
+| 180 | GET `/api/projects` | `server.mjs:320` | `work:read` (`work.mjs:52`) | — | 200 `{projects:[{id,version,updatedAt,...data}]}` |
+| 181 | POST `/api/projects` | `server.mjs:321` | `work:write` (`work.mjs:79`) | `{requestKey, project:{title,kind,department,sourceUrl,notes,duplicateCandidate,status}}` (`work.mjs:22,79`) | 201 `{id:"PRJ-uuid",version:1,updatedAt,...}`. requestKey 멱등, 같은 sourceUrl 재등록 409 (`work.mjs:73`) |
+| 182 | GET `/api/projects/{id}/observations` | `server.mjs:325` | `work:read` (`ops.mjs:55`) | — | `{observations}` |
+| 183 | GET `/api/projects/{id}/tasks` | `server.mjs:326` | `work:read` (`work.mjs:53`) | — | `{tasks}` |
+| 184 | POST `/api/projects/{id}/tasks` | `server.mjs:327` | `work:write` (`work.mjs:107`) | `{requestKey, task:{title,department,roleSlot,dueDay,description,acceptance}}` (`work.mjs:32,107`) | 201. requestKey 멱등 |
+| 185 | GET `/api/projects/{id}/history` | `server.mjs:328` | `work:read` (`work.mjs:54`) | — | `{history}` |
+| 186 | GET `/api/projects/{id}` | `server.mjs:329` | `work:read` (`work.mjs:51`) | — | 프로젝트 |
+| 187 | PUT `/api/projects/{id}` | `server.mjs:330` | `work:write` (`work.mjs:86`) | `{expectedVersion, project:{...}}` | 200. 409 `version conflict`/`terminal project`, 400 `kind and source are immutable` (`work.mjs:85-92`) |
+| 188 | GET `/api/tasks/{id}/history` | `server.mjs:335` | `work:read` | — | `{history}` |
+| 189 | POST `/api/tasks/{id}/transition` | `server.mjs:336` | `work:write` (`work.mjs:130`) | `{expectedVersion,status,reason,evidence}` | 200 |
+| 190 | POST `/api/tasks/{id}/review` | `server.mjs:337` | `work:review` (`work.mjs:148`) | `{expectedVersion,decision,reason}` | 200 |
+| 191 | PUT `/api/tasks/{id}` | `server.mjs:338` | `work:write` (`work.mjs:120`) | `{expectedVersion, task:{...}}` | 200 / 409 |
+| 192 | GET `/api/calendar?month=YYYY-MM` | `server.mjs:340-348` | `calendar:read` (`store.mjs:176`); 업무 마감 투영은 `work:read` 없으면 조용히 생략 | — | 200 `{events:[기록 일정 + 업무 마감 투영 + 대회 brief 투영]}`. 승인된 brief로 대체된 portal 일정은 `supersededByApprovedBrief:true` 표시 |
+| 193 | POST `/api/calendar` | `server.mjs:349` | `calendar:write` (`store.mjs:146`) | `{projectId,title,kind,dateKind,start,end,sourceType,sourceUrl,checkedAt,condition,attendance,venue,travelNote,notes,status,evidence,resultEvidence}` (`store.mjs:79`) | 201. 규칙: official은 URL·확인 시각·근거 필수, portal 단독 confirmed 불가 (`store.mjs:88-96`). 프로젝트 없으면 404, 중복 후보 미해결이면 409 (`store.mjs:157-161`) |
+| 194 | GET `/api/calendar/{uuid}/history` | `server.mjs:350-351` | `calendar:read` (`store.mjs:184`) | — | `{history}` |
+| 195 | PUT `/api/calendar/{uuid}` | `server.mjs:352-355` | `calendar:write` (`store.mjs:150`) | `{expectedVersion,event:{...}}` | 200. 409 `version conflict` |
+
+## 1.2 career-on 창업자 포털 — `src/manual-company-portal.mjs` (+ `scripts/v1-founder-portal.mjs`)
+
+### 1.2.1 공통 동작 [관찰]
+
+| 항목 | 내용 | 근거 |
+|---|---|---|
+| 실행 | `node scripts/v1-founder-portal.mjs <root> <workspace> [port=5190]`, `127.0.0.1`만 바인딩 | `scripts/v1-founder-portal.mjs:34,185` |
+| 호스트·Origin | `Host`가 정확히 `127.0.0.1:<실제포트>`가 아니거나 Origin 불일치 → 403 `{error:'local_only'}`. 쓰기(POST/PUT)는 Origin과 `Content-Type: application/json`이 **둘 다** 필수, 아니면 403 `origin_required` | `src/manual-company-portal.mjs:71`, 예: `:183,199` |
+| 인증 | `Bearer [A-Za-z0-9_-]{20,128}`. 창업자(admin) 토큰은 `adminSecret`와 SHA 해시 timing-safe 비교. 직원·검토자 토큰은 career-on principal 토큰으로 위임 처리 | `:61-62,75`, `scripts/v1-founder-portal.mjs:143-147,170` |
+| 인증 실패 제한 | 원격 주소별 실패 5회(기본) → 60초(기본) 동안 429 `{error:'rate_limited'}` + `Retry-After` | `:59,68` |
+| 오류 응답 | `{error:'<snake_case 코드 또는 도메인 메시지>'}`. 미구성 기능 503 `*_unavailable`, 미허용 메서드 405, 본문 초과 413 `body_limit`, 비JSON 400 `invalid_json`, 내부 오류 500 `portal_unavailable` | `:75-345` |
+| 타임아웃 | `requestTimeout=10000ms`, `headersTimeout=5000ms` | `:347` |
+| 정적 화면 | GET 21개(인증 없음): `/`, `/portal.js`, `/portal-view.mjs`, `/architecture-map.mjs`, `/session-idle.mjs`, `/portal.css`, `/messenger`, `/messenger.js`, `/messenger.css`, `/gpt-workbench.js`, `/gpt-result-import.mjs`, `/academy`, `/academy-operations.js`, `/academy-operations.css`, `/training`, `/training.js`, `/training-batch.mjs`, `/training.css`, `/reviewer`, `/reviewer.js`, `/reviewer.css`. `/messenger`는 `?portal=1` 없으면 302 | `:5,73-74` |
+
+### 1.2.2 엔드포인트 (고유 경로·메서드 63개 + 검토자 분기 5개) [관찰]
+
+| 그룹 | 메서드 · 경로 | 인증 | 본문 한도 · 비고 | 근거 |
+|---|---|---|---|---|
+| 메신저(9) | 1.1.3 (1)과 같은 `/api/chat/*` 9개 | 직원 principal 토큰 (`chatRequest`) | 8192 byte. 쓰기는 Origin 필수 | `:76-106` |
+| 직원 업무 | GET `/api/portal/staff` | 직원 토큰(admin이면 403) | — | `:107-111` |
+| | POST `/api/portal/staff/tasks/{id}/start`, `/submit` | 직원 토큰 | 4096 byte, 본문에 `action` 덧붙여 위임 | `:112-121` |
+| 아카데미 권한(6) | GET `/api/portal/academy/pending`, GET `/api/portal/employees/qualification-pending`, GET `/api/portal/employees/activation-pending`, POST `/api/portal/academy/{id}/review`, POST `/api/portal/employees/{id}/assess`, POST `/api/portal/employees/{id}/activate` | 평가 권한 principal 토큰 | 16384 byte | `:122-143` |
+| 관리자 확인 | GET `/api/portal/admin/verify` → `{authorized:true,heartbeatTriggered:false}` | admin | — | `:144-147` |
+| 교육 준비(3) | GET `/api/portal/training/candidates`, POST `/api/portal/training/prepare`, POST `/api/portal/training/{sha256 hex}/submit` | admin | 16384 byte | `:148-164` |
+| GPT 결과 검토자(5) | GET `/api/gpt-handoffs`, GET `/{id}/audit`, GET `/{id}`, POST `/{id}/review`, POST `/{id}/approve` | **admin이 아닌** 검토자 토큰. 토큰 workspace가 포털 workspace와 다르면 403 | 4096 byte | `:166-189`, `scripts/v1-founder-portal.mjs:170-178` |
+| (이하 전부 admin, 호출 시 `operation.heartbeat()`) | | | | `:190-191` |
+| 공식 출처 발견(2) | GET `/api/portal/official-discovery`, POST `/api/portal/official-discovery/capture` `{sourceIds:[1~4개]}` | admin | 2048 byte | `:192-202` |
+| 일정(4) | GET `/api/portal/calendar?month=`, POST `/api/portal/calendar`(201), GET `/api/portal/calendar/{uuid}/history`, PUT `/api/portal/calendar/{uuid}` | admin | 16384 byte. 필드는 1.1.3 #193과 같음 [추정: 같은 Store 사용] | `:203-226` |
+| AI 작업공간(16) | GET/POST `/api/agent-accounts`, GET `/api/agent-accounts/activity?employeeId=`, POST `/api/agent-accounts/{id}/revoke`, GET/POST `/api/ai-assignments`, GET `/api/ai-assignments/{id}/audit`, GET/POST `/api/gpt-handoffs`, GET `/api/gpt-handoffs/{id}/audit`, GET `/api/gpt-handoffs/{id}`, POST `/{id}/result`(65536 byte), POST `/{id}/review`, POST `/{id}/approve`, GET `/api/projects`, GET `/api/projects/{id}/tasks` | admin | 기본 8192 byte | `:227-261` |
+| 아키텍처(2) | GET `/api/portal/architecture`, GET `/api/portal/architecture/{doc}` | admin | — | `:262,306` |
+| 업무 처리(5) | POST `/api/portal/tasks/{id}/review`, POST `/api/portal/tasks/{id}/transition`, POST `/api/portal/tasks/{id}/grants`(201), POST `/api/portal/grants/bulk`(201), POST `/api/portal/grants/{id}/revoke` (본문 정확히 `{}`) | admin | 4096 / 4096 / 4096 / 8192 / 128 byte | `:263-301` |
+| 조회(4) | GET `/api/portal/tasks/{id}`, GET `/api/portal/projects/{id}`, GET `/api/portal/admin` → `{operation,company,automation,dashboard}`, GET `/api/portal/brief` | admin | 없으면 404 `not_found` | `:302-308` |
+| 특별 지시(5) | GET `/api/portal/instructions`, POST `/api/portal/instructions`(201, 65536 byte), POST `/api/portal/instructions/{SI}/reconcile` (`{}`), GET `/api/portal/instructions/{SI}/audit`, GET `/api/portal/instructions/{SI}` | admin (명령 principal로 위임) | | `:309-331` |
+| 운영 제어(3) | POST `/api/portal/shutdown`, POST `/api/portal/start`, POST `/api/portal/stop` (본문 정확히 `{}`) | admin | 16 byte. start/stop 충돌 409 `operation_conflict` | `:332-343` |
+
+## 1.3 career-on 기타 HTTP 리스너 [관찰]
+
+| 리스너 | 동작 | 근거 |
+|---|---|---|
+| Codex egress relay | 컨테이너 내부 `0.0.0.0:8080`. 일반 HTTP 요청에는 항상 405 + `Connection: close`(CONNECT 터널용 relay로 추정 [미확인]). 제한 시간 후 자동 종료 | `src/codex-egress-relay.mjs:11`, `src/codex-container-account.mjs:80`, `src/codex-egress-probe.mjs:5` |
+| UI 검증 스크립트 | `scripts/verify-*-ui.mjs`가 테스트용으로 서버를 띄운다 | `grep createServer\|listen` 결과 |
+
+외부 공개 API로 쓰지 않는 내부 도구이므로 2부 계약 대상에서 제외한다.
+
+## 1.4 제브리스 — Java Servlet (`jebris`)
+
+### 1.4.1 공통 동작 [관찰]
+
+| 항목 | 내용 | 근거 |
+|---|---|---|
+| 배포 서술자 | `web.xml`에는 서블릿 매핑 없음(기본 서블릿 UTF-8, 세션 120분, 404/500 → `error.jsp`). 매핑은 모두 `@WebServlet`/`@WebFilter` | `src/main/webapp/WEB-INF/web.xml:24-49` |
+| 인코딩 | `EncodingFilter` `/*` 요청·응답 UTF-8 | `src/main/java/jebris/filter/EncodingFilter.java:13-22` |
+| 인증 | 세션 속성 `loginMember`(`Web.LOGIN_MEMBER`). `LoginFilter`가 `/main`, `/schedule`, `/history`, `/mypage`, `/api/*` 보호. API는 401 `{"ok":false,"error":"로그인이 필요해요."}`, 화면은 `/login`으로 리다이렉트 | `filter/LoginFilter.java:17-36`, `util/Web.java:14-19` |
+| 세션 고정 방지 | 로그인 성공 시 기존 세션 무효화 후 새 세션 | `controller/LoginServlet.java:50-56` |
+| CSRF | 토큰 검증 코드 없음 [관찰: `Web.java`에 csrf/token 문자열 없음]. 폼 POST는 세션 쿠키만으로 처리됨 → 위험 항목 | `util/Web.java` 전체 |
+| 요청 형식 | 폼 파라미터(`req.getParameter`). JSON 본문 아님 | `Web.java:48-58` |
+| JSON 응답 | `Web.json(resp,status,body)` | `Web.java:41` |
+| Rate limit · 멱등키 · 버전 | 없음 | — |
+
+### 1.4.2 엔드포인트 (경로·메서드 15개 + JSP 진입점) [관찰]
+
+| # | 메서드 · 경로 | 인증 | 요청 | 응답 · 오류 | 근거 |
+|---|---|---|---|---|---|
+| 1 | POST `/api/chat` | 세션 | 폼 `text`(1~500자), `voice=true\|false` | 200/502 JSON `{ok,answer,intent,audio(base64 mp3\|null),ttsError,scheduleChanged,error}`. 빈 질문·500자 초과 400 `{ok:false,error}`. `intent`는 `chat`/`add_schedule`/`query_schedule`. **부수효과**: `add_schedule`이면 SCHEDULE INSERT, 매 호출 CHAT_LOG INSERT. 멱등 아님(재전송 시 일정·로그 중복 가능) | `controller/ChatApiServlet.java:20-42`, `service/AssistantReply.java:26-35`, `service/AssistantService.java:79-115,153-162` |
+| 2 | GET `/api/today` | 세션 | — | 200 `{ok:true,items:[{id,title,memo,date,time,today,status,overdue}]}` 오늘(KST 00:00)부터 8일 미만 구간. DB 오류 500 `{ok:false,error}` | `controller/TodayApiServlet.java:23-56` |
+| 3 | GET `/schedule?q=&status=&edit=` | 세션 | `status`∈PLANNED/DONE/CANCELED, `edit`=일정 번호 | JSP `schedule`. 수정 대상 없으면 flash + `/schedule` 리다이렉트 | `controller/ScheduleServlet.java:30-48` |
+| 4 | POST `/schedule` | 세션 | `action`=`add\|update\|status\|delete`, `id`, `title`(≤100), `startAt`(`LocalDateTime` ISO, offset 없음), `memo`(≤500), `status`, `backQ`, `backStatus` | PRG: flash + `/schedule?...` 리다이렉트. 검증 실패 시 JSP 재표시. `add`는 1분 이전 과거 시각 거부 | `ScheduleServlet.java:50-166` |
+| 5 | GET `/history?q=` | 세션 | 검색어 | JSP `history` | `controller/HistoryServlet.java:23-36` |
+| 6 | POST `/history` | 세션 | `action=delete&id=` 또는 `action=clear` | flash + `/history` 리다이렉트 | `HistoryServlet.java:38-55` |
+| 7 | GET `/join` | 없음 | — | JSP `join` | `controller/JoinServlet.java:23-26` |
+| 8 | POST `/join` | 없음 | `loginId`(`[A-Za-z0-9_]{4,20}`), `memberName`(1~20), `voice`(M1~M5,F1~F5), `password`(8~64), `passwordConfirm` | 성공 시 `/login` 리다이렉트. 중복 아이디·검증 실패는 JSP 재표시 | `JoinServlet.java:28-87` |
+| 9 | GET `/login` | 없음 | — | 로그인 상태면 `/main` 리다이렉트 | `controller/LoginServlet.java:23-30` |
+| 10 | POST `/login` | 없음 | `loginId`, `password` | 성공 시 세션 생성 + `/main`. 실패 메시지는 아이디·비밀번호 구분 없음. **로그인 시도 제한 없음** [관찰] | `LoginServlet.java:32-64` |
+| 11 | POST `/logout` | 없음 | — | 세션 무효화 + `/login` | `controller/LogoutServlet.java:17-25` |
+| 12 | GET `/logout` | 없음 | — | POST와 동일 (GET으로 상태 변경) | `LogoutServlet.java:27-30` |
+| 13 | GET `/main` | 세션 | — | JSP `main`, 최근 대화 10건 | `controller/MainServlet.java:16-34` |
+| 14 | GET `/mypage` | 세션 | — | JSP `mypage` | `controller/MyPageServlet.java:23-26` |
+| 15 | POST `/mypage` | 세션 | `action=profile`(`memberName`,`voice`) / `password`(`currentPassword`,`newPassword`,`newPasswordConfirm`) / `withdraw`(`password`) | flash + 리다이렉트. 탈퇴 시 MEMBER DELETE(CASCADE) | `MyPageServlet.java:28-82` |
+| — | `/` → `index.jsp` (welcome file) | 없음 | — | [미확인: 내용] | `web.xml:9-11`, `src/main/webapp/index.jsp` |
+
+### 1.4.3 제브리스 → AI Hub 아웃바운드 [관찰]
+
+| 호출 | 형식 | 근거 |
+|---|---|---|
+| 기본 URL | 설정 키 `jeb.baseUrl`(코드에 기본값 존재), 환경변수 `JEB_BASEURL`이 우선 | `service/JebService.java:30`, `util/AppConfig.java:9-36` |
+| 인증 | `Authorization: Bearer <jeb.apiKey>` (값은 `config.properties` 또는 `JEB_APIKEY`). 키가 비었거나 `YOUR_`로 시작하면 호출하지 않고 오류 | `JebService.java:29,75-80` |
+| POST `{base}/chat/completions` | OpenAI Chat Completions 호환. 본문 `{model:jeb.chatModel(기본 flash-next), messages, max_tokens(답변 600), temperature:0.6, stream:false, chat_template_kwargs:{enable_thinking:false}}`. 응답 `choices[0].message.content`. 타임아웃 120초 | `JebService.java:20,36-62`, `AssistantService.java:67` |
+| POST `{base}/audio/speech` | OpenAI Audio Speech 호환. `{model:jeb.ttsModel(기본 supertonic), input(≤2000자), voice(M1 기본), lang:"ko", speed:1.1, response_format:"mp3"}` → mp3 바이트. 타임아웃 90초 | `JebService.java:21,63-72` |
+| 연결 타임아웃 | 10초 | `JebService.java:26-28` |
+| 오류 매핑 | 비200 → `JebException(status, 안내문)`: 401 키 오류, 403 권한, 429 사용량, 502/503 서버 바쁨. 타임아웃 504, 연결 실패 0 | `JebService.java:84-118` |
+| 재시도 · 캐시 | 없음 [관찰] | — |
+
+## 1.5 이설 — TypeScript Discord 봇 (`iseol-bot`)
+
+### 1.5.1 HTTP 리스너 [관찰]
+
+포트: `WEBHOOK_PORT` → `PORT` → 8787. 바인딩 주소 지정 없음(모든 인터페이스) — `src/services/webhook-server.ts:333,381`.
+
+| # | 메서드 · 경로 | 인증 | 요청 | 응답 | 근거 |
+|---|---|---|---|---|---|
+| 1 | GET `/healthz` | 없음 | — | 200 `{"ok":true,"service":"iseol"}`, `cache-control: no-store` | `webhook-server.ts:23-25,336-343` |
+| 2 | GET `<GOOGLE_REDIRECT_URI의 path>` (기본 `/google/oauth/callback`) — Google 설정이 있을 때만 | OAuth `state`(메모리 세션, 1회 소비) | query `state`, `code`, `error` | HTML. 200 연결 완료 / 400 취소·만료 / 404 프로젝트 없음 / 503 설정 없음 / 500 실패. 성공 시 refresh token을 `data/google-oauth.json`에 저장하고, 프로젝트 캘린더가 없으면 생성 | `webhook-server.ts:266-321,328-331,345-348`, `calendar/google-oauth.ts:20,111-118` |
+| 3 | POST `/github/events` — `GITHUB_WEBHOOK_SECRET` 설정 시에만 | `X-Hub-Signature-256` HMAC-SHA256 timing-safe 검증 | GitHub webhook JSON, 최대 2 MiB, `X-GitHub-Event` | 202 `accepted`(서명·JSON 확인 후 즉시), 401 `invalid signature`, 400 `invalid json`, 413. 처리: `pull_request`(opened/reopened/synchronize) → Gemini 코드리뷰 후 PR 리뷰 작성 + Discord 로그, `milestone` → Google Calendar 동기화. **`X-GitHub-Delivery` 중복 제거 없음**, 리뷰는 `review-state.json`의 (repo, PR, headSha)로 중복 방지 | `webhook-server.ts:217-259,350-378`, `github-webhook.ts:3-12`, `review/review-state.ts:21-31` |
+| — | 그 외 | — | — | 404 `not found` | `webhook-server.ts:350-353` |
+
+### 1.5.2 Discord 명령 표면 [관찰]
+
+전역 slash command 6개 등록: `contest`(v2), `github`, `music`, `project`, `scrum`, `voice` — `src/register-commands.ts:1-25`. (`commands/contest.ts`의 구버전 `contest`는 등록 목록에 없음.) 하위 명령·버튼·모달은 이 문서 범위 밖이며 통합 후 Discord 봇이 2부 API의 클라이언트가 된다.
+
+### 1.5.3 아웃바운드 통합 [관찰]
+
+| 대상 | 방식 | 사용처 · 주기 | 근거 |
+|---|---|---|---|
+| Discord | `discord.js` gateway client: `channels.fetch`, `guilds.fetch`, 채널 생성, embed·버튼 메시지 | 전 기능 | `package.json:24`, 예 `webhook-server.ts:27-106` |
+| GitHub REST (Octokit) | `repos.get`, `repos.createWebhook`/`listWebhooks`/`deleteWebhook`, `repos.getContent`/`createOrUpdateFileContents`(리뷰 workflow 설치), `issues.create`/`update`(업무↔이슈), `orgs.createInvitation`, `users.getByUsername`, `pulls.list`/`listFiles`/`createReview`, `actions.listWorkflowRunsForRepo`/`listWorkflowRunArtifacts`/`downloadArtifact`, `issues.listMilestones` | 프로젝트 설정, 업무, PR 리뷰, CI 리뷰 수집 | `services/github.ts:86-226`, `github-automation-source.ts:20-84`, `review/github-review.ts:43-84` |
+| GitHub REST (fetch) · GraphQL | `GET /users/{u}`, `GET /repos/{o}/{r}/events?per_page=100`, GraphQL(기여 달력) | 커밋 피드 60초 폴링, 프로필 카드 | `github-user.ts:7-8,158,230`, `github-commit-feed.ts:11,217` |
+| GitHub 자동화 폴링 | PR·CI·milestone 폴링 60초 | | `github-automation-polling.ts:16,174` |
+| Google Calendar (`googleapis`) | `calendars.insert/delete`, `events.insert/get/patch/delete/list(maxResults 25)`, 시간대 `Asia/Seoul`, scope `https://www.googleapis.com/auth/calendar` | 업무·milestone·Discord 일정 동기화 | `calendar/google-calendar.ts:24-59`, `calendar/google-oauth.ts:7` |
+| Figma REST | `GET https://api.figma.com/v1/files/{key}/versions`, `GET .../comments?as_md=true`, 헤더 `X-Figma-Token` | 5분 폴링 → 새 이름 있는 버전·댓글을 Discord로 | `figma.ts:1,66,80,92`, `webhook-server.ts:21,108-157` |
+| Notion REST | `GET https://api.notion.com/v1/pages/{id}`, `Notion-Version: 2026-03-11`, Bearer | 5분 폴링 → `last_edited_time` 변경 알림 | `notion.ts:2,69-72`, `webhook-server.ts:159-179` |
+| Gemini (`@google/genai`) | `models.generateContent`, 기본 모델 `gemini-3.7-flash` | PR 코드리뷰 | `review/gemini-review-provider.ts:35,52-53` |
+| 공모전 출처 | wevity, thinkcontest, contestkorea, detizen 등 HTML 수집 | 1시간 폴링 | `contests.ts:50-88`, `contest-feed.ts:25,805` |
+| 취업 공고 | 비활성(빈 함수) | — | `job-feed.ts:3-5` |
+
+---
+
+# 2부. 목표 API v1 [제안]
+
+이 부분은 전부 **[제안]** 이다. 계약 원본은 `career-on/contracts/v1/*.schema.json`(P0-01)에 두며, 현재 그 디렉터리는 없다 [관찰: `career-on-codex/contracts` 없음]. 구현 전 창업자 승인과 소비자 계약 테스트가 먼저다.
+
+## 2.1 공통 규약
+
+### 2.1.1 기본
+- **기준 경로**: `https://<backend>/v1`. 개발은 기존과 같이 loopback(`127.0.0.1`)만. 기존 `/api/*`는 그대로 두고(내부·포털용) `/v1`을 외부 클라이언트(제브리스·Discord·플러그인) 전용으로 새로 연다.
+- **형식**: 요청·응답 `application/json; charset=utf-8`. ICS 피드만 `text/calendar`.
+- **필드 이름**: JSON은 `camelCase`. ID는 접두사+UUID(`OPP-…`, `REV-…` 대신 정수 revision). enum 값은 `snake_case` 소문자.
+- **schemaVersion**: 모든 응답 최상위와 이벤트 payload에 `schemaVersion`(정수, 현재 `1`). 요청 본문에도 필수(`candidates`, `decisions`, `activity`). 서버는 모르는 major를 422 `unsupported_schema_version`으로 거부.
+- **알 수 없는 필드**: 요청은 거부(400 `unknown_field`) — 현재 `exact()` 관행 유지. 응답은 소비자가 모르는 필드를 무시해야 한다(추가는 비호환 변경 아님).
+- **미확인 값**: 값을 모르면 `null`, 판정은 `"unknown"`. 빈 문자열로 대체 금지.
+
+### 2.1.2 시각
+- **시점(instant)**: ISO-8601 + offset 필수. 서버 출력은 `+09:00`(KST)로 통일. 예: `"2026-12-10T18:00:00+09:00"`. offset 없는 입력은 400 (현재 `store.mjs:60-61` 규칙과 동일).
+- **날짜 정밀도**: 마감이 날짜만 알려진 경우 `{"date":"2026-12-10","datetime":null,"timezone":"Asia/Seoul","precision":"day"}`. `precision` ∈ `unknown|month|day|minute`. 날짜만 있는 값을 자정 시각으로 바꾸지 않는다.
+- epoch ms는 외부 계약에 쓰지 않는다(현재 채팅 `createdAt` epoch ms는 `/api` 내부용으로 남긴다).
+
+### 2.1.3 인증·권한
+| 주체 | 자격 | 범위 예 |
+|---|---|---|
+| 클라이언트 서비스(제브리스 서버, Discord 봇, 플러그인) | `Authorization: Bearer <principal token>` — 현재 principal 체계(43자, 해시 저장, 매 호출 재검증) 재사용 | `opportunity:read`, `event:read`, `prep:write`, `proposal:read`, `decision:write`, `team:read`, `team:write`, `activity:ingest`, `activity:read`, `candidate:ingest`, `calendar:feed`, `webhook:manage` |
+| 제브리스 확장 | 확장별 extension token (manifest `auth:"extension-token"`), manifest `permissions`와 같은 scope만 | `project:read`, `activity:read` 등 |
+| Discord 봇 | 봇 전용 principal token(서버 간). Discord bot token은 Discord API에만 쓰고 백엔드에는 보내지 않는다 | `team:*`, `opportunity:read`, `event:read` |
+| 최종 사용자 | 백엔드에 직접 오지 않는다. 제브리스·봇이 익명 `userRef`(예 `usr_<hash>`)만 전달 | — |
+
+- 출입구(클라이언트)마다 토큰을 따로 발급하고, 쓰기 scope는 승인 후에만 부여한다(ARCHITECTURE §5 공통 원칙).
+- 토큰은 Git·프롬프트·로그에 남기지 않는다. 회전은 신규 발급 → 병행 → 구 토큰 `active=0`.
+
+### 2.1.4 오류 봉투
+```json
+{
+  "schemaVersion": 1,
+  "error": {
+    "code": "revision_conflict",
+    "message": "같은 batchId에 다른 내용이 이미 등록되었습니다.",
+    "details": { "batchId": "B-2026-12-01-01", "storedDigest": "sha256:…" },
+    "retryable": false
+  },
+  "correlationId": "c0a8…"
+}
+```
+
+| status | code 예 | 의미 |
+|---|---|---|
+| 400 | `invalid_json`, `unknown_field`, `invalid_field` | 형식 오류 |
+| 401 | `unauthorized` | 토큰 없음·무효 |
+| 403 | `forbidden`, `scope_required` | scope 부족, 워크스페이스 불일치 |
+| 404 | `not_found` | 대상 없음(권한 없는 대상도 404로 숨김 — 현재 채팅 `member()` 관행) |
+| 409 | `idempotency_conflict`, `revision_conflict`, `version_conflict` | 같은 키 다른 내용, 오래된 revision |
+| 413 / 415 | `body_limit`, `json_required` | 본문 |
+| 422 | `rule_violation`, `unsupported_schema_version`, `stale_proposal` | 형식은 맞지만 업무 규칙 위반 |
+| 429 | `rate_limited` | `Retry-After`(초) 필수 |
+| 503 | `unavailable`, `source_unavailable` | 의존 장애·유지보수. `Retry-After` 필수 |
+
+### 2.1.5 상관관계 ID
+- 요청 헤더 `X-Correlation-Id`(UUID, 선택). 없으면 서버가 생성. 모든 응답 헤더와 오류 본문에 `correlationId`. 감사 로그·outbox·하위 호출(AI 호출 포함)에 같은 값을 전달.
+
+### 2.1.6 멱등성
+- 쓰기(POST)는 `Idempotency-Key` 헤더(8~80자 `[A-Za-z0-9_-]`) 필수. 저장 키 = (principal, operation, key). 같은 키·같은 본문 digest → **첫 응답을 그대로**(status 포함) 반환하고 `Idempotent-Replayed: true` 헤더. 같은 키·다른 digest → 409 `idempotency_conflict`. 보존 기간 30일. (현재 `work_request` 원장 `work.mjs:61-69`를 일반화)
+- 계약 자체에 키가 있는 경우(후보 `batchId`, 승인 `idempotencyKey`, 준비 요청 `requestId`)는 그 필드가 우선하고 헤더는 같은 값이어야 한다(다르면 400).
+
+### 2.1.7 페이지네이션
+- 목록은 커서 기반: `?limit=`(1~100, 기본 50) `&cursor=<opaque>`. 응답 `{"items":[…],"nextCursor":"…"|null}`. 커서는 정렬 키(예 `(updatedAt,id)`)를 base64url로 감싼 불투명 문자열이며 24시간 유효. 오프셋 페이지는 쓰지 않는다.
+- 이벤트 피드는 단조 증가 `sequence` 기반 커서(재시작해도 유지).
+
+### 2.1.8 Rate limit [제안 수치]
+| 주체 | 읽기 | 쓰기 | 비고 |
+|---|---|---|---|
+| 제브리스 서버 | 600/분 | 120/분 | 사용자 수 증가 시 조정 |
+| Discord 봇 | 300/분 | 60/분 | |
+| 확장 토큰 | 60/분/확장 | 10/분/확장 | manifest `timeoutMs` 3000 준수 |
+| 플러그인·활동 수집 | 120/분 | 600/분(배치) | GitHub 이벤트 폭주 대비 |
+| 인증 실패 | 원격 주소별 5회/60초 후 429 | | 현재 포털 규칙(`manual-company-portal.mjs:68`) 재사용 |
+
+응답 헤더: `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`. 초과 시 429 + `Retry-After`.
+
+### 2.1.9 버전·폐기 정책
+- 경로 major(`/v1`). 하위 호환 추가(선택 필드, 새 enum 값은 소비자가 `unknown` 처리 가능할 때만, 새 엔드포인트)는 같은 major에서 한다.
+- 비호환 변경은 `/v2`로 추가하고 `/v1`은 **최소 90일** 병행. 폐기 예정 응답에 `Deprecation: true`, `Sunset: <RFC 9110 날짜>`, `Link: <…/v2/…>; rel="successor-version"` 헤더.
+- 순서: `contracts/vN` JSON Schema 갱신 → 소비자 계약 테스트(제브리스 JUnit, 봇 node test, 백엔드 node test가 같은 fixture) 갱신 → 서버 구현 → 소비자 전환 → 구버전 제거.
+
+## 2.2 엔드포인트
+
+### 2.2.1 후보 수집 (candidate ingest)
+
+**POST `/v1/candidates/batches`** — scope `candidate:ingest`. 외부 수집 플러그인용(통합 후 내부 수집기는 함수 호출).
+
+요청
+```json
+{
+  "schemaVersion": 1,
+  "batchId": "B-iseol-contest-2026-12-01T09",
+  "producer": "iseol.contest-feed@2.0.0",
+  "observedAt": "2026-12-01T09:00:12+09:00",
+  "sourceHealth": "partial",
+  "candidates": [
+    {
+      "listingId": "wevity:12345",
+      "title": "2026 청소년 AI 아이디어 공모전",
+      "sourceUrl": "https://example.org/contest/12345",
+      "organizerUrlHint": "https://organizer.example.org",
+      "attachments": [{ "name": "요강.pdf", "url": "https://…", "sha256": null }],
+      "evidenceRefs": ["ev:html:sha256:…"]
+    }
+  ]
+}
+```
+- `sourceHealth` ∈ `complete|partial|failed|not_run`. `candidates` 최대 200개. 본문 최대 1 MiB.
+- 서버는 정규화된 본문의 `payloadDigest = sha256(canonical JSON)`을 계산.
+
+응답
+- 201 처음 등록: `{"schemaVersion":1,"batchId":"…","payloadDigest":"sha256:…","accepted":37,"duplicates":3,"rejected":[{"index":5,"code":"invalid_url"}]}`
+- 200 같은 `batchId` + 같은 digest: 첫 응답과 동일 + `Idempotent-Replayed: true`.
+- 409 `idempotency_conflict`: 같은 `batchId`, 다른 digest(§3 계약).
+- 422 `rule_violation`: `sourceHealth=failed`인데 후보가 있음 등.
+- 후보는 원장에만 들어가고 기회(opportunity)는 검증 후 별도 revision으로 생긴다.
+
+**GET `/v1/candidates/batches/{batchId}`** — 처리 결과 재조회(scope 동일).
+
+### 2.2.2 기회 (opportunity)
+
+**GET `/v1/opportunities`** — scope `opportunity:read`.
+query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`, `deadlineTo`(날짜), `updatedSince`(instant), `limit`, `cursor`. 정렬 `(updatedAt desc, opportunityId)`.
+
+```json
+{
+  "schemaVersion": 1,
+  "items": [{
+    "opportunityId": "OPP-7f2c…",
+    "revision": 4,
+    "state": "open",
+    "category": "contest",
+    "title": "2026 청소년 AI 아이디어 공모전",
+    "sourceRefs": [{ "kind": "official", "url": "https://…", "checkedAt": "2026-12-01T10:02:00+09:00" }],
+    "observedAt": "2026-12-01T09:00:12+09:00",
+    "verifiedAt": "2026-12-01T10:05:00+09:00",
+    "eligibility": [
+      { "condition": "school_level", "value": "high_school", "verification": "verified", "evidenceRefs": ["ev:…"] },
+      { "condition": "team_size_max", "value": null, "verification": "unknown", "evidenceRefs": [] }
+    ],
+    "deadlines": [{
+      "deadlineId": "DL-…", "type": "application",
+      "date": "2026-12-20", "datetime": "2026-12-20T18:00:00+09:00",
+      "timezone": "Asia/Seoul", "precision": "minute",
+      "evidenceRefs": ["ev:…"], "state": "confirmed"
+    }],
+    "revisionReason": "deadline_changed",
+    "updatedAt": "2026-12-01T10:05:00+09:00"
+  }],
+  "nextCursor": null
+}
+```
+- 삭제는 없다. 취소·중복 병합은 `state` 전이(`cancelled`, `merged` + `mergedInto`) 또는 tombstone(`{opportunityId, revision, state:"tombstone"}`)으로 내려준다.
+
+**GET `/v1/opportunities/{opportunityId}`** — 최신 revision. `?revision=N`이면 그 revision. 응답 헤더 `ETag: "OPP-…:4"`. `If-None-Match` 일치 시 304.
+
+**GET `/v1/opportunities/{opportunityId}/revisions?cursor=&limit=`** — revision 이력 `[{revision, revisionReason, verifiedAt, diff:{changedFields:[…]}}]`. 오래된 revision도 보존(알림을 revision 키로 만들기 때문).
+
+오류: 404, 410 `gone`은 쓰지 않음(tombstone으로 대체).
+
+### 2.2.3 이벤트 피드
+
+**GET `/v1/events?after=<cursor>&limit=&types=`** — scope `event:read`.
+```json
+{
+  "schemaVersion": 1,
+  "items": [{
+    "eventId": "EVT-…", "sequence": 18234,
+    "type": "opportunity.revised",
+    "subjectRef": { "kind": "opportunity", "id": "OPP-7f2c…", "revision": 4 },
+    "occurredAt": "2026-12-01T10:05:00+09:00",
+    "payload": { "schemaVersion": 1, "revisionReason": "deadline_changed", "previousRevision": 3 }
+  }],
+  "nextCursor": "c2VxOjE4MjM0",
+  "hasMore": false
+}
+```
+- type 예: `opportunity.created|revised|state_changed`, `prep.task_state_changed`, `proposal.published`, `decision.recorded`, `team.task_changed`, `team.scrum_submitted`, `team.vote_finalized`, `activity.recorded`.
+- 수신 측은 `eventId`로 중복 제거. 커서는 `sequence` 기반이라 보존 기간(제안 30일) 안에서는 재시작 후 이어 읽기 가능. 보존 기간 밖 커서는 409 `cursor_expired` → 스냅샷(`/v1/opportunities?updatedSince=`)으로 재동기화.
+- 페이로드는 최소 정보. 상세는 해당 리소스를 다시 GET.
+
+### 2.2.4 웹훅 발송 (outbox)
+
+**POST `/v1/webhooks/subscriptions`** — scope `webhook:manage`. `{"url":"https://…","types":["opportunity.revised"],"description":"제브리스 알림"}` → 201 `{subscriptionId, secretRef}`. 서명 secret은 생성 시 한 번만 별도 안전 경로로 전달(응답 본문에 평문을 넣는 방식은 쓰지 않는다 — [미정]).
+**GET `/v1/webhooks/subscriptions`**, **DELETE `/v1/webhooks/subscriptions/{id}`**, **GET `/v1/webhooks/deliveries?subscriptionId=&state=&cursor=`**, **POST `/v1/webhooks/deliveries/{deliveryId}/redeliver`**.
+
+발송 규칙
+- 이벤트를 같은 트랜잭션에서 `outbox`에 기록 → 발송 worker가 전달. 본문은 이벤트 피드 항목과 같다.
+- 헤더: `X-CareerOn-Event-Id`, `X-CareerOn-Delivery-Id`, `X-CareerOn-Timestamp`, `X-CareerOn-Signature: sha256=<HMAC(secret, timestamp + "." + body)>`. 수신 측은 5분 넘은 timestamp를 거부.
+- 재시도: 2xx 외에는 지수 백오프(1m, 5m, 30m, 2h, 6h) 최대 5회 후 `dead`. 4xx(429 제외)는 즉시 `dead`. 결과 불명(timeout)은 재시도하되 수신 측이 `eventId`로 중복 제거.
+
+### 2.2.5 준비 요청 (prep request)
+
+**POST `/v1/prep-requests`** — scope `prep:write`. 제브리스 → 백엔드.
+```json
+{
+  "schemaVersion": 1,
+  "requestId": "PRQ-3b1e…",
+  "opportunityId": "OPP-7f2c…",
+  "revision": 4,
+  "userRef": "usr_9c1f…",
+  "minimalConditions": { "schoolLevel": "high_school", "teamSize": 3 },
+  "requestedAction": "draft_proposal"
+}
+```
+- 201 `{"schemaVersion":1,"requestId":"PRQ-…","taskId":"TSK-…","state":"queued"}`. 같은 `requestId`+같은 내용 → 200 재생, 다른 내용 → 409.
+- 422 `stale_revision`: `revision`이 최신이 아니고 그 사이 마감·자격이 바뀐 경우(`details.latestRevision`). 
+- `minimalConditions`는 허용 목록 키만(개인정보 최소화). 이름·연락처·학교명 등은 400.
+- **GET `/v1/prep-requests/{requestId}`** → `{requestId, taskId, state(queued|in_progress|proposal_ready|failed|cancelled), proposalId|null, updatedAt}`.
+
+### 2.2.6 기획안 (proposal)
+
+**GET `/v1/proposals/{proposalId}?version=`** — scope `proposal:read`. 요청자 `userRef`와 같은 경우만(아니면 404).
+```json
+{
+  "schemaVersion": 1,
+  "proposalId": "PRP-…", "version": 2, "opportunityRevision": 4,
+  "digest": "sha256:…",
+  "role": "…", "goal": "…", "constraints": ["…"],
+  "currentApproach": "…",
+  "alternatives": [{ "title": "…", "tradeoffs": "…" }],
+  "trialSteps": [{ "step": 1, "description": "…" }],
+  "evidence": [{ "claim": "…", "evidenceRefs": ["ev:…"] }],
+  "assumptions": ["…"],
+  "cost": { "timeHours": 12, "moneyKrw": 0, "burden": "low" },
+  "scope": { "in": ["…"], "out": ["…"] },
+  "doneCriteria": ["…"],
+  "contestAiRules": { "allowed": "unknown", "evidenceRefs": [] },
+  "createdAt": "2026-12-02T09:00:00+09:00"
+}
+```
+- **GET `/v1/proposals?userRef=&opportunityId=&cursor=`** 목록.
+
+### 2.2.7 승인 (decision)
+
+**POST `/v1/decisions`** — scope `decision:write`.
+```json
+{
+  "schemaVersion": 1,
+  "proposalId": "PRP-…", "version": 2,
+  "scope": "development",
+  "digest": "sha256:…",
+  "decision": "approve",
+  "userRef": "usr_9c1f…",
+  "idempotencyKey": "DEC-usr_9c1f-PRP-…-v2"
+}
+```
+- `decision` ∈ `approve|rework|reject|defer`. `digest`가 해당 version의 digest와 다르면 422 `stale_proposal`(현재 `quality.mjs:84` digest 확인 관행).
+- 201 `{"decisionId":"…","createdTaskIds":["TSK-…"]}`. 같은 `idempotencyKey` 재요청 → 200 같은 결과(**개발 업무는 1개만**), 같은 키·다른 내용 → 409.
+- 이미 다른 키로 같은 (proposalId, version)에 최종 결정이 있으면 409 `already_decided`.
+
+### 2.2.8 활동 기록 (activity)
+
+**POST `/v1/activity`** — scope `activity:ingest`(GitHub Action, Figma 플러그인, Discord 봇의 웹훅 중계).
+```json
+{
+  "schemaVersion": 1,
+  "items": [{
+    "activityId": "gh:delivery:72d3…",
+    "source": "github", "repo": "org/frontend",
+    "actorRef": "gh:octocat",
+    "kind": "pr",
+    "occurredAt": "2026-12-01T21:10:00+09:00",
+    "url": "https://github.com/org/frontend/pull/12",
+    "projectId": "PRJ-…", "taskId": null,
+    "aiAssisted": "unknown"
+  }]
+}
+```
+- `kind` ∈ `commit|pr|ci|design_version|comment`, `aiAssisted` ∈ `true|false|"unknown"`. Figma는 `repo` 대신 `file`.
+- `activityId`가 자연 멱등 키(GitHub delivery id, commit sha, Figma version id). 이미 있으면 `duplicates`로 집계, 내용이 다르면 해당 항목만 `rejected:[{code:"idempotency_conflict"}]`. 최대 500개/요청.
+- 202 `{"accepted":n,"duplicates":m,"rejected":[]}`.
+- **GET `/v1/projects/{projectId}/activity?kind=&since=&cursor=`** — scope `activity:read`.
+
+### 2.2.9 팀 (Discord 봇 기능 이관)
+
+| 메서드 · 경로 | scope | 요청 · 응답 요약 |
+|---|---|---|
+| GET `/v1/projects/{projectId}/tasks?status=&cursor=` | `team:read` | 업무 목록 `{taskId, title, status(open/completed), assigneeRef, start, end, issueRef:{repo,number,url}, version}` |
+| POST `/v1/projects/{projectId}/tasks` | `team:write` + `Idempotency-Key` | `{title, body, start, end, repositorySide, assigneeRef}` → 201. GitHub 이슈·캘린더 생성은 outbox로 비동기 |
+| PATCH `/v1/tasks/{taskId}` | `team:write` | `{expectedVersion, status?, title?, start?, end?}`. 불일치 409 `version_conflict` |
+| PUT `/v1/projects/{projectId}/scrum/{date}/{memberRef}` | `team:write` | `{todo, did}`. 같은 (프로젝트, 날짜, 사람)은 덮어쓰기 = 자연 멱등. `date`는 KST 날짜 |
+| GET `/v1/projects/{projectId}/scrum?date=` | `team:read` | 그날 기록 목록 |
+| POST `/v1/votes` | `team:write` + `Idempotency-Key` | `{subjectRef:{kind:"opportunity",id,revision}, eligibleVoterRefs, majority}` → 201 `{voteId}` |
+| PUT `/v1/votes/{voteId}/ballots/{voterRef}` | `team:write` | `{choice:"join"}` — 같은 투표자 재투표는 덮어쓰기. 확정 후 409 `vote_finalized` |
+| GET `/v1/votes/{voteId}` | `team:read` | `{voteId, voterRefs, majority, finalized, prepProjectId}` |
+
+### 2.2.10 확장 (제브리스 extension)
+
+**GET `/v1/extensions`** — scope 없이 확장 manifest 목록(공개 메타데이터만). 응답은 ARCHITECTURE §6 manifest 배열 + `manifestDigest`.
+**GET `/v1/extensions/{id}/manifest`** — 단일 manifest. `ETag`=`manifestDigest`.
+
+**POST `/v1/ext/{id}`** — `Authorization: Bearer <extension token>`, scope = manifest `permissions`.
+```json
+{
+  "schemaVersion": 1,
+  "intent": "devlog.pr_summary",
+  "userRef": "usr_9c1f…",
+  "slots": { "projectId": "PRJ-…", "pr": 12 },
+  "locale": "ko-KR",
+  "outputs": ["voice", "card"]
+}
+```
+응답
+```json
+{
+  "schemaVersion": 1,
+  "intent": "devlog.pr_summary",
+  "speech": "프론트엔드 PR 12번은 CI 통과, 리뷰 대기 중이에요.",
+  "card": { "title": "PR #12", "fields": [{ "name": "CI", "value": "통과" }], "url": "https://…" },
+  "data": { "headSha": "…", "ciState": "success" },
+  "ai": { "used": false, "cacheHit": null },
+  "asOf": "2026-12-01T21:12:00+09:00"
+}
+```
+- 서버는 manifest `timeoutMs`(기본 3000) 안에 응답. 못 하면 503 + `Retry-After` — 제브리스는 해당 확장만 "지금 불러오지 못함"으로 답한다.
+- 모르는 `intent` 400, manifest 밖 권한 403, 슬롯 대상이 사용자 소관이 아니면 404.
+- AI 사용 확장은 manifest `ai.cacheKey`로 캐시. 응답 `ai.used/cacheHit`로 호출 여부를 정직하게 표시.
+- 초기 확장 id: `opportunity`, `devlog`, `team`, `portfolio`, `calendar`.
+
+### 2.2.11 ICS 피드
+
+**GET `/v1/calendar/feeds/{feedToken}.ics`** — URL 안의 무작위 토큰(scope `calendar:feed`로 발급, 사용자·프로젝트 단위, 언제든 폐기 가능). 캘린더 앱이 헤더를 못 붙이기 때문에 경로 토큰을 쓴다.
+- `Content-Type: text/calendar; charset=utf-8`. `VEVENT`의 `UID` = `<deadlineId>@career-on`, `SEQUENCE` = opportunity revision, 날짜 정밀도는 `DTSTART;VALUE=DATE:20261220`, 시각은 `DTSTART;TZID=Asia/Seoul:20261220T180000`. 취소는 `STATUS:CANCELLED`로 유지 후 30일 뒤 제거.
+- `ETag`/`If-None-Match` 304. 요청 제한 60/시간/토큰.
+- 피드 토큰 관리: **POST `/v1/calendar/feeds`** `{scope:"user"|"project", projectId?}` → 201 `{feedId, url}`, **DELETE `/v1/calendar/feeds/{feedId}`**.
+
+### 2.2.12 상태
+
+**GET `/v1/health`** — 인증 없음, `{status:"ok"|"degraded", schemaVersion:1, components:{db:"ok", collector:"partial", outbox:"ok"}}`. 내부 세부(경로·버전 문자열)는 넣지 않는다.
+
+## 2.3 현재 → 목표 매핑 요약 [제안]
+
+| 현재 | 목표 |
+|---|---|
+| 이설 `contest-feed` 수집 → Discord 직접 게시 (`contest-feed.ts:805`) | 수집기 → `candidates` 원장 → 검증 → `opportunities` revision → 이벤트 → 봇이 피드를 읽어 게시 |
+| 이설 `POST /github/events` 직접 처리 | 봇(또는 백엔드) 수신 → 서명 확인 → `POST /v1/activity` 정규화 + PR 리뷰는 백엔드 업무로 |
+| 이설 Figma/Notion 5분 폴링 | 백엔드 수집 job → `activity` (`design_version`, `comment`) |
+| 이설 `project-tasks.json`, `daily-scrum.json`, `contest-votes.json` | `/v1/projects/*/tasks`, `/scrum`, `/v1/votes` |
+| 제브리스 `/api/chat` 일정·대화 | 그대로 제브리스 소유. 확장 라우터가 `/v1/ext/{id}` 호출 |
+| 제브리스 `/api/today`(개인 일정) | 개인 일정 + 관심 기회 마감(이벤트·revision 기준)을 합쳐 표시 |
+| career-on `/api/calendar` (팀·프로젝트) | 유지. 외부 공개는 `/v1/calendar/feeds/*.ics` |

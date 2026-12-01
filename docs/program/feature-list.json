@@ -1,0 +1,1539 @@
+{
+ "schemaVersion": 1,
+ "updatedAt": "2026-12-01",
+ "rules": [
+  "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
+  "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
+  "같은 시점에 owns가 겹치는 두 작업을 in_progress로 두지 않는다.",
+  "priority: P0(지금) > P1 > P2 > P3. 고를 때는 depends_on이 모두 done인 항목 중 phase 순서, priority 순서로 고른다."
+ ],
+ "phases": {
+  "S0": "개발 전 세팅",
+  "P0": "기준선·계약·테스트 기반",
+  "P1": "수집·근거 신뢰성, 저장소 통합",
+  "P2": "제브리스 사용자 비서 연결",
+  "P3": "기획 체험·승인",
+  "P4": "AI Hub·자동 개발",
+  "P5": "통합 출시 검증",
+  "X": "출입구(클라이언트·플러그인)",
+  "F": "추가 기능"
+ },
+ "items": [
+  {
+   "id": "S0-01",
+   "phase": "S0",
+   "repo": "all",
+   "priority": "P0",
+   "status": "done",
+   "title": "git 작성자 정보 설정과 기준선 커밋",
+   "acceptance": [
+    "세 저장소의 chore/baseline-2026-12-01에 미커밋 작업 전체가 커밋됨",
+    "커밋 전후 git status 파일 수가 기록됨(구인윤 540, 이설 6, 제브리스 2)"
+   ],
+   "depends_on": [],
+   "owns": [
+    "git metadata"
+   ],
+   "notes": "D11 작성자 설정",
+   "evidence": {
+    "command": "git commit (staged baseline) in 3 repos",
+    "exit": 0,
+    "result": "career-on fe579eb 540 files, iseol 89ca3e9 6 files, jebris 4001c77 2 files",
+    "date": "2026-12-01",
+    "commit": "fe579eb / 89ca3e9 / 4001c77"
+   }
+  },
+  {
+   "id": "S0-02",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "프로그램 핸드북: README, HANDOVER, ARCHITECTURE, WORKFLOW",
+   "acceptance": [
+    "docs/program/ 4개 문서 존재",
+    "결정 D1~D10과 막힘 B1~B6이 기록됨",
+    "독립 리뷰 1회"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/program/README.md",
+    "docs/program/HANDOVER.md",
+    "docs/program/ARCHITECTURE.md",
+    "docs/program/WORKFLOW.md"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-03",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "요구사항 명세서와 용어집",
+   "acceptance": [
+    "REQUIREMENTS.md: 요구사항 하나당 한 행, MoSCoW, 테스트 가능한 수락 기준, 출처, 현재 상태(근거 파일)",
+    "ARCHITECTURE §4·§5의 모든 기능이 최소 1개 REQ에 연결됨",
+    "GLOSSARY.md: 금지 동의어 포함"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/program/REQUIREMENTS.md",
+    "docs/program/GLOSSARY.md"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-04",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "워크플로우(흐름도)와 화면 설계",
+   "acceptance": [
+    "FLOWS.md: 현재(코드 인용)와 목표 흐름이 구분됨, 실패·복구 흐름 포함",
+    "SCREENS.md: 현재 화면 전수 목록(파일 인용)과 목표 화면 와이어프레임"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/program/FLOWS.md",
+    "docs/program/SCREENS.md"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-05",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "API 명세와 ERD",
+   "acceptance": [
+    "구인윤 ERD 자동 생성 스크립트와 결과",
+    "API.md: 세 저장소의 현재 엔드포인트 전수(파일:줄)와 목표 /v1",
+    "erd/jebris.md, erd/iseol.md"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/program/API.md",
+    "docs/program/erd/",
+    "scripts/generate-erd.mjs"
+   ],
+   "notes": "career-on ERD 생성 완료: node scripts/generate-erd.mjs → 105 tables, 114 foreign keys (2026-12-01)",
+   "evidence": null
+  },
+  {
+   "id": "S0-06",
+   "phase": "S0",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "제브리스 테스트 실행 스크립트",
+   "acceptance": [
+    "tools/run-tests.ps1, tools/run-tests.sh 한 줄 실행으로 src/test/java 전체 컴파일·실행",
+    "실패 시 종료 코드 1",
+    "Oracle·Tomcat 없이 동작"
+   ],
+   "depends_on": [],
+   "owns": [
+    "jebris/tools/run-tests.*"
+   ],
+   "evidence": null,
+   "notes": "[확인 2026-12-01] bash tools/run-tests.sh exit=0 (16 main + 1 test, passed=1), tools/run-tests.ps1 exit=0, 실패 프로브 테스트 주입 시 exit=1. 커밋 대기(B1)"
+  },
+  {
+   "id": "S0-07",
+   "phase": "S0",
+   "repo": "all",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "저장소별 에이전트 하네스: AGENTS.md, CLAUDE.md",
+   "acceptance": [
+    "세 저장소 모두 AGENTS.md(검증 명령, 구조, 금지사항, 핸드북 링크)와 CLAUDE.md(@AGENTS.md)",
+    "구인윤 기존 AGENTS.md 내용은 보존하고 섹션만 추가"
+   ],
+   "depends_on": [
+    "S0-02"
+   ],
+   "owns": [
+    "*/AGENTS.md",
+    "*/CLAUDE.md"
+   ],
+   "evidence": null,
+   "notes": "AGENTS.md(이설·제브리스 신규, 구인윤 섹션 추가), CLAUDE.md(@AGENTS.md) 작성. 커밋 대기(B1)"
+  },
+  {
+   "id": "S0-08",
+   "phase": "S0",
+   "repo": "all",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "GitHub 템플릿·라벨·CI",
+   "acceptance": [
+    "각 저장소 .github/PULL_REQUEST_TEMPLATE.md, ISSUE_TEMPLATE/*, labels.yml, workflows/ci.yml",
+    "CI 명령이 로컬 검증 명령과 동일",
+    "push 전이므로 CI 실제 실행은 미검증으로 표시"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "*/.github/"
+   ],
+   "evidence": null,
+   "notes": "세 저장소 .github 작성, YAML 12개 파싱 정상. GitHub 실행은 push 후(승인 필요)"
+  },
+  {
+   "id": "S0-09",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "첫 push 전 공개 검토 (저작권·개인정보·비밀값)",
+   "acceptance": [
+    "research/ceo-desk/artifacts의 공고 원문 HTML·이미지 게시 가능 여부 결정",
+    "전체 이력 비밀값 스캔 결과 기록"
+   ],
+   "depends_on": [
+    "S0-01"
+   ],
+   "owns": [
+    "research/ceo-desk/artifacts/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-10",
+   "phase": "S0",
+   "repo": "all",
+   "priority": "P0",
+   "status": "todo",
+   "title": "develop 브랜치 생성",
+   "acceptance": [
+    "각 저장소 develop = 기준선 커밋",
+    "이설은 기존 origin/develop과의 관계 기록"
+   ],
+   "depends_on": [
+    "S0-01"
+   ],
+   "owns": [
+    "git refs"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-11",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "기술 스택 결정 기록",
+   "acceptance": [
+    "사용 중인 모든 기술에 대해 문제·대안·이유·트레이드오프·재검토 조건",
+    "현재 사용은 파일 인용"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/program/TECH-STACK.md"
+   ],
+   "evidence": null,
+   "notes": "TECH-STACK.md 작성됨(에이전트). 독립 리뷰 대기"
+  },
+  {
+   "id": "S0-12",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "구인윤 공모전 프로젝트 키트 템플릿",
+   "acceptance": [
+    "트랙별(SW, 아이디어, 디자인, 장학금, 실기) 산출물 순서",
+    "기존 contest/development 단계와 부서 RACI 대응(코드 인용)"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/templates/project-kit/"
+   ],
+   "evidence": null,
+   "notes": "프로젝트 키트 17개 파일 작성(에이전트), 역할 ID·링크 자체 검사 통과 보고. 독립 리뷰 대기"
+  },
+  {
+   "id": "S0-13",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "통합 결정 ADR-012~015",
+   "acceptance": [
+    "ADR-012 저장소 통합, ADR-013 제브리스 확장, ADR-014 규칙 우선 AI, ADR-015 계약 버전 정책",
+    "기존 ADR 템플릿 형식"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/architecture/ADR-012*",
+    "docs/architecture/ADR-013*",
+    "docs/architecture/ADR-014*",
+    "docs/architecture/ADR-015*"
+   ],
+   "evidence": null,
+   "notes": "ADR-012~015 작성. 독립 리뷰 대기"
+  },
+  {
+   "id": "S0-14",
+   "phase": "S0",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "제브리스 .claude 스킬 안내 정정",
+   "acceptance": [
+    ".claude/skills/README.md가 실제 존재하는 스킬만 안내",
+    "Kotlin/Spring 전용 규칙을 Java Servlet/JSP 실정에 맞게 표시"
+   ],
+   "depends_on": [],
+   "owns": [
+    "jebris/.claude/skills/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "S0-15",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "npm 스크립트와 진입 문서 연결",
+   "acceptance": [
+    "package.json에 docs:erd",
+    "README·GUINYOON/README에서 핸드북 링크"
+   ],
+   "depends_on": [
+    "S0-05"
+   ],
+   "owns": [
+    "package.json",
+    "README.md",
+    "GUINYOON/README.md"
+   ],
+   "evidence": null,
+   "notes": "package.json docs:erd, program:check 추가(의존성 0 유지). npm run verify 621/0/12 exit=0 재확인. README 링크 남음"
+  },
+  {
+   "id": "P0-01",
+   "phase": "P0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "공통 계약 v1 JSON Schema와 fixture",
+   "acceptance": [
+    "contracts/v1/: candidate, opportunity, prep-request, proposal, decision, event, activity, extension-manifest",
+    "valid/invalid/revision/collision fixture",
+    "호환성 정책 문서(ADR-015)"
+   ],
+   "depends_on": [
+    "S0-13"
+   ],
+   "owns": [
+    "contracts/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-02",
+   "phase": "P0",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "계약 테스트 하네스 (외부 의존성 0)",
+   "acceptance": [
+    "contracts/v1 fixture를 검증하는 node:test",
+    "npm run verify에 포함"
+   ],
+   "depends_on": [
+    "P0-01"
+   ],
+   "owns": [
+    "test/contracts*",
+    "src/contract-validate.mjs"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-03",
+   "phase": "P0",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "제브리스 계약 소비자 테스트",
+   "acceptance": [
+    "같은 fixture를 jebris.util.Json으로 파싱·검증하는 테스트",
+    "tools/run-tests에 포함"
+   ],
+   "depends_on": [
+    "P0-01",
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/src/test/java/jebris/contract/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-04",
+   "phase": "P0",
+   "repo": "iseol",
+   "priority": "P0",
+   "status": "todo",
+   "title": "이설 테스트를 DISCORD_TOKEN 없이 실행",
+   "acceptance": [
+    "npm test 86개 전부 실행, 실패 0",
+    "운영 토큰 사용 0, config 로딩을 테스트에서 주입 가능하게",
+    "FIGMA_TOKEN, NOTION_TOKEN 등 선택 기능 토큰은 선택 사항으로 (iseol src/config.ts:32-33 필수 요구)"
+   ],
+   "depends_on": [
+    "S0-01"
+   ],
+   "owns": [
+    "iseol-bot/src/config.ts",
+    "iseol-bot/tests/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-05",
+   "phase": "P0",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "제브리스 전체 컴파일 재현성",
+   "acceptance": [
+    "servlet-api 등 컴파일 의존성을 버전 고정해 CI에서 전체 소스 컴파일",
+    "DB 없이 컴파일 성공"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/tools/",
+    "jebris/.github/workflows/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-06",
+   "phase": "P0",
+   "repo": "iseol",
+   "priority": "P1",
+   "status": "todo",
+   "title": "이전 대화의 잘린 8파일 변경 검증",
+   "acceptance": [
+    "partialSources, GPT 리드, possibleDuplicates 동작을 테스트로 확인하고 결과 기록"
+   ],
+   "depends_on": [
+    "P0-04"
+   ],
+   "owns": [
+    "iseol-bot/tests/opportunity-candidates.test.ts"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-A",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "importIntake 배치 digest 멱등·충돌",
+   "acceptance": [
+    "같은 batchId+같은 digest → alreadyImported",
+    "같은 batchId+다른 digest → 409 충돌, 데이터 변화 0",
+    "회귀 테스트가 수정 전 실패·수정 후 통과"
+   ],
+   "depends_on": [
+    "S0-10"
+   ],
+   "owns": [
+    "src/work.mjs",
+    "src/work-schema.mjs",
+    "test/work.test.mjs"
+   ],
+   "notes": "src/work.mjs:172",
+   "evidence": null
+  },
+  {
+   "id": "P1-B",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "공식 원문 비교 키를 sourceId+문서 URL로",
+   "acceptance": [
+    "같은 기관의 다른 URL 스냅샷끼리 비교하지 않음",
+    "redirect·교차 호스트 제한 유지",
+    "회귀 테스트"
+   ],
+   "depends_on": [
+    "S0-10"
+   ],
+   "owns": [
+    "src/official-opportunity-discovery.mjs",
+    "test/official-opportunity-discovery*.test.mjs"
+   ],
+   "notes": "src/official-opportunity-discovery.mjs:289",
+   "evidence": null
+  },
+  {
+   "id": "P1-C",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "이설 코드를 apps/discord로 통합, 음악·음성 삭제",
+   "acceptance": [
+    "npm workspaces 구성, 루트 src/ 외부 의존성 0 유지",
+    "구인윤 기존 파일 해시 변경은 package.json·README만",
+    "이설 테스트(음악·음성 제외) 전부 통과, npm run verify 기준선 유지",
+    "출처 이력(원 저장소 커밋 SHA) 기록",
+    "verify 단계에서 src/가 외부 패키지나 apps/*를 import하면 실패하는 검사 추가",
+    "GitHub·Google Calendar 백엔드 이동 시 SDK 대신 fetch 기반 REST로 의존성 0 유지(또는 apps/에 남김) 결정 기록",
+    "HTTP 서버를 설정된 호스트에만 바인딩(현재 webhook-server.ts:381 listen(port) 전체 인터페이스)",
+    "GitHub 웹훅 X-GitHub-Delivery 재전송 중복 제거",
+    "Google refresh token을 data/google-oauth.json 평문 대신 비밀 저장소로"
+   ],
+   "depends_on": [
+    "P0-04",
+    "S0-10"
+   ],
+   "owns": [
+    "apps/discord/",
+    "package.json",
+    "package-lock.json"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-D",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "수집기 통합: 이설 포털 수집 → 백엔드 후보 원장",
+   "acceptance": [
+    "이설 수집 결과가 candidate 계약으로 원장에 기록",
+    "이설 기존 Discord 피드는 원장에서 읽음"
+   ],
+   "depends_on": [
+    "P1-C",
+    "P1-A",
+    "P0-02"
+   ],
+   "owns": [
+    "src/intake/",
+    "apps/discord/src/services/contest-feed.ts"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-E",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "출처별 수집 상태(완료/부분/실패/미실행)",
+   "acceptance": [
+    "lastSuccessAt, 페이지 수, 후보 수 기록",
+    "실패 시 '새 공고 없음' 메시지 금지 테스트",
+    "503 상세 실패 시 후보와 partial 상태 보존"
+   ],
+   "depends_on": [
+    "P1-D"
+   ],
+   "owns": [
+    "src/intake/source-health*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-F",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "중복 후보 그룹과 canonical identity",
+   "acceptance": [
+    "같은 제목의 다른 공고 2개 분리",
+    "GPT 리드 중복이 공식 원문 근거를 덮지 않음",
+    "URL fragment 첨부 locator 보존"
+   ],
+   "depends_on": [
+    "P1-D"
+   ],
+   "owns": [
+    "src/intake/dedup*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-G",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "복수 마감·정밀도·revision 이벤트",
+   "acceptance": [
+    "deadlines[]에 type, date/datetime, timezone, precision",
+    "수정 공고 재접수 시 새 revision과 이벤트",
+    "D-day 변화는 revision 아님"
+   ],
+   "depends_on": [
+    "P0-01",
+    "P1-B"
+   ],
+   "owns": [
+    "src/opportunity-revision*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-H",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "공식 첨부 수집·검증과 SSRF 방어",
+   "acceptance": [
+    "허용 호스트, redirect 제한, 크기·압축 폭탄·매크로 차단 테스트"
+   ],
+   "depends_on": [
+    "P1-B"
+   ],
+   "owns": [
+    "src/official-source-access.mjs",
+    "src/notice-capture.mjs"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-I",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "장학금·학생지원 출처 확대",
+   "acceptance": [
+    "새 출처마다 수집 테스트(fixture)와 이용 조건 기록"
+   ],
+   "depends_on": [
+    "P1-E"
+   ],
+   "owns": [
+    "src/intake/sources/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P1-J",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "job-feed를 현장실습·인턴·대외활동 피드로",
+   "acceptance": [
+    "카테고리 분류 규칙(AI 0회)과 테스트"
+   ],
+   "depends_on": [
+    "P1-D"
+   ],
+   "owns": [
+    "apps/discord/src/services/job-feed.ts",
+    "src/intake/sources/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P2-A",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "todo",
+   "title": "OpportunityBrief 복수 마감·날짜 기준 상태",
+   "acceptance": [
+    "만료 OPEN 신규 추천 0",
+    "NEEDS_REVIEW→OPEN 같은 마감은 DEADLINE_CHANGED 아님",
+    "A→B→A 알림 2회, 같은 이벤트 재전송 0",
+    "학교 추천일과 학생 접수일 동시 안내"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/OpportunityBrief.java",
+    "jebris/src/test/java/jebris/service/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P2-B",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "todo",
+   "title": "확장 라우터와 manifest 로더 (규칙 우선)",
+   "acceptance": [
+    "키워드가 맞으면 flash-next 호출 0",
+    "확장 장애 시 본체 응답 정상, 오류 안내",
+    "manifest 스키마 검증"
+   ],
+   "depends_on": [
+    "P0-01",
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/extension/",
+    "jebris/extensions/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P2-C",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "공고 확장과 영속 알림함",
+   "acceptance": [
+    "백엔드 기회 API 조회(스텁으로 테스트)",
+    "알림함 Oracle 테이블과 마이그레이션 SQL",
+    "다른 사용자 정보 노출 0"
+   ],
+   "depends_on": [
+    "P2-B",
+    "P1-G"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/extension/opportunity/",
+    "jebris/sql/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P2-D",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "관심·저장·관심없음, 아침 브리핑, quiet hours",
+   "acceptance": [
+    "설정에 따라 브리핑 묶음과 중요 이벤트 분리",
+    "quiet hours 중 비긴급 알림 보류"
+   ],
+   "depends_on": [
+    "P2-C"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/Briefing*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P2-E",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P3",
+   "status": "todo",
+   "title": "Web Push/PWA",
+   "acceptance": [
+    "사용자 동작으로만 권한 요청, 토큰 폐기·재발급·중복 전송 처리",
+    "실제 푸시 테스트는 사용자 동의 후"
+   ],
+   "depends_on": [
+    "P2-D"
+   ],
+   "owns": [
+    "jebris/src/main/webapp/sw.js"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P3-A",
+   "phase": "P3",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "기획안 생성 업무(부서 협업)와 proposal 계약",
+   "acceptance": [
+    "2~3개 실질적으로 다른 안, 근거와 가정 구분",
+    "장학금은 SW 개발 업무를 만들지 않음"
+   ],
+   "depends_on": [
+    "P0-02",
+    "P1-G"
+   ],
+   "owns": [
+    "src/contest-workflow.mjs",
+    "src/proposal*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P3-B",
+   "phase": "P3",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "기획안 체험·비교 화면 (제스처·홀로그램)",
+   "acceptance": [
+    "같은 역할의 현재 방식·A·B 비교",
+    "제스처 없이도 키보드·음성으로 동일 조작"
+   ],
+   "depends_on": [
+    "P3-A",
+    "P2-B"
+   ],
+   "owns": [
+    "jebris/src/main/webapp/js/holo.js",
+    "jebris/src/main/webapp/js/gestures.js",
+    "jebris/src/main/webapp/WEB-INF/views/proposal*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P3-C",
+   "phase": "P3",
+   "repo": "all",
+   "priority": "P0",
+   "status": "todo",
+   "title": "승인 멱등과 버전 검증",
+   "acceptance": [
+    "A 보완·B 거절 → 개발 업무 0",
+    "A 새 버전 승인 → 정확히 1개",
+    "다른 사용자·잘못된 버전·재전송 거부 또는 멱등"
+   ],
+   "depends_on": [
+    "P3-A",
+    "P3-B"
+   ],
+   "owns": [
+    "src/decision*",
+    "jebris/src/main/java/jebris/extension/plan/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P4-A",
+   "phase": "P4",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "blocked",
+   "title": "AI Hub flash-next 평가와 어댑터",
+   "acceptance": [
+    "공개 공고 30건 평가셋, 근거 없는 확정 0건",
+    "캐시, 토큰 상한, 재시도 상한, circuit breaker",
+    "규칙 경로 모델 호출 0 회귀 테스트"
+   ],
+   "depends_on": [
+    "P0-02"
+   ],
+   "owns": [
+    "src/providers.mjs",
+    "src/model-routing.mjs"
+   ],
+   "notes": "B4: 학교 이용 허가",
+   "evidence": null
+  },
+  {
+   "id": "P4-B",
+   "phase": "P4",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "승인된 개발 업무의 격리 실행 (Codex/Claude 어댑터)",
+   "acceptance": [
+    "승인 버전·base commit·scope·lease로 1건 실행, 성공·실패·취소·재작업 검증",
+    "자동 merge/deploy/submit 0"
+   ],
+   "depends_on": [
+    "P3-C"
+   ],
+   "owns": [
+    "src/development-workflow.mjs",
+    "src/sandbox-runner.mjs"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P5-A",
+   "phase": "P5",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "통합 E2E: 장학금 1 + SW 대회 1",
+   "acceptance": [
+    "ROADMAP P5 흐름 전 구간을 합성 fixture → 공개 원문 순으로 통과",
+    "장애·재시작·중복·권한 시나리오 포함"
+   ],
+   "depends_on": [
+    "P2-D",
+    "P3-C",
+    "X-1"
+   ],
+   "owns": [
+    "test/e2e/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-1",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "Discord 웹훅 알림 + outbox",
+   "acceptance": [
+    "이벤트 → outbox → 발송, 재시도 상한, 중복 0",
+    "실제 발송은 승인 후, 테스트는 가짜 서버"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/outbox*",
+    "src/notify/webhook*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-2",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "ICS 캘린더 구독",
+   "acceptance": [
+    "RFC 5545 형식, 날짜만 있는 마감 처리, 토큰 URL"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/notify/ics*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-3",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "MCP 서버 (읽기 전용)",
+   "acceptance": [
+    "규정·승인 범위·마감·업무 조회 도구",
+    "쓰기 도구 0"
+   ],
+   "depends_on": [
+    "P0-02"
+   ],
+   "owns": [
+    "apps/mcp/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-4",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "GitHub Action: 제출 규정·AI 규정 점검과 기록 연결",
+   "acceptance": [
+    "금지 파일·형식·테스트 검사 AI 0회",
+    "결과를 activity로 기록"
+   ],
+   "depends_on": [
+    "F-4"
+   ],
+   "owns": [
+    "apps/github-action/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-5",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "Figma 플러그인",
+   "acceptance": [
+    "규격·심사 기준·마감 표시, 버전 기록"
+   ],
+   "depends_on": [
+    "F-1"
+   ],
+   "owns": [
+    "apps/figma-plugin/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-6",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "VS Code 확장",
+   "acceptance": [
+    "현재 업무·D-day·체크리스트 표시"
+   ],
+   "depends_on": [
+    "X-3"
+   ],
+   "owns": [
+    "apps/vscode/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-7",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "브라우저 확장: 공고 후보 접수",
+   "acceptance": [
+    "후보 계약으로 접수, 공식 원문 검증 대기 상태"
+   ],
+   "depends_on": [
+    "P1-D"
+   ],
+   "owns": [
+    "apps/browser-extension/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "X-8",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "CLI",
+   "acceptance": [
+    "조회·내보내기 명령, API 토큰 사용"
+   ],
+   "depends_on": [
+    "P0-02"
+   ],
+   "owns": [
+    "apps/cli/"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-1",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "활동 기록 원장 (GitHub·Figma) + 포트폴리오",
+   "acceptance": [
+    "activity 계약으로 기록",
+    "공모전별 타임라인, 문장 초안은 근거 기록을 인용"
+   ],
+   "depends_on": [
+    "P1-C",
+    "P0-02"
+   ],
+   "owns": [
+    "src/activity*",
+    "src/portfolio*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-2",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "팀원별 기여 기록",
+   "acceptance": [
+    "커밋·디자인 기여 집계 AI 0회"
+   ],
+   "depends_on": [
+    "F-1"
+   ],
+   "owns": [
+    "src/activity-contribution*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-3",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "스크럼 자동 초안",
+   "acceptance": [
+    "전날 activity로 초안, Discord·제브리스 표시, AI 0회"
+   ],
+   "depends_on": [
+    "F-1"
+   ],
+   "owns": [
+    "apps/discord/src/services/daily-scrum*.ts"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-4",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "AI 사용 증빙",
+   "acceptance": [
+    "커밋·산출물별 aiAssisted 기록, 대회 AI 규정과 대조"
+   ],
+   "depends_on": [
+    "F-1"
+   ],
+   "owns": [
+    "src/ai-usage-evidence*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-5",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "회고 → 지식·아카데미 교재",
+   "acceptance": [
+    "결과·심사평을 knowledge_record로, 출처 보존"
+   ],
+   "depends_on": [
+    "F-11"
+   ],
+   "owns": [
+    "src/knowledge.mjs"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-6",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "정기 대회 사전 알림",
+   "acceptance": [
+    "작년 revision 기반 예상 시기, '예상'으로 표시"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/intake/recurrence*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-7",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "마감 역산 준비 일정",
+   "acceptance": [
+    "schedule-analysis로 단계별 일정, 제브리스·Discord·ICS로 출력"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/schedule-analysis.mjs",
+    "src/prep-plan*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-8",
+   "phase": "F",
+   "repo": "jebris",
+   "priority": "P3",
+   "status": "blocked",
+   "title": "나이스 학사일정 연동",
+   "acceptance": [
+    "시험 기간 추천·알림 조절"
+   ],
+   "depends_on": [
+    "P2-D"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/extension/calendar/"
+   ],
+   "notes": "B5: API 키 승인",
+   "evidence": null
+  },
+  {
+   "id": "F-9",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "서류 체크리스트",
+   "acceptance": [
+    "공고 조건에서 준비물·학교 추천 마감 추출, 미확인은 unknown"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/prep-checklist*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-10",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "심사 기준 자가 점검",
+   "acceptance": [
+    "공고 심사표 항목별 점검 결과, 근거 인용"
+   ],
+   "depends_on": [
+    "P3-A"
+   ],
+   "owns": [
+    "src/judging-self-check*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-11",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "결과 발표 추적",
+   "acceptance": [
+    "결과일 deadline type, 수상 → 재무·포트폴리오"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/result-tracking*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-12",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "수집 상태판",
+   "acceptance": [
+    "관리자 포털에 출처별 상태, 실패 시 웹훅 경보"
+   ],
+   "depends_on": [
+    "P1-E",
+    "X-1"
+   ],
+   "owns": [
+    "web/collection-status*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-13",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P3",
+   "status": "todo",
+   "title": "팀원 모집",
+   "acceptance": [
+    "Discord에서 모집 → 백엔드 프로젝트 연결"
+   ],
+   "depends_on": [
+    "P1-C"
+   ],
+   "owns": [
+    "apps/discord/src/services/team-recruit*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-14",
+   "phase": "F",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "통합 질의 (최근 PR 요약 등)",
+   "acceptance": [
+    "사실은 코드 조회, 요약만 AI, head SHA 캐시",
+    "백엔드 장애 시 정직한 실패 응답"
+   ],
+   "depends_on": [
+    "P2-B",
+    "F-1"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/extension/devlog/",
+    "src/ext/devlog*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-15",
+   "phase": "F",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "비전: 공고 포스터 촬영 → 후보 접수",
+   "acceptance": [
+    "이미지 → 백엔드 원문 추출 → candidate, 개인정보 마스킹"
+   ],
+   "depends_on": [
+    "P2-B",
+    "P1-D"
+   ],
+   "owns": [
+    "jebris/src/main/webapp/js/vision.js"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-16",
+   "phase": "F",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "박수·제스처 명령 연결",
+   "acceptance": [
+    "박수 → 지정 명령, 제스처 → 카드·기획안 조작, 오작동 취소 가능"
+   ],
+   "depends_on": [
+    "P2-B"
+   ],
+   "owns": [
+    "jebris/src/main/webapp/js/clap.js",
+    "jebris/src/main/webapp/js/gestures.js"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "F-17",
+   "phase": "F",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "음성 아침 브리핑",
+   "acceptance": [
+    "템플릿 문구로 AI 0회, supertonic 음성 변환은 opt-in"
+   ],
+   "depends_on": [
+    "P2-D"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/Briefing*"
+   ],
+   "evidence": null
+  },
+  {
+   "id": "P0-07",
+   "phase": "P0",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "운영 배포를 커밋된 태그 기준으로",
+   "acceptance": [
+    "deploy_server.bat이 작업 트리가 깨끗하지 않으면 중단",
+    "배포 대상 커밋 SHA·태그를 서버에 기록",
+    "롤백 절차 문서화"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/deploy_server.bat",
+    "jebris/tools/server_deploy.sh"
+   ],
+   "notes": "TECH-STACK 조사: 현재 커밋되지 않은 변경까지 서버로 올림. 제브리스 소유자 합의 필요(B2)",
+   "evidence": null
+  },
+  {
+   "id": "P0-08",
+   "phase": "P0",
+   "repo": "iseol",
+   "priority": "P3",
+   "status": "todo",
+   "title": "@types/node 버전을 런타임(Node 22)에 맞춤",
+   "acceptance": [
+    "@types/node 22.x, tsc 통과"
+   ],
+   "depends_on": [
+    "P0-04"
+   ],
+   "owns": [
+    "iseol-bot/package.json",
+    "iseol-bot/package-lock.json"
+   ],
+   "evidence": null
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P3-D",
+   "phase": "P3",
+   "repo": "career-on",
+   "priority": "P1",
+   "title": "프로젝트 종류에 scholarship·practice 추가와 트랙별 게이트",
+   "acceptance": [
+    "work.mjs 프로젝트 kind에 장학금·실기 연습 트랙 추가(기존 5종 유지)",
+    "장학금 트랙은 SW 개발 업무를 생성하지 않음 테스트",
+    "프로젝트 키트 scholarship-track.md 게이트와 일치"
+   ],
+   "depends_on": [
+    "P3-A"
+   ],
+   "owns": [
+    "src/work.mjs",
+    "src/work-schema.mjs"
+   ],
+   "notes": "[확인] src/work.mjs:23 kind 목록에 development, contest, business, research, internal만 있음"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P3-E",
+   "phase": "P3",
+   "repo": "career-on",
+   "priority": "P1",
+   "title": "공모전 output-prototype ↔ 개발 프로젝트 연결 필드",
+   "acceptance": [
+    "contest 단계가 development projectId와 handoff digest를 참조",
+    "빈 저장소 해커톤: 초기 커밋 생성 절차를 baseline 단계에 명시"
+   ],
+   "depends_on": [
+    "P3-A"
+   ],
+   "owns": [
+    "src/contest-workflow.mjs",
+    "src/development-workflow.mjs"
+   ],
+   "notes": "프로젝트 키트 조사 불일치 #2, #3"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "F-7b",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "title": "내부 마일스톤 마감과 schedule-analysis 확장",
+   "acceptance": [
+    "단계 업무 dueDay가 공식 마감 대신 역산 마일스톤을 가질 수 있음",
+    "24개 업무 상한 완화 또는 분할 근거 기록, 달력·자원 제약 반영 여부 결정"
+   ],
+   "depends_on": [
+    "F-7"
+   ],
+   "owns": [
+    "src/schedule-analysis.mjs",
+    "src/contest-workflow.mjs"
+   ],
+   "notes": "[확인] src/schedule-analysis.mjs:5 tasks 1~24 제한"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "F-10b",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P2",
+   "title": "공모전 brief에 심사 기준 구조화 필드",
+   "acceptance": [
+    "judgingCriteria[]: 항목·배점·원문 인용 revision",
+    "미확인은 unknown"
+   ],
+   "depends_on": [
+    "P1-G"
+   ],
+   "owns": [
+    "src/contest-workflow-schema.mjs",
+    "src/contest-workflow.mjs"
+   ],
+   "notes": "키트 불일치 #6"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "S0-16",
+   "phase": "S0",
+   "repo": "career-on",
+   "priority": "P3",
+   "title": "부서 이름 표기 통일",
+   "acceptance": [
+    "department-expertise.json(경영전략·운영실, 독립감사실)과 department-operating-model.md 표기 일치, npm run docs:departments 재생성"
+   ],
+   "depends_on": [],
+   "owns": [
+    "docs/department-operating-model.md"
+   ],
+   "notes": "[확인] JSON 경영전략·운영실/독립감사실 vs 문서 47행 전략·운영실, 385행 독립 감사실. 조직 구조 자체는 변경 없음"
+  },
+  {
+   "id": "P2-F",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "todo",
+   "title": "AI Hub 프롬프트 개인정보 최소화",
+   "acceptance": [
+    "일정이 필요 없는 요청은 일정·메모를 프롬프트에 넣지 않음",
+    "일정 메모는 사용자가 허용한 경우만 전송",
+    "회원 이름 대신 호칭 템플릿 사용 가능",
+    "전송 필드 목록을 테스트로 고정"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/service/AssistantService.java"
+   ],
+   "notes": "[확인] AssistantService.java:136-149 매 메시지마다 이름·14일 일정·메모를 flash-next에 전송. 학교 AI Hub 데이터 정책 미확인(B4). risk:privacy",
+   "evidence": null
+  },
+  {
+   "id": "P2-G",
+   "phase": "P2",
+   "repo": "jebris",
+   "priority": "P1",
+   "status": "todo",
+   "title": "제브리스 웹 보안 기본기",
+   "acceptance": [
+    "상태 변경 POST에 CSRF 토큰",
+    "GET /logout은 상태를 바꾸지 않음(POST 전용)",
+    "로그인 시도 제한",
+    "/api/chat 재시도 시 일정·대화 중복 생성 0 (요청 멱등 키)"
+   ],
+   "depends_on": [
+    "S0-06"
+   ],
+   "owns": [
+    "jebris/src/main/java/jebris/util/Web.java",
+    "jebris/src/main/java/jebris/controller/",
+    "jebris/src/main/java/jebris/filter/"
+   ],
+   "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고",
+   "evidence": null
+  }
+ ]
+}

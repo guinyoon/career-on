@@ -1,0 +1,24 @@
+# 로컬 검증 명령과 동일한 것을 실행한다 (docs/program/WORKFLOW.md §1).
+# push 전이라 아직 GitHub에서 실행된 적 없음 — 첫 실행 결과를 feature-list S0-08 evidence에 기록한다.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - name: install (lockfile, no scripts)
+        run: npm ci --ignore-scripts
+      - name: verify
+        run: npm run verify
+      - name: progress tracker consistency
+        run: node scripts/check-feature-list.mjs

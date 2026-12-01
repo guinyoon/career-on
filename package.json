@@ -14,6 +14,8 @@
     "import:observations": "node src/import-observations.mjs",
     "verify": "node scripts/verify-project.mjs && node --test",
     "docs:departments": "node scripts/generate-department-operating-model.mjs",
+    "docs:erd": "node scripts/generate-erd.mjs",
+    "program:check": "node scripts/check-feature-list.mjs",
     "export:academy-review": "node scripts/export-stage1-reviewer-packet.mjs .enterprise-staging v1-rehearsal reviewer-packets/stage1-2026-11-28-v2",
     "verify:academy-review": "node scripts/verify-stage1-reviewer-packet.mjs .enterprise-staging/reviewer-packets/stage1-2026-11-28-v2",
     "company:auto:run": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/v1-auto-company.ps1 -Mode run",

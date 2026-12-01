@@ -16,3 +16,10 @@ Read the [v3.1 design baseline](https://github.com/guinyoon/company-handbook/blo
 
 ## Reporting
 Distinguish observed facts, assumptions, proposals and unverified results. Report exact commands and evidence for tests actually run. Mark failures and blockers explicitly.
+
+## Integration program (added 2026-12-01)
+- This repository is the home of the cross-repo program handbook: `docs/program/` (README → HANDOVER → ARCHITECTURE → WORKFLOW → feature-list.json → PROGRESS). Start every session with the routine in `docs/program/README.md`.
+- Founder development approval for the integration program scope was granted on 2026-12-01 (`docs/program/HANDOVER.md` §2 D9, §6). It covers local branches, commits, tests and code changes listed in `feature-list.json`. It does not cover push, PRs, merges, deploys, external effects, paid or AI Hub calls, or real personal data — each of those still needs explicit founder approval. All existing isolation, independent-review and fail-closed rules above remain in force.
+- iseol-bot is being merged here as the npm workspace `apps/discord` (ADR-012). The root `src/` must keep zero external dependencies; never import from `apps/*` into `src/`.
+- Commands: `npm run verify` (baseline 621 pass / 0 fail / 12 skip on 2026-12-01), `node scripts/check-feature-list.mjs`, `node scripts/generate-erd.mjs`.
+- Branches, commits, PRs, Definition of Done and evidence rules: `docs/program/WORKFLOW.md`.
