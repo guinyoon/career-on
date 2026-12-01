@@ -19,7 +19,7 @@
 | 1 | 공고 발견부터 결과 안내까지 (end-to-end) | [목표] (부분 구현 지점 표시) | P1~P5 |
 | 2 | 수집 실패·부분 성공 처리 | 이설 부분 [현재 확인] / 원장 연결 [목표] | P1 |
 | 3 | 마감 변경 알림 (A→B→A, NEEDS_REVIEW→OPEN, 취소) | 판단 로직 [현재 확인] / 결함 수정 [목표] | P2 |
-| 4 | 멱등 재전송과 충돌(409) | 결함 [현재 확인] / 수정 [목표] | P1-A |
+| 4 | 멱등 재전송과 충돌(409) | 수정 완료 [현재 확인] (P1-A `546983a`) | P1-A |
 | 5 | 제브리스 대화 처리 | 현재 [현재 확인] / 확장 라우터 [목표] | P2, ADR-013 |
 | 6 | "최근 PR 요약해줘" 통합 질의 + 캐시 | [목표] | F(통합 질의), X |
 | 7 | Discord 명령·버튼 → 백엔드 → 웹훅 + outbox | 봇 단독 [현재 확인] / 백엔드 연결 [목표] | X, P0 |
@@ -75,8 +75,8 @@ sequenceDiagram
 |---|---|---|
 | 수집 | 실패를 "새 공고 없음"으로 바꾸지 않는다 | [현재 확인] `iseol/src/services/contests.ts:539-553` `failedSources`·`partialSources` 구분 |
 | 후보·중복 | 제목·도메인만 같으면 병합하지 않는다. 그룹은 후보일 뿐 | [현재 확인] `iseol/src/services/opportunity-candidates.ts` (listingId, possibleDuplicates) |
-| 원장 접수 | 같은 batchId + 같은 digest = 멱등, 다른 digest = 409 | [현재 확인] 결함: `career-on/src/work.mjs:172` (§4) |
-| 공식 원문 | 같은 기관의 다른 공고끼리 비교하지 않는다 | [현재 확인] 결함: `career-on/src/official-opportunity-discovery.mjs:289` 가 `sourceId`만으로 이전 스냅샷 선택 (P1-B) |
+| 원장 접수 | 같은 batchId + 같은 digest = 멱등, 다른 digest = 409 | [현재 확인] 수정 완료 P1-A (§4) |
+| 공식 원문 | 같은 기관의 다른 공고끼리 비교하지 않는다 | [현재 확인] 수정 완료: P1-B(sourceId+문서 URL로 비교), P1-B2(URL별 스냅샷 파일 분리) |
 | 원문 검증 결과 | `officialFactsVerified:false`, `reviewRequired:true`로 시작 | [현재 확인] 같은 파일 함수 반환부 (289행 이후) |
 | 추천·변경 판단 | 신규 매칭, 마감 변경, 확인 필요, 취소, 임박 | [현재 확인] `jebris/src/main/java/jebris/service/OpportunityBrief.java:25-58` (§3) |
 | 준비 요청 이후 | 기획 → 체험 → 승인 → 개발 1회 → 검수 | [목표] (P3, P4) |
@@ -211,7 +211,11 @@ A→B→A 시나리오의 기대 결과 (ROADMAP P2 수락 기준 "알림 2회/�
 
 ## 4. 멱등 재전송과 충돌 (409)
 
-### 4.1 현재 [현재 확인]
+### 4.1 현재 [현재 확인] — P1-A(`546983a`, 2026-12-01) 이후
+
+- `importIntake`는 batch payload의 정규 JSON SHA-256을 `intake_receipt_digest`(스키마 v13)에 저장한다. 같은 batchId + 같은 digest는 `alreadyImported`, 다른 digest는 `DomainError(409)`이고 데이터는 바뀌지 않는다. digest가 없는 구 receipt도 409로 거절한다. 운영 데이터 v12→v13 이전은 P1-A2다.
+
+이전 결함 기록 (수정 전 `career-on/src/work.mjs:168-189`):
 
 `career-on/src/work.mjs:168-189` `importIntake`:
 - 172행: `intake_receipt`에 같은 `workspace + batch_id`가 있으면 **payload를 보지 않고** `{alreadyImported:true}`를 돌려준다.

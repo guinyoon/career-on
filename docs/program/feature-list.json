@@ -219,7 +219,11 @@
    "owns": [
     "research/ceo-desk/artifacts/"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "privacy",
+    "security"
+   ]
   },
   {
    "id": "S0-10",
@@ -386,7 +390,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "계약 테스트 하네스 (외부 의존성 0)",
    "acceptance": [
     "contracts/v1 fixture를 검증하는 node:test",
@@ -400,11 +404,11 @@
     "src/contract-validate.mjs"
    ],
    "evidence": {
-    "command": "node --test test/contracts-fixtures.test.mjs; npm run verify",
+    "command": "npm run verify (coordinator, develop after squash)",
     "exit": 0,
-    "result": "계약 검증 37 통과(정상 fixture 13, 비정상 fixture 16 포함). 전체 678 중 666 통과·0 실패·12 skip",
+    "result": "690 tests / 678 pass / 0 fail / 12 skip (after P0-02+P1-B2+P1-G)",
     "date": "2026-12-02",
-    "commit": "94b5490"
+    "commit": "career-on f486fe5"
    },
    "notes": "feat/P0-02-contract-test-harness 로컬 구현·검증. 승인된 v1 스키마 기능만 지원한다. 응답 소비자 투영과 서비스 경계 규칙은 별도. 통합 검토 대기."
   },
@@ -413,7 +417,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "제브리스 계약 소비자 테스트",
    "acceptance": [
     "같은 fixture를 jebris.util.Json으로 파싱·검증하는 테스트",
@@ -428,11 +432,11 @@
     "jebris/src/test/java/jebris/contract/"
    ],
    "evidence": {
-    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (JEBRIS_CONTRACTS_DIR와 JEBRIS_SERVLET_API 설정)",
+    "command": "JEBRIS_CONTRACTS_DIR=../career-on-codex/contracts/v1 bash tools/run-tests.sh --fetch-servlet-api",
     "exit": 0,
-    "result": "개별 각 러너 클래스 3/3, 공유 fixture 18건, Servlet 전체 컴파일. P2-B 결합 각 러너 8/8",
+    "result": "SharedContractTest 18 shared v1 fixtures pass. Standalone CI without fixtures skips explicitly (follow-up)",
     "date": "2026-12-02",
-    "commit": "5314768"
+    "commit": "jebris e9458bc"
    },
    "notes": "test/P0-03-shared-contracts 로컬 구현 및 검증. JEBRIS_CONTRACTS_DIR 설정 시 경로가 잘못되면 실패. Jebris만 체크아웃하는 GitHub CI에서는 현재 명시적으로 건너뜀."
   },
@@ -469,7 +473,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "제브리스 전체 컴파일 재현성",
    "acceptance": [
     "servlet-api 등 컴파일 의존성을 버전 고정해 CI에서 전체 소스 컴파일",
@@ -485,11 +489,11 @@
     "jebris/.github/workflows/ci.yml"
    ],
    "evidence": {
-    "command": "powershell -NoProfile -File tools/run-tests.ps1 -FetchServletApi; bash tools/run-tests.sh --fetch-servlet-api",
+    "command": "bash tools/run-tests.sh --fetch-servlet-api; powershell -File tools/run-tests.ps1 -FetchServletApi (coordinator, develop after squash)",
     "exit": 0,
-    "result": "각 러너 Java 17 대상 전체 29개 소스 컴파일, 테스트 2/2. 작업자 깨끗한 캐시 다운로드·재사용 및 잘못된 SHA 차단 검증. 결합 시 기존 배포 가드 30/30",
+    "result": "8 test classes pass, full compile 33 sources with pinned jakarta.servlet-api 6.0.0 (SHA-256 checked). GitHub Actions run not yet observed",
     "date": "2026-12-02",
-    "commit": "86813e7"
+    "commit": "jebris 124e2f7"
    },
    "notes": "build/P0-05-pinned-servlet-compile 로컬 검증. SHA-256을 고정하고 다운로드는 명시 옵션으로 실행. GitHub CI 실제 실행은 푸시 후 확인."
   },
@@ -541,7 +545,10 @@
     "result": "641/629/0/12; red before fix 12/3 fail; schema v13",
     "date": "2026-12-01",
     "commit": "career-on 546983a"
-   }
+   },
+   "risk": [
+    "data-migration"
+   ]
   },
   {
    "id": "P1-B",
@@ -576,7 +583,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "이설 코드를 apps/discord로 통합, 음악·음성 삭제",
    "acceptance": [
     "npm workspaces 구성, 루트 src/ 외부 의존성 0 유지",
@@ -586,8 +593,7 @@
     "verify 단계에서 src/가 외부 패키지나 apps/*를 import하면 실패하는 검사 추가",
     "GitHub·Google Calendar 백엔드 이동 시 SDK 대신 fetch 기반 REST로 의존성 0 유지(또는 apps/에 남김) 결정 기록",
     "HTTP 서버를 설정된 호스트에만 바인딩(현재 webhook-server.ts:381 listen(port) 전체 인터페이스)",
-    "GitHub 웹훅 X-GitHub-Delivery 재전송 중복 제거",
-    "Google refresh token을 data/google-oauth.json 평문 대신 비밀 저장소로"
+    "GitHub 웹훅 X-GitHub-Delivery 재전송 중복 제거"
    ],
    "depends_on": [
     "P0-04",
@@ -601,13 +607,17 @@
     ".github/workflows/ci.yml"
    ],
    "evidence": {
-    "command": "npm ci --ignore-scripts --no-audit --no-fund; npm run build --workspace apps/discord; npm test --workspace apps/discord; npm run verify; node scripts/verify-project.mjs",
+    "command": "npm ci --ignore-scripts; npm run verify; npm run typecheck:discord; npm run test:discord (no tokens)",
     "exit": 0,
-    "result": "workspace 타입 빌드 exit 0, 이설 150 통과·0 실패, 구인윤 629 통과·0 실패·12 skip. 합성 금지 import 4건은 의도한 exit 1",
+    "result": "verify 678/0/12, core deps 623 imports only node:/src, typecheck 0, discord 151/151; merge commit keeps 510 Iseol commits (f2faf21 ancestor)",
     "date": "2026-12-02",
-    "commit": "b8bac8b"
+    "commit": "career-on 027b14b",
+    "founderConfirmed": "2026-12-02"
    },
-   "notes": "feat/P1-C-iseol-into-apps-discord 로컬 작업 완료 및 검토 기록. 원본 f2faf21은 두 번째 부모. src/ 변경 0. 루트 lockfile·검증기·CI는 워크스페이스 검증에 필요해 변경. 별도 승인·통합 대기. | 조율자 재검증(develop 병합 후 d0e2baa): verify 648/636/0/12, core deps 618 imports only node:/src, typecheck:discord 0, test:discord 151/151 무토큰, 외부 패키지 import 프로브 → exit 1. 이설 이력 보존 위해 squash 금지(merge commit). risk:security(바인딩·웹훅 중복) → 창업자 확인 대기"
+   "notes": "feat/P1-C-iseol-into-apps-discord 로컬 작업 완료 및 검토 기록. 원본 f2faf21은 두 번째 부모. src/ 변경 0. 루트 lockfile·검증기·CI는 워크스페이스 검증에 필요해 변경. 별도 승인·통합 대기. | 조율자 재검증(develop 병합 후 d0e2baa): verify 648/636/0/12, core deps 618 imports only node:/src, typecheck:discord 0, test:discord 151/151 무토큰, 외부 패키지 import 프로브 → exit 1. 이설 이력 보존 위해 squash 금지(merge commit). risk:security(바인딩·웹훅 중복) → 창업자 확인 대기 | Google refresh token 비밀 저장소 이전은 P1-K로 이관. 2026-12-02 창업자 확인 후 --no-ff 병합",
+   "risk": [
+    "security"
+   ]
   },
   {
    "id": "P1-D",
@@ -676,7 +686,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "복수 마감·정밀도·revision 이벤트",
    "acceptance": [
     "deadlines[]에 type, date/datetime, timezone, precision",
@@ -692,11 +702,11 @@
     "test/opportunity-revision.test.mjs"
    ],
    "evidence": {
-    "command": "$env:TZ='UTC'; node --test test/opportunity-revision.test.mjs; npm run verify",
+    "command": "npm run verify",
     "exit": 0,
-    "result": "집중 9/9, 전체 657개 중 645 통과·0 실패·12 skip. 생성 snapshot·event 각 4건 v1 호환 확인",
+    "result": "678/0/12; opportunity-revision 9 tests. Collector and /v1 wiring not yet",
     "date": "2026-12-02",
-    "commit": "92e6b37"
+    "commit": "career-on df05924"
    },
    "notes": "feat/P1-G-opportunity-revisions 로컬 구현 및 검증. 검증된 입력을 받는 워크스페이스별 SQLite 원장. 공식 수집과 /v1 연결 및 운영 초기화는 후속."
   },
@@ -717,7 +727,10 @@
     "src/official-source-access.mjs",
     "src/notice-capture.mjs"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "security"
+   ]
   },
   {
    "id": "P1-I",
@@ -790,7 +803,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "확장 라우터와 manifest 로더 (규칙 우선)",
    "acceptance": [
     "키워드가 맞으면 flash-next 호출 0",
@@ -810,13 +823,18 @@
     "jebris/src/test/java/jebris/service/AssistantExtensionTest.java"
    ],
    "evidence": {
-    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (P0-03과 함께 임시 체크아웃, JEBRIS_SERVLET_API=6.0.0)",
+    "command": "bash tools/run-tests.sh --fetch-servlet-api; powershell -File tools/run-tests.ps1 -FetchServletApi",
     "exit": 0,
-    "result": "결합 검증 각 러너 8/8, Servlet 전체 컴파일. 합성 매칭 20건의 flash-next 호출 0건",
+    "result": "5 extension test classes pass, 20 matched routes / 0 model calls. Default disabled; no real backend called",
     "date": "2026-12-02",
-    "commit": "feba77b"
+    "commit": "jebris df0a176",
+    "founderConfirmed": "2026-12-02"
    },
-   "notes": "feat/P2-B-extension-routing 로컬 구현 및 검증. 본체 AssistantService 호출 경로 포함. 기본 비활성, 승인된 HTTPS·계정 참조·토큰 설정 필요. 실제 백엔드 미호출."
+   "notes": "feat/P2-B-extension-routing 로컬 구현 및 검증. 본체 AssistantService 호출 경로 포함. 기본 비활성, 승인된 HTTPS·계정 참조·토큰 설정 필요. 실제 백엔드 미호출.",
+   "risk": [
+    "security",
+    "external-effect"
+   ]
   },
   {
    "id": "P2-C",
@@ -876,7 +894,11 @@
    "owns": [
     "jebris/src/main/webapp/sw.js"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "external-effect",
+    "privacy"
+   ]
   },
   {
    "id": "P3-A",
@@ -963,7 +985,10 @@
     "src/model-routing.mjs"
    ],
    "notes": "B4: 학교 이용 허가",
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "ai-call"
+   ]
   },
   {
    "id": "P4-B",
@@ -983,7 +1008,11 @@
     "src/development-workflow.mjs",
     "src/sandbox-runner.mjs"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "ai-call",
+    "security"
+   ]
   },
   {
    "id": "P5-A",
@@ -1024,7 +1053,10 @@
     "src/outbox*",
     "src/notify/webhook*"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "external-effect"
+   ]
   },
   {
    "id": "X-2",
@@ -1080,7 +1112,10 @@
    "owns": [
     "apps/github-action/"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "external-effect"
+   ]
   },
   {
    "id": "X-5",
@@ -1191,7 +1226,10 @@
    "owns": [
     "src/activity-contribution*"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "privacy"
+   ]
   },
   {
    "id": "F-3",
@@ -1227,7 +1265,10 @@
    "owns": [
     "src/ai-usage-evidence*"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "ai-call"
+   ]
   },
   {
    "id": "F-5",
@@ -1301,7 +1342,10 @@
     "jebris/src/main/java/jebris/extension/calendar/"
    ],
    "notes": "B5: API 키 승인",
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "external-effect"
+   ]
   },
   {
    "id": "F-9",
@@ -1392,7 +1436,10 @@
    "owns": [
     "apps/discord/src/services/team-recruit*"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "privacy"
+   ]
   },
   {
    "id": "F-14",
@@ -1432,7 +1479,11 @@
    "owns": [
     "jebris/src/main/webapp/js/vision.js"
    ],
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "privacy",
+    "ai-call"
+   ]
   },
   {
    "id": "F-16",
@@ -1476,7 +1527,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "운영 배포를 커밋된 태그 기준으로",
    "acceptance": [
     "deploy_server.bat이 작업 트리가 깨끗하지 않으면 중단",
@@ -1492,12 +1543,16 @@
    ],
    "notes": "fix/P0-07-deploy-committed-only 로컬 커밋, 독립 리뷰 반영. 배포 변경 승인·통합 대기. 운영 JDBC 위치와 첫 전환 복원 절차 확인 필요. | 조율자 재검증: guard tests 30/30, run-tests exit 0, bat CP949·CRLF 유지(114 CRLF, lone LF 0), guard에 ssh/scp 호출 0. bat 전체 실행은 미실행(운영 접속). risk:external-effect → 창업자 확인 대기",
    "evidence": {
-    "command": "powershell -NoProfile -File tools/test-prepare-deployment.ps1; bash -n tools/server_deploy.sh; bash \"$env:TEMP/codex-jebris-mock-deploy.sh\"",
+    "command": "bash tools/run-tests.sh (deploy-guard suite)",
     "exit": 0,
-    "result": "임시 저장소 준비 검증 8건, 모의 Tomcat 배포·복원 2건. 운영 서버 미접속",
+    "result": "deploy guard 30/30, ssh/scp never called; bat CP949·CRLF kept. Real deploy not run (B7)",
     "date": "2026-12-02",
-    "commit": "3208354"
-   }
+    "commit": "jebris e3eb392",
+    "founderConfirmed": "2026-12-02"
+   },
+   "risk": [
+    "external-effect"
+   ]
   },
   {
    "id": "P0-08",
@@ -1646,7 +1701,10 @@
     "result": "passed=2 failed=0",
     "date": "2026-12-01",
     "commit": "jebris b348e27"
-   }
+   },
+   "risk": [
+    "privacy"
+   ]
   },
   {
    "id": "P2-G",
@@ -1670,7 +1728,10 @@
     "jebris/src/main/java/jebris/filter/"
    ],
    "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고",
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "security"
+   ]
   },
   {
    "status": "done",
@@ -1714,16 +1775,20 @@
     "scripts/migrate-enterprise-data-v13.mjs",
     "package.json"
    ],
-   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed)"
+   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed)",
+   "risk": [
+    "data-migration"
+   ]
   },
   {
-   "status": "in_progress",
+   "status": "done",
    "evidence": {
-    "command": "node --test test/official-opportunity-discovery.test.mjs; npm run verify",
+    "command": "npm run verify",
     "exit": 0,
-    "result": "집중 17/17. 전체 651개 중 639 통과·0 실패·12 skip",
+    "result": "678/0/12; legacy snapshot read kept, already-overwritten records not restored",
     "date": "2026-12-02",
-    "commit": "c3f4dcc"
+    "commit": "career-on 2122ce9",
+    "founderConfirmed": "2026-12-02"
    },
    "id": "P1-B2",
    "phase": "P1",
@@ -1741,7 +1806,10 @@
     "src/official-opportunity-discovery.mjs",
     "test/official-opportunity-discovery.test.mjs"
    ],
-   "notes": "fix/P1-B2-snapshot-document-identity 로컬 검증. 이전 파일명 호환. 이전 방식에서 이미 덮어쓴 메타데이터는 복구할 수 없음. 실제 수집 호출 없음."
+   "notes": "fix/P1-B2-snapshot-document-identity 로컬 검증. 이전 파일명 호환. 이전 방식에서 이미 덮어쓴 메타데이터는 복구할 수 없음. 실제 수집 호출 없음.",
+   "risk": [
+    "data-migration"
+   ]
   },
   {
    "status": "todo",
@@ -1782,7 +1850,11 @@
    "owns": [
     "jebris/src/main/java/jebris/service/PromptBuilder.java"
    ],
-   "notes": "P2-F 잔여 위험"
+   "notes": "P2-F 잔여 위험",
+   "risk": [
+    "privacy",
+    "ai-call"
+   ]
   },
   {
    "status": "todo",
@@ -1806,7 +1878,10 @@
     "src/server.mjs"
    ],
    "reqs": [],
-   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제"
+   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제",
+   "risk": [
+    "security"
+   ]
   },
   {
    "status": "todo",
@@ -1851,7 +1926,10 @@
     "src/api-v1/prep*",
     "jebris/src/main/java/jebris/extension/opportunity/"
    ],
-   "reqs": []
+   "reqs": [],
+   "risk": [
+    "external-effect"
+   ]
   },
   {
    "status": "todo",
@@ -1875,7 +1953,11 @@
     "apps/discord/src/services/",
     "src/discord-state*"
    ],
-   "reqs": []
+   "reqs": [],
+   "risk": [
+    "security",
+    "data-migration"
+   ]
   },
   {
    "id": "P4-C",
@@ -1898,7 +1980,10 @@
    ],
    "reqs": [],
    "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음",
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "ai-call"
+   ]
   },
   {
    "id": "S0-18",
@@ -1926,7 +2011,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "시각 마감의 당일 경과 판단",
    "acceptance": [
     "change/reminders가 현재 시각(Asia/Seoul)을 받아 당일 시각이 지난 DATETIME 마감을 만료로 처리",
@@ -1942,11 +2027,11 @@
    "reqs": [],
    "notes": "fix/P2-A2-seoul-deadline-time 로컬 검증. 시각 정밀도 판단은 새 Instant 오버로드를 사용. 기존 LocalDate 호출은 서울 기준 그날 시작을 전달. 실제 알림 연결은 후속.",
    "evidence": {
-    "command": "powershell -NoProfile -File tools/run-tests.ps1; bash tools/run-tests.sh (UTC·America/Los_Angeles JVM, Jakarta Servlet API 6.0.0)",
+    "command": "bash tools/run-tests.sh --fetch-servlet-api",
     "exit": 0,
-    "result": "각 러너 클래스 2/2 및 전체 컴파일. 서울 마감 전·정각·직후, 날짜 정밀도 자정 경계 검증",
+    "result": "OpportunityBriefTest pass incl. Seoul cutoff regressions",
     "date": "2026-12-02",
-    "commit": "7e31da4"
+    "commit": "jebris 636941e"
    }
   },
   {
@@ -1968,7 +2053,10 @@
    ],
    "reqs": [],
    "notes": "P1-C 후속",
-   "evidence": null
+   "evidence": null,
+   "risk": [
+    "external-effect"
+   ]
   }
  ]
 }

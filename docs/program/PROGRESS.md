@@ -5,6 +5,35 @@
 
 ---
 
+## 2026-12-02 · Claude (조율자) · 대기 브랜치 9개 통합과 원격 백업
+
+**창업자 승인 (2026-12-02):** 원격 백업 push, 대기 브랜치 9개 통합(P0-07·P1-C 포함), 문서 현행화와 P2-G 착수.
+
+**통합 (조율자 리뷰·재검증 후, 작성자는 Codex 세션)**
+
+| 저장소 | 순서 · develop 커밋 | 재검증 증거 [확인] |
+|---|---|---|
+| 제브리스 | P0-05 `124e2f7` → P0-07 `e3eb392` → P2-A2 `636941e` → P0-03 `e9458bc` → P2-B `df0a176` (squash) | 단계마다 `bash tools/run-tests.sh --fetch-servlet-api` exit 0. 최종 Bash·PowerShell 러너 각 exit 0, 테스트 클래스 8개(공유 fixture 18건, 확장 일치 20건·모델 호출 0건), 전체 컴파일 33개, 배포 가드 30/30·ssh/scp 호출 0 |
+| 구인윤 | P0-02 `f486fe5` → P1-B2 `2122ce9` → P1-G `df05924` (squash) → P1-C `027b14b` (`--no-ff`) | 세 squash 후 `npm run verify` exit 0, 690개 중 678 통과·0 실패·12 skip (636+30+3+9와 일치). P1-C 후 `npm ci --ignore-scripts` → verify 678/0/12, 핵심 import 623개 node:/src만, `typecheck:discord` exit 0, `test:discord` 토큰 없이 151/151. `f2faf21`이 develop의 조상(이설 커밋 510개 도달) |
+
+- 리뷰 메모: P0-05는 Maven Central에서 받은 jar를 SHA-256으로 확인하고 https만 허용한다. P2-B는 기본 비활성이며, https·`/v1` 고정·리다이렉트 금지·응답 64KB 제한·확장별 토큰을 쓰고, 확장 답변은 음성 합성과 LLM 기록으로 보내지 않는다. P2-A2는 `LocalDate` 호출을 서울 자정 기준 `Instant`로 위임한다.
+- 흠: P0-07 squash 커밋 제목이 마지막 커밋(`test(deploy)…`)에서 왔다. 내용은 가드 본체 포함. 로컬 이력이라 그대로 두었다.
+
+**원격 백업**
+
+- [확인] `sunwoo162/iseol-bot` `develop` `9b2bdab..f2faf21`, 포크 `sunwoo162/jebris`에 `develop`(`a2ccc24`)과 작업 브랜치 5개. 두 저장소 main은 변경 없음.
+- push 전 미반영 커밋 전체에서 토큰·키 패턴 검사 0건.
+- **구인윤은 push 보류 (B8).** 공개 저장소이고, 기준선 커밋 `fe579eb`에 `research/` 238개(외부 기관 공고 원문 HTML, 기관 연락처가 담긴 추출문, `__pycache__`)가 들어 있다. S0-09(첫 push 전 공개 검토)를 먼저 한다.
+- 포크 Actions는 활성(`ci` active)이지만 push 직후 실행 기록이 0건이다 [미확인: 포크 워크플로 첫 실행 승인 필요 여부].
+
+**작업 관리 개선**
+
+- `feature-list.json`에 `risk` 칸을 추가했다 (26개 항목, labels.yml의 5종). `check-feature-list.mjs`가 값 검사와 "2026-12-02 이후 done이 된 risk 항목은 `evidence.founderConfirmed` 필수"를 검사한다. 음성 프로브: 잘못된 값과 확인 날짜 누락 2건 → exit 1.
+- 현행화: AGENTS.md·SETUP·WORKFLOW §1 기준선(678, 151, 8클래스), WORKFLOW §5.1(risk 칸, `--no-ff` 예외), FLOWS §4(P1-A·P1-B 결함을 수정 완료로), 제브리스 AGENTS(배포 가드), HANDOVER §3·§4·§5 B8.
+- worktree 9개와 `.worktrees/*.log` 10개를 정리했다.
+
+**다음:** S0-09 공개 검토 → 구인윤 push. P2-G 착수. 이어서 P1-D, P2-C, P1-K, P1-A2.
+
 ## 2026-12-02 · Codex · 실무 훈련과 세션 인수인계 적용
 
 - 창업자가 제공한 프로젝트 관리, 개발·코드, GitHub·코드 리뷰, 제품 기획, 설계·의사결정, 배포·운영, 전산직·IT 행정 용어 84개를 [용어집](GLOSSARY.md)에 반영했다.

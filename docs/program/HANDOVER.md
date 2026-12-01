@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **컴파일·스냅샷·마감 시각 묶음 검증**
+최종 갱신: 2026-12-02 KST · 단계: **대기 브랜치 9개 통합 완료, 다음 묶음(P1-D·P2-C·P2-G·P1-A2·P1-K) 준비**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -33,41 +33,36 @@
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
 
-| 저장소 | 로컬 통합 기준 | 기준선 재실행 |
-|---|---|---|
-| 구인윤 `career-on-codex` | 로컬 `develop` `0650611`. P1-A·P1-B·P0-01 포함 | `npm run verify` exit 0, 636 통과·0 실패·12 skip |
-| 이설 `iseol-bot` | 로컬 `develop` `f2faf21`. P0-04 포함 | 토큰 없이 타입 검사 exit 0, 148 통과·0 실패 |
-| 제브리스 `jebris` | 로컬 `develop` `63c48af`. P2-F·P2-A 포함 | 테스트 클래스 2 통과·0 실패. Servlet 전체 및 Oracle·Tomcat 미검증 |
+| 저장소 | 로컬 통합 기준 | 기준선 재실행 | 원격 |
+|---|---|---|---|
+| 구인윤 `career-on-codex` | `develop` `027b14b`. P1-A·P1-B·P0-01·P0-02·P1-B2·P1-G·**P1-C(이설 통합)** 포함 | `npm run verify` exit 0, 690개 중 678 통과·0 실패·12 skip. `typecheck:discord` exit 0, `test:discord` 토큰 없이 151/151 | **push 보류** (§5 B8) |
+| 이설 `iseol-bot` | `develop` `f2faf21` (보존용, 코드는 구인윤 `apps/discord`로 이동) | 타입 검사 exit 0, 148 통과 | `origin/develop` = `f2faf21` push 완료 |
+| 제브리스 `jebris` | `develop` `df0a176`. P2-F·P2-A·P0-05·P0-07·P2-A2·P0-03·P2-B 포함 | `run-tests.sh --fetch-servlet-api`, `run-tests.ps1 -FetchServletApi` 각 exit 0, 테스트 클래스 8개·전체 컴파일 33개, 배포 가드 30/30. Tomcat·Oracle 미검증 | 포크 `origin`에 `develop`과 작업 브랜치 5개 push 완료. 원본·포크 `main`은 `3197f9c` 그대로 |
 
-- 제브리스의 포크와 원본 원격 `main`은 모두 `3197f9c`다. 로컬 `upstream`의 push 차단이 유지되어 있다.
-- 구인윤 원본 작업 사본과 회사 플랫폼 DEV-01 / CAL-01 PR #1은 보존했다. 이 통합 프로그램에서 쓴 승인은 D9 범위이며 별도 회사 플랫폼 G0/G1의 완료를 기록한 근거는 확인되지 않았다.
-- 구인윤 핵심 `src/`는 P1-C 작업 전과 동일하다. 이설의 별도 운영 프로세스는 전환 승인 전까지 기존 원본을 사용한다.
+- 로컬 `upstream`(원본 제브리스)의 push 차단이 유지되어 있다.
+- 구인윤 원본 작업 사본(`GUINYOON/career-on`)의 미커밋 파일 298개와 회사 플랫폼 DEV-01 / CAL-01 PR #1은 보존했다.
+- 구인윤 핵심 `src/`는 외부 의존성 0이다 (`verify`가 623개 import를 검사). 이설 운영 봇은 전환 승인(B3) 전까지 기존 원본으로 돈다.
+- 작업 worktree는 모두 정리했다. 열린 작업 브랜치는 없다.
 
 ## 4. 현재 상태와 다음 할 일
 
-| 작업 | 기존 worktree | 검토할 커밋과 상태 |
-|---|---|---|
-| P0-01 공통 계약 | 구인윤 `develop` | `665f6a2` · 계약 8종과 합성 fixture 반영. |
-| P0-02 계약 테스트 | `.worktrees/career-on-P0-02` | `94b5490` · fixture 검증 37개 통과. 전체 666 통과·0 실패·12 skip. 통합 검토 대기. |
-| P1-G 복수 마감 원장 | `.worktrees/career-on-P1-G` | `92e6b37` · 복수 마감·revision·이벤트·재전송 검증. 수집 및 API 연결 대기. |
-| P2-B 확장 라우터 | `.worktrees/jebris-P2-B` | `feba77b` · manifest와 규칙 우선 라우팅 검증. 기본 비활성. 실제 백엔드 연동 대기. |
-| P0-03 제브리스 계약 | `.worktrees/jebris-P0-03` | `5314768` · 공유 fixture 18건, P2-B와 결합 검증 각 러너 8/8. 단독 GitHub CI에는 공유 fixture 제공 필요. |
-| P0-05 전체 컴파일 | `.worktrees/jebris-P0-05` | `86813e7` · 고정 Servlet API, Java 17 대상 전체 컴파일 검증. GitHub CI 미실행. |
-| P1-B2 스냅샷 | `.worktrees/career-on-P1-B2` | `c3f4dcc` · URL별 저장 분리와 기존 파일 읽기 검증, 전체 639 통과. |
-| P2-A2 마감 시각 | `.worktrees/jebris-P2-A2` | `7e31da4` · 서울 시각 기준 추천·리마인더 만료 검증. |
-| P1-C 이설 통합 | `.worktrees/career-on-P1-C` | `d0e2baa` · 조율자 기록 기준 이설 151개 통과. 보안 변경 확인과 이력 보존 병합 대기. |
-| P2-A 제브리스 알림 | 제브리스 `develop` | `63c48af` · 복수 마감·재전송·D12 판단 반영. 실제 알림함 연결에는 마감별 변경 revision과 마지막 OPEN 이력이 필요. |
-| P0-07 태그 배포 | `.worktrees/jebris-P0-07` | `78bde24` · 조율자 기록 기준 준비 가드 30개 통과. 배포 변경 확인 대기. |
+2026-12-02 창업자 승인으로 대기 중이던 9개 브랜치를 통합했다 (P0-07·P1-C·P2-B·P1-B2는 risk 항목, `founderConfirmed` 기록). 자세한 증거는 `feature-list.json`과 PROGRESS에 있다.
 
-통합은 WORKFLOW §5.1에 따라 별도 조율자가 재검증 후 진행한다. 의존 작업은 `feature-list.json`의 항목별 상태를 따른다.
-
-GitHub 마일스톤(2026-12-02 조회)은 구인윤·이설·제브리스 원본 각각 0개다. 제브리스 포크는 이슈 기능이 꺼져 있다. 개발 단계는 `feature-list.json`에 있다.
+| 순서 | 작업 | 조건 | 메모 |
+|---|---|---|---|
+| 1 | S0-09 첫 push 전 공개 검토 | 지금 가능 | 구인윤 `develop`에 기준선 커밋 `fe579eb`로 들어간 `research/` 238개(외부 기관 원문 HTML·추출문·`__pycache__`)를 공개 저장소에 올려도 되는지 판단. 끝나야 구인윤 push 가능 |
+| 2 | P2-G 제브리스 웹 보안 | 지금 가능 | GET 로그아웃, CSRF |
+| 3 | P1-A2 v12→v13 이전 스크립트 | 지금 가능 | risk:data-migration |
+| 4 | P1-D 수집기 통합 | P1-C·P0-02 완료로 착수 가능 | 이설 수집 → 구인윤 후보 원장 |
+| 5 | P2-C 공고 확장·영속 알림함 | P1-G·P2-B 완료로 착수 가능 | |
+| 6 | P1-K 이설 상태·Google 토큰 이전 | P1-C 완료로 착수 가능 | risk:security |
+| — | 후속 확인 | | P0-03 단독 CI에 공유 fixture 제공 경로, P0-05의 GitHub Actions 실제 실행(포크에 push했지만 워크플로가 PR·main 트리거라 아직 실행 기록 없음) |
 
 ## 4.1 다음 세션 재개 지점
 
-- 작업 기준은 `GUINYOON/career-on-codex`의 `develop`이다. 먼저 `git status --short --branch`와 `git log -5 --oneline`으로 최신 상태를 확인한 뒤, 이 표의 로컬 브랜치와 [진행 기록](PROGRESS.md)을 대조한다.
-- 다음 스프린트 초안은 [로드맵](ROADMAP.md)에 있다. 우선 P0-02(`94b5490`)와 P1-C(`d0e2baa`) 통합 검토의 상태를 확인한다. 둘 다 완료된 뒤 P1-D를 착수한다. P1-G(`92e6b37`)와 P2-B(`feba77b`)가 완료되면 P2-C를 착수한다. 컴파일·스냅샷·마감 시각 묶음은 위 표의 커밋에서 검토를 재개한다.
-- 작업 보고에는 [회의 연습과 실무 산출물](PRACTICE.md)을 적용한다. 세션 중 토큰 3% 전에 작업 상태를 저장하는 방법은 [WORKFLOW §12](WORKFLOW.md#12-스프린트와-세션-인수인계)에 있다.
+- 작업 기준은 세 저장소의 `develop`이다. `git status --short --branch`, `git log -5 --oneline`, `git worktree list`로 위 표와 대조한다.
+- 다음 스프린트 범위는 [로드맵](ROADMAP.md)과 위 표를 따른다. 병렬 착수 시 `owns` 경로가 겹치지 않게 worktree를 나눈다 (`npm run program:check`가 검사).
+- 작업 보고에는 [회의 연습과 실무 산출물](PRACTICE.md)을 적용한다. 토큰 3% 전 저장 기준은 [WORKFLOW §12](WORKFLOW.md#12-스프린트와-세션-인수인계).
 
 ## 5. 막힌 것 · 결정 대기 [미확인]
 
@@ -79,6 +74,7 @@ GitHub 마일스톤(2026-12-02 조회)은 구인윤·이설·제브리스 원본
 | B5 | 나이스 학사일정 API 키 발급 | 창업자 승인 |
 | B6 | 제브리스 전체 웹앱 테스트 환경 (Tomcat 10.1, Oracle XE) 재현 | 로컬 설치 확인 또는 CI용 대체 DB 결정. 이 PC에는 `C:\tomcat`이 없다 [확인] |
 | B7 | 새 제브리스 배포 경로의 서버 JDBC와 첫 전환 복원 환경 미확인 | 별도 배포 승인 후 운영자가 `/etc/jebris/lib/ojdbc6.jar`와 복원 절차 확인 |
+| B8 | 구인윤 원격 백업 보류: 공개 저장소 `guinyoon/career-on`에 `research/` 외부 원문 238개가 함께 올라감 | S0-09 공개 검토 후 창업자 결정 (제외·비공개 저장소·그대로 공개) |
 
 ## 6. 승인 범위 (무엇이 허용되고 무엇이 별도 승인인가)
 

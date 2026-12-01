@@ -6,11 +6,11 @@
 
 ## 1. 저장소와 검증 명령
 
-| 저장소 | 언어·런타임 | 한 번에 검증 | 현재 기준선 (2026-12-01) |
+| 저장소 | 언어·런타임 | 한 번에 검증 | 현재 기준선 (2026-12-02) |
 |---|---|---|---|
-| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 641개 중 629 통과, 0 실패, 12 skip (develop 546983a, P1-A·P1-B 포함) |
-| `iseol-bot` (→ `career-on/apps/discord`) | Node + TypeScript, `tsx --test` | `npx tsc --noEmit && npm test` | 타입 검사 통과 / 148개 전부 통과, 토큰 없이 (develop 311d8a7, P0-04 포함) |
-| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | 테스트 클래스 2개 통과 (develop b348e27), 웹앱 전체 미검증 |
+| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 690개 중 678 통과, 0 실패, 12 skip (develop 027b14b). 이설은 `apps/discord`: `npm run typecheck:discord` 통과, `npm run test:discord` 151/151 토큰 없이 |
+| `iseol-bot` (→ `career-on/apps/discord`) | Node + TypeScript, `tsx --test` | `npx tsc --noEmit && npm test` | 보존용. 타입 검사 통과 / 148개 통과 (develop f2faf21). 새 작업은 구인윤 `apps/discord`에서 한다 |
+| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | `--fetch-servlet-api`로 테스트 클래스 8개 + 전체 컴파일 33개 통과 (develop df0a176). Tomcat·Oracle 실행 미검증 |
 
 - 규칙: **통합 전에 해당 저장소의 검증 명령이 초록이어야 한다.** 세 저장소 모두 현재 실패 0이다. 새로운 실패는 허용하지 않는다.
 - ERD는 손으로 그리지 않는다. 구인윤은 `npm run docs:erd`로 생성한다.
@@ -115,8 +115,8 @@ GitHub push가 승인되기 전에는 PR 대신 아래 절차로 작업을 로�
    1. 브랜치를 최신 `develop` 위로 rebase한다.
    2. **검증 명령을 직접 다시 실행한다.** 작업자 보고 수치만으로 판단하지 않는다.
    3. diff를 리뷰한다.
-3. `risk:*`에 해당하는 변경(보안, 외부 효과, AI 호출, DB 마이그레이션, 개인정보)은 **창업자 확인 후** 합친다. 그 밖의 변경은 2를 통과하면 조율자가 합친다.
-4. 합치기: `git merge --squash` 또는 fast-forward로 하고, 커밋 메시지는 PR 제목 규칙과 `Task:` 트레일러를 따른다.
+3. `risk:*`에 해당하는 변경(보안, 외부 효과, AI 호출, DB 마이그레이션, 개인정보)은 **창업자 확인 후** 합친다. 그 밖의 변경은 2를 통과하면 조율자가 합친다. 위험 등급은 `feature-list.json` 항목의 `risk` 칸에 적고, 그 항목을 `done`으로 바꿀 때 `evidence.founderConfirmed`(날짜)를 함께 적는다. `npm run program:check`가 둘 다 검사한다.
+4. 합치기: `git merge --squash` 또는 fast-forward로 하고(다른 저장소의 이력을 가져오는 작업만 `--no-ff` 병합 커밋, 예: P1-C), 커밋 메시지는 PR 제목 규칙과 `Task:` 트레일러를 따른다.
 5. 조율자는 feature-list(`done` + evidence), PROGRESS, 필요하면 HANDOVER를 갱신한다.
 
 push가 허용되면 같은 내용을 PR로 올리고, CI 결과를 증거에 추가한다.
