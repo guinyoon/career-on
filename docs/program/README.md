@@ -10,6 +10,7 @@
 | 3 | [WORKFLOW.md](WORKFLOW.md) | 브랜치, 커밋, PR, 리뷰, 완료 기준, 병렬 작업, 증거 규칙 |
 | 4 | [feature-list.json](feature-list.json) | 작업 목록과 상태. **진행 상태의 원본은 이 파일 하나뿐이다** |
 | 5 | [PROGRESS.md](PROGRESS.md) | 세션별 작업 기록 (최신 항목이 위) |
+| 5.5 | [SETUP.md](SETUP.md) | 개발 환경 세팅, 검증 명령, 승인 요청 방법 |
 | 6 | [../architecture/](../architecture/README.md) | 기존 구인윤 아키텍처 기준선과 ADR (ADR-012부터가 통합 결정) |
 
 명세 (실무 초기 세팅 산출물):

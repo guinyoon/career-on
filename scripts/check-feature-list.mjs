@@ -35,12 +35,24 @@ const visit = (id, path) => {
 };
 for (const id of ids.keys()) visit(id, []);
 
-const claimed = new Map();
-for (const item of list.items.filter(i => i.status === 'in_progress'))
-  for (const path of item.owns ?? []) {
-    if (claimed.has(path)) problems.push(`owns conflict on ${path}: ${claimed.get(path)} and ${item.id}`);
-    claimed.set(path, item.id);
-  }
+// Two in_progress items conflict when, in the same repo, one owned path is a prefix of the other
+// (after dropping a leading repo folder and trailing glob characters). Shared docs are not owned.
+const REPO_DIRS = { jebris: 'jebris/', iseol: 'iseol-bot/' };
+const norm = (item, path) => {
+  let p = path.replace(/\*+$/, '');
+  for (const [repo, dir] of Object.entries(REPO_DIRS)) if (p.startsWith(dir)) return `${repo}:${p.slice(dir.length)}`;
+  return `${item.repo === 'all' ? 'career-on' : item.repo}:${p}`;
+};
+const active = list.items.filter(i => i.status === 'in_progress');
+for (let a = 0; a < active.length; a++)
+  for (let b = a + 1; b < active.length; b++)
+    for (const pa of active[a].owns ?? []) for (const pb of active[b].owns ?? []) {
+      const x = norm(active[a], pa), y = norm(active[b], pb);
+      if (x.startsWith(y) || y.startsWith(x)) problems.push(`owns overlap: ${active[a].id} (${pa}) and ${active[b].id} (${pb})`);
+    }
+for (const item of list.items)
+  if (item.reqs !== undefined && !(Array.isArray(item.reqs) && item.reqs.every(r => /^REQ-[A-Z]+-\d{3}$/.test(r))))
+    problems.push(`${item.id}: reqs must be an array of REQ-<AREA>-NNN ids`);
 
 const count = s => list.items.filter(i => i.status === s).length;
 console.log(`feature-list: ${list.items.length} items · todo ${count('todo')} · in_progress ${count('in_progress')} · blocked ${count('blocked')} · done ${count('done')}`);

@@ -10,7 +10,7 @@
 **한 일**
 - 인수인계 문서 5종(GUINYOON/README, HANDOVER, ROADMAP, VERIFICATION, SNAPSHOT-MANIFEST)을 읽고 세 저장소의 상태를 대조했다.
 - 작업본을 결정했다: `career-on-codex`(원본 `career-on`의 상위집합, 미커밋 303 대 298). 원본은 보존한다.
-- 창업자와 결정 D1~D10을 정했다 (HANDOVER §2). 이설과 구인윤을 통합하고, 구인윤 조직 구조는 그대로 두고, 모든 기능을 활용하고, 제브리스를 확장 구조로 만든다.
+- 창업자와 결정 D1~D10을 정했다 (이후 D11~D13 추가, 총 D1~D13) (HANDOVER §2). 이설과 구인윤을 통합하고, 구인윤 조직 구조는 그대로 두고, 모든 기능을 활용하고, 제브리스를 확장 구조로 만든다.
 - 하네스를 세팅했다.
   - 핸드북 `docs/program/` (README, HANDOVER, ARCHITECTURE, WORKFLOW, feature-list.json 69항목, PROGRESS, TECH-STACK, FLOWS, SCREENS)
   - ADR-012~015

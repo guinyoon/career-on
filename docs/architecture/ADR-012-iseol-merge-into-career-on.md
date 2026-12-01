@@ -36,8 +36,8 @@ Related: docs/program/ARCHITECTURE.md §2, feature-list P1-C · P1-D; GUINYOON/H
 - 봇은 백엔드 API만 호출하며 자체 원장을 갖지 않는다.
 - 음악·음성 채널 기능은 삭제한다.
 
-**Invariants:**
-- 구인윤 기존 파일은 `package.json`, `package-lock.json`, `README.md`와 명시된 결함 수정 파일 말고는 바뀌지 않는다. 통합 전후 SHA-256 대조로 증명한다.
+**Invariants (P1-C 이설 이동 PR에 한정):**
+- 이동 PR에서 구인윤 기존 파일은 `package.json`, `package-lock.json`, `README.md`와 명시된 결함 수정 파일 말고는 바뀌지 않는다. 통합 전후 SHA-256 대조로 증명한다.
 - 루트 `package.json`의 `dependencies`는 비어 있다.
 
 **Non-goals:** 제브리스 통합, DB 엔진 교체.

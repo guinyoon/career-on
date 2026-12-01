@@ -4,8 +4,9 @@
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
-  "같은 시점에 owns가 겹치는 두 작업을 in_progress로 두지 않는다.",
-  "priority: P0(지금) > P1 > P2 > P3. 고를 때는 depends_on이 모두 done인 항목 중 phase 순서, priority 순서로 고른다."
+  "같은 저장소에서 owns 경로가 겹치는(접두사 포함) 두 작업을 동시에 in_progress로 두지 않는다. 공유 문서(REQUIREMENTS, API, FLOWS, SCREENS, GLOSSARY, ERD)는 owns에 넣지 않는다.",
+  "priority: P0(지금) > P1 > P2 > P3. 고를 때는 depends_on이 모두 done인 항목 중 phase 순서, priority 순서로 고른다.",
+  "reqs: 관련 요구사항 ID 배열(REQ-<영역>-NNN). 작업을 시작할 때 채운다. 커밋·PR의 Refs와 같아야 한다."
  ],
  "phases": {
   "S0": "개발 전 세팅",
@@ -52,7 +53,7 @@
    "title": "프로그램 핸드북: README, HANDOVER, ARCHITECTURE, WORKFLOW",
    "acceptance": [
     "docs/program/ 4개 문서 존재",
-    "결정 D1~D10과 막힘 B1~B6이 기록됨",
+    "결정 D1~D13과 막힘이 기록됨",
     "독립 리뷰 1회"
    ],
    "depends_on": [],
@@ -145,7 +146,7 @@
     "date": "2026-12-01",
     "commit": "jebris 4d0cd54"
    },
-   "notes": "[확인 2026-12-01] bash tools/run-tests.sh exit=0 (16 main + 1 test, passed=1), tools/run-tests.ps1 exit=0, 실패 프로브 테스트 주입 시 exit=1. 커밋 대기(B1)"
+   "notes": ""
   },
   {
    "id": "S0-07",
@@ -172,7 +173,7 @@
     "date": "2026-12-01",
     "commit": "career-on 117e4d1, iseol b8c2724, jebris 4d0cd54"
    },
-   "notes": "AGENTS.md(이설·제브리스 신규, 구인윤 섹션 추가), CLAUDE.md(@AGENTS.md) 작성. 커밋 대기(B1)"
+   "notes": ""
   },
   {
    "id": "S0-08",
@@ -302,7 +303,7 @@
    "evidence": {
     "command": "ADR files written per ADR-TEMPLATE",
     "exit": 0,
-    "result": "ADR-012..015 present; independent review via handbook review",
+    "result": "ADR-012..015 작성. 독립 리뷰(docs/program/reviews/2026-12-01-handbook-review.md) 지적 #11 #17 #23 #24와 ADR-015 상태 반영: 012 불변식 P1-C 한정, 013 displayName, 015 proposed, architecture README 목록",
     "date": "2026-12-01",
     "commit": "career-on 117e4d1"
    },
@@ -491,7 +492,10 @@
    "owns": [
     "src/work.mjs",
     "src/work-schema.mjs",
-    "test/work.test.mjs"
+    "test/work.test.mjs",
+    "src/store.mjs",
+    "src/schema-migration.mjs",
+    "test/schema-migration.test.mjs"
    ],
    "notes": "src/work.mjs:172 | 2026-12-01 병렬 착수: worktree GUINYOON/.worktrees/career-on-P1-A",
    "evidence": null
@@ -722,7 +726,8 @@
    ],
    "depends_on": [
     "P0-01",
-    "S0-06"
+    "S0-06",
+    "P2-F"
    ],
    "owns": [
     "jebris/src/main/java/jebris/extension/",
@@ -1676,6 +1681,120 @@
     "jebris/src/main/java/jebris/service/PromptBuilder.java"
    ],
    "notes": "P2-F 잔여 위험"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P0-10",
+   "phase": "P0",
+   "repo": "career-on",
+   "priority": "P0",
+   "title": "백엔드 /v1 API 골격과 서비스 간 인증",
+   "acceptance": [
+    "/v1 공통 규약(에러 봉투, correlationId, schemaVersion, Idempotency-Key) 구현",
+    "클라이언트별 principal(제브리스, discord, 확장) 범위 토큰",
+    "제브리스 사용자는 익명 userRef로만 식별, 개인 필드 거부 테스트",
+    "기존 /api 경로 회귀 0"
+   ],
+   "depends_on": [
+    "P0-02"
+   ],
+   "owns": [
+    "src/api-v1/",
+    "src/server.mjs"
+   ],
+   "reqs": [],
+   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제"
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P0-11",
+   "phase": "P0",
+   "repo": "career-on",
+   "priority": "P1",
+   "title": "이벤트 피드 API (cursor)와 수신 측 중복 제거 규약",
+   "acceptance": [
+    "GET /v1/events?cursor= 순서 보장",
+    "eventId 기반 중복 제거 fixture",
+    "work_outbox 재사용 여부 결정 기록"
+   ],
+   "depends_on": [
+    "P0-10"
+   ],
+   "owns": [
+    "src/api-v1/events*",
+    "src/events*"
+   ],
+   "reqs": []
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P2-H",
+   "phase": "P2",
+   "repo": "all",
+   "priority": "P1",
+   "title": "준비 요청: 제브리스 → 백엔드 업무 생성",
+   "acceptance": [
+    "prep-request 계약으로 taskId 반환",
+    "중복 요청 멱등",
+    "최소 조건만 전송(개인 필드 0)"
+   ],
+   "depends_on": [
+    "P0-10",
+    "P2-B"
+   ],
+   "owns": [
+    "src/api-v1/prep*",
+    "jebris/src/main/java/jebris/extension/opportunity/"
+   ],
+   "reqs": []
+  },
+  {
+   "status": "todo",
+   "evidence": null,
+   "id": "P1-K",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "title": "이설 data/*.json 상태를 WorkStore·설정·비밀 저장소로 이전",
+   "acceptance": [
+    "erd/iseol.md 배치안대로 엔티티별 이전",
+    "파일 전체 재작성·무잠금 문제 해소",
+    "Google refresh token 평문 제거"
+   ],
+   "depends_on": [
+    "P1-C"
+   ],
+   "owns": [
+    "apps/discord/src/services/",
+    "src/discord-state*"
+   ],
+   "reqs": []
+  },
+  {
+   "id": "P4-C",
+   "phase": "P4",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "AI Hub 크레딧 사용량 회계와 예산 경보",
+   "acceptance": [
+    "제브리스·백엔드의 AI 호출마다 크레딧·토큰을 기록하고 구인윤 finance에 집계",
+    "일일 한도(10,000) 대비 경보와 초과 시 대기 전환",
+    "규칙 경로 호출 0 회귀 테스트와 연동"
+   ],
+   "depends_on": [
+    "P0-10"
+   ],
+   "owns": [
+    "src/ai-usage*",
+    "jebris/src/main/java/jebris/service/JebService.java"
+   ],
+   "reqs": [],
+   "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음",
+   "evidence": null
   }
  ]
 }

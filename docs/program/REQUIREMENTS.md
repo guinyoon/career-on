@@ -54,14 +54,14 @@
 | REQ-JEB-002 | 메인 음성 대화 | 음성 답변 합성 | 제브리스는 사용자가 음성 출력을 켠 경우에만 supertonic으로 답변 음성을 만들어야 한다. | Must | `voice=true`일 때만 TTS 호출 1회, `voice=false`면 0회. TTS 실패 시 텍스트 답변은 그대로 반환하고 `ttsError` 채움. | 브라우저 `speechSynthesis` | ARCH §4.3 | jebris | 구현됨 [[J]service/AssistantService.java:121-127 · [JW]js/jarvis.js:422-432] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-003 | 가입·로그인 | 회원 인증 | 제브리스는 회원 가입·로그인·로그아웃을 제공하고 비밀번호를 PBKDF2 해시로 저장해야 한다. | Must | DB에 평문 비밀번호 0건. 틀린 비밀번호 로그인 실패. | — | ARCH §2 | jebris | 구현됨 [[J]controller/LoginServlet.java:17 · [J]util/PasswordUtil.java:12] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-004 | `/schedule` | 개인 일정 관리 | 제브리스는 개인 일정의 등록·조회·수정·삭제를 제공해야 한다. | Must | 다른 회원의 일정 ID로 수정·삭제 시도 시 0건 변경. | — | ARCH §4.3 | jebris | 구현됨 [[J]controller/ScheduleServlet.java:24] (교차 회원 차단 테스트는 [미확인]) | v0.1 | Claude (검토 대기) |
-| REQ-JEB-005 | 메인 왼쪽 패널 | 다가오는 일정 | 제브리스는 `/api/today`로 오늘부터 7일의 개인 일정을 반환해야 한다. | Must | 응답 `items[]`에 `date,time,today,status,overdue` 포함. DB 오류 시 500과 `ok:false`. | — | ARCH §4.3 | jebris | 구현됨 [[J]controller/TodayApiServlet.java:23-56] | v0.1 | Claude (검토 대기) |
+| REQ-JEB-005 | 메인 왼쪽 패널 | 다가오는 일정 | 제브리스는 `/api/today`로 오늘부터 8일(오늘 포함, `today.plusDays(8)` 미만)의 개인 일정을 반환해야 한다. | Must | 응답 `items[]`에 `date,time,today,status,overdue` 포함. DB 오류 시 500과 `ok:false`. | — | ARCH §4.3 | jebris | 구현됨 [[J]controller/TodayApiServlet.java:23-56] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-006 | `/history` | 대화 기록 | 제브리스는 대화(질문·답변·의도)를 회원별로 저장하고 조회할 수 있어야 한다. | Must | 기록 저장 실패가 답변 반환을 막지 않음. 다른 회원 기록 노출 0건. | — | ARCH §2 | jebris | 구현됨 [[J]service/AssistantService.java:108-118 · [J]controller/HistoryServlet.java:17] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-007 | 기회 카드 목록 | 기회 조회 | 제브리스는 백엔드 기회 API에서 공개 기회 목록을 읽어 카드로 보여야 한다. | Must | 합성 fixture 10건 → 카드 10장. 기회 `state`가 CANCELLED인 것은 추천 목록에 0장. | 백엔드 장애 시 마지막 성공 목록 + "지금 불러오지 못함" | ARCH §3 기회, RM P2-1 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-008 | 기회 카드 | 추천 이유 표시 | 기회 카드는 왜 추천하는지(관심·자격·행동 필요성)를 한 줄 이상 보여야 한다. | Must | 모든 카드에 추천 이유 필드가 비어 있지 않음. | — | HO0 §3 알림 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-009 | 기회 카드 | 근거·마지막 확인일 표시 | 기회 카드는 공식 원문 링크와 마지막 확인 시각(`verifiedAt`)을 보여야 한다. | Must | 링크 없는 카드 0장. `verifiedAt`이 null이면 "확인 전"으로 표시. | — | HO0 §3, ARCH §3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-010 | 기회 카드 | 확인 필요 조건 표시 | 검증 상태가 `unknown`인 자격·마감은 "확인 필요"로 표시해야 하며 확정 문구로 말하면 안 된다. | Must | `unknown` 자격 fixture 5건 → 화면·음성 답변에 "가능합니다/마감은 ~입니다" 확정 문구 0건. | — | HO §7, RM P2-1 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-011 | 기회 카드 | 다음 행동 안내 | 기회 카드는 사용자가 할 다음 행동(저장, 준비 요청, 서류 확인 등) 하나 이상을 보여야 한다. | Should | 모든 카드에 행동 버튼 1개 이상. | — | RM P2-3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-JEB-012 | 기회 카드 | 관심 없음 | 사용자가 "관심 없음"을 누르면 해당 기회는 그 사용자 추천·알림에서 빠져야 한다. | Must | 관심 없음 후 같은 기회 새 추천 알림 0건(마감 변경 알림 포함 여부는 [미확인] 정책 결정 필요). | — | RM P2-3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-JEB-012 | 기회 카드 | 관심 없음 | 사용자가 "관심 없음"을 누르면 해당 기회는 그 사용자 추천·알림에서 빠져야 한다. | Must | 관심 없음 후 같은 기회의 새 추천·마감 변경·취소 알림 0건. 단 저장했거나 지원 중인 기회는 마감 변경·취소 알림 유지 [결정 D12]. | — | RM P2-3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-013 | 기회 카드 | 나중에 보기 | 사용자가 "나중에 보기"를 고르면 지정 시점에 다시 보여야 한다. | Should | 다음 날 브리핑에 1회 재등장, 중복 0. | — | RM P2-3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-014 | 기회 카드 | 저장(관심 등록) | 사용자가 저장한 기회는 추적(tracked) 상태가 되어 변경 알림 대상이 되어야 한다. | Must | 저장 후 마감 변경 fixture → 알림 1건. 저장하지 않은 기회 → 변경 알림 0건. | — | RM P2-3, [J]service/OpportunityBrief.java:25 | jebris | 부분 [판단 로직의 `tracked` 인자만 존재 [J]service/OpportunityBrief.java:25. 저장 UI·DB 없음] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-015 | 기회 카드 | 학교 추천일 동시 안내 | 학교 추천 마감이 학생 접수 마감보다 앞서는 장학금은 두 마감을 함께 보여야 한다. | Must | 학교 추천 3/10·접수 3/20 fixture → 카드와 음성에 두 날짜 모두 표시, 먼저 오는 3/10을 첫 행동 기한으로 안내. | — | RM P2-3, P2 수락 기준 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
@@ -462,7 +462,7 @@ ID 앞의 `REQ-`는 표에서 생략했다. 범위 표기 `003~015`는 그 사�
 1. `vision.js`의 실제 기능은 웹캠 자세·손 인식이다. ARCH §4.3의 "공고 포스터 촬영 → 원문 추출"은 새로 만들어야 하는 기능이다(REQ-JEB-025).
 2. 제브리스는 매 대화마다 회원 이름·14일 개인 일정·메모를 AI Hub로 보낸다. "개인정보는 제브리스에만" 원칙과 학교 AI Hub 데이터 처리 조건을 함께 결정해야 한다(REQ-SEC-003).
 3. 결정 종류 표기: ARCH §3은 `defer`, ROADMAP P3은 `all_defer`. 하나로 정해야 한다(GLOSSARY "보류").
-4. "관심 없음" 후에도 마감 변경·취소 알림을 보낼지 정책이 없다(REQ-JEB-012).
+4. ~~"관심 없음" 후 알림 정책~~ → [결정 D12] 2026-12-01: 막는다. 단 저장·지원 중인 기회는 유지 (REQ-JEB-012).
 5. "최대 10개 병렬"은 문서에 있으나 확인한 코드(`ops.mjs:122`)는 로컬 병렬 claim을 2개 미만으로 제한한다(REQ-DEV-009).
 6. ADR-012~014, `feature-list.json`, `WORKFLOW.md`, `PROGRESS.md`는 문서에서 참조되지만 2026-12-01 작업본에 아직 없다.
 

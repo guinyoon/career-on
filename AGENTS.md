@@ -3,6 +3,8 @@
 Read the [v3.1 design baseline](https://github.com/guinyoon/company-handbook/blob/main/design/v3.1/00_README.md), especially 05_architecture_handoff.md and 06_tabletop_and_gate.md, before implementation. The company handbook is the source of design requirements; proposals are not automatically approved policies.
 
 ## Start gate
+> For the integration program scope (`docs/program/`), the first two bullets below (development approval / G0-G1, DEV-01 only) are superseded by founder approval D9 on 2026-12-01. Every other rule in this file still applies. If the two sections conflict, the "Integration program" section at the end wins for program tasks.
+
 - Do not write product code before explicit founder development approval and G0/G1 verification.
 - Verify the actual local/remote baseline, pending changes, dependencies, ownership, licenses, test commands, and isolated environment. If the personal workspace is inaccessible, record the blocker; do not silently assume parity.
 - Preserve `sunwoo162/chwippo`, existing deployments, pending PRs, and personal data. Never import private profiles, secrets, operational databases or proofs.

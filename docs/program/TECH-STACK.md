@@ -28,7 +28,7 @@
 | 테스트 | `node --test` + `scripts/verify-project.mjs` (package.json:10,15) [확인] | `node --import tsx --test` (package.json:13) [확인] | `main()` 기반 수동 테스트 1개 (OpportunityBriefTest.java:7) [확인] |
 | 빌드 | 없음 (JS 그대로 실행) | `tsc` (package.json:10) [확인] | bat/sh 안의 `javac` 직접 호출 [확인] |
 | 배포 | 로컬 Windows, PowerShell 래퍼 + Windows 예약 작업 (package.json:19-31, ADR-007) [확인] | Docker Compose 또는 pm2 (docker-compose.yml, ecosystem.config.cjs) [확인] | `deploy_server.bat` → SSH+tar → 학교 서버 `server_deploy.sh` [확인] |
-| CI | 없음 (`.github/` 없음) [확인] | 없음 (`.github/` 없음) [확인] | 없음 (`.github/` 없음) [확인] |
+| CI | `.github/workflows/ci.yml` (S0-08, 2026-12-01 추가; GitHub 실행은 push 전 미실행) | 같음 | 같음 |
 | 비밀값 | DPAPI(CurrentUser) + Windows Credential Manager (v1-founder-portal.ps1:45,54; src/windows-credential-vault.mjs) [확인] | `.env` + `data/google-oauth.json` (config.ts:20,28-41) [확인] | `config.properties` + 환경변수 우선, 서버는 `/etc/jebris/*.env` (AppConfig.java:32; README.md:53) [확인] |
 
 ---
@@ -163,7 +163,7 @@
 ### 3.8 정적 분석 러너 (대상 저장소에 설치되는 GitHub Actions)
 - **현황**: 이설이 팀 저장소에 `.github/workflows/iseol-code-review.yml`을 설치 [확인: review-workflow.ts:1], `actions/checkout@v5`, `actions/upload-artifact@v4` 사용 [확인: :34,52]. self-hosted 러너 도구로 `knip`, `dependency-cruiser`, `semgrep` 설치 [확인: scripts/setup-review-runner-tools.sh:28,43].
 - **선택 이유**: README "GitHub Actions 기반 무료 정적분석 Code Review" [확인: README.md:29] → 비용 0원(P3)이 문서화된 이유.
-- **트레이드오프·리스크**: 이설 자신의 저장소에는 CI가 없다 [확인: `.github/` 없음]. self-hosted 러너는 대상 저장소의 코드를 실행하므로 격리가 필요하다 [미확인: 러너 격리 상태, docs/operations/iseol-review-runner.md 미열람].
+- **트레이드오프·리스크**: 이설 저장소에는 원래 CI가 없었고, S0-08에서 `.github/workflows/ci.yml`을 추가했다. self-hosted 러너는 대상 저장소의 코드를 실행하므로 격리가 필요하다 [미확인: 러너 격리 상태, docs/operations/iseol-review-runner.md 미열람].
 - **재검토 조건**: 통합 저장소에 CI를 만들 때 같은 도구 세트를 재사용할지 결정 (§8.3).
 
 ### 3.9 Figma·Notion: REST 직접 호출

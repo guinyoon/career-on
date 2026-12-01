@@ -26,7 +26,7 @@ flowchart LR
 | 실행 단위 | 저장소 / 위치 | 기술 | 소유 데이터 |
 |---|---|---|---|
 | **제브리스** | `jebris` | Java 17 · Servlet/JSP · Tomcat 10.1 · Oracle | 회원, 개인 프로필, 개인 일정, 대화 기록, 개인 알림함, 사용자 결정(관심·저장·승인 클릭) |
-| **통합 백엔드** | `career-on` 루트 (`src/`, `server.mjs`) | Node 22 ESM · SQLite · 외부 의존성 0 | 공고 후보·검증 revision, 출처 상태, 프로젝트·업무·일정(팀), 기획안·승인 원장, 활동 기록(GitHub·Figma), 회사 조직·아카데미·재무, 감사 로그 |
+| **통합 백엔드** | `career-on` 루트 (`src/`, 진입점 `src/server.mjs`) | Node 22 ESM · SQLite · 외부 의존성 0 | 공고 후보·검증 revision, 출처 상태, 프로젝트·업무·일정(팀), 기획안·승인 원장, 활동 기록(GitHub·Figma), 회사 조직·아카데미·재무, 감사 로그 |
 | **Discord 봇** | `career-on/apps/discord` (npm workspace, 이설에서 이동) | Node · TypeScript · discord.js | 자체 원장 없음. 길드·채널 설정과 Discord↔백엔드 사용자 연결 정도만 보유 |
 | **관리자 포털** | `career-on` (기존 founder portal) | Node · loopback | 백엔드와 동일 DB를 범위 제한 API로 사용 |
 | **개발 플러그인** | `career-on/apps/*` 또는 별도 패키지 (X 단계) | 각 플랫폼 | 없음 (백엔드 API 클라이언트) |

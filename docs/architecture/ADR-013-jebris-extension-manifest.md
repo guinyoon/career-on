@@ -25,7 +25,7 @@ Related: docs/program/ARCHITECTURE.md §6, feature-list P2-B · F-14 · X-3
 
 옵션 C를 택한다.
 - 확장 라우터는 **키워드·의도 규칙을 먼저 적용**한다. 규칙으로 고르지 못할 때만 flash-next로 의도를 판단한다.
-- manifest 필드: `id, version, schemaVersion, keywords, intents, permissions, endpoint, auth, outputs, ai, timeoutMs`. 스키마는 `contracts/v1/extension-manifest`(P0-01)에 둔다.
+- manifest 필드: `id, version, schemaVersion, displayName, keywords, intents, permissions, endpoint, auth, outputs, ai, timeoutMs`. 스키마는 `contracts/v1/extension-manifest`(P0-01)에 둔다.
 - MCP 노출은 같은 manifest에서 생성할 수 있도록 필드를 맞추되, 별도 작업(X-3)으로 한다.
 
 **Invariants:**
