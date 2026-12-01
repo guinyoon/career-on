@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { ChannelType, Client, Guild, TextChannel } from "discord.js";
 import { listProjects, type StoredProject } from "./projects.js";
-import { seoulDateKey } from "./voice-time.js";
+import { seoulDateKey } from "./contest-time.js";
 
 const DATA_FILE = resolve(process.cwd(), "data", "daily-scrum.json");
 const DAY_MS = 86_400_000;

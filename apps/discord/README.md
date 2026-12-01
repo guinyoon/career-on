@@ -415,7 +415,6 @@ NOTION_TOKEN=...
 - Node.js 22
 - TypeScript multi-stage build
 - production dependency만 runtime image에 설치
-- ffmpeg 포함
 - non-root `node` 사용자 실행
 - Integration HTTP port `8787`
 - named volume `iseol-data:/app/data`

@@ -10,10 +10,8 @@ import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { config } from "./config.js";
-import { handleMusicAutocomplete, handleMusicCommand } from "./commands/music.js";
 import { handleProjectAutocomplete, handleProjectCommand } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
-import { handleVoiceCommand } from "./commands/voice.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
 import { startContestAudienceFeedPolling } from "./services/contest-audience-feed.js";
@@ -40,13 +38,6 @@ import {
   handleProjectSettingsModal,
 } from "./services/project-experience/project-settings.js";
 import { handleProjectTaskButton, handleProjectTaskModal } from "./services/project-task-discord.js";
-import { handleVoiceAutoLeave } from "./services/voice-auto-leave.js";
-import {
-  getActiveStudySession,
-  recoverInterruptedStudySessions,
-  startVoiceStudyHeartbeat,
-  stopStudySession,
-} from "./services/voice-time.js";
 import { startWebhookServer } from "./services/webhook-server.js";
 
 const client = new Client({
@@ -55,7 +46,6 @@ const client = new Client({
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildVoiceStates,
   ],
 });
 
@@ -66,12 +56,6 @@ client.once(Events.ClientReady, async (readyClient) => {
   startContestAudienceFeedPolling(client);
   startJobFeedPolling(client);
   startGitHubCommitFeedPolling(client);
-  startVoiceStudyHeartbeat();
-
-  const interruptedSessions = await recoverInterruptedStudySessions();
-  if (interruptedSessions > 0) {
-    console.log(`이전 실행에서 종료되지 않은 음성 공부 세션 정리: ${interruptedSessions}개`);
-  }
 
   await ensureProjectDiscussionChannels(client);
   await ensureAllProjectExperiences(client);
@@ -85,32 +69,6 @@ client.on(Events.GuildCreate, (guild) => {
 
 client.on(Events.GuildDelete, (guild) => {
   console.log(`Discord 서버 연결 해제: ${guild.name} (${guild.id}) · 총 ${client.guilds.cache.size}개`);
-});
-
-client.on(Events.VoiceStateUpdate, async (oldState, newState) => {
-  if (!oldState.member?.user.bot) {
-    try {
-      const session = await getActiveStudySession(oldState.guild.id, oldState.id);
-      if (
-        session
-        && oldState.channelId === session.channelId
-        && newState.channelId !== session.channelId
-      ) {
-        const stopped = await stopStudySession(oldState.guild.id, oldState.id);
-        if (stopped) {
-          console.log(`음성 공부 자동 종료 (${oldState.guild.id}/${oldState.id}): ${Math.round(stopped.seconds)}초`);
-        }
-      }
-    } catch (error) {
-      console.error(`음성 공부 자동 종료 실패 (${oldState.guild.id}/${oldState.id})`, error);
-    }
-  }
-
-  try {
-    await handleVoiceAutoLeave(newState.guild);
-  } catch (error) {
-    console.error(`음성 채널 자동 퇴장 상태 확인 실패 (${newState.guild.id})`, error);
-  }
 });
 
 client.on(Events.MessageCreate, async (message) => {
@@ -166,7 +124,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isAutocomplete()) {
       if (interaction.commandName === "project") await handleProjectAutocomplete(interaction);
-      if (interaction.commandName === "music") await handleMusicAutocomplete(interaction);
       if (interaction.commandName === "scrum") await handleScrumAutocomplete(interaction);
       return;
     }
@@ -180,8 +137,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
       if (interaction.commandName === "scrum") await handleScrumCommand(interaction);
-      if (interaction.commandName === "voice") await handleVoiceCommand(interaction);
-      if (interaction.commandName === "music") await handleMusicCommand(interaction);
       return;
     }
 

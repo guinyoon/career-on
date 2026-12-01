@@ -18,14 +18,11 @@
     "review:install-workflows": "tsx scripts/install-review-workflows.ts"
   },
   "dependencies": {
-    "@discordjs/voice": "^0.19.2",
     "@google/genai": "^2.19.0",
     "@octokit/rest": "^22.0.1",
     "discord.js": "^14.26.2",
     "dotenv": "^17.4.2",
     "googleapis": "^176.0.0",
-    "libsodium-wrappers": "^0.8.4",
-    "play-dl": "npm:@iamtraction/play-dl@^2.0.1",
     "sharp": "^0.35.3",
     "zod": "^4.5.4"
   },

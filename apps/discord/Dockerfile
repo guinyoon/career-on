@@ -16,7 +16,7 @@ ENV NODE_ENV=production
 ENV WEBHOOK_PORT=8787
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates ffmpeg \
+  && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./

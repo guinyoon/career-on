@@ -16,7 +16,7 @@ import {
   saveDailyScrumRecord,
 } from "../services/daily-scrum.js";
 import { listProjects, type StoredProject } from "../services/projects.js";
-import { seoulDateKey } from "../services/voice-time.js";
+import { seoulDateKey } from "../services/contest-time.js";
 
 export const scrumCommand = new SlashCommandBuilder()
   .setName("scrum")

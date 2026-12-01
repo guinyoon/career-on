@@ -3,9 +3,6 @@ import { dirname, resolve } from "node:path";
 import { ChannelType, type Guild } from "discord.js";
 import { config } from "../config.js";
 import { GitHubWebhookService, type RepositoryRef } from "./github.js";
-import { clearMusicRuntime } from "./music.js";
-import { leaveGuildVoiceChannel } from "./voice-connection.js";
-import { stopStudySessionsForGuild } from "./voice-time.js";
 
 const DATA_DIR = resolve(process.cwd(), "data");
 const PROJECTS_FILE = resolve(DATA_DIR, "projects.json");
@@ -13,8 +10,6 @@ const CONTEST_FEED_FILE = resolve(DATA_DIR, "contest-feed.json");
 const CONTEST_AUDIENCE_FILE = resolve(DATA_DIR, "contest-audience-feeds.json");
 const CONTEST_VOTES_FILE = resolve(DATA_DIR, "contest-votes.json");
 const JOB_FEED_FILE = resolve(DATA_DIR, "job-feed.json");
-const MUSIC_FILE = resolve(DATA_DIR, "music-playlists.json");
-const VOICE_TIME_FILE = resolve(DATA_DIR, "voice-study-time.json");
 const DAILY_SCRUM_FILE = resolve(DATA_DIR, "daily-scrum.json");
 
 type GuildScopedRecord = {
@@ -40,15 +35,6 @@ type FeedRecord = GuildScopedRecord & {
 type ContestVoteRecord = GuildScopedRecord & {
   channelId: string;
   prepCategoryId?: string;
-};
-
-type MusicData = {
-  guilds?: Record<string, unknown>;
-};
-
-type VoiceStudyData = {
-  dailySeconds?: Record<string, Record<string, number>>;
-  activeSessions?: Array<{ guildId: string }>;
 };
 
 type DailyScrumData = {
@@ -115,18 +101,12 @@ async function removeProjectHooks(projects: ProjectRecord[], warnings: string[])
 }
 
 export async function resetGuildState(guild: Guild): Promise<GuildResetSummary> {
-  await stopStudySessionsForGuild(guild.id);
-  clearMusicRuntime(guild.id);
-  leaveGuildVoiceChannel(guild.id);
-
-  const [projects, contestFeeds, audienceFeeds, contestVotes, jobFeeds, musicData, voiceData, dailyScrumData] = await Promise.all([
+  const [projects, contestFeeds, audienceFeeds, contestVotes, jobFeeds, dailyScrumData] = await Promise.all([
     readJson<ProjectRecord[]>(PROJECTS_FILE, []),
     readJson<FeedRecord[]>(CONTEST_FEED_FILE, []),
     readJson<FeedRecord[]>(CONTEST_AUDIENCE_FILE, []),
     readJson<ContestVoteRecord[]>(CONTEST_VOTES_FILE, []),
     readJson<FeedRecord[]>(JOB_FEED_FILE, []),
-    readJson<MusicData>(MUSIC_FILE, { guilds: {} }),
-    readJson<VoiceStudyData>(VOICE_TIME_FILE, { dailySeconds: {}, activeSessions: [] }),
     readJson<DailyScrumData>(DAILY_SCRUM_FILE, { records: [], reminderDates: {} }),
   ]);
 
@@ -190,20 +170,6 @@ export async function resetGuildState(guild: Guild): Promise<GuildResetSummary> 
     }
   }
 
-  const nextMusicGuilds = { ...(musicData.guilds ?? {}) };
-  const hadMusicData = Object.prototype.hasOwnProperty.call(nextMusicGuilds, guild.id);
-  delete nextMusicGuilds[guild.id];
-
-  const nextDailySeconds = { ...(voiceData.dailySeconds ?? {}) };
-  let removedVoiceUsers = 0;
-  for (const key of Object.keys(nextDailySeconds)) {
-    if (!key.startsWith(`${guild.id}:`)) continue;
-    delete nextDailySeconds[key];
-    removedVoiceUsers += 1;
-  }
-  const activeSessions = voiceData.activeSessions ?? [];
-  const removedActiveSessions = activeSessions.filter((session) => session.guildId === guild.id).length;
-
   const scrumRecords = dailyScrumData.records ?? [];
   const removedScrumRecords = scrumRecords.filter((record) => record.guildId === guild.id).length;
   const nextReminderDates = { ...(dailyScrumData.reminderDates ?? {}) };
@@ -217,12 +183,6 @@ export async function resetGuildState(guild: Guild): Promise<GuildResetSummary> 
     writeJson(CONTEST_AUDIENCE_FILE, withoutGuild(audienceFeeds, guild.id)),
     writeJson(CONTEST_VOTES_FILE, withoutGuild(contestVotes, guild.id)),
     writeJson(JOB_FEED_FILE, withoutGuild(jobFeeds, guild.id)),
-    writeJson(MUSIC_FILE, { ...musicData, guilds: nextMusicGuilds }),
-    writeJson(VOICE_TIME_FILE, {
-      ...voiceData,
-      dailySeconds: nextDailySeconds,
-      activeSessions: activeSessions.filter((session) => session.guildId !== guild.id),
-    }),
     writeJson(DAILY_SCRUM_FILE, {
       records: scrumRecords.filter((record) => record.guildId !== guild.id),
       reminderDates: nextReminderDates,
@@ -234,9 +194,6 @@ export async function resetGuildState(guild: Guild): Promise<GuildResetSummary> 
     + guildAudienceFeeds.length
     + guildVotes.length
     + guildJobFeeds.length
-    + (hadMusicData ? 1 : 0)
-    + removedVoiceUsers
-    + removedActiveSessions
     + removedScrumRecords;
 
   return {

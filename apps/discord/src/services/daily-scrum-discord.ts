@@ -20,7 +20,7 @@ import {
   type DailyScrumRecord,
 } from "./daily-scrum.js";
 import { findProject, type StoredProject } from "./projects.js";
-import { seoulDateKey } from "./voice-time.js";
+import { seoulDateKey } from "./contest-time.js";
 
 export type ProjectScrumAction = "write" | "carry" | "recent";
 
