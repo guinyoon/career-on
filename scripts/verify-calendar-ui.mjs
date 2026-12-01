@@ -1,0 +1,47 @@
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.mjs';
+import { makeServer } from '../src/server.mjs';
+import { WorkStore } from '../src/work.mjs';
+const from=process.env.CAREERON_PLAYWRIGHT_REQUIRE;
+if(!from)throw Error('Set CAREERON_PLAYWRIGHT_REQUIRE to a package.json in an existing Playwright installation');
+const {chromium}=createRequire(from)('playwright');
+const root=mkdtempSync(join(tmpdir(),'career-ui-test-'));
+const store=new Store(join(root,'enterprise'),{initialize:true});
+const token=store.provision({id:'ui-test',workspace:'synthetic',scopes:['calendar:read','calendar:write']});
+const work=new WorkStore(store);work.transaction(()=>work.insertProject(store.authenticate(token),'TEST-01',{title:'Synthetic project',kind:'contest',department:'D',sourceUrl:'https://example.org/contest',notes:null,duplicateCandidate:null,status:'intake'}));
+const server=makeServer(store);
+let browser;
+try{
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ await page.locator('#token').fill(token);await page.locator('#connect button').click();
+ await page.locator('#calendar').waitFor({state:'visible'});
+ await page.locator('#new-event').click();
+ await page.locator('#edit [name=projectId]').fill('TEST-01');
+ await page.locator('#edit [name=title]').fill('Synthetic finalist');
+ await page.locator('#edit [name=kind]').selectOption('finalist_event');
+ await page.locator('#edit [name=sourceType]').selectOption('portal');
+ await page.locator('#edit [name=sourceUrl]').fill('https://example.org/contest');
+ await page.locator('#save-event').click();
+ await page.locator('#pending article').filter({hasText:'Synthetic finalist'}).waitFor();
+ await page.locator('#pending article').filter({hasText:'Synthetic finalist'}).getByRole('button',{name:'수정',exact:true}).click();
+ await page.locator('#edit [name=venue]').fill('Synthetic venue');
+ await page.locator('#save-event').click();
+ await page.locator('#pending article').filter({hasText:'Synthetic venue'}).waitFor();
+ await page.locator('#pending article').filter({hasText:'Synthetic venue'}).getByRole('button',{name:'변경 이력'}).click();
+ await page.locator('#history article').nth(1).waitFor();
+ assert.equal(await page.locator('#history article').count(),2);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(errors,[]);
+ console.log('PASS: actual Chromium login, conditional unknown date, create, update, history, mobile overflow');
+}finally{
+ if(browser)await browser.close();
+ await new Promise(ok=>server.close(ok));store.close();rmSync(root,{recursive:true,force:true});
+}

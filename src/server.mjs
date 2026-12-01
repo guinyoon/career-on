@@ -1,0 +1,88 @@
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Store,DomainError } from './store.mjs';
+import { WorkStore } from './work.mjs';
+import { Ops } from './ops.mjs';
+const page=readFileSync(new URL('../web/index.html',import.meta.url));
+const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
+const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
+const opsScript=readFileSync(new URL('../web/ops.js',import.meta.url));
+const css=readFileSync(new URL('../web/style.css',import.meta.url));
+const limit=16384;
+async function json(req) {
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']??'')) throw new DomainError(415,'JSON required');
+  let size=0,parts=[];
+  for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
+  try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
+}
+export function makeServer(store){
+  const work=new WorkStore(store),ops=new Ops(store);
+  return createServer(async(req,res)=>{
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('Referrer-Policy','no-referrer');
+    const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
+    try{
+      // Only loopback clients and matching Origin may use this pilot.
+      if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host??'')) throw new DomainError(403,'local host required');
+      if(req.headers.origin&&req.headers.origin!=='http://'+req.headers.host) throw new DomainError(403,'origin forbidden');
+      const u=new URL(req.url,'http://'+req.headers.host);
+      const staticAssets={'/':[page,'text/html; charset=utf-8'],'/calendar.js':[script,'text/javascript; charset=utf-8'],'/style.css':[css,'text/css; charset=utf-8'],'/work.js':[workScript,'text/javascript; charset=utf-8'],'/ops.js':[opsScript,'text/javascript; charset=utf-8']};
+      if(req.method==='GET'&&Object.hasOwn(staticAssets,u.pathname)){
+        const [body,type]=staticAssets[u.pathname];res.writeHead(200,{'Content-Type':type});res.end(body);return;
+      }
+      const token=/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization??'')?.[1];
+      const p=store.authenticate(token);
+      if(req.method==='GET'&&u.pathname==='/api/reminders')return reply(200,{reminders:ops.reminders(p)});
+      if(req.method==='POST'&&u.pathname==='/api/reminders/ack'){const b=await json(req);return reply(200,ops.acknowledge(p,b?.key));}
+      if(req.method==='GET'&&u.pathname==='/api/runs')return reply(200,{runs:ops.listRuns(p)});
+      if(req.method==='POST'&&u.pathname==='/api/runs')return reply(201,ops.enqueue(p,await json(req)));
+      if(req.method==='POST'&&u.pathname==='/api/runs/claim')return reply(200,{claim:ops.claim(p)});
+      const run=/^\/api\/runs\/([A-Za-z0-9_-]{1,80})\/(heartbeat|finish)$/.exec(u.pathname);
+      if(req.method==='POST'&&run)return reply(200,run[2]==='heartbeat'?ops.heartbeat(p,run[1],await json(req)):ops.finish(p,run[1],await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/projects')return reply(200,{projects:work.listProjects(p)});
+      if(req.method==='POST'&&u.pathname==='/api/projects')return reply(201,work.createProject(p,await json(req)));
+      const project=/^\/api\/projects\/([A-Za-z0-9_-]{1,80})(?:\/(tasks|history|observations))?$/.exec(u.pathname);
+      if(project){
+        const [,id,part]=project;
+        if(req.method==='GET'&&part==='observations')return reply(200,{observations:ops.observations(p,id)});
+        if(req.method==='GET'&&part==='tasks')return reply(200,{tasks:work.listTasks(p,id)});
+        if(req.method==='POST'&&part==='tasks')return reply(201,work.createTask(p,id,await json(req)));
+        if(req.method==='GET'&&part==='history')return reply(200,{history:work.history(p,'project',id)});
+        if(req.method==='GET'&&!part)return reply(200,work.getProject(p,id));
+        if(req.method==='PUT'&&!part){const b=await json(req);if(!b||typeof b!=='object'||Array.isArray(b))throw new DomainError(400,'object required');return reply(200,work.updateProject(p,id,b.expectedVersion,b.project));}
+      }
+      const task=/^\/api\/tasks\/([A-Za-z0-9_-]{1,80})(?:\/(transition|review|history))?$/.exec(u.pathname);
+      if(task){
+        const [,id,part]=task;
+        if(req.method==='GET'&&part==='history')return reply(200,{history:work.history(p,'task',id)});
+        if(req.method==='POST'&&part==='transition')return reply(200,work.transition(p,id,await json(req)));
+        if(req.method==='POST'&&part==='review')return reply(200,work.review(p,id,await json(req)));
+        if(req.method==='PUT'&&!part){const b=await json(req);if(!b||typeof b!=='object'||Array.isArray(b))throw new DomainError(400,'object required');return reply(200,work.updateTask(p,id,b.expectedVersion,b.task));}
+      }
+      if(req.method==='GET'&&u.pathname==='/api/calendar'){
+        const month=u.searchParams.get('month'),events=store.list(p,month);
+        // The projection is derived from task deadlines, never duplicated as editable events.
+        let deadlines=[];try{deadlines=work.deadlines(p,month);}catch(e){if(!(e instanceof DomainError)||e.status!==403)throw e;}
+        return reply(200,{events:[...events,...deadlines]});
+      }
+      if(req.method==='POST'&&u.pathname==='/api/calendar') return reply(201,store.create(p,await json(req)));
+      const match=/^\/api\/calendar\/([0-9a-f-]{36})(\/history)?$/.exec(u.pathname);
+      if(match&&req.method==='GET'&&match[2]) return reply(200,{history:store.history(p,match[1])});
+      if(match&&req.method==='PUT'&&!match[2]){
+        const body=await json(req);if(!body||typeof body!=='object'||Array.isArray(body)) throw new DomainError(400,'object required');
+        return reply(200,store.update(p,match[1],body.expectedVersion,body.event));
+      }
+      reply(404,{error:'not found'});
+    }catch(e){if(!res.headersSent) reply(e instanceof DomainError?e.status:500,{error:e instanceof DomainError?e.message:'internal error'});}
+  });
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+  const store=new Store(resolve('.enterprise-data'));const server=makeServer(store);
+  server.listen(5186,'127.0.0.1',()=>console.log('Enterprise calendar: http://127.0.0.1:5186'));
+  const stop=()=>server.close(()=>{store.close();process.exit(0);});
+  process.on('SIGINT',stop);process.on('SIGTERM',stop);
+}

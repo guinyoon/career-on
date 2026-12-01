@@ -1,0 +1,130 @@
+import { randomUUID, createHash } from 'node:crypto';
+import { DomainError, day, text } from './store.mjs';
+const bad=m=>{throw new DomainError(400,m);};
+const conflict=m=>{throw new DomainError(409,m);};
+const nf=()=>{throw new DomainError(404,'not found');};
+const DAY=86400000;
+const asDay=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const version=v=>{if(!Number.isInteger(v)||v<1)bad('expected version required');return v;};
+const id=v=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,80}$/.test(v))bad('invalid identifier');return v;};
+const safe=(v,allowed)=>{if(!v||typeof v!=='object'||Array.isArray(v))bad('object required');for(const k of Object.keys(v))if(!allowed.includes(k))bad('unknown field '+k);};
+export class Ops {
+ constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;}
+ require(p,s){return this.store.require(p,s);}
+ tx(fn){this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
+ reminders(p){
+  p=this.require(p,'calendar:read');const now=this.clock(),today=asDay(now),out=[];
+  const add=(origin,row,d,when)=>{
+   const days=when==null?null:(Date.parse(when+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/DAY;
+   if(days!==null&&days>7)return;
+   const bucket=days===null?'verify_date':days<0?'past':days===0?'today':days===1?'D-1':days<=3?'D-3':'D-7';
+   const key=digest([origin,row.id,row.version,bucket].join(':'));
+   const ack=this.db.prepare('SELECT acknowledged_at FROM reminder_ack WHERE workspace=? AND actor=? AND reminder_key=?').get(p.workspace,p.id,key);
+   if(d.status==='cancelled'||d.attendance==='declined'||d.attendance==='attended')return;
+   out.push({key,origin,id:row.id,projectId:d.projectId??row.project_id,title:d.title,kind:d.kind??'internal_deadline',day:when,days,bucket,precision:d.dateKind??'day',status:d.status,condition:d.condition??'none',sourceType:d.sourceType??'internal',sourceUrl:d.sourceUrl??null,acknowledgedAt:ack?.acknowledged_at??null});
+  };
+  for(const r of this.db.prepare('SELECT * FROM calendar WHERE workspace=?').all(p.workspace)){
+   const d=JSON.parse(r.data);if(d.status==='cancelled')continue;
+   // For deadlines use the end date, otherwise start date. A day-only event never implies midnight cutoff.
+   const when=['application_deadline','presentation_deadline','internal_deadline'].includes(d.kind)?r.end_day:r.start_day;
+   add('calendar',r,d,when);
+  }
+  let allowed=false;try{this.require(p,'work:read');allowed=true;}catch(e){if(e.status!==403)throw e;}
+  if(allowed)for(const r of this.db.prepare("SELECT * FROM task WHERE workspace=? AND due_day IS NOT NULL AND status NOT IN ('completed','cancelled')").all(p.workspace))add('task',r,JSON.parse(r.data),r.due_day);
+  return out.sort((a,b)=>(a.acknowledgedAt?1:0)-(b.acknowledgedAt?1:0)||(a.days??999)-(b.days??999)||a.title.localeCompare(b.title));
+ }
+ acknowledge(p,key){
+  p=this.require(p,'calendar:read');if(typeof key!=='string'||! /^[a-f0-9]{64}$/.test(key))bad('invalid reminder key');
+  if(!this.reminders(p).some(x=>x.key===key))nf();
+  this.db.prepare('INSERT OR IGNORE INTO reminder_ack VALUES(?,?,?,?)').run(p.workspace,p.id,key,new Date(this.clock()).toISOString());
+  return {acknowledged:true};
+ }
+ observations(p,projectId){
+  p=this.require(p,'work:read');if(!this.db.prepare('SELECT 1 FROM project WHERE workspace=? AND id=?').get(p.workspace,id(projectId)))nf();
+  return this.db.prepare('SELECT observation_id,observed_day,data FROM schedule_observation WHERE workspace=? AND project_id=? ORDER BY observed_day,observation_id').all(p.workspace,projectId).map(r=>({id:r.observation_id,observedDay:r.observed_day,...JSON.parse(r.data)}));
+ }
+ importObservations(p,items){
+  p=this.require(p,'work:write');
+  return this.tx(()=>{
+   let inserted=0;
+   for(const item of items){
+    if(!this.db.prepare('SELECT 1 FROM project WHERE workspace=? AND id=?').get(p.workspace,id(item.projectId)))nf();
+    day(item.observedDay);id(item.id);
+    const serialized=JSON.stringify(item.data);
+    const old=this.db.prepare('SELECT data,observed_day FROM schedule_observation WHERE workspace=? AND project_id=? AND observation_id=?').get(p.workspace,item.projectId,item.id);
+    if(old){if(old.data!==serialized||old.observed_day!==item.observedDay)conflict('observation immutable');continue;}
+    this.db.prepare('INSERT INTO schedule_observation VALUES(?,?,?,?,?)').run(p.workspace,item.projectId,item.id,item.observedDay,serialized);inserted++;
+   }
+   return {inserted};
+  });
+ }
+ runRow(p,rid){const r=this.db.prepare('SELECT * FROM run WHERE workspace=? AND id=?').get(p.workspace,id(rid));if(!r)nf();return r;}
+ log(p,rid,action,detail=null){
+  const seq=this.db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM run_log WHERE workspace=? AND run_id=?').get(p.workspace,rid).n;
+  this.db.prepare('INSERT INTO run_log VALUES(?,?,?,?,?,?,?)').run(p.workspace,rid,seq,p.id,action,this.clock(),detail);
+ }
+ enqueue(p,input){
+  p=this.require(p,'work:write');safe(input,['taskId','expectedVersion','priority']);
+  const tid=id(input.taskId),v=version(input.expectedVersion),priority=input.priority??50;
+  if(!Number.isInteger(priority)||priority<0||priority>100)bad('priority 0-100 required');
+  return this.tx(()=>{
+   const task=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,tid);
+   if(!task)nf();if(task.version!==v)conflict('task version conflict');
+   if(!['open','in_progress','rework'].includes(task.status))conflict('task not executable');
+   const project=JSON.parse(task.project_data);
+   if(['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&tid!=='INTAKE-'+task.project_id+'-VERIFY')conflict('project blocked');
+   const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;
+   const rid='RUN-'+randomUUID(),n=this.clock();
+   this.db.prepare("INSERT INTO run(workspace,id,task_id,task_version,status,priority,available_at,created_at,updated_at) VALUES(?,?,?,?,'queued',?,?,?,?)").run(p.workspace,rid,tid,v,priority,n,n,n);
+   this.log(p,rid,'queued');return this.runRow(p,rid);
+  });
+ }
+ listRuns(p){p=this.require(p,'work:read');return this.db.prepare('SELECT id,task_id,task_version,status,priority,attempts,generation,lease_until,available_at,created_at,updated_at,checkpoint,result,last_error FROM run WHERE workspace=? ORDER BY created_at,id').all(p.workspace);}
+ // Worker credentials are separate; the founder's default credential cannot claim.
+ claim(p){
+  p=this.require(p,'runtime:worker');return this.tx(()=>{
+   const n=this.clock();
+   for(const r of this.db.prepare("SELECT * FROM run WHERE workspace=? AND status='running' AND lease_until<=?").all(p.workspace,n)){
+    const status=r.attempts>=3?'failed':'retry_wait';
+    this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,'lease expired',p.workspace,r.id);this.log(p,r.id,'lease_expired');
+   }
+   if(this.db.prepare("SELECT 1 FROM run WHERE workspace=? AND status='running' LIMIT 1").get(p.workspace))return null;
+   const candidates=this.db.prepare("SELECT * FROM run WHERE workspace=? AND status IN ('queued','retry_wait') AND available_at<=? ORDER BY priority DESC,created_at,id").all(p.workspace,n);
+   for(const r of candidates){
+    const t=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
+    const project=t?JSON.parse(t.project_data):null;
+    if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&t.id!=='INTAKE-'+t.project_id+'-VERIFY'){
+     this.db.prepare("UPDATE run SET status='stale',updated_at=?,last_error='task or project changed' WHERE workspace=? AND id=?").run(n,p.workspace,r.id);this.log(p,r.id,'stale');continue;
+    }
+    this.db.prepare("UPDATE run SET status='running',attempts=attempts+1,generation=generation+1,lease_actor=?,lease_until=?,updated_at=? WHERE workspace=? AND id=?").run(p.id,n+60000,n,p.workspace,r.id);this.log(p,r.id,'claimed');
+    return {run:this.runRow(p,r.id),task:{id:t.id,projectId:t.project_id,version:t.version,...JSON.parse(t.data)},project};
+   }
+   return null;
+  });
+ }
+ lease(p,rid,g){
+  const r=this.runRow(p,rid);
+  if(r.status!=='running'||r.lease_actor!==p.id||r.generation!==g||r.lease_until<=this.clock())conflict('lease invalid or expired');
+  const t=this.db.prepare('SELECT t.version,t.status,t.project_id,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,r.task_id);
+  const project=t?JSON.parse(t.project_data):null;
+  if(!t||t.version!==r.task_version||!['open','in_progress','rework'].includes(t.status)||['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&r.task_id!=='INTAKE-'+t.project_id+'-VERIFY')conflict('task or project changed');
+  return r;
+ }
+ heartbeat(p,rid,input){
+  p=this.require(p,'runtime:worker');safe(input,['generation','checkpoint']);const g=version(input.generation),checkpoint=text(input.checkpoint,4000,'checkpoint',true);
+  return this.tx(()=>{this.lease(p,rid,g);const n=this.clock();this.db.prepare('UPDATE run SET lease_until=?,updated_at=?,checkpoint=COALESCE(?,checkpoint) WHERE workspace=? AND id=?').run(n+60000,n,checkpoint,p.workspace,rid);this.log(p,rid,'heartbeat');return {leaseUntil:n+60000};});
+ }
+ finish(p,rid,input){
+  p=this.require(p,'runtime:worker');safe(input,['generation','outcome','result']);
+  const g=version(input.generation),outcome=input.outcome;if(!['result','retry','failed','unknown'].includes(outcome))bad('invalid outcome');
+  const result=text(input.result,8000,'result');
+  return this.tx(()=>{
+   const r=this.lease(p,rid,g),n=this.clock();
+   // A result is a draft artifact, never a task approval or external action receipt.
+   const status=outcome==='result'?'result_ready':outcome==='unknown'?'blocked_unknown':outcome==='retry'&&r.attempts<3?'retry_wait':'failed';
+   this.db.prepare('UPDATE run SET status=?,lease_actor=NULL,lease_until=NULL,available_at=?,updated_at=?,result=?,last_error=? WHERE workspace=? AND id=?').run(status,n+30000,n,outcome==='result'?result:null,outcome==='result'?null:result,p.workspace,rid);
+   this.log(p,rid,status);return this.runRow(p,rid);
+  });
+ }
+}
