@@ -413,7 +413,7 @@
    "phase": "P0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 계약 소비자 테스트",
    "acceptance": [
     "같은 fixture를 jebris.util.Json으로 파싱·검증하는 테스트",
@@ -427,7 +427,8 @@
    "owns": [
     "jebris/src/test/java/jebris/contract/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/jebris-P0-03"
   },
   {
    "id": "P0-04",
@@ -660,7 +661,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "복수 마감·정밀도·revision 이벤트",
    "acceptance": [
     "deadlines[]에 type, date/datetime, timezone, precision",
@@ -674,7 +675,8 @@
    "owns": [
     "src/opportunity-revision*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/career-on-P1-G"
   },
   {
    "id": "P1-H",
@@ -766,7 +768,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "확장 라우터와 manifest 로더 (규칙 우선)",
    "acceptance": [
     "키워드가 맞으면 flash-next 호출 0",
@@ -782,7 +784,8 @@
     "jebris/src/main/java/jebris/extension/",
     "jebris/extensions/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 병렬 착수. worktree GUINYOON/.worktrees/jebris-P2-B"
   },
   {
    "id": "P2-C",
