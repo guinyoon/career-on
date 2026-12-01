@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
+// 모두 가짜 값이다. 실제 토큰은 테스트에 쓰지 않는다.
 process.env.DISCORD_TOKEN = "discord";
 process.env.DISCORD_CLIENT_ID = "client";
 process.env.GITHUB_TOKEN = "github";
@@ -13,7 +19,10 @@ process.env.GOOGLE_REDIRECT_URI = "";
 process.env.GEMINI_API_KEY = "";
 process.env.GITHUB_WEBHOOK_SECRET = "";
 
-const { config } = await import("../src/config.js");
+const { config, createConfig } = await import("../src/config.js");
+
+const FAKE = "test-token-not-real";
+const noStoredToken = { readStoredGoogleRefreshToken: () => "" };
 
 test("optional calendar and review secrets default to empty strings", () => {
   assert.equal(config.googleClientId, "");
@@ -22,4 +31,74 @@ test("optional calendar and review secrets default to empty strings", () => {
   assert.equal(config.googleRedirectUri, "");
   assert.equal(config.geminiApiKey, "");
   assert.equal(config.githubWebhookSecret, "");
+});
+
+test("creating config without any token does not throw", () => {
+  const empty = createConfig({}, noStoredToken);
+  assert.equal(empty.discordGuildId, "");
+  assert.equal(empty.publicBaseUrl, "");
+  assert.equal(empty.googleRefreshToken, "");
+});
+
+test("reading the Discord token without DISCORD_TOKEN fails with the original message", () => {
+  const empty = createConfig({}, noStoredToken);
+  assert.throws(() => empty.discordToken, { message: "DISCORD_TOKEN 환경변수가 필요합니다." });
+});
+
+test("reading the Discord token checks every core value in the original order", () => {
+  const noClient = createConfig({ DISCORD_TOKEN: FAKE, GITHUB_TOKEN: FAKE }, noStoredToken);
+  assert.throws(() => noClient.discordToken, { message: "DISCORD_CLIENT_ID 환경변수가 필요합니다." });
+  const noGitHub = createConfig({ DISCORD_TOKEN: FAKE, DISCORD_CLIENT_ID: FAKE }, noStoredToken);
+  assert.throws(() => noGitHub.discordToken, { message: "GITHUB_TOKEN 환경변수가 필요합니다." });
+  assert.throws(() => noGitHub.githubToken, { message: "GITHUB_TOKEN 환경변수가 필요합니다." });
+
+  const core = createConfig({ DISCORD_TOKEN: ` ${FAKE} `, DISCORD_CLIENT_ID: "client-not-real", GITHUB_TOKEN: FAKE }, noStoredToken);
+  assert.equal(core.discordToken, FAKE);
+  assert.equal(core.discordClientId, "client-not-real");
+  assert.equal(core.githubToken, FAKE);
+});
+
+test("core config loads without Figma and Notion tokens", () => {
+  const core = createConfig({ DISCORD_TOKEN: FAKE, DISCORD_CLIENT_ID: FAKE, GITHUB_TOKEN: FAKE }, noStoredToken);
+  assert.equal(core.discordToken, FAKE);
+});
+
+test("using Figma without FIGMA_TOKEN fails with a clear error at use time", () => {
+  const withoutFigma = createConfig({ NOTION_TOKEN: FAKE }, noStoredToken);
+  assert.throws(() => withoutFigma.figmaToken, /^Error: FIGMA_TOKEN 환경변수가 필요합니다\. Figma 연동/);
+  assert.equal(withoutFigma.notionToken, FAKE);
+  assert.equal(createConfig({ FIGMA_TOKEN: FAKE }, noStoredToken).figmaToken, FAKE);
+});
+
+test("using Notion without NOTION_TOKEN fails with a clear error at use time", () => {
+  const withoutNotion = createConfig({ FIGMA_TOKEN: FAKE }, noStoredToken);
+  assert.throws(() => withoutNotion.notionToken, /^Error: NOTION_TOKEN 환경변수가 필요합니다\. Notion 연동/);
+  assert.equal(withoutNotion.figmaToken, FAKE);
+  assert.equal(createConfig({ NOTION_TOKEN: FAKE }, noStoredToken).notionToken, FAKE);
+});
+
+test("starting the real bot without DISCORD_TOKEN fails fast with the original message", () => {
+  // 빈 임시 폴더에서 실행하고 DOTENV_CONFIG_PATH를 없는 파일로 돌려서 로컬 .env의 실제 토큰을 절대 읽지 않는다.
+  // 값을 빈 문자열로 두면 dotenv가 덮어쓰지 않는다. 토큰이 없으므로 login(네트워크)까지 가지 않는다.
+  const cwd = mkdtempSync(join(tmpdir(), "iseol-config-"));
+  try {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const name of ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "GITHUB_TOKEN", "FIGMA_TOKEN", "NOTION_TOKEN"]) env[name] = "";
+    env.DOTENV_CONFIG_PATH = join(cwd, "missing.env");
+    delete env.NODE_TEST_CONTEXT;
+
+    const entry = fileURLToPath(new URL("../src/index.ts", import.meta.url));
+    const result = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), entry], {
+      cwd,
+      env,
+      encoding: "utf8",
+      timeout: 120_000,
+    });
+
+    assert.equal(result.error, undefined);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /DISCORD_TOKEN 환경변수가 필요합니다\./);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });
