@@ -491,7 +491,7 @@
    "evidence": {
     "command": "bash tools/run-tests.sh --fetch-servlet-api; powershell -File tools/run-tests.ps1 -FetchServletApi (coordinator, develop after squash)",
     "exit": 0,
-    "result": "8 test classes pass, full compile 33 sources with pinned jakarta.servlet-api 6.0.0 (SHA-256 checked). GitHub Actions run not yet observed",
+    "result": "8 test classes pass, full compile 33 sources with pinned jakarta.servlet-api 6.0.0 (SHA-256 checked). GitHub Actions on fork: run 46774528460 success (a2ccc24)",
     "date": "2026-12-02",
     "commit": "jebris 124e2f7"
    },
