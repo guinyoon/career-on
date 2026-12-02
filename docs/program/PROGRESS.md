@@ -28,6 +28,7 @@
 - [확인] P1-K 완료 → 조율자 재검증. develop 위로 rebase하며 `apps/discord/package.json` 테스트 목록 충돌 2회를 양쪽 테스트를 모두 남기는 방식으로 해결(`e7a6aec`). `typecheck:discord` 0, `test:discord` 189/189(토큰·키 없이), `verify` 747/735/0/12. Google 토큰은 `data/google-oauth.enc`에 AES-256-GCM으로 저장, 키는 `GOOGLE_TOKEN_KEY`. 키가 없으면 캘린더만 꺼지고 봇은 동작. OAuth state(1회용·5분), 루프백 리다이렉트만. 상태 파일 9곳 원자적 쓰기. 운영 이전 절차·되돌리기는 `apps/discord/docs/operations/google-token-encryption.md`. **운영 영향:** 키 없이 새 버전으로 바꾸면 캘린더가 꺼진다. 창업자 확인 대기.
 - [확인] P2-C2 완료 → 조율자 재검증 (F-16 포함 develop 위 rebase, 21/21, 전체 컴파일 53). 창업자 확인 대기 (external-effect, 실제 전송은 기본 꺼짐).
 - [확인] P2-D 완료 → 조율자 재검증 (`ad4cb04`, 21/21, 전체 컴파일 55, SQL 04 CREATE만). P2-C2+P2-D 임시 결합 25/25·전체 컴파일 61. 창업자 확인 대기 (data-migration). 결정 필요 2건: 방해 금지 시간에 긴급 알림 기본 보류, 조건 일치 판단은 아직 '추천 켜짐'만.
+- P1-D2 작업자가 사용량 한도(5시간)로 중단됐다가 재개. 중단 시점: 커밋 3개(`e5f4414` V14 편입, `aab8162` /v1 후보 엔드포인트, `16ac90f` 출처 상태 읽기 경로), 미커밋 v14 이전 스크립트·테스트. 작업 손실 없음.
 
 ## 2026-12-02 · Claude (조율자) · 3차 병렬 묶음 착수
 
