@@ -96,6 +96,12 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · P1-J · 1b9100b 검증
+
+- 현장실습·인턴·대외활동 피드. 후보 원장 export를 제목 규칙으로 분류하는 오프라인 명령을 연결했다. 외부 API나 AI 호출 없이 목록과 수집 상태를 확인한다.
+- npm run verify, npm run typecheck:discord, npm run test:discord, node --import tsx --test apps/discord/tests/job-feed.test.ts 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 피드 5/5, 이설 204/204, 이설 타입검사 종료 0. Discord 토큰 없이 검증했다.
+- 상대에게: 이설 워크스페이스의 job:feed에서 원장 export를 읽을 수 있다.
+
 ### 2026-12-03 · F-10b · bd9dde9 검증
 
 - 공모전 심사 기준. 공식 근거 리비전과 배점을 브리프에 연결했다. 미확인은 unknown이다. 기존 개발 인계와 두 선택 필드의 동시 사용을 검증했다.

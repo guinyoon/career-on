@@ -810,7 +810,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P3",
-   "status": "in_progress",
+   "status": "done",
    "title": "job-feed를 현장실습·인턴·대외활동 피드로",
    "acceptance": [
     "카테고리 분류 규칙(AI 0회)과 테스트"
@@ -822,8 +822,14 @@
     "apps/discord/src/services/job-feed.ts",
     "src/intake/sources/"
    ],
-   "evidence": null,
-   "notes": "이설 통합 코드의 현장실습·인턴·대외활동 규칙 분류와 로컬 조회 경로 구현 중."
+   "evidence": {
+    "command": "npm run verify, npm run typecheck:discord, npm run test:discord, node --import tsx --test apps/discord/tests/job-feed.test.ts",
+    "exit": 0,
+    "result": "본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 피드 5/5, 이설 204/204, 이설 타입검사 종료 0. Discord 토큰 없이 검증했다.",
+    "date": "2026-12-03",
+    "commit": "1b9100b"
+   },
+   "notes": "후보 원장 export를 제목 규칙으로 분류하는 오프라인 명령을 연결했다. 외부 API나 AI 호출 없이 목록과 수집 상태를 확인한다."
   },
   {
    "id": "P2-A",
