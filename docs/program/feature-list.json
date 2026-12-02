@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-02",
+ "updatedAt": "2026-12-03",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -1154,7 +1154,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "ICS 캘린더 구독",
    "acceptance": [
     "RFC 5545 형식, 날짜만 있는 마감 처리, 토큰 URL"
@@ -1163,10 +1163,20 @@
     "P1-G"
    ],
    "owns": [
-    "src/notify/ics*"
+    "src/notify/ics*",
+    "src/api-v1/router.mjs",
+    "src/api-v1/routes.mjs",
+    "src/server.mjs",
+    "test/notify-ics"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-X-2 (feat/X-2-ics-feed). Codex는 이 항목을 건드리지 않는다"
+   "evidence": {
+    "command": "npm run verify (develop after squash); node --test test/notify-ics.test.mjs test/notify-ics-feeds.test.mjs",
+    "exit": 0,
+    "result": "839/827/0/12; focused 15/15",
+    "date": "2026-12-03",
+    "commit": "959b6e1"
+   },
+   "notes": "2026-12-02 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-X-2 (feat/X-2-ics-feed). Codex는 이 항목을 건드리지 않는다 | 2026-12-03 통합 959b6e1. 남음: 운영 공고 원장에 list() 연결 전까지 피드는 빈 캘린더, 개정에서 사라진 마감의 CANCELLED 처리, scope/projectId 필터, 공개 호스트 설정(현재 상대 URL)"
   },
   {
    "id": "X-3",

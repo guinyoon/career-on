@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 · Claude · X-2 ICS 마감 캘린더 구독 (단건, 통합)
+
+- [확인] `feat/X-2-ics-feed` → develop squash `959b6e1`. RFC 5545 직렬화(`src/notify/ics.mjs`), 피드 토큰 저장·경로(`src/notify/ics-feeds.mjs`, `.enterprise-data/calendar-feeds/feeds.json`, 다이제스트만 저장). 공유 파일 변경은 `router.mjs`(경로별 Content-Type, `replayBody`)·`routes.mjs`·`server.mjs` 몇 줄. DB 스키마 변경 없음.
+- [확인] 통합 후 `npm run verify` exit 0, 839개 중 827 통과·0 실패·12 건너뜀. 집중 15/15. 작업자가 `router.mjs` 두 변경을 빼면 테스트 2·4개가 실패함을 확인.
+- [주의] 운영 공고 원장(P1-G `OpportunityRevisionStore`)에 `list()`가 없어 지금은 빈 캘린더를 준다. 차이점은 API.md §2.2.11 [결정 필요]. P2-H 통합 때 `router.mjs`·`server.mjs` 충돌 정리 필요.
+
+---
+
 ## 2026-12-02 · Claude · API.md에 AI 사용량 보고 추가 (단건)
 
 - [확인] API.md §2.1.3 범위 목록에 `ai-usage:report`, §2.2.13에 `POST/GET /v1/ai-usage`(요청·응답·검증·예산·설정·503 조건)를 `src/ai-usage-routes.mjs`·`src/ai-usage.mjs` 코드 기준으로 적었다. 코드 변경 없음.
