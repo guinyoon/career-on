@@ -42,7 +42,7 @@
 ### 3.1 정리 (먼저)
 
 - **push**
-  - 제브리스 `develop`이 원격보다 4커밋 앞서 있다: `ab5ecbc` P4-C, AGENTS 문서 3건.
+  - 제브리스 `develop`이 원격보다 5커밋 앞서 있다: `ab5ecbc` P4-C, AGENTS 문서 4건.
   - 구인윤 `develop`에는 D25 문서 커밋이 있다.
   - 창업자가 push를 승인했으면 push한다. 승인하지 않았으면 승인을 요청한다.
 - **브랜치 삭제** (모두 develop에 통합 완료, worktree는 이미 제거함)
