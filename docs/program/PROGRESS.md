@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 · Claude · X-8 명령줄 도구 통합
+
+- develop `e49354f` (squash, 브랜치 `feat/X-8-cli` 5cbbaa3). `npm run verify` 합계 928/916/0/12 (npm test 870/858/0/12 + test:mcp 24 + test:cli 34) [확인].
+- `apps/cli` 작업공간, 실행 이름 `careeron`, 외부 라이브러리 없음. 조회: health, whoami, opportunity, deadlines, events, candidates. 내보내기: json, csv(이벤트·마감일).
+- 보안: 토큰은 `CAREERON_API_TOKEN` 환경변수만, 명령 인자로 받지 않음. GET만 허용(가드 제거 시 테스트 2건 실패 확인), loopback 외 https 필수, 리다이렉트 거부, 크기 제한·시간 제한. 기존 파일은 `--force` 없이는 덮어쓰지 않음. 표·CSV에서 제어·양방향 문자 제거, CSV 수식 주입 방지.
+- 없음: 공고 목록·기획안·업무 조회(백엔드 경로 없음). ICS 피드는 경로 자체가 자격이라 제외. `ai-usage`는 jebris 전용이라 제외.
+- 주의: `http-client.mjs`·`config.mjs`는 `apps/mcp`에서 복사했다. 한쪽을 고치면 다른 쪽도 고쳐야 한다. 루트 `package.json`·`package-lock.json`이 또 바뀌었다 (workspace `apps/cli`, `test:cli`, verify 연결). 실제 백엔드 대상 실행은 안 함.
+
+---
+
 ## 2026-12-03 · Claude · X-3 읽기 전용 MCP 서버 (단건, 통합)
 
 - [확인] `feat/X-3-mcp-readonly` → develop squash `af231df`. 새 워크스페이스 `apps/mcp`(외부 의존성 0, MCP JSON-RPC stdio 직접 구현). HTTP는 GET만 허용, https 또는 루프백 http, 리다이렉트 거부, 크기·시간 제한, 토큰 비노출. 루트 `package.json` workspaces·`test:mcp`·`verify`와 `package-lock.json` 변경(직렬 파일, 다른 작업 rebase 시 주의).

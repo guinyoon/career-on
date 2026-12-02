@@ -1287,7 +1287,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "CLI",
    "acceptance": [
     "조회·내보내기 명령, API 토큰 사용"
@@ -1298,7 +1298,14 @@
    "owns": [
     "apps/cli/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify (develop after squash); npm run test:cli",
+    "exit": 0,
+    "result": "928/916/0/12; test:cli 34/34",
+    "date": "2026-12-03",
+    "commit": "e49354f"
+   },
+   "notes": " | 2026-12-03 통합 e49354f. apps/cli 조회·내보내기, 토큰 env 전용, GET 전용. 공고 목록·기획안·업무 조회는 백엔드 경로 없음"
   },
   {
    "id": "F-1",
