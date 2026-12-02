@@ -35,7 +35,7 @@
 
 | 저장소 | 로컬 통합 기준 | 기준선 재실행 | 원격 |
 |---|---|---|---|
-| 구인윤 `career-on-codex` | `develop` `027b14b`. P1-A·P1-B·P0-01·P0-02·P1-B2·P1-G·**P1-C(이설 통합)** 포함 | `npm run verify` exit 0, 690개 중 678 통과·0 실패·12 skip. `typecheck:discord` exit 0, `test:discord` 토큰 없이 151/151 | **push 보류** (§5 B8) |
+| 구인윤 `career-on-codex` | `develop` `027b14b`. P1-A·P1-B·P0-01·P0-02·P1-B2·P1-G·**P1-C(이설 통합)** 포함 | `npm run verify` exit 0, 690개 중 678 통과·0 실패·12 skip. `typecheck:discord` exit 0, `test:discord` 토큰 없이 151/151 | `origin/develop` push 완료 (2026-12-02). 저장소 비공개 전환은 창업자가 직접 (B8) |
 | 이설 `iseol-bot` | `develop` `f2faf21` (보존용, 코드는 구인윤 `apps/discord`로 이동) | 타입 검사 exit 0, 148 통과 | `origin/develop` = `f2faf21` push 완료 |
 | 제브리스 `jebris` | `develop` `df0a176`. P2-F·P2-A·P0-05·P0-07·P2-A2·P0-03·P2-B 포함 | `run-tests.sh --fetch-servlet-api`, `run-tests.ps1 -FetchServletApi` 각 exit 0, 테스트 클래스 8개·전체 컴파일 33개, 배포 가드 30/30. Tomcat·Oracle 미검증 | 포크 `origin`에 `develop`과 작업 브랜치 5개 push 완료. 원본·포크 `main`은 `3197f9c` 그대로 |
 
@@ -50,7 +50,7 @@
 
 | 순서 | 작업 | 조건 | 메모 |
 |---|---|---|---|
-| 1 | S0-09 첫 push 전 공개 검토 | 지금 가능 | 구인윤 `develop`에 기준선 커밋 `fe579eb`로 들어간 `research/` 238개(외부 기관 원문 HTML·추출문·`__pycache__`)를 공개 저장소에 올려도 되는지 판단. 끝나야 구인윤 push 가능 |
+| 1 | S0-09 공개 검토 | 창업자 결정으로 종료 | 그대로 push, 비공개 전환 예정 (B8) |
 | 2 | P2-G 제브리스 웹 보안 | 지금 가능 | GET 로그아웃, CSRF |
 | 3 | P1-A2 v12→v13 이전 스크립트 | 지금 가능 | risk:data-migration |
 | 4 | P1-D 수집기 통합 | P1-C·P0-02 완료로 착수 가능 | 이설 수집 → 구인윤 후보 원장 |
@@ -74,7 +74,7 @@
 | B5 | 나이스 학사일정 API 키 발급 | 창업자 승인 |
 | B6 | 제브리스 전체 웹앱 테스트 환경 (Tomcat 10.1, Oracle XE) 재현 | 로컬 설치 확인 또는 CI용 대체 DB 결정. 이 PC에는 `C:\tomcat`이 없다 [확인] |
 | B7 | 새 제브리스 배포 경로의 서버 JDBC와 첫 전환 복원 환경 미확인 | 별도 배포 승인 후 운영자가 `/etc/jebris/lib/ojdbc6.jar`와 복원 절차 확인 |
-| B8 | 구인윤 원격 백업 보류: 공개 저장소 `guinyoon/career-on`에 `research/` 외부 원문 238개가 함께 올라감 | S0-09 공개 검토 후 창업자 결정 (제외·비공개 저장소·그대로 공개) |
+| B8 | [결정 2026-12-02] 구인윤 `develop`을 `research/ceo-desk/artifacts/`(외부 기관 원문 97개) 포함 그대로 push했다. 저장소 `guinyoon/career-on`은 현재 공개이고, 창업자가 나중에 비공개로 바꾼다 | 창업자: 저장소 비공개 전환. 전환 전까지 외부 원문이 공개 상태임 |
 
 ## 6. 승인 범위 (무엇이 허용되고 무엇이 별도 승인인가)
 

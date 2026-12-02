@@ -23,7 +23,7 @@
 
 - [확인] `sunwoo162/iseol-bot` `develop` `9b2bdab..f2faf21`, 포크 `sunwoo162/jebris`에 `develop`(`a2ccc24`)과 작업 브랜치 5개. 두 저장소 main은 변경 없음.
 - push 전 미반영 커밋 전체에서 토큰·키 패턴 검사 0건.
-- **구인윤은 push 보류 (B8).** 공개 저장소이고, 기준선 커밋 `fe579eb`에 `research/` 238개(외부 기관 공고 원문 HTML, 기관 연락처가 담긴 추출문, `__pycache__`)가 들어 있다. S0-09(첫 push 전 공개 검토)를 먼저 한다.
+- **구인윤:** 창업자 결정("나중에 비공개로 바꾼다, 그대로 사용")으로 `develop`을 `guinyoon/career-on`에 push했다 (B8). 처음에는 보류했다. 공개 저장소이고, 기준선 커밋 `fe579eb`에 `research/` 238개(외부 기관 공고 원문 HTML, 기관 연락처가 담긴 추출문, `__pycache__`)가 들어 있다. S0-09(첫 push 전 공개 검토)를 먼저 한다.
 - [확인] 포크 GitHub Actions 첫 실행 성공: run 46774528460 (`a2ccc24`, 20초). Servlet API 다운로드·SHA 확인, 전체 컴파일 33개, 테스트 클래스 8개, 배포 가드 30/30. 공유 fixture가 없는 단독 체크아웃이라 SharedContractTest는 건너뜀(P0-03 후속).
 
 **작업 관리 개선**

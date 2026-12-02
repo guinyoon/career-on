@@ -207,7 +207,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "첫 push 전 공개 검토 (저작권·개인정보·비밀값)",
    "acceptance": [
     "research/ceo-desk/artifacts의 공고 원문 HTML·이미지 게시 가능 여부 결정",
@@ -219,7 +219,14 @@
    "owns": [
     "research/ceo-desk/artifacts/"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "git log -p origin/main..develop secret-pattern scan; git ls-tree research",
+    "exit": 0,
+    "result": "secret patterns 0. research/ceo-desk/artifacts 97 external source files (8 MB) found; founder chose to push as is and make the repo private later (B8)",
+    "date": "2026-12-02",
+    "commit": "career-on develop push",
+    "founderConfirmed": "2026-12-02"
+   },
    "risk": [
     "privacy",
     "security"
