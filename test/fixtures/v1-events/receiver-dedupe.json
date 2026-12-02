@@ -1,0 +1,15 @@
+{
+  "description": "Synthetic receiver-side dedupe scenario for v1 events (P0-11). Deliveries arrive in this order from the feed (GET /v1/events) and webhooks; a receiver applies each eventId at most once, drops repeats silently and never applies an item that fails contracts/v1/event. Dedupe key is eventId only, never sequence.",
+  "deliveries": [
+    {"via": "feed", "event": {"schemaVersion": 1, "eventId": "EVT-1", "sequence": 1, "occurredAt": "2026-12-02T09:00:00+09:00", "type": "opportunity.created", "subjectRef": {"kind": "opportunity", "id": "OPP-1", "revision": 1}, "payload": {"schemaVersion": 1}}},
+    {"via": "feed", "event": {"schemaVersion": 1, "eventId": "EVT-2", "sequence": 2, "occurredAt": "2026-12-02T09:05:00+09:00", "type": "opportunity.revised", "subjectRef": {"kind": "opportunity", "id": "OPP-1", "revision": 2}, "payload": {"schemaVersion": 1, "revisionReason": "deadline_changed", "previousRevision": 1}}},
+    {"via": "webhook", "event": {"schemaVersion": 1, "eventId": "EVT-2", "sequence": 2, "occurredAt": "2026-12-02T09:05:00+09:00", "type": "opportunity.revised", "subjectRef": {"kind": "opportunity", "id": "OPP-1", "revision": 2}, "payload": {"schemaVersion": 1, "revisionReason": "deadline_changed", "previousRevision": 1}}},
+    {"via": "feed-reread-after-crash", "event": {"schemaVersion": 1, "eventId": "EVT-1", "sequence": 1, "occurredAt": "2026-12-02T09:00:00+09:00", "type": "opportunity.created", "subjectRef": {"kind": "opportunity", "id": "OPP-1", "revision": 1}, "payload": {"schemaVersion": 1}}},
+    {"via": "webhook", "event": {"schemaVersion": 1, "eventId": "EVT-3", "sequence": 3, "occurredAt": "2026-12-02T10:00:00+09:00", "type": "decision.recorded", "subjectRef": {"kind": "decision", "id": "DEC-example-01"}, "payload": {"schemaVersion": 1}}},
+    {"via": "webhook-invalid", "event": {"schemaVersion": 1, "eventId": "EVT-4", "sequence": 4, "occurredAt": "2026-12-02T10:01:00+09:00", "type": "decision.recorded", "subjectRef": {"kind": "decision", "id": "DEC-example-02"}, "payload": {"schemaVersion": 1, "profile": {"note": "synthetic extra field"}}}},
+    {"via": "feed-after-restore", "event": {"schemaVersion": 1, "eventId": "EVT-5", "sequence": 3, "occurredAt": "2026-12-02T11:00:00+09:00", "type": "activity.recorded", "subjectRef": {"kind": "activity", "id": "ACT-1"}, "payload": {"schemaVersion": 1}}},
+    {"via": "webhook-redelivery", "event": {"schemaVersion": 1, "eventId": "EVT-3", "sequence": 3, "occurredAt": "2026-12-02T10:00:00+09:00", "type": "decision.recorded", "subjectRef": {"kind": "decision", "id": "DEC-example-01"}, "payload": {"schemaVersion": 1}}}
+  ],
+  "expected": ["apply", "apply", "duplicate", "duplicate", "apply", "invalid", "apply", "duplicate"],
+  "applied": ["EVT-1", "EVT-2", "EVT-3", "EVT-5"]
+}

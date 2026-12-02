@@ -276,7 +276,7 @@ test('ledger refuses a database without the V14 tables and never creates them or
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec('PRAGMA user_version=13');
-  assert.throws(() => new CandidateLedger(db, 'W'), /Enterprise schema V14 required/);
+  assert.throws(() => new CandidateLedger(db, 'W'), /Enterprise schema V15 required/);
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'candidate_%'").get().n, 0);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
   assert.throws(() => new CandidateLedger(memoryDb(t), 'bad workspace'), { status: 400 });
@@ -294,7 +294,7 @@ test('CLI stores the ledger in the Enterprise database (covered by snapshots), n
   assert.equal(existsSync(join(root, CANDIDATE_LEDGER_FILE)), false);
   const db = new DatabaseSync(join(root, 'enterprise.sqlite'), { readOnly: true });
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 14);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 15);
     assert.deepEqual({ ...db.prepare('SELECT workspace, batch_id, candidate_count FROM candidate_batch_receipt').get() },
       { workspace: 'W', batch_id: fixture('valid', 'batch').batchId, candidate_count: 1 });
   } finally {

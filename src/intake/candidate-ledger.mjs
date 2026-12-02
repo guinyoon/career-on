@@ -12,11 +12,11 @@
 // Source health is kept per batch, so a failed or partial run is never read back as "no new
 // postings". Deterministic, no network, no model calls.
 //
-// Storage (P1-D2): the ledger tables are part of the Enterprise database schema V14
+// Storage (P1-D2): the ledger tables are part of the Enterprise database schema (added in V14; current V15)
 // (src/candidate-ledger-schema.mjs), so the normal snapshot/restore path (src/recovery.mjs) covers them.
 // P1-D kept them in a standalone file <root>/candidate-ledger.db (user_version 1); readLegacyCandidateLedger
 // and importCandidateLedgerRows move such a file into the Enterprise database
-// (scripts/migrate-enterprise-data-v14.mjs --import-ledger). The constructor never creates tables and never
+// (scripts/migrate-enterprise-data-v15.mjs --import-ledger). The constructor never creates tables and never
 // touches PRAGMA user_version: the Enterprise schema version belongs to schema-migration.mjs alone.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -91,7 +91,7 @@ export class CandidateLedger {
     this.#clock = clock;
     // Fail closed on a V13 (or older) Enterprise database instead of creating tables outside the migration.
     if (!ledgerTablesPresent(db)) {
-      throw new Error('candidate ledger tables missing: Enterprise schema V14 required (scripts/migrate-enterprise-data-v14.mjs)');
+      throw new Error('candidate ledger tables missing: Enterprise schema V15 required (scripts/migrate-enterprise-data-v15.mjs)');
     }
   }
 
@@ -337,7 +337,7 @@ export function readLegacyCandidateLedger(file) {
  * identical values counts as present; the same key with any other value is a conflict.
  */
 export function planCandidateLedgerImport(db, { receipts, observations }) {
-  if (!ledgerTablesPresent(db)) throw new Error('candidate ledger tables missing: Enterprise schema V14 required');
+  if (!ledgerTablesPresent(db)) throw new Error('candidate ledger tables missing: Enterprise schema V15 required');
   const getReceipt = db.prepare('SELECT ' + RECEIPT_COLUMNS.join(',') + ' FROM candidate_batch_receipt WHERE workspace=? AND batch_id=?');
   const getObservation = db.prepare('SELECT ' + OBSERVATION_COLUMNS.join(',') + ' FROM candidate_observation WHERE workspace=? AND batch_id=? AND listing_id=?');
   const plan = { receipts: { add: 0, present: 0 }, observations: { add: 0, present: 0 }, conflicts: [] };

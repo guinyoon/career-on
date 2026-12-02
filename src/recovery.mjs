@@ -1,12 +1,12 @@
 import {DatabaseSync,backup} from 'node:sqlite';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {existsSync,lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync,renameSync,rmSync,copyFileSync,constants} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';
 import {ENTERPRISE_SCHEMAS} from './store.mjs';
 import {migrateSchema} from './schema-migration.mjs';
 const MARKER='careeron-enterprise-v1',SCHEMA='guinyoon-snapshot-v1';
 // Since schema V14 the candidate ledger is inside enterprise.sqlite and every snapshot covers it. A P1-D standalone
-// ledger file that was never imported (scripts/migrate-enterprise-data-v14.mjs --import-ledger) is NOT in the
+// ledger file that was never imported (scripts/migrate-enterprise-data-v15.mjs --import-ledger) is NOT in the
 // snapshot; the manifest names it so an operator never mistakes the snapshot for a complete copy.
 const UNCOVERED_LEGACY_FILES=['candidate-ledger.db'];
 const canonical=p=>{const r=resolve(p);if(realpathSync(r).toLowerCase()!==r.toLowerCase()||lstatSync(r).isSymbolicLink())throw Error('linked path rejected');return r;};
@@ -81,8 +81,18 @@ export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
      db.prepare('INSERT INTO run_log VALUES(?,?,?,?,?,?,?)').run(r.workspace,r.id,seq,'isolated-recovery','restore_fenced',now,status);
     }
     if(tables.has('provider_reservation'))db.prepare("UPDATE provider_reservation SET state='unknown',settled_at=? WHERE state='reserved'").run(now);
+    // Schema V15 event feed: a restored copy must never continue cursors issued by the original database
+    // (its sequence counter is behind), so it gets a new epoch and old cursors answer 409 cursor_expired.
+    let eventFeed=null;
+    if(tables.has('v1_event_feed')){
+     const epoch=randomBytes(8).toString('hex');
+     const rotated=db.prepare('UPDATE v1_event_feed SET epoch=? WHERE id=1').run(epoch).changes;
+     if(!rotated)db.prepare('INSERT INTO v1_event_feed(id,epoch,purged_through) VALUES(1,?,0)').run(epoch);
+     const seq=db.prepare("SELECT seq FROM sqlite_sequence WHERE name='v1_event'").get()?.seq??0;
+     eventFeed={epochRotated:true,lastIssued:seq};
+    }
     db.exec('COMMIT');check(db);
-    report={schemaMigration,sourceDigest:m.sha256,restoredAt:new Date(now).toISOString(),revokedPrincipals:revoked,fencedRuns:pending.length,unknownRuns:unknown,counts:counts(db),productionAuthorized:false};
+    report={schemaMigration,eventFeed,sourceDigest:m.sha256,restoredAt:new Date(now).toISOString(),revokedPrincipals:revoked,fencedRuns:pending.length,unknownRuns:unknown,counts:counts(db),productionAuthorized:false};
    }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
   }finally{db.close();}
   // Deliberately omit ENTERPRISE marker; normal Store and production server cannot open this directory.

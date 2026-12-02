@@ -2,7 +2,7 @@
 // Enterprise database so the normal snapshot/restore path (src/recovery.mjs) covers it.
 // The table definitions are identical to the P1-D standalone ledger file (candidate-ledger.db,
 // user_version 1), so an existing file can be imported row for row
-// (importCandidateLedgerFile, scripts/migrate-enterprise-data-v14.mjs --import-ledger).
+// (importCandidateLedgerFile, scripts/migrate-enterprise-data-v15.mjs --import-ledger).
 export const CANDIDATE_LEDGER_SCHEMA = `
   CREATE TABLE IF NOT EXISTS candidate_batch_receipt (
     workspace TEXT NOT NULL,

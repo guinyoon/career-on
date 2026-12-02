@@ -101,7 +101,7 @@ test('lock helper and arguments fail closed',t=>{
 
 test('a V13 database is refused (exit 1) before anything is recorded',t=>{
  const f=setup(t),db=new DatabaseSync(join(f.root,'enterprise.sqlite'));
- db.exec('DROP TABLE candidate_observation; DROP TABLE candidate_batch_receipt; PRAGMA user_version=13');db.close();
+ db.exec('DROP TABLE v1_idempotency; DROP TABLE v1_event; DROP TABLE v1_event_feed; DROP TABLE candidate_observation; DROP TABLE candidate_batch_receipt; PRAGMA user_version=13');db.close();
  const r=f.run('--batches-file',f.batches('run.json',fixture('batch')),'--out',f.out);
  assert.equal(r.code,1);assert.match(r.json.reason,/explicit reviewed migration required/);
  assert.equal(existsSync(f.out),false);

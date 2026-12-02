@@ -1,7 +1,7 @@
-// P1-A2 script after P1-D2: the code targets schema V14, so scripts/migrate-enterprise-data-v13.mjs is superseded by
-// scripts/migrate-enterprise-data-v14.mjs (which migrates V12 and V13 databases and lists legacy receipts). The V12
-// rehearsal coverage this file held (plan/apply/backup/row preservation/legacy 409/live listing/corrupt and unsafe
-// inputs) now lives in test/migrate-enterprise-data-v14.test.mjs. What remains here: the V13 script must refuse every
+// P1-A2 script after P1-D2 and P0-12: the code targets schema V15, so scripts/migrate-enterprise-data-v13.mjs is
+// superseded by scripts/migrate-enterprise-data-v15.mjs (which migrates V12, V13 and V14 databases and lists legacy
+// receipts). The V12 rehearsal coverage this file held (plan/apply/backup/row preservation/legacy 409/live listing/corrupt
+// and unsafe inputs) now lives in test/migrate-enterprise-data-v15.test.mjs. What remains here: the V13 script must refuse every
 // mode without touching the database, so nobody can run a stale reviewed script against newer code.
 // Temp directories and synthetic data only; the script resolves .enterprise-data from cwd=<temp dir>.
 import test from 'node:test';
@@ -35,6 +35,7 @@ function fixture(t,schemaVersion){
  store.close();
  const raw=new DatabaseSync(db);
  try{
+  if(schemaVersion<=14)raw.exec('DROP TABLE v1_idempotency; DROP TABLE v1_event; DROP TABLE v1_event_feed; PRAGMA user_version=14');
   if(schemaVersion<=13)raw.exec('DROP TABLE candidate_observation; DROP TABLE candidate_batch_receipt; PRAGMA user_version=13');
   if(schemaVersion===12)raw.exec('DROP TABLE intake_receipt_digest; PRAGMA user_version=12');
  }finally{raw.close();}
@@ -43,15 +44,15 @@ function fixture(t,schemaVersion){
  return {dir,root,db};
 }
 
-test('V13 script refuses every mode on V14 code with exit 1, no change and no backup',async t=>{
- for(const schemaVersion of [12,13,14]){
+test('V13 script refuses every mode on V15 code with exit 1, no change and no backup',async t=>{
+ for(const schemaVersion of [12,13,14,15]){
   await t.test('V'+schemaVersion+' database',t=>{
    const f=fixture(t,schemaVersion),hash=sha(f.db);
    for(const mode of ['--plan','--apply','--list-legacy-receipts']){
     const r=run(f.dir,mode);
     assert.equal(r.code,1,r.stdout+r.stderr);
     assert.equal(r.json.status,'refused');assert.equal(r.json.changed,false);
-    assert.match(r.json.reason,/only targets schema V13; code is at V14/);
+    assert.match(r.json.reason,/only targets schema V13; code is at V15/);
    }
    assert.equal(sha(f.db),hash);
    assert.deepEqual(readdirSync(join(f.root,'backups')),[]);
