@@ -2560,6 +2560,37 @@
     "date": "2026-12-02",
     "commit": "1822398"
    }
+  },
+  {
+   "id": "P1-G2",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "공고 원장 목록 읽기와 ICS 피드·정기 대회 예상 연결",
+   "acceptance": [
+    "OpportunityRevisionStore에 전체 공고 최신 revision 목록 읽기(페이지 나눔·개수 상한)",
+    "X-2 ICS 피드가 실제 원장 공고를 읽음, 개정에서 사라지거나 미정으로 바뀐 마감은 CANCELLED",
+    "F-6 recurrenceAlerts가 실제 원장 스냅숏을 입력으로 받는 읽기 경로",
+    "DB 스키마 변경 없음, 공유 파일 변경 최소"
+   ],
+   "depends_on": [
+    "P1-G",
+    "X-2",
+    "F-6"
+   ],
+   "owns": [
+    "src/opportunity-revision",
+    "src/notify/ics",
+    "src/intake/recurrence",
+    "test/opportunity-revision",
+    "test/notify-ics",
+    "test/intake-recurrence"
+   ],
+   "reqs": [],
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-P1-G2 (feat/P1-G2-opportunity-list). Codex는 이 항목을 건드리지 않는다",
+   "evidence": null,
+   "risk": []
   }
  ]
 }
