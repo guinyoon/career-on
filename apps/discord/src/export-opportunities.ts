@@ -1,5 +1,9 @@
 import { collectOpportunityCandidateBatch } from "./services/contests.js";
-import { buildOpportunityCandidateBatch, type OpportunityResearchLead } from "./services/opportunity-candidates.js";
+import {
+  buildOpportunityCandidateBatch,
+  toCandidateContractBatches,
+  type OpportunityResearchLead,
+} from "./services/opportunity-candidates.js";
 
 async function readResearchLeads(): Promise<OpportunityResearchLead[]> {
   const chunks: Buffer[] = [];
@@ -31,8 +35,17 @@ async function readResearchLeads(): Promise<OpportunityResearchLead[]> {
 async function main() {
   const args = process.argv.slice(2);
   const [mode] = args;
-  if (args.length > 1 || (mode && mode !== "--with-research" && mode !== "--research-only")) {
-    throw new Error("Usage: npm run opportunity:export -- [--with-research | --research-only]");
+  if (args.length > 1 || (mode && mode !== "--with-research" && mode !== "--research-only" && mode !== "--contract")) {
+    throw new Error("Usage: npm run opportunity:export -- [--with-research | --research-only | --contract]");
+  }
+  if (mode === "--contract") {
+    // v1 candidate batches (one per source, with source health) for `node src/intake/cli.mjs record`.
+    const { batches, dropped } = toCandidateContractBatches({ ...await collectOpportunityCandidateBatch(), collectionRan: true });
+    if (dropped.listings > 0 || dropped.attachments > 0) {
+      process.stderr.write(`Dropped ${dropped.listings} listings and ${dropped.attachments} attachments with links outside the contract\n`);
+    }
+    process.stdout.write(JSON.stringify(batches, null, 2) + "\n");
+    return;
   }
   const leads = mode ? await readResearchLeads() : [];
   const batch = mode === "--research-only"

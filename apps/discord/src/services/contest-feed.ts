@@ -20,9 +20,88 @@ import {
   type ContestVote,
 } from "./contest-votes.js";
 import { listActiveItContests, type Contest, type ContestAttachment } from "./contests.js";
+import {
+  ledgerFeedListings,
+  ledgerListingKey,
+  parseCandidateLedgerExport,
+} from "./opportunity-candidates.js";
 
 const DATA_FILE = resolve(process.cwd(), "data", "contest-feed.json");
 export const CONTEST_POLL_INTERVAL_MS = 60 * 60 * 1000;
+
+// P1-D feed source switch. Unset or "collector" keeps the current behavior (the bot crawls the portals
+// itself). "ledger" reads the backend candidate ledger export written by
+// `node src/intake/cli.mjs export --out <file>` (HTTP /v1 replaces the file after P0-10).
+export const CONTEST_FEED_SOURCE_ENV = "CONTEST_FEED_SOURCE";
+export const CONTEST_LEDGER_EXPORT_ENV = "CONTEST_LEDGER_EXPORT_PATH";
+export const CONTEST_LEDGER_MAX_AGE_ENV = "CONTEST_LEDGER_MAX_AGE_MINUTES";
+const DEFAULT_LEDGER_MAX_AGE_MS = 3 * CONTEST_POLL_INTERVAL_MS;
+
+export type ContestFeedSource =
+  | { mode: "collector" }
+  | { mode: "ledger"; exportPath: string; maxAgeMs: number };
+
+export function resolveContestFeedSource(env: Record<string, string | undefined> = process.env): ContestFeedSource {
+  const mode = env[CONTEST_FEED_SOURCE_ENV]?.trim() || "collector";
+  if (mode === "collector") return { mode };
+  // A typo must not silently fall back to another source.
+  if (mode !== "ledger") throw new Error(`${CONTEST_FEED_SOURCE_ENV}는 collector 또는 ledger여야 합니다: ${mode}`);
+  const exportPath = env[CONTEST_LEDGER_EXPORT_ENV]?.trim();
+  if (!exportPath) throw new Error(`${CONTEST_LEDGER_EXPORT_ENV} 환경변수가 필요합니다. ledger 피드는 백엔드 후보 원장 내보내기 파일을 읽습니다.`);
+  const minutes = env[CONTEST_LEDGER_MAX_AGE_ENV]?.trim();
+  const maxAgeMs = minutes ? Number(minutes) * 60_000 : DEFAULT_LEDGER_MAX_AGE_MS;
+  if (!Number.isFinite(maxAgeMs) || maxAgeMs <= 0) throw new Error(`${CONTEST_LEDGER_MAX_AGE_ENV} 값이 올바르지 않습니다: ${minutes}`);
+  return { mode, exportPath: resolve(exportPath), maxAgeMs };
+}
+
+export type ContestFeedListings = {
+  source: ContestFeedSource["mode"];
+  contests: Contest[];
+  /** Feed state keys for a listing; the first is written, any of them counts as already handled. */
+  keysOf: (contest: ContestCardData & { sources?: string[] }) => string[];
+  /** Ledger mode: producers whose latest run did not complete. Collector mode reports none (unchanged behavior). */
+  incompleteSources: string[];
+  canReportNoNewPostings: boolean;
+};
+
+export async function loadContestFeedListings(
+  env: Record<string, string | undefined> = process.env,
+  deps: { readText?: (path: string) => Promise<string>; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
+): Promise<ContestFeedListings> {
+  const source = resolveContestFeedSource(env);
+  if (source.mode === "collector") {
+    const contests = await (deps.collect ?? listActiveItContests)();
+    return { source: "collector", contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
+  }
+  // Missing, unreadable, malformed or stale exports throw: the caller logs a failure, never "no new postings".
+  const text = await (deps.readText ?? ((path: string) => readFile(path, "utf8")))(source.exportPath);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.replace(/^﻿/, ""));
+  } catch {
+    throw new Error(`후보 원장 내보내기 파일을 읽을 수 없습니다: ${source.exportPath}`);
+  }
+  const feed = ledgerFeedListings(parseCandidateLedgerExport(parsed), (deps.now ?? (() => new Date()))(), source.maxAgeMs);
+  return {
+    source: "ledger",
+    contests: feed.contests,
+    // Listing identity first; the legacy title key only prevents reposting what collector mode already posted.
+    keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
+    incompleteSources: feed.incompleteSources,
+    canReportNoNewPostings: feed.canReportNoNewPostings,
+  };
+}
+
+/** Log line for a sync: an incomplete run is reported as such, never as "no new postings". */
+export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings">): string | null {
+  const incomplete = listings.incompleteSources.length > 0
+    ? `일부 출처를 확인하지 못했어요 (${listings.incompleteSources.join(", ")})`
+    : null;
+  if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${incomplete ? ` · ${incomplete}` : ""}`;
+  if (incomplete) return incomplete;
+  if (listings.source === "ledger" && listings.canReportNoNewPostings) return "모든 출처 확인 완료 · 새 공모전 없음";
+  return null;
+}
 const DEADLINE_REMINDER_DAYS = 10;
 const DAY_MS = 86_400_000;
 const GUILD_MEMBER_CACHE_TTL_MS = 60_000;
@@ -687,15 +766,19 @@ async function publishDeadlineReminder(
   });
 }
 
-function groupVotesByContest(votes: ContestVote[]): Map<string, ContestVote[]> {
+function groupVotesByContest(
+  votes: ContestVote[],
+  keysOf: ContestFeedListings["keysOf"] = (vote) => [contestKey(vote)],
+): Map<string, ContestVote[]> {
   const grouped = new Map<string, ContestVote[]>();
 
   for (const vote of votes) {
-    const key = contestKey(vote);
-    const current = grouped.get(key) ?? [];
-    current.push(vote);
-    current.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    grouped.set(key, current);
+    for (const key of new Set(keysOf(vote))) {
+      const current = grouped.get(key) ?? [];
+      current.push(vote);
+      current.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      grouped.set(key, current);
+    }
   }
 
   return grouped;
@@ -712,7 +795,7 @@ export async function repostContest(client: Client, guildId: string, query: stri
   const fetched = await guild.channels.fetch(state.channelId).catch(() => null);
   if (!(fetched instanceof TextChannel)) throw new Error("공모전 채널을 찾을 수 없습니다.");
 
-  const contests = await listActiveItContests();
+  const { contests } = await loadContestFeedListings();
   const normalizedQuery = normalizeTitle(query);
   const exact = contests.find((contest) => normalizeTitle(contest.title) === normalizedQuery);
   const partial = contests.find((contest) => normalizeTitle(contest.title).includes(normalizedQuery));
@@ -725,29 +808,38 @@ export async function repostContest(client: Client, guildId: string, query: stri
 }
 
 export async function syncContestFeed(client: Client, state: ContestFeedState): Promise<number> {
+  return (await syncContestFeedDetailed(client, state)).added;
+}
+
+async function syncContestFeedDetailed(
+  client: Client,
+  state: ContestFeedState,
+): Promise<{ added: number; listings: ContestFeedListings | null }> {
   const guild = client.guilds.cache.get(state.guildId)
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
-  if (!guild) return 0;
+  if (!guild) return { added: 0, listings: null };
 
   const fetched = await guild.channels.fetch(state.channelId).catch(() => null);
-  if (!(fetched instanceof TextChannel)) return 0;
+  if (!(fetched instanceof TextChannel)) return { added: 0, listings: null };
 
-  const [contests, eligibleHumans, storedVotes] = await Promise.all([
-    listActiveItContests(),
+  const [listings, eligibleHumans, storedVotes] = await Promise.all([
+    loadContestFeedListings(),
     getEligibleHumans(fetched),
     listContestVotesForChannel(state.guildId, state.channelId),
   ]);
+  const { contests, keysOf } = listings;
   const eligibleVoterIds = [...eligibleHumans.keys()];
   const posted = new Set(state.postedKeys);
   const reminded = new Set(state.remindedKeys ?? []);
-  const votesByContest = groupVotesByContest(storedVotes);
+  const votesByContest = groupVotesByContest(storedVotes, keysOf);
   const audienceFilter = state.audienceFilter ?? "all";
   let count = 0;
 
   for (const contest of contests) {
-    const key = contestKey(contest);
+    const keys = keysOf(contest);
+    const key = keys[0] ?? contestKey(contest);
 
-    if (!posted.has(key)) {
+    if (!keys.some((candidate) => posted.has(candidate))) {
       if (!matchesContestAudience(contest, audienceFilter)) continue;
 
       const vote = await publishContest(fetched, contest, eligibleVoterIds);
@@ -762,16 +854,18 @@ export async function syncContestFeed(client: Client, state: ContestFeedState): 
       continue;
     }
 
-    const contestVotes = votesByContest.get(key) ?? [];
+    const voteKey = keys.find((candidate) => votesByContest.has(candidate)) ?? key;
+    const contestVotes = votesByContest.get(voteKey) ?? [];
+    const alreadyReminded = keys.some((candidate) => reminded.has(candidate));
     const refreshedVotes: ContestVote[] = [];
     for (const vote of contestVotes) {
-      refreshedVotes.push(await refreshDeadlineCard(fetched, vote, reminded.has(key)));
+      refreshedVotes.push(await refreshDeadlineCard(fetched, vote, alreadyReminded));
     }
-    if (refreshedVotes.length > 0) votesByContest.set(key, refreshedVotes);
+    if (refreshedVotes.length > 0) votesByContest.set(voteKey, refreshedVotes);
 
     const latestVote = refreshedVotes[0] ?? contestVotes[0];
     const deadlineSource: ContestCardData = latestVote ?? contest;
-    if (!reminded.has(key) && shouldSendDeadlineReminder(deadlineSource)) {
+    if (!alreadyReminded && shouldSendDeadlineReminder(deadlineSource)) {
       await publishDeadlineReminder(fetched, contest, eligibleVoterIds, latestVote);
       reminded.add(key);
       state.remindedKeys = [...reminded];
@@ -785,15 +879,17 @@ export async function syncContestFeed(client: Client, state: ContestFeedState): 
   state.audienceFilter = audienceFilter;
   state.lastSyncedAt = new Date().toISOString();
   await saveContestFeed(state);
-  return count;
+  return { added: count, listings };
 }
 
 export async function syncAllContestFeeds(client: Client): Promise<void> {
   const states = await readStates();
   for (const state of states) {
     try {
-      const added = await syncContestFeed(client, state);
-      if (added > 0) console.log(`새 IT 공모전 게시 완료: ${added}개`);
+      const { added, listings } = await syncContestFeedDetailed(client, state);
+      const message = listings ? describeContestSyncOutcome(added, listings) : null;
+      if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
+      else if (message) console.log(message);
     } catch (error) {
       console.error(`공모전 자동 수집 실패 (${state.guildId})`, error);
     }
