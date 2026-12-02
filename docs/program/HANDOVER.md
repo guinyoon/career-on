@@ -37,7 +37,7 @@
 | D22 | ~~(D24로 대체)~~ 조율을 두 세션이 나눈다. Codex 세션: 공고 준비·기획안·Discord(P2-H, P3-A~C, F-7, F-9, P1-F, X-1, X-9, X-10). Claude 세션: AI(P4-A, P4-C, P4-B)와 제브리스 AI 연결. develop 통합 직전 최신 develop을 받아 재검증하고, 인수인계 문서는 자기 영역 줄만 고친다. GitHub push는 한쪽만 하며 담당은 미정 | 2026-12-02 창업자 |
 | D23 | D13의 "재시도 5회"는 연속 실패 5회 시 circuit 개방(10분)으로 해석한다. 호출 1건당 재시도는 최대 2회. 비용이 없는 내부 전송(제브리스 사용량 보고)은 묶음당 최대 5회 | 2026-12-02 창업자 |
 | D24 | ~~(D25로 대체)~~ D22 대체: Codex가 모든 작업의 주 담당·조율자·push 담당(승인 규칙은 그대로). Claude는 창업자가 지정한 단건만 한다. 이유: Claude 토큰 부족 | 2026-12-02 창업자 |
-| D25 | D24 대체: Codex 두 세션으로 나눈다. **A**(흐름·통합): 제브리스 전체와 구인윤 `/v1`·서버 연결, 유일한 통합·push·`docs/program` 담당. **B**(공급·알림): Discord·수집·알림·준비 모듈, worktree에서만 작업하고 A가 통합. P5-A(장학금 1 + SW 대회 1 통합 흐름) 통과 전에는 흐름 밖 작업을 동결. 세부는 AGENTS.md "세션 분담" | 2026-12-03 창업자 |
+| D25 | D24 대체: Codex 두 세션이 **독립적으로** 나눈다. **A**(핵심 흐름): 제브리스 전체와 구인윤 `/v1`·준비·기획안·승인. **B**(공급·알림): Discord·수집·알림·준비 모듈. 각자 개발·검증·`develop` 통합·기록까지 하고, 원격 `develop`에서 rebase로 만난다. 기록은 각자 `lanes/A.md`·`B.md` §8. P5-A 통과 전 흐름 밖 작업 동결. 규칙: `docs/program/lanes/README.md` | 2026-12-03 창업자 |
 | D13 | REQUIREMENTS의 [제안] 수치(재시도 5회, circuit 10분, 재경보 6시간, 입력 2,000토큰, 재작업 2회)는 초기값으로 채택하고, 운영 기록을 보고 조정한다 | REQUIREMENTS |
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
@@ -74,12 +74,14 @@
 
 | 세션 | 담당 | 순서 |
 |---|---|---|
-| Codex A 흐름·통합 | 제브리스 전체, 구인윤 `/v1`·`server.mjs`·`v1-staging`·`proposal-drafts`·`contracts`. 유일한 통합·push·`docs/program` 담당 | 정리(worktree 제거·제브리스 미push 3커밋) → P2-H → P3-C → P3-B → P5-A |
-| Codex B 공급·알림 | `apps/discord`, `src/intake`, `src/notify`, outbox, 준비 일정·체크리스트 모듈. worktree에서만 작업 | X-1 → F-7·F-9 → P1-F → F-12 → X-10·X-9 → P1-J·F-10b·F-7b |
+| Codex A 핵심 흐름 | 제브리스 전체, 구인윤 `/v1`·준비·기획안·승인 | 정리 → P2-H → P3-C → P3-B → P5-A |
+| Codex B 공급·알림 | 구인윤 `apps/discord`·`src/intake`·`src/notify`·outbox·준비 일정·체크리스트 | X-1 → F-7·F-9 → P1-F → F-10b → P1-J → X-10·X-9 → F-12 |
 
-각 세션의 브리프: [lanes/A.md](lanes/A.md), [lanes/B.md](lanes/B.md). 동결 목록은 AGENTS.md "세션 분담" 절에 있다. 이전 5차 묶음 표는 PROGRESS로 옮긴 것으로 본다 (항목 대부분 통합 완료).
+두 세션은 서로 넘기지 않는다. 각자 통합·push·기록을 한다. 2026-12-03 이후 현재 상태는 이 문서 §4.1이 아니라 [lanes/A.md](lanes/A.md)·[lanes/B.md](lanes/B.md) §8에 있다.
 
-## 4.1 다음 세션 재개 지점
+공통 규칙: [lanes/README.md](lanes/README.md). 동결 목록은 AGENTS.md "세션 분담" 절에 있다. 이전 5차 묶음 표는 PROGRESS로 옮긴 것으로 본다 (항목 대부분 통합 완료).
+
+## 4.1 다음 세션 재개 지점 (2026-12-03 시점 기록, 이후는 lanes §8)
 
 **2026-12-03 상태 점검 (Claude, 기획 재정리):** 구인윤 `develop` `d6f1790`은 원격과 같다. 제브리스 `develop`은 원격보다 3커밋 앞서 있다 (`ab5ecbc` P4-C, AGENTS 2건) — push 승인 필요. `feat/P3-C-proposal-decisions`와 `feat/P2-H-preparation-api`는 같은 커밋(`8378563`)이다. `feat/P3-A-proposal-drafts`(`0573a16`)는 develop보다 39커밋 뒤처졌고, 같은 파일을 P2-H가 포함한다. 통합 끝난 worktree 4개(`career-on-P4-A`, `career-on-P4-C`, `jebris-P4-C`, `career-on-prep-integration-check`)가 남아 있다. PM 정리(같은 날): 통합 끝난 worktree 4개와 흡수된 `career-on-P3-A` worktree를 제거했다 (브랜치는 남김). 남은 `node_modules`만 있던 빈 폴더도 지웠다. `6e01782`는 `keep/prep-integration-check` 브랜치로 보존했다. 미커밋 작업이 있는 `career-on-P3-C`, `jebris-P2-H`, `career-on-F-10b`는 건드리지 않았다. 이 아래 표는 각 브랜치의 세부 재개 지점이다.
 
