@@ -7,19 +7,25 @@ import {randomBytes} from 'node:crypto';
 import {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import {Store} from '../src/store.mjs';
 import {makeServer} from '../src/server.mjs';
 import {createV1Api} from '../src/api-v1/router.mjs';
-import {PRINCIPALS_ENV, authenticate, hashToken, parsePrincipals} from '../src/api-v1/principals.mjs';
-import {IdempotencyStore, bodyDigest} from '../src/api-v1/idempotency.mjs';
+import {AuthFailureLimiter, PRINCIPALS_ENV, authenticate, hashToken, parseExtensionManifests, parsePrincipals} from '../src/api-v1/principals.mjs';
+import {IDEMPOTENCY_RETENTION_MS, IdempotencyStore, SqliteIdempotencyStore, bodyDigest} from '../src/api-v1/idempotency.mjs';
 import {assertNoPersonalData} from '../src/api-v1/personal-data.mjs';
-import {V1Error} from '../src/api-v1/errors.mjs';
+import {ERROR_CODES, V1Error} from '../src/api-v1/errors.mjs';
+import {admitRequest, parseRemoteAccess} from '../src/api-v1/router.mjs';
 import {validateContract} from '../src/contract-validate.mjs';
 
 const fixtures = new URL('../contracts/v1/fixtures/', import.meta.url);
 const fixture = (kind, name) => JSON.parse(readFileSync(new URL(kind + '/' + name, fixtures), 'utf8'));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const newToken = () => randomBytes(32).toString('base64url');
+
+// Synthetic devlog manifest: the contract fixture plus project:read, so ext:devlog's two scopes are declared.
+const DEVLOG_MANIFEST = {...fixture('valid/extension-manifest', 'devlog.json'), permissions: ['activity:read', 'project:read']};
+const MANIFESTS = JSON.stringify([DEVLOG_MANIFEST]);
 
 function principals() {
   const tokens = {jebris: newToken(), discord: newToken(), devlog: newToken(), next: newToken()};
@@ -56,7 +62,7 @@ async function listen(t, handler) {
 }
 
 async function v1Server(t, options = {}) {
-  const api = createV1Api({env: {}, ...options});
+  const api = createV1Api({env: {}, extensionManifests: MANIFESTS, ...options});
   return {root: await listen(t, (req, res) => api.handle(req, res)), api};
 }
 
@@ -117,7 +123,7 @@ test('principals come from CAREERON_V1_PRINCIPALS and defective configuration di
     JSON.stringify([{id: 'jebris', scopes: ['opportunity:read'], tokenSha256: digest}, {id: 'jebris', scopes: ['team:read'], tokenSha256: hashToken(newToken())}]),
   ];
   for (const raw of defects) {
-    const parsed = parsePrincipals(raw);
+    const parsed = parsePrincipals(raw, {extensionManifests: MANIFESTS});
     assert.equal(parsed.state, 'misconfigured', raw);
     assert.equal(parsed.reason.includes(digest), false);
   }
@@ -153,7 +159,7 @@ test('bearer tokens are checked against digests; missing or invalid tokens get 4
 
 test('authenticate compares every digest without stopping at the first match', () => {
   const {tokens, config} = principals();
-  const parsed = parsePrincipals(config);
+  const parsed = parsePrincipals(config, {extensionManifests: MANIFESTS});
   let compared = 0;
   const counting = {...parsed, digests: parsed.digests.map(entry => ({...entry, get digest() { compared++; return entry.digest; }}))};
   assert.equal(authenticate(counting, 'Bearer ' + tokens.jebris).id, 'jebris');
@@ -394,7 +400,7 @@ test('makeServer mounts /v1 without changing /api and keeps the two token system
   t.after(() => { store.close(); rmSync(root, {recursive: true, force: true}); });
   const apiToken = store.provision({workspace: 'A', id: 'A-founder', scopes: ['calendar:read', 'calendar:write']});
   const {tokens, config} = principals();
-  const server = makeServer(store, {v1: {principalsConfig: config, opportunities: opportunitySource([fixture('valid/opportunity', 'revision-1.json')])}});
+  const server = makeServer(store, {v1: {principalsConfig: config, extensionManifests: MANIFESTS, opportunities: opportunitySource([fixture('valid/opportunity', 'revision-1.json')])}});
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   t.after(() => new Promise(ok => server.close(ok)));
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -439,4 +445,248 @@ test('asynchronous handlers are refused so idempotent writes cannot interleave',
 
 test('fixtures used above exist (guards against silent fixture renames)', () => {
   assert.ok(readdirSync(new URL('valid/prep-request/', fixtures)).includes('draft-proposal.json'));
+});
+
+// ---------------------------------------------------------------------------------------------
+// P0-12: durable idempotency, bad-token limit, remote access, extension manifests, body keys.
+
+function enterprise(t, name = 'career-api-v1-p012-') {
+  const dir = mkdtempSync(join(tmpdir(), name));
+  const root = join(dir, 'enterprise');
+  let store = new Store(root, {initialize: true});
+  t.after(() => { try { store.close(); } catch {} rmSync(dir, {recursive: true, force: true}); });
+  return {
+    get db() { return store.db; },
+    restart() { store.close(); store = new Store(root); return store.db; },
+  };
+}
+
+function rawRequest(root, path, headers) {
+  const {port} = new URL(root);
+  return new Promise((ok, fail) => {
+    const req = request({host: '127.0.0.1', port, path, headers}, res => {
+      let text = '';
+      res.on('data', chunk => { text += chunk; });
+      res.on('end', () => ok({status: res.statusCode, headers: res.headers, json: text ? JSON.parse(text) : null, text}));
+    });
+    req.on('error', fail);
+    req.end();
+  });
+}
+
+test('Idempotency-Key replay is durable: a restart still replays, a changed body is 409, 30 days later it is purged', async t => {
+  const {tokens, config} = principals();
+  const e = enterprise(t);
+  let now = Date.parse('2026-12-02T00:00:00Z');
+  const clock = () => now;
+  const calls = [];
+  const body = fixture('valid/prep-request', 'draft-proposal.json');
+  const first = await v1Server(t, {principalsConfig: config, clock, db: e.db, extraRoutes: [prepRoute(calls)]});
+  assert.ok(first.api.idempotency instanceof SqliteIdempotencyStore);
+  const post = (root, payload) => call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'durable-key-01'}});
+  const created = await post(first.root, body);
+  assert.equal(created.status, 202);
+  assert.equal(calls.length, 1);
+
+  // A new process: new Store connection, new API, empty memory.
+  const db = e.restart();
+  const second = await v1Server(t, {principalsConfig: config, clock, db, extraRoutes: [prepRoute(calls)]});
+  const replayed = await post(second.root, Object.fromEntries(Object.entries(body).reverse()));
+  assert.equal(replayed.status, 202);
+  assert.equal(replayed.headers.get('idempotent-replayed'), 'true');
+  assert.equal(replayed.text, created.text);
+  assert.equal(calls.length, 1);
+  assertEnvelope(await post(second.root, {...body, revision: body.revision + 1}), 409, 'idempotency_conflict');
+  assert.equal(calls.length, 1);
+
+  // Stored rows hold the response and digest only; never a token or the request body.
+  const rows = db.prepare('SELECT * FROM v1_idempotency').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].principal_id, 'jebris');
+  assert.equal(rows[0].expires_ms - rows[0].created_ms, IDEMPOTENCY_RETENTION_MS);
+  const dumped = JSON.stringify(rows);
+  for (const token of Object.values(tokens)) assert.equal(dumped.includes(token), false);
+  assert.equal(dumped.includes(hashToken(tokens.jebris)), false);
+  assert.equal(dumped.includes('minimalConditions'), false);
+
+  // After the 30-day retention the key is forgotten and purged; the request executes again.
+  now += IDEMPOTENCY_RETENTION_MS;
+  const again = await post(second.root, {...body, revision: body.revision + 1});
+  assert.equal(again.status, 202);
+  assert.equal(again.headers.get('idempotent-replayed'), null);
+  assert.equal(calls.length, 2);
+  assert.equal(second.api.idempotency.size, 1);
+  now += IDEMPOTENCY_RETENTION_MS + 1;
+  assert.equal(second.api.idempotency.purge(), 1);
+  assert.equal(second.api.idempotency.size, 0);
+});
+
+test('durable idempotency refuses a database without the V15 table', () => {
+  const db = new DatabaseSync(':memory:');
+  try { assert.throws(() => new SqliteIdempotencyStore(db), /Enterprise schema V15 required/); } finally { db.close(); }
+});
+
+test('bad tokens: 5 failures per client address in 60 s answer 429 with Retry-After; memory is bounded', async t => {
+  const {tokens, config} = principals();
+  let now = 1_000_000;
+  const {root, api} = await v1Server(t, {principalsConfig: config, clock: () => now});
+  const wrong = newToken();
+  for (let i = 1; i <= 4; i++) assertEnvelope(await call(root, '/v1/principal', {token: wrong}), 401, 'unauthorized');
+  // Requests without credentials are plain 401s and do not count.
+  for (let i = 0; i < 6; i++) assertEnvelope(await call(root, '/v1/principal'), 401, 'unauthorized');
+  const limited = await call(root, '/v1/principal', {token: wrong});
+  assertEnvelope(limited, 429, 'rate_limited');
+  assert.equal(limited.headers.get('retry-after'), '60');
+  assert.equal(limited.json.error.retryable, true);
+  // While blocked even a valid token waits; public health is unaffected.
+  now += 30_000;
+  const blocked = await call(root, '/v1/principal', {token: tokens.jebris});
+  assertEnvelope(blocked, 429, 'rate_limited');
+  assert.equal(blocked.headers.get('retry-after'), '30');
+  assert.equal((await call(root, '/v1/health')).status, 200);
+  // No token value is kept by the limiter: its keys are client addresses only.
+  assert.deepEqual([...api.authFailures.clients.keys()], ['127.0.0.1']);
+  assert.equal(JSON.stringify([...api.authFailures.clients]).includes(wrong), false);
+  now += 30_000;
+  assert.equal((await call(root, '/v1/principal', {token: tokens.jebris})).status, 200);
+  assert.equal(api.authFailures.size, 0, 'a successful authentication clears the address');
+  // Failures spread over more than the window never accumulate to a block.
+  for (let i = 0; i < 8; i++) {
+    assertEnvelope(await call(root, '/v1/principal', {token: wrong}), 401, 'unauthorized');
+    if (i % 4 === 3) now += 60_000;
+  }
+
+  const limiter = new AuthFailureLimiter({clock: () => now, maxClients: 2});
+  for (const client of ['192.0.2.1', '192.0.2.2', '192.0.2.3']) limiter.failure(client);
+  assert.equal(limiter.size, 2);
+  assert.deepEqual([...limiter.clients.keys()], ['192.0.2.2', '192.0.2.3']);
+  assert.throws(() => new AuthFailureLimiter({maxFailures: 1}), /maxFailures/);
+});
+
+test('remote access configuration is strict and fails closed', () => {
+  assert.equal(parseRemoteAccess(undefined, undefined).state, 'loopback_only');
+  assert.equal(parseRemoteAccess('', '').state, 'loopback_only');
+  const ok = parseRemoteAccess(' CareerOn.School.Example ,api.school.example', '10.0.0.5');
+  assert.equal(ok.state, 'ok');
+  assert.deepEqual([...ok.hosts], ['careeron.school.example', 'api.school.example']);
+  for (const [hosts, proxies] of [
+    ['*.school.example', ''], ['192.0.2.10', ''], ['localhost', ''], ['careeron.school.example:443', ''],
+    ['careeron.school.example,careeron.school.example', ''], ['careeron.school.example', 'not-an-ip'],
+    ['', '10.0.0.5'], ['a.example,b.example,c.example,d.example,e.example,f.example,g.example,h.example,i.example', ''],
+  ]) assert.equal(parseRemoteAccess(hosts, proxies).state, 'misconfigured', hosts + ' / ' + proxies);
+
+  const remote = parseRemoteAccess('careeron.school.example', '10.0.0.5');
+  const req = (host, address, headers = {}) => ({headers: {host, ...headers}, socket: {remoteAddress: address}});
+  const proxied = {'x-forwarded-proto': 'https', 'x-forwarded-for': '198.51.100.7, 203.0.113.9'};
+  assert.deepEqual(admitRequest(req('127.0.0.1:5186', '127.0.0.1'), remote), {client: '127.0.0.1', remote: false});
+  assert.deepEqual(admitRequest(req('localhost', '::ffff:127.0.0.1'), remote), {client: '127.0.0.1', remote: false});
+  assert.deepEqual(admitRequest(req('careeron.school.example', '127.0.0.1', proxied), remote), {client: '203.0.113.9', remote: true});
+  assert.deepEqual(admitRequest(req('CAREERON.school.example:443', '10.0.0.5', proxied), remote), {client: '203.0.113.9', remote: true});
+  const refused = [
+    req('127.0.0.1', '203.0.113.9'), // loopback Host from a remote socket (Host spoofing)
+    req('evil.example', '127.0.0.1', proxied),
+    req('careeron.school.example', '203.0.113.9', proxied), // not through the trusted proxy
+    req('careeron.school.example', '127.0.0.1', {'x-forwarded-for': '203.0.113.9'}), // plain HTTP at the proxy
+    req('careeron.school.example', '127.0.0.1', {'x-forwarded-proto': 'http', 'x-forwarded-for': '203.0.113.9'}),
+    req('careeron.school.example', '127.0.0.1', {'x-forwarded-proto': 'https'}), // no client address
+    req('careeron.school.example', '127.0.0.1', {'x-forwarded-proto': 'https', 'x-forwarded-for': 'unknown'}),
+  ];
+  for (const r of refused) assert.throws(() => admitRequest(r, remote), {code: 'forbidden'}, JSON.stringify(r));
+  assert.throws(() => admitRequest(req('careeron.school.example', '127.0.0.1', proxied), parseRemoteAccess(undefined, undefined)), {code: 'forbidden'});
+  assert.throws(() => admitRequest(req('careeron.school.example', '127.0.0.1', proxied), parseRemoteAccess('careeron.school.example', 'bad')), {code: 'forbidden'});
+});
+
+test('a Jebris server reaches /v1 through an allowed host and a TLS proxy only; limits apply per forwarded client', async t => {
+  const {tokens, config} = principals();
+  const env = {CAREERON_V1_ALLOWED_HOSTS: 'careeron.school.example'};
+  const {root, api} = await v1Server(t, {principalsConfig: config, env});
+  assert.equal(api.remoteAccess(), 'ok');
+  const through = (client, token = tokens.jebris, extra = {}) => rawRequest(root, '/v1/principal', {
+    Host: 'careeron.school.example', Authorization: 'Bearer ' + token, 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': client, ...extra,
+  });
+  const ok = await through('203.0.113.9');
+  assert.equal(ok.status, 200, ok.text);
+  assert.equal(ok.json.principal.id, 'jebris');
+  const plain = await rawRequest(root, '/v1/principal', {Host: 'careeron.school.example', Authorization: 'Bearer ' + tokens.jebris});
+  assert.equal(plain.status, 403);
+  assert.equal(plain.json.error.code, 'forbidden');
+  assert.equal(plain.text.includes('careeron.school.example'), false);
+  // One remote client guessing tokens does not lock out another client behind the same proxy.
+  for (let i = 0; i < 5; i++) await through('198.51.100.66', newToken());
+  assert.equal((await through('198.51.100.66')).status, 429);
+  assert.equal((await through('203.0.113.9')).status, 200);
+  // Default configuration: the same request is refused.
+  const closed = await v1Server(t, {principalsConfig: config});
+  assert.equal(closed.api.remoteAccess(), 'loopback_only');
+  const refused = await rawRequest(closed.root, '/v1/principal', {Host: 'careeron.school.example', Authorization: 'Bearer ' + tokens.jebris, 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.9'});
+  assert.equal(refused.status, 403);
+});
+
+test('ext: principals may hold only scopes their registered manifest declares', () => {
+  const digest = hashToken(newToken());
+  const ext = scopes => JSON.stringify([{id: 'ext:devlog', scopes, tokenSha256: digest}]);
+  const devlogOnly = JSON.stringify([fixture('valid/extension-manifest', 'devlog.json')]); // permissions: activity:read
+  assert.equal(parsePrincipals(ext(['activity:read']), {extensionManifests: devlogOnly}).state, 'ok');
+  assert.equal(parsePrincipals(ext(['activity:read', 'project:read']), {extensionManifests: devlogOnly}).state, 'misconfigured');
+  assert.match(parsePrincipals(ext(['project:read']), {extensionManifests: devlogOnly}).reason, /manifest does not declare/);
+  assert.match(parsePrincipals(ext(['activity:read'])).reason, /without a registered manifest/);
+  const otherExtension = JSON.stringify([{...fixture('valid/extension-manifest', 'devlog.json'), id: 'calendar'}]);
+  assert.equal(parsePrincipals(ext(['activity:read']), {extensionManifests: otherExtension}).state, 'misconfigured');
+  // A manifest that declares a write permission still cannot give an extension write scope.
+  const writer = JSON.stringify([{...fixture('valid/extension-manifest', 'devlog.json'), permissions: ['activity:read', 'prep:write']}]);
+  assert.match(parsePrincipals(ext(['prep:write']), {extensionManifests: writer}).reason, /read scopes only/);
+  // Defective manifest configuration disables /v1 authentication as a whole (fail closed).
+  const jebrisOnly = JSON.stringify([{id: 'jebris', scopes: ['opportunity:read'], tokenSha256: digest}]);
+  for (const raw of ['not json', '[]', JSON.stringify([fixture('invalid/extension-manifest', 'missing-display-name.json')]), JSON.stringify([DEVLOG_MANIFEST, DEVLOG_MANIFEST])]) {
+    assert.equal(parseExtensionManifests(raw).state, 'misconfigured', raw);
+    assert.equal(parsePrincipals(jebrisOnly, {extensionManifests: raw}).state, 'misconfigured');
+  }
+  // Non-extension principals never need a manifest.
+  assert.equal(parsePrincipals(jebrisOnly).state, 'ok');
+});
+
+test('a contract body key must equal the Idempotency-Key header', async t => {
+  const {tokens, config} = principals();
+  const seen = [];
+  const decisionRoute = {method: 'POST', path: /^\/v1\/decisions$/u, scope: 'prep:write', write: true,
+    handler: ({body}) => { seen.push(body.idempotencyKey); return {status: 201, body: {schemaVersion: 1}}; }};
+  const requestRoute = {method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true, idempotencyKeyField: 'requestId',
+    handler: ({body}) => { seen.push(body.requestId); return {status: 202, body: {schemaVersion: 1}}; }};
+  const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [decisionRoute, requestRoute]});
+  const decision = fixture('valid/decision', 'approve.json');
+  const post = (path, body, key) => call(root, path, {token: tokens.jebris, method: 'POST', body, headers: {'Idempotency-Key': key}});
+  const mismatch = await post('/v1/decisions', decision, 'another-key-01');
+  assertEnvelope(mismatch, 400, 'invalid_field');
+  assert.deepEqual(mismatch.json.error.details, {field: 'Idempotency-Key'});
+  assert.equal((await post('/v1/decisions', decision, decision.idempotencyKey)).status, 201);
+  const prep = fixture('valid/prep-request', 'draft-proposal.json');
+  assertEnvelope(await post('/v1/prep-requests', prep, 'prep-key-0001'), 400, 'invalid_field');
+  const {requestId, ...withoutKey} = prep;
+  assertEnvelope(await post('/v1/prep-requests', withoutKey, requestId), 400, 'invalid_field');
+  assert.equal((await post('/v1/prep-requests', prep, prep.requestId)).status, 202);
+  assert.deepEqual(seen, [decision.idempotencyKey, prep.requestId]);
+});
+
+test('routes may declare their own body limit; 413 reports the effective limit', async t => {
+  const {tokens, config} = principals();
+  const route = (path, bodyLimit) => ({method: 'POST', path, scope: 'prep:write', write: true, ...(bodyLimit ? {bodyLimit} : {}),
+    handler: () => ({status: 201, body: {schemaVersion: 1}})});
+  const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [route(/^\/v1\/big$/u, 1024 * 1024), route(/^\/v1\/small$/u, 1000), route(/^\/v1\/default$/u)]});
+  const post = (path, size, key) => call(root, path, {token: tokens.jebris, method: 'POST', body: {schemaVersion: 1, padding: 'x'.repeat(size)}, headers: {'Idempotency-Key': key}});
+  assert.equal((await post('/v1/big', 200_000, 'limit-key-01')).status, 201);
+  const big = await post('/v1/big', 1024 * 1024 + 10, 'limit-key-02');
+  assertEnvelope(big, 413, 'body_limit');
+  assert.deepEqual(big.json.error.details, {limitBytes: 1024 * 1024});
+  const small = await post('/v1/small', 2000, 'limit-key-03');
+  assertEnvelope(small, 413, 'body_limit');
+  assert.deepEqual(small.json.error.details, {limitBytes: 1000});
+  const fallback = await post('/v1/default', 70_000, 'limit-key-04');
+  assertEnvelope(fallback, 413, 'body_limit');
+  assert.deepEqual(fallback.json.error.details, {limitBytes: 65536});
+});
+
+test('error codes added by P0-12/P0-11 have their API.md statuses', () => {
+  assert.deepEqual({rule: ERROR_CODES.rule_violation, rate: ERROR_CODES.rate_limited, cursor: ERROR_CODES.cursor_expired}, {rule: 422, rate: 429, cursor: 409});
+  assert.equal(new V1Error('rule_violation', 'synthetic rule').status, 422);
+  assert.throws(() => new V1Error('no_such_code', 'x'), /Unknown v1 error code/);
 });
