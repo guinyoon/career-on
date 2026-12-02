@@ -77,11 +77,11 @@
 | Codex A 흐름·통합 | 제브리스 전체, 구인윤 `/v1`·`server.mjs`·`v1-staging`·`proposal-drafts`·`contracts`. 유일한 통합·push·`docs/program` 담당 | 정리(worktree 제거·제브리스 미push 3커밋) → P2-H → P3-C → P3-B → P5-A |
 | Codex B 공급·알림 | `apps/discord`, `src/intake`, `src/notify`, outbox, 준비 일정·체크리스트 모듈. worktree에서만 작업 | X-1 → F-7·F-9 → P1-F → F-12 → X-10·X-9 → P1-J·F-10b·F-7b |
 
-동결 목록과 B→A 인계 방식은 AGENTS.md "세션 분담" 절에 있다. 이전 5차 묶음 표는 PROGRESS로 옮긴 것으로 본다 (항목 대부분 통합 완료).
+각 세션의 브리프: [lanes/A.md](lanes/A.md), [lanes/B.md](lanes/B.md). 동결 목록은 AGENTS.md "세션 분담" 절에 있다. 이전 5차 묶음 표는 PROGRESS로 옮긴 것으로 본다 (항목 대부분 통합 완료).
 
 ## 4.1 다음 세션 재개 지점
 
-**2026-12-03 상태 점검 (Claude, 기획 재정리):** 구인윤 `develop` `d6f1790`은 원격과 같다. 제브리스 `develop`은 원격보다 3커밋 앞서 있다 (`ab5ecbc` P4-C, AGENTS 2건) — push 승인 필요. `feat/P3-C-proposal-decisions`와 `feat/P2-H-preparation-api`는 같은 커밋(`8378563`)이다. `feat/P3-A-proposal-drafts`(`0573a16`)는 develop보다 39커밋 뒤처졌고, 같은 파일을 P2-H가 포함한다. 통합 끝난 worktree 4개(`career-on-P4-A`, `career-on-P4-C`, `jebris-P4-C`, `career-on-prep-integration-check`)가 남아 있다. 이 아래 표는 각 브랜치의 세부 재개 지점이다.
+**2026-12-03 상태 점검 (Claude, 기획 재정리):** 구인윤 `develop` `d6f1790`은 원격과 같다. 제브리스 `develop`은 원격보다 3커밋 앞서 있다 (`ab5ecbc` P4-C, AGENTS 2건) — push 승인 필요. `feat/P3-C-proposal-decisions`와 `feat/P2-H-preparation-api`는 같은 커밋(`8378563`)이다. `feat/P3-A-proposal-drafts`(`0573a16`)는 develop보다 39커밋 뒤처졌고, 같은 파일을 P2-H가 포함한다. 통합 끝난 worktree 4개(`career-on-P4-A`, `career-on-P4-C`, `jebris-P4-C`, `career-on-prep-integration-check`)가 남아 있다. PM 정리(같은 날): 통합 끝난 worktree 4개와 흡수된 `career-on-P3-A` worktree를 제거했다 (브랜치는 남김). 남은 `node_modules`만 있던 빈 폴더도 지웠다. `6e01782`는 `keep/prep-integration-check` 브랜치로 보존했다. 미커밋 작업이 있는 `career-on-P3-C`, `jebris-P2-H`, `career-on-F-10b`는 건드리지 않았다. 이 아래 표는 각 브랜치의 세부 재개 지점이다.
 
 X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그 이후 develop에는 인수인계 문서 커밋이 추가됐다. 원격 현황은 직전 조회 기준으로 구인윤 `2f629a1`, 제브리스 `44d1789`였다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
 
