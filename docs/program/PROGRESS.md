@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 · Claude · P4-C AI 사용량 실제 연결
+
+- [확인] 구인윤 `feat/P4-C-ai-usage` `462b092` (`4bc2738`·`ed0abcd`·`462b092`): `principals.mjs`에 `ai-usage:report` 추가(미등록 범위와 ext 주체는 거부), `routes.mjs`·`router.mjs`의 실제 조립에 `/v1/ai-usage` 연결(원장 없으면 503), `Finance.report()`에 `aiUsage` 요약(숫자만, `creditsEstimated: true`), `aiUsageGate` 제공(원장 없으면 모두 거부). 문자열 예상값을 0으로 보던 `canSpend` 결함 수정. 조율자 재실행 `npm run verify` exit 0, 824개 중 812 통과·0 실패·12 건너뜀, `git diff --check develop...HEAD` 깨끗함.
+- [확인] 제브리스 `feat/P4-C-ai-usage` `1158098` (`c86fd56`·`1158098`): `AiUsageHttpSender`, 기본 꺼짐(`JEBRIS_AI_USAGE_REPORT_ENABLED`·`CAREERON_API`·`JEBRIS_EXTENSION_TOKEN_AI_USAGE` 모두 있어야 동작). 전송은 대화 경로 밖, 408·429·5xx만 재시도, 그 외 상태는 폐기. 조율자 재실행 `JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<career-on-codex>/contracts/v1 bash tools/run-tests.sh --fetch-servlet-api` exit 0, 배포 가드 30/30 (작업자 보고: 클래스 32/32, 전체 컴파일 70). `JEBRIS_CONTRACTS_DIR`는 `contracts/v1`을 가리켜야 한다.
+- [확인] `git merge-tree`: P4-C와 P2-H는 `src/api-v1/router.mjs`·`src/server.mjs` 충돌, P4-C와 P4-A는 충돌 없음.
+- [결정 대기] risk:ai-call이라 통합은 창업자 확인 뒤. 운영 토큰 발급과 범위 부여도 별도 승인.
+- [리뷰 메모] X-9: 생성 직후 전체 채널 보수 호출을 없애면서 새 프로젝트에 `📢・공지` 채널이 봇 재시작 전까지 생기지 않는다(`project-setup.ts`는 `💬・토론`만 만든다). 생성 성공 경로에서 공지 채널을 만들거나 해당 프로젝트만 보수할 것.
+
+---
+
 ## 2026-12-02 · Codex · P2-H 알림함 준비 요청
 
 - [착수] 제브리스 알림함에서 공고별 준비 요청 버튼을 연결한다. 세션 회원·공고·revision으로 안정된 요청 ID를 만들고, 준비 상태를 화면에 표시한다.
