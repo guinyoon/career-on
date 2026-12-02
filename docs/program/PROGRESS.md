@@ -11,7 +11,8 @@
 - [검증] 구인윤 `node --test test/api-v1-preparation.test.mjs test/ai-usage.test.mjs test/notify-ics.test.mjs test/proposal-drafts.test.mjs` 36/36. `npm run verify` 종료 0, 본체 932개 중 920 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check develop...HEAD` 종료 0.
 - [제브리스] `feat/P2-H-preparation-client` `9a9ae7d`(develop `f52453c`)로 rebase. Servlet API 6.0과 공유 계약으로 `powershell -NoProfile -File tools/run-tests.ps1` 종료 0, 전체 소스 72개 컴파일·테스트 클래스 33/33·공유 fixture 18건. Tomcat 화면과 실제 두 서버의 연동은 미실행.
 - [후속] 이전 세션의 네 작업을 검토하고 각 브랜치에서 커밋한 뒤 최신 develop 위로 rebase했다. P1-F `28173d6` (`node --test test/intake-candidates-ledger.test.mjs`, 19/19), F-7 `bd19989` (`node --test test/prep-plan.test.mjs test/schedule-analysis.test.mjs`, 8/8), F-9 `39373e8` (`node --test test/prep-checklist.test.mjs test/opportunity-revision.test.mjs`, 16/16), X-1 `1d655f4` (`node --test test/webhook-discord-outbox.test.mjs`, 5/5). 집중 검증은 rebase 전 작업 범위에서 실행했다.
-- [조합 검증] 분리 worktree `.worktrees/career-on-prep-integration-check`의 `0076842`에서 구인윤 P2-H 및 후속 4개를 함께 적용했다. `npm run verify` 종료 0, 본체 954개 중 942 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check develop...HEAD` 종료 0.
+- [리뷰·수정] 독립 리뷰에서 상속된 일반 준비 환경 변수로 스테이징이 준비 원장을 열 수 있음을 확인했다. 합성 회귀가 임시 외부 경로의 파일 생성으로 실패한 것을 확인한 뒤, 스테이징에서 준비 원장을 명시적으로 비활성화했다. `node --test test/v1-staging.test.mjs test/api-v1-preparation.test.mjs` 11/11. `8378563`의 독립 재검토 완료. API 명세에 도메인 원장의 재전송 기간 예외를 기록했다.
+- [조합 검증] 분리 worktree `.worktrees/career-on-prep-integration-check`의 `6e01782`에서 구인윤 P2-H 및 후속 4개를 함께 적용했다. `npm run verify` 종료 0, 본체 955개 중 943 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check develop...HEAD` 종료 0.
 - [경계] 제품 코드는 로컬 기능 브랜치에 저장했다. P2-H의 운영 공고 공급, 실제 WorkStore 업무, P3-B 비교 화면과 D20 통합 승인 필요. 운영 데이터·AI Hub·Discord 송신 미실행.
 
 ---

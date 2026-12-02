@@ -2144,7 +2144,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "구인윤 fd05c1a·제브리스 9a9ae7d를 각 로컬 develop 위로 rebase. 구인윤 npm run verify 본체 920 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 제브리스 클래스 33/33, 전체 소스 72 컴파일, 공유 fixture 18건. D20 통합 승인·WorkStore·공고 공급·Tomcat 실연동 대기."
+   "notes": "구인윤 8378563·제브리스 9a9ae7d. 스테이징을 일반 준비 원장에서 분리했고 독립 재검토 완료. 준비·스테이징 11/11, 제브리스 클래스 33/33·전체 소스 72 컴파일·공유 fixture 18건. D20 통합 승인·WorkStore·공고 공급·Tomcat 실연동 대기."
   },
   {
    "status": "done",

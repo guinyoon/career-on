@@ -98,7 +98,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 
 | 작업 | worktree · 브랜치 | 실제 상태 | 재개 지점 |
 |---|---|---|---|
-| P2-H 준비 요청 | `.worktrees/career-on-P2-H` · `feat/P2-H-preparation-api` | `fd05c1a`, 구인윤 `3620817` 기준. P3-A 초안, 요청 replay, 분리 준비 원장을 기존 AI 사용량·ICS 라우팅과 함께 검증. 본체 932개 중 920 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34 | D20 통합 승인·독립 리뷰, 승인된 공고 공급, WorkStore 업무 생성 필요 |
+| P2-H 준비 요청 | `.worktrees/career-on-P2-H` · `feat/P2-H-preparation-api` | `8378563`, 구인윤 `3620817` 기준. P3-A 초안과 준비 원장을 기존 AI 사용량·ICS 라우팅과 함께 검증. 독립 리뷰에서 발견한 스테이징의 일반 준비 원장 연결을 차단했다. 준비·스테이징 집중 11/11, 수정 후 리뷰 완료 | D20 통합 승인, 승인된 공고 공급, WorkStore 업무 생성 필요 |
 | P2-H 제브리스 호출 | `.worktrees/jebris-P2-H` · `feat/P2-H-preparation-client` | `9a9ae7d`, 제브리스 로컬 `f52453c` 기준. 로그인·CSRF 보호와 최신 공고 revision 준비 요청, 72 소스 컴파일·33 클래스 통과·공유 fixture 18건 | 실제 Tomcat과 두 서비스 실연동, 승인된 공고 공급, 기획안 비교 화면 필요 |
 | P3-A 기획안 초안 | `.worktrees/career-on-P3-A` · `feat/P3-A-proposal-drafts` | `0573a16`, 장학금·SW 대회 초안 각 2개 및 현재 revision 검증. 집중 5/5 | P2-H 로컬 API에서 생성기와 요청 시각 연결 확인. 제브리스 사용자 연동, 실제 업무 원장, P3-B 화면 연결이 남음 |
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
@@ -113,7 +113,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 | F-9 서류 체크리스트 | `39373e8` | 확인된 서류 조건·학교 추천 마감 분리, 집중 16/16. 조건 공급과 화면 연결 필요 |
 | X-1 Discord outbox | `1d655f4` | v1 피드, 429 제한 재시도와 불명 결과 처리, 집중 5/5. 작업자 연결과 실제 전송 승인 필요 |
 
-조합 검증은 `.worktrees/career-on-prep-integration-check` `0076842`에서 구인윤 P2-H와 후속 4개를 함께 적용해 본체 942 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34를 확인했다.
+조합 검증은 `.worktrees/career-on-prep-integration-check` `6e01782`에서 구인윤 P2-H와 후속 4개를 함께 적용해 본체 943 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34를 확인했다.
 
 P0-06은 구인윤 통합 Discord와 독립 이설에서 각각 7/7로 확인했다. 두 저장소의 집중 테스트 파일 Git blob도 일치했다.
 
