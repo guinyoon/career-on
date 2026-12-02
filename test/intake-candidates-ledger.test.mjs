@@ -1,22 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
-import { CandidateLedger, candidateBatchDigest, validateCandidateBatch } from '../src/intake/candidate-ledger.mjs';
+import {
+  CANDIDATE_LEDGER_FILE, CandidateLedger, candidateBatchDigest, importCandidateLedgerRows, planCandidateLedgerImport,
+  readLegacyCandidateLedger, validateCandidateBatch,
+} from '../src/intake/candidate-ledger.mjs';
+import { CANDIDATE_LEDGER_SCHEMA } from '../src/candidate-ledger-schema.mjs';
 import { parseArgs, parseBatches } from '../src/intake/cli.mjs';
 
 const fixture = (kind, name) => JSON.parse(readFileSync(new URL(`../contracts/v1/fixtures/${kind}/candidate/${name}.json`, import.meta.url), 'utf8'));
 const cli = fileURLToPath(new URL('../src/intake/cli.mjs', import.meta.url));
 const clock = () => Date.parse('2026-12-02T03:00:00Z');
 
-function memoryLedger(t, workspace = 'synthetic') {
+// The ledger tables come from Enterprise schema V14; an in-memory database gets exactly that schema.
+function memoryDb(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
+  db.exec(CANDIDATE_LEDGER_SCHEMA);
+  return db;
+}
+function memoryLedger(t, workspace = 'synthetic') {
+  const db = memoryDb(t);
   return { db, ledger: new CandidateLedger(db, workspace, { clock }) };
 }
 const count = (db, table) => db.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n;
@@ -118,8 +128,7 @@ test('a source missing from the newest run counts as unchecked', t => {
 });
 
 test('workspaces are isolated in one database', t => {
-  const db = new DatabaseSync(':memory:');
-  t.after(() => db.close());
+  const db = memoryDb(t);
   const a = new CandidateLedger(db, 'A', { clock }), b = new CandidateLedger(db, 'B', { clock });
   a.record(fixture('valid', 'batch'));
   assert.equal(b.exportView().candidates.length, 0);
@@ -188,10 +197,92 @@ test('CLI records batches from stdin with idempotent resend, 409 exit code and a
   assert.deepEqual(view.incompleteSources, ['iseol.collector.detizen', 'iseol.contest-feed@2.0.0']);
 });
 
-test('ledger file refuses an unknown ledger version instead of reusing it', t => {
+test('ledger refuses a database without the V14 tables and never creates them or changes user_version', t => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  db.exec('PRAGMA user_version=7');
-  assert.throws(() => new CandidateLedger(db, 'W'), /unsupported candidate ledger version 7/);
-  assert.throws(() => new CandidateLedger(new DatabaseSync(':memory:'), 'bad workspace'), { status: 400 });
+  db.exec('PRAGMA user_version=13');
+  assert.throws(() => new CandidateLedger(db, 'W'), /Enterprise schema V14 required/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'candidate_%'").get().n, 0);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
+  assert.throws(() => new CandidateLedger(memoryDb(t), 'bad workspace'), { status: 400 });
+});
+
+test('CLI stores the ledger in the Enterprise database (covered by snapshots), not in a side file', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'candidate-ledger-enterprise-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, 'enterprise');
+  const store = new Store(root, { initialize: true });
+  writeFileSync(join(root, 'founder.token'), store.provision({ id: 'collector', workspace: 'W', scopes: ['work:read', 'work:write'] }));
+  store.close();
+  const recorded = runCli(['record', '--root', root], JSON.stringify(fixture('valid', 'batch')));
+  assert.equal(recorded.status, 0, recorded.err);
+  assert.equal(existsSync(join(root, CANDIDATE_LEDGER_FILE)), false);
+  const db = new DatabaseSync(join(root, 'enterprise.sqlite'), { readOnly: true });
+  try {
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 14);
+    assert.deepEqual({ ...db.prepare('SELECT workspace, batch_id, candidate_count FROM candidate_batch_receipt').get() },
+      { workspace: 'W', batch_id: fixture('valid', 'batch').batchId, candidate_count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+// A P1-D standalone ledger file, built the way P1-D wrote it (own schema, user_version 1).
+function legacyFile(dir, batches, workspace = 'W') {
+  const file = join(dir, CANDIDATE_LEDGER_FILE);
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
+    db.exec(CANDIDATE_LEDGER_SCHEMA);
+    db.exec('PRAGMA user_version=1');
+    const ledger = new CandidateLedger(db, workspace, { clock });
+    for (const item of batches) ledger.record(item);
+  } finally {
+    db.close();
+  }
+  return file;
+}
+
+test('legacy ledger file imports row for row, keeps replay/409 behaviour, is idempotent and refuses conflicts', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'candidate-ledger-import-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const runs = [fixture('valid', 'batch'), batch('B-run1-detizen', '2026-12-02T09:00:00+09:00', 'complete', [listing('d1', 'D1'), listing('d2', 'D2')], 'iseol.collector.detizen')];
+  const file = legacyFile(dir, runs);
+  const rows = readLegacyCandidateLedger(file);
+  assert.equal(rows.receipts.length, 2);
+  assert.equal(rows.observations.length, 3);
+
+  const db = memoryDb(t);
+  assert.deepEqual(planCandidateLedgerImport(db, rows), { receipts: { add: 2, present: 0 }, observations: { add: 3, present: 0 }, conflicts: [] });
+  assert.deepEqual(importCandidateLedgerRows(db, rows), { receipts: { add: 2, present: 0 }, observations: { add: 3, present: 0 } });
+  // Same rows again: nothing added.
+  assert.deepEqual(importCandidateLedgerRows(db, rows), { receipts: { add: 0, present: 2 }, observations: { add: 0, present: 3 } });
+  const ledger = new CandidateLedger(db, 'W', { clock });
+  assert.equal(ledger.record(runs[0]).status, 'replayed');
+  assert.throws(() => ledger.record(fixture('valid', 'batch-collision-same-id-different-payload')), { status: 409 });
+  assert.equal(ledger.exportView().candidates.length, 3);
+
+  // A different payload already recorded under the same batchId in the target: the whole import is refused.
+  const target = memoryDb(t);
+  new CandidateLedger(target, 'W', { clock }).record(fixture('valid', 'batch-collision-same-id-different-payload'));
+  const before = count(target, 'candidate_observation');
+  assert.throws(() => importCandidateLedgerRows(target, rows), error => error.conflicts.length >= 1);
+  assert.equal(count(target, 'candidate_observation'), before);
+  assert.equal(count(target, 'candidate_batch_receipt'), 1);
+  assert.equal(target.isTransaction, false);
+});
+
+test('legacy ledger reader refuses wrong versions and unexpected schemas', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'candidate-ledger-legacy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = legacyFile(dir, []);
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA user_version=2');
+  db.close();
+  assert.throws(() => readLegacyCandidateLedger(file), /unsupported candidate ledger file version 2/);
+  const other = join(dir, 'other.db');
+  const odd = new DatabaseSync(other);
+  odd.exec('CREATE TABLE candidate_batch_receipt(x); PRAGMA user_version=1');
+  odd.close();
+  assert.throws(() => readLegacyCandidateLedger(other), /unexpected schema/);
 });

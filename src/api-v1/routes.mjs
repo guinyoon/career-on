@@ -3,6 +3,7 @@
 // `auth:false` routes are public; `scope:null` means any authenticated principal.
 import {validateContract} from '../contract-validate.mjs';
 import {V1Error, V1_SCHEMA_VERSION} from './errors.mjs';
+import {candidateRoutes, unavailableCandidateSource} from './candidates.mjs';
 
 const opportunityId = '([A-Za-z0-9][A-Za-z0-9._:@-]{0,159})'; // common#/$defs/id without '/'
 
@@ -16,8 +17,10 @@ function positiveInteger(raw, field) {
   return Number(raw);
 }
 
-export function defaultRoutes({authState, opportunities = emptyOpportunitySource}) {
+export function defaultRoutes({authState, opportunities = emptyOpportunitySource, candidates = unavailableCandidateSource}) {
   return [
+    // P1-D2 candidate ledger (src/api-v1/candidates.mjs); 503 until a ledger source is configured.
+    ...candidateRoutes({candidates}),
     {
       method: 'GET', path: /^\/v1\/health$/u, auth: false,
       // No paths, versions or counts: only whether the API can serve.

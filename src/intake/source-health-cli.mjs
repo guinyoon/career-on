@@ -10,10 +10,9 @@
 // Exit codes: 0 every expected source completed, 4 at least one source unverified (output still printed),
 // 1 usage or read error.
 import { readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Store } from '../store.mjs';
-import { CandidateLedger, openCandidateLedgerDatabase } from './candidate-ledger.mjs';
+import { withCandidateLedger } from './candidate-ledger.mjs';
 import { deriveSourceHealth, summarizeSourceHealth } from './source-health.mjs';
 
 const MAX_INPUT_BYTES = 16 * 1024 * 1024;
@@ -40,20 +39,7 @@ function readJson(file, what) {
 }
 
 function readLedgerView(options) {
-  const root = resolve(options.root);
-  const store = new Store(root);
-  try {
-    const token = readFileSync(options.tokenFile ? resolve(options.tokenFile) : join(root, 'founder.token'), 'utf8').trim();
-    const principal = store.require(store.authenticate(token), 'work:read');
-    const db = openCandidateLedgerDatabase(root);
-    try {
-      return new CandidateLedger(db, principal.workspace).exportView();
-    } finally {
-      db.close();
-    }
-  } finally {
-    store.close();
-  }
+  return withCandidateLedger({ root: options.root, tokenFile: options.tokenFile, scope: 'work:read' }, ledger => ledger.exportView());
 }
 
 export function main(argv = process.argv.slice(2), { stdout = text => process.stdout.write(text) } = {}) {

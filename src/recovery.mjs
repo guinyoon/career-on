@@ -5,6 +5,10 @@ import {resolve,join,dirname} from 'node:path';
 import {ENTERPRISE_SCHEMAS} from './store.mjs';
 import {migrateSchema} from './schema-migration.mjs';
 const MARKER='careeron-enterprise-v1',SCHEMA='guinyoon-snapshot-v1';
+// Since schema V14 the candidate ledger is inside enterprise.sqlite and every snapshot covers it. A P1-D standalone
+// ledger file that was never imported (scripts/migrate-enterprise-data-v14.mjs --import-ledger) is NOT in the
+// snapshot; the manifest names it so an operator never mistakes the snapshot for a complete copy.
+const UNCOVERED_LEGACY_FILES=['candidate-ledger.db'];
 const canonical=p=>{const r=resolve(p);if(realpathSync(r).toLowerCase()!==r.toLowerCase()||lstatSync(r).isSymbolicLink())throw Error('linked path rejected');return r;};
 const file=p=>{const r=canonical(p);if(!lstatSync(r).isFile())throw Error('regular file required');return r;};
 const hash=p=>createHash('sha256').update(readFileSync(file(p))).digest('hex');
@@ -34,7 +38,8 @@ export async function createSnapshot(root,target){
   const verify=new DatabaseSync(dest);let observed;
   try{verify.exec('PRAGMA journal_mode=DELETE');check(verify);observed=counts(verify);}finally{verify.close();}
   noSidecars(dest);
-  const manifest={schema:SCHEMA,createdAt:new Date().toISOString(),sha256:hash(dest),bytes:lstatSync(dest).size,counts:observed};
+  const uncovered=UNCOVERED_LEGACY_FILES.filter(n=>existsSync(join(dirname(src),n)));
+  const manifest={schema:SCHEMA,createdAt:new Date().toISOString(),sha256:hash(dest),bytes:lstatSync(dest).size,counts:observed,...(uncovered.length?{uncoveredLegacyFiles:uncovered}:{})};
   writeFileSync(join(tmp,'manifest.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
   renameSync(tmp,out);return manifest;
  }catch(e){rmSync(tmp,{recursive:true,force:true});throw e;}

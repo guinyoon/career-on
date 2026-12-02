@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Contest } from "../src/services/contests.js";
+import { contestAudienceFeedKeys } from "../src/services/contest-audience-feed.js";
 import {
+  DEFAULT_CONTEST_LEDGER_API_URL,
   describeContestSyncOutcome,
   loadContestFeedListings,
   resolveContestFeedSource,
+  type LedgerFetch,
 } from "../src/services/contest-feed.js";
 import {
   buildOpportunityCandidateBatch,
@@ -219,4 +223,135 @@ test("an incomplete run is reported as such and never as 'no new postings'", () 
   const collector = { source: "collector" as const, incompleteSources: [], canReportNoNewPostings: false };
   assert.equal(describeContestSyncOutcome(3, collector), "새 IT 공모전 게시 완료: 3개");
   assert.equal(describeContestSyncOutcome(0, collector), null);
+});
+
+// ----- P1-D2: ledger over HTTP /v1 -----
+
+const syntheticToken = () => randomBytes(32).toString("base64url");
+const httpEnv = (token: string, extra: Record<string, string> = {}) => ({ CONTEST_FEED_SOURCE: "ledger", CONTEST_LEDGER_API_TOKEN: token, ...extra });
+
+test("ledger mode defaults to the loopback /v1 API and validates its settings", () => {
+  const token = syntheticToken();
+  const source = resolveContestFeedSource(httpEnv(token));
+  assert.equal(source.mode === "ledger" && source.transport, "http");
+  assert.equal(source.mode === "ledger" && source.transport === "http" && source.baseUrl, DEFAULT_CONTEST_LEDGER_API_URL);
+  const custom = resolveContestFeedSource(httpEnv(token, { CONTEST_LEDGER_API_URL: "http://localhost:6100/" }));
+  assert.equal(custom.mode === "ledger" && custom.transport === "http" && custom.baseUrl, "http://localhost:6100");
+  for (const url of ["https://127.0.0.1:5186", "http://backend.example:5186", "http://127.0.0.1:5186/v1", "http://u:p@127.0.0.1:1", "nope"]) {
+    assert.throws(() => resolveContestFeedSource(httpEnv(token, { CONTEST_LEDGER_API_URL: url })), /CONTEST_LEDGER_API_URL/, url);
+  }
+  assert.throws(() => resolveContestFeedSource(httpEnv("short")), /형식이 올바르지 않습니다/);
+  assert.throws(() => resolveContestFeedSource(httpEnv(token, { CONTEST_LEDGER_EXPORT_PATH: "x.json" })), /하나만/);
+  // The file export stays available as an explicit fallback.
+  const file = resolveContestFeedSource({ CONTEST_FEED_SOURCE: "ledger", CONTEST_LEDGER_EXPORT_PATH: "x.json" });
+  assert.equal(file.mode === "ledger" && file.transport, "file");
+  // Default behaviour (no CONTEST_FEED_SOURCE) is the collector, even when ledger settings are present.
+  assert.deepEqual(resolveContestFeedSource({ CONTEST_LEDGER_API_TOKEN: token }), { mode: "collector" });
+});
+
+test("HTTP ledger client sends the bearer token, checks run freshness and fails loudly on errors", async () => {
+  const token = syntheticToken();
+  const calls: Array<{ url: string; auth?: string }> = [];
+  const reply = (status: number, body: unknown): LedgerFetch => async (url, init) => {
+    calls.push({ url, auth: init.headers.Authorization });
+    return { status, text: async () => JSON.stringify(body) };
+  };
+  const now = () => new Date("2026-12-02T01:00:00Z");
+  const view = { ...ledgerExport(), generatedAt: "2026-12-02T09:59:00.000Z", latestRunAt: "2026-12-02T00:00:00.000Z" };
+  const ok = await loadContestFeedListings(httpEnv(token), { fetch: reply(200, view), now });
+  assert.equal(ok.source, "ledger");
+  assert.deepEqual(ok.contests.map((c) => c.title), ["A"]);
+  assert.equal(ok.canReportNoNewPostings, true);
+  assert.deepEqual(calls[0], { url: "http://127.0.0.1:5186/v1/candidates/ledger", auth: "Bearer " + token });
+
+  // A fresh view of an old run is stale: the API always answers "now", the collection chain may have stopped.
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: reply(200, view), now: () => new Date("2026-12-02T03:00:01Z") }), /오래되었습니다/);
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: reply(200, { ...view, latestRunAt: null }), now }), /수집 기록이 없습니다/);
+  const failure = { schemaVersion: 1, error: { code: "unavailable", message: "x", retryable: true }, correlationId: "c" };
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: reply(503, failure), now }), (error: Error) => {
+    assert.match(error.message, /HTTP 503, unavailable/);
+    assert.equal(error.message.includes(token), false, "the token never appears in errors");
+    return true;
+  });
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: async () => { throw new TypeError("fetch failed"); }, now }), /연결할 수 없습니다/);
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: async () => ({ status: 200, text: async () => "<html>" }), now }), /읽을 수 없습니다/);
+  await assert.rejects(loadContestFeedListings(httpEnv(token), { fetch: reply(200, { kind: "other" }), now }), /형식 오류/);
+});
+
+// Real round trip across the process boundary: the backend runs in a child process (never imported here), the test
+// posts the collector's contract batches to POST /v1/candidates/batches and the feed reads GET /v1/candidates/ledger.
+test("collector batches → POST /v1 → backend ledger → GET /v1 feed (real HTTP, synthetic data)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "iseol-ledger-http-"));
+  const ingestToken = syntheticToken(), readToken = syntheticToken();
+  const digest = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
+  const backend = `
+    import { pathToFileURL } from "node:url";
+    import { join } from "node:path";
+    const src = p => pathToFileURL(join(process.env.REPO_ROOT, "src", p)).href;
+    const { Store } = await import(src("store.mjs"));
+    const { makeServer } = await import(src("server.mjs"));
+    const store = new Store(join(process.env.DATA_DIR, "enterprise"), { initialize: true });
+    const server = makeServer(store);
+    server.listen(0, "127.0.0.1", () => console.log("PORT " + server.address().port));
+    process.on("SIGTERM", () => server.close(() => { store.close(); process.exit(0); }));
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", backend], {
+    env: {
+      ...process.env, REPO_ROOT: repoRoot, DATA_DIR: dir, CAREERON_V1_CANDIDATE_WORKSPACE: "synthetic",
+      CAREERON_V1_PRINCIPALS: JSON.stringify([
+        { id: "plugin:collector", scopes: ["candidate:ingest"], tokenSha256: digest(ingestToken) },
+        { id: "discord", scopes: ["opportunity:read"], tokenSha256: digest(readToken) },
+      ]),
+    },
+    stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+  });
+  t.after(async () => {
+    if (child.exitCode === null) {
+      const exited = new Promise((done) => child.once("exit", done));
+      child.kill();
+      await exited;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const port = await new Promise<string>((done, fail) => {
+    let out = "", err = "";
+    child.stdout.on("data", (chunk) => { out += chunk; const match = /PORT (\d+)/.exec(out); if (match) done(match[1]!); });
+    child.stderr.on("data", (chunk) => { err += chunk; });
+    child.once("exit", (code) => fail(new Error(`backend exited ${code}: ${err}`)));
+  });
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const { batches } = toCandidateContractBatches(collectorExport([
+    listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=1"),
+    listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=2"),
+  ], { failedSources: ["올콘"] }));
+  const post = (batch: (typeof batches)[number]) => fetch(`${baseUrl}/v1/candidates/batches`, {
+    method: "POST", body: JSON.stringify(batch),
+    headers: { Authorization: `Bearer ${ingestToken}`, "Content-Type": "application/json", "Idempotency-Key": batch.batchId },
+  });
+  for (const batch of batches) assert.equal((await post(batch)).status, 201);
+  const resent = await post(batches[0]!);
+  assert.equal(resent.headers.get("idempotent-replayed"), "true");
+
+  const env = httpEnv(readToken, { CONTEST_LEDGER_API_URL: baseUrl });
+  const feed = await loadContestFeedListings(env, { now: () => new Date(observedAt.getTime() + 60_000) });
+  assert.deepEqual(feed.contests.map((c) => c.title), ["고등학생 SW 해커톤", "고등학생 SW 해커톤"]);
+  assert.equal(new Set(feed.contests.map((c) => feed.keysOf(c)[0])).size, 2, "same title, two postings, two keys");
+  assert.deepEqual(feed.incompleteSources, ["iseol.collector.allcon"]);
+  assert.equal(feed.canReportNoNewPostings, false);
+
+  // The ingest token cannot read the feed; a wrong token is refused.
+  await assert.rejects(loadContestFeedListings(httpEnv(ingestToken, { CONTEST_LEDGER_API_URL: baseUrl })), /HTTP 403, scope_required/);
+  await assert.rejects(loadContestFeedListings(httpEnv(syntheticToken(), { CONTEST_LEDGER_API_URL: baseUrl })), /HTTP 401, unauthorized/);
+});
+
+test("audience feed keeps title keys in collector mode and keys ledger postings by listing", async () => {
+  const same = [listing("SW 해커톤", "https://www.wevity.com/?ix=1"), listing("SW 해커톤", "https://www.wevity.com/?ix=2")];
+  const collector = await loadContestFeedListings({}, { collect: async () => same });
+  assert.deepEqual(same.map((c) => contestAudienceFeedKeys(c, collector)), [["sw해커톤"], ["sw해커톤"]]);
+  const ledger = { source: "ledger" as const, keysOf: (c: Contest) => ["ledger:" + c.url] };
+  assert.deepEqual(same.map((c) => contestAudienceFeedKeys(c, ledger)), [
+    ["ledger:https://www.wevity.com/?ix=1", "sw해커톤"],
+    ["ledger:https://www.wevity.com/?ix=2", "sw해커톤"],
+  ]);
 });

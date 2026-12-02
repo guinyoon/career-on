@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
-import { CandidateLedger, CANDIDATE_LEDGER_FILE } from '../src/intake/candidate-ledger.mjs';
+import { CandidateLedger } from '../src/intake/candidate-ledger.mjs';
+import { CANDIDATE_LEDGER_SCHEMA } from '../src/candidate-ledger-schema.mjs';
 import {
   CLEAN_RUN_PHRASES, DEFAULT_EXPECTED_SOURCES, SOURCE_LABELS, SOURCE_STATUS, deriveSourceHealth, summarizeSourceHealth,
 } from '../src/intake/source-health.mjs';
@@ -21,8 +22,10 @@ const RUN2 = '2026-12-02T00:00:00.000Z';
 const RUN3 = '2026-12-03T00:00:00.000Z';
 const P = Object.fromEntries(DEFAULT_EXPECTED_SOURCES.map(p => [p.slice('iseol.collector.'.length), p]));
 
+// Since P1-D2 the ledger tables are Enterprise schema V14; a scratch database gets exactly that schema.
+const ledgerDb = () => { const db = new DatabaseSync(':memory:'); db.exec(CANDIDATE_LEDGER_SCHEMA); return db; };
 function memoryLedger(t) {
-  const db = new DatabaseSync(':memory:');
+  const db = ledgerDb();
   t.after(() => db.close());
   return new CandidateLedger(db, 'synthetic', { clock });
 }
@@ -136,7 +139,7 @@ test('the clean-run wording never appears unless every expected source completed
   let checked = 0;
   for (const overrides of cases) {
     for (const withNew of [false, true]) {
-      const db = new DatabaseSync(':memory:');
+      const db = ledgerDb();
       try {
         const ledger = new CandidateLedger(db, 'synthetic', { clock });
         const missing = Object.entries(overrides).filter(([, s]) => s === 'missing').map(([p]) => p);
@@ -234,12 +237,12 @@ test('CLI reads the ledger with a read-only principal and prints JSON; exit 4 wh
   const outsiderToken = join(dir, 'outsider.token');
   writeFileSync(outsiderToken, outsider);
 
-  const db = new DatabaseSync(join(root, CANDIDATE_LEDGER_FILE));
-  const ledger = new CandidateLedger(db, 'W', { clock });
+  const ledgerStore = new Store(root);
+  const ledger = new CandidateLedger(ledgerStore.db, 'W', { clock });
   recordRun(ledger, RUN1, { [P.wevity]: 'partial' }, { [P.wevity]: ['w1'] });
   const exportFile = join(dir, 'ledger-export.json');
   writeFileSync(exportFile, JSON.stringify(ledger.exportView()));
-  db.close();
+  ledgerStore.close();
 
   const statsFile = join(dir, 'collector.json');
   writeFileSync(statsFile, JSON.stringify({ observedAt: RUN1, sourceStats: [{ producer: P.wevity, pagesFetched: 2 }] }));
@@ -263,7 +266,7 @@ test('CLI reads the ledger with a read-only principal and prints JSON; exit 4 wh
 
   // Once every source completes, the CLI exits 0 with the clean-run wording.
   const clean = join(dir, 'clean.json');
-  const cleanDb = new DatabaseSync(':memory:');
+  const cleanDb = ledgerDb();
   const cleanLedger = new CandidateLedger(cleanDb, 'W', { clock });
   recordRun(cleanLedger, RUN2);
   writeFileSync(clean, JSON.stringify(cleanLedger.exportView()));

@@ -29,33 +29,103 @@ import {
 const DATA_FILE = resolve(process.cwd(), "data", "contest-feed.json");
 export const CONTEST_POLL_INTERVAL_MS = 60 * 60 * 1000;
 
-// P1-D feed source switch. Unset or "collector" keeps the current behavior (the bot crawls the portals
-// itself). "ledger" reads the backend candidate ledger export written by
-// `node src/intake/cli.mjs export --out <file>` (HTTP /v1 replaces the file after P0-10).
+/// P1-D / P1-D2 feed source switch. Unset or "collector" keeps the current behavior (the bot crawls the portals
+// itself). "ledger" reads the backend candidate ledger: by default over HTTP from GET /v1/candidates/ledger
+// (CONTEST_LEDGER_API_URL, loopback only, default http://127.0.0.1:5186, bearer token CONTEST_LEDGER_API_TOKEN with
+// scope opportunity:read). Fallback: CONTEST_LEDGER_EXPORT_PATH reads a `node src/intake/cli.mjs export --out` file.
+// Exactly one of the two transports must be configured.
 export const CONTEST_FEED_SOURCE_ENV = "CONTEST_FEED_SOURCE";
 export const CONTEST_LEDGER_EXPORT_ENV = "CONTEST_LEDGER_EXPORT_PATH";
 export const CONTEST_LEDGER_MAX_AGE_ENV = "CONTEST_LEDGER_MAX_AGE_MINUTES";
+export const CONTEST_LEDGER_API_URL_ENV = "CONTEST_LEDGER_API_URL";
+export const CONTEST_LEDGER_API_TOKEN_ENV = "CONTEST_LEDGER_API_TOKEN";
+export const DEFAULT_CONTEST_LEDGER_API_URL = "http://127.0.0.1:5186";
 const DEFAULT_LEDGER_MAX_AGE_MS = 3 * CONTEST_POLL_INTERVAL_MS;
+const LEDGER_HTTP_TIMEOUT_MS = 15_000;
+const LEDGER_MAX_RESPONSE_CHARS = 16 * 1024 * 1024;
 
 export type ContestFeedSource =
   | { mode: "collector" }
-  | { mode: "ledger"; exportPath: string; maxAgeMs: number };
+  | { mode: "ledger"; transport: "file"; exportPath: string; maxAgeMs: number }
+  | { mode: "ledger"; transport: "http"; baseUrl: string; token: string; maxAgeMs: number };
+
+/** The backend /v1 API only answers loopback hosts; refuse anything else instead of sending the token there. */
+function loopbackBaseUrl(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`${CONTEST_LEDGER_API_URL_ENV} 값이 올바른 URL이 아닙니다.`);
+  }
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.username || url.password ||
+      (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) {
+    throw new Error(`${CONTEST_LEDGER_API_URL_ENV}는 http://127.0.0.1:<port> 또는 http://localhost:<port> 형식이어야 합니다.`);
+  }
+  return url.origin;
+}
 
 export function resolveContestFeedSource(env: Record<string, string | undefined> = process.env): ContestFeedSource {
   const mode = env[CONTEST_FEED_SOURCE_ENV]?.trim() || "collector";
   if (mode === "collector") return { mode };
   // A typo must not silently fall back to another source.
   if (mode !== "ledger") throw new Error(`${CONTEST_FEED_SOURCE_ENV}는 collector 또는 ledger여야 합니다: ${mode}`);
-  const exportPath = env[CONTEST_LEDGER_EXPORT_ENV]?.trim();
-  if (!exportPath) throw new Error(`${CONTEST_LEDGER_EXPORT_ENV} 환경변수가 필요합니다. ledger 피드는 백엔드 후보 원장 내보내기 파일을 읽습니다.`);
   const minutes = env[CONTEST_LEDGER_MAX_AGE_ENV]?.trim();
   const maxAgeMs = minutes ? Number(minutes) * 60_000 : DEFAULT_LEDGER_MAX_AGE_MS;
   if (!Number.isFinite(maxAgeMs) || maxAgeMs <= 0) throw new Error(`${CONTEST_LEDGER_MAX_AGE_ENV} 값이 올바르지 않습니다: ${minutes}`);
-  return { mode, exportPath: resolve(exportPath), maxAgeMs };
+  const exportPath = env[CONTEST_LEDGER_EXPORT_ENV]?.trim();
+  const token = env[CONTEST_LEDGER_API_TOKEN_ENV]?.trim();
+  if (exportPath && token) {
+    throw new Error(`${CONTEST_LEDGER_API_TOKEN_ENV}와 ${CONTEST_LEDGER_EXPORT_ENV} 중 하나만 설정해야 합니다.`);
+  }
+  if (exportPath) return { mode, transport: "file", exportPath: resolve(exportPath), maxAgeMs };
+  if (!token) {
+    throw new Error(`ledger 피드에는 ${CONTEST_LEDGER_API_TOKEN_ENV}(백엔드 /v1) 또는 ${CONTEST_LEDGER_EXPORT_ENV}(내보내기 파일) 환경변수가 필요합니다.`);
+  }
+  if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error(`${CONTEST_LEDGER_API_TOKEN_ENV} 형식이 올바르지 않습니다.`);
+  const baseUrl = loopbackBaseUrl(env[CONTEST_LEDGER_API_URL_ENV]?.trim() || DEFAULT_CONTEST_LEDGER_API_URL);
+  return { mode, transport: "http", baseUrl, token, maxAgeMs };
+}
+
+export type LedgerFetch = (url: string, init: { method: string; headers: Record<string, string>; signal: AbortSignal; redirect: "error" }) =>
+  Promise<{ status: number; text(): Promise<string> }>;
+
+/**
+ * GET /v1/candidates/ledger. Any non-200 answer, an oversized or malformed body throws, so the caller logs a
+ * failure instead of "no new postings". Error messages carry the status and stable error code only, never the token.
+ */
+export async function fetchCandidateLedgerView(
+  source: { baseUrl: string; token: string },
+  fetchImpl: LedgerFetch = fetch as unknown as LedgerFetch,
+): Promise<unknown> {
+  let response: Awaited<ReturnType<LedgerFetch>>;
+  try {
+    response = await fetchImpl(`${source.baseUrl}/v1/candidates/ledger`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${source.token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(LEDGER_HTTP_TIMEOUT_MS),
+      redirect: "error",
+    });
+  } catch (error) {
+    throw new Error(`후보 원장 API에 연결할 수 없습니다 (${source.baseUrl}): ${error instanceof Error ? error.name : "error"}`);
+  }
+  const text = await response.text();
+  if (text.length > LEDGER_MAX_RESPONSE_CHARS) throw new Error("후보 원장 API 응답이 너무 큽니다.");
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(`후보 원장 API 응답을 읽을 수 없습니다 (HTTP ${response.status}).`);
+  }
+  if (response.status !== 200) {
+    const error = typeof body === "object" && body !== null ? (body as { error?: { code?: unknown } }).error : undefined;
+    const code = typeof error?.code === "string" ? error.code : "unknown";
+    throw new Error(`후보 원장 API 오류 (HTTP ${response.status}, ${code})`);
+  }
+  return body;
 }
 
 export type ContestFeedListings = {
-  source: ContestFeedSource["mode"];
+  source: "collector" | "ledger";
   contests: Contest[];
   /** Feed state keys for a listing; the first is written, any of them counts as already handled. */
   keysOf: (contest: ContestCardData & { sources?: string[] }) => string[];
@@ -66,22 +136,37 @@ export type ContestFeedListings = {
 
 export async function loadContestFeedListings(
   env: Record<string, string | undefined> = process.env,
-  deps: { readText?: (path: string) => Promise<string>; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
+  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
   if (source.mode === "collector") {
     const contests = await (deps.collect ?? listActiveItContests)();
     return { source: "collector", contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
-  // Missing, unreadable, malformed or stale exports throw: the caller logs a failure, never "no new postings".
-  const text = await (deps.readText ?? ((path: string) => readFile(path, "utf8")))(source.exportPath);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text.replace(/^﻿/, ""));
-  } catch {
-    throw new Error(`후보 원장 내보내기 파일을 읽을 수 없습니다: ${source.exportPath}`);
+  const now = (deps.now ?? (() => new Date()))();
+  let view: ReturnType<typeof parseCandidateLedgerExport>;
+  if (source.transport === "http") {
+    const raw = await fetchCandidateLedgerView(source, deps.fetch);
+    view = parseCandidateLedgerExport(raw);
+    // The API computes the view per request, so generatedAt is always fresh: freshness comes from the newest
+    // recorded run instead. No run at all, or an old one, fails loudly (the periodic collection chain stopped).
+    const latestRunAt = (raw as { latestRunAt?: unknown }).latestRunAt;
+    if (typeof latestRunAt !== "string" || Number.isNaN(Date.parse(latestRunAt))) {
+      throw new Error("후보 원장에 수집 기록이 없습니다.");
+    }
+    view = { ...view, generatedAt: latestRunAt };
+  } else {
+    // Missing, unreadable, malformed or stale exports throw: the caller logs a failure, never "no new postings".
+    const text = await (deps.readText ?? ((path: string) => readFile(path, "utf8")))(source.exportPath);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text.replace(/^﻿/, ""));
+    } catch {
+      throw new Error(`후보 원장 내보내기 파일을 읽을 수 없습니다: ${source.exportPath}`);
+    }
+    view = parseCandidateLedgerExport(parsed);
   }
-  const feed = ledgerFeedListings(parseCandidateLedgerExport(parsed), (deps.now ?? (() => new Date()))(), source.maxAgeMs);
+  const feed = ledgerFeedListings(view, now, source.maxAgeMs);
   return {
     source: "ledger",
     contests: feed.contests,

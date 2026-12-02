@@ -1,4 +1,6 @@
-// Candidate ledger CLI (P1-D). File/stdin transport until the HTTP /v1 API (P0-10) exists.
+// Candidate ledger CLI (P1-D, P1-D2). Same-machine file/stdin transport; external producers use
+// POST /v1/candidates/batches and readers GET /v1/candidates/ledger (src/api-v1/candidates.mjs).
+// The ledger lives in the Enterprise database (schema V14); a V13 database is refused until migrated.
 //
 //   node src/intake/cli.mjs validate < batches.json
 //   node src/intake/cli.mjs record [--root .enterprise-data] [--token-file <file>] < batches.json
@@ -8,10 +10,9 @@
 // Exit codes: 0 all created/replayed, 2 at least one invalid batch, 3 at least one 409 conflict
 // (never retry a conflict automatically; resubmit a corrected batch under a new batchId), 1 other error.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Store } from '../store.mjs';
-import { CandidateLedger, openCandidateLedgerDatabase, validateCandidateBatch } from './candidate-ledger.mjs';
+import { validateCandidateBatch, withCandidateLedger } from './candidate-ledger.mjs';
 
 const MAX_INPUT_BYTES = 8 * 1024 * 1024;
 const MAX_BATCHES = 100;
@@ -71,28 +72,15 @@ export function validateBatches(batches) {
   });
 }
 
-function writeAtomically(file, text) {
+export function writeAtomically(file, text) {
   // Readers (the Discord feed) never see a half-written export.
   const temporary = file + '.' + process.pid + '.tmp';
   writeFileSync(temporary, text, { encoding: 'utf8', flag: 'wx' });
   renameSync(temporary, file);
 }
 
-function withLedger(options, scope, fn) {
-  const root = resolve(options.root);
-  const store = new Store(root);
-  try {
-    const token = readFileSync(options.tokenFile ? resolve(options.tokenFile) : join(root, 'founder.token'), 'utf8').trim();
-    const principal = store.require(store.authenticate(token), scope);
-    const db = openCandidateLedgerDatabase(root);
-    try {
-      return fn(new CandidateLedger(db, principal.workspace));
-    } finally {
-      db.close();
-    }
-  } finally {
-    store.close();
-  }
+export function withLedger(options, scope, fn) {
+  return withCandidateLedger({ root: options.root, tokenFile: options.tokenFile, scope }, fn);
 }
 
 export function main(argv = process.argv.slice(2), { stdin = () => readFileSync(0, 'utf8'), stdout = text => process.stdout.write(text) } = {}) {

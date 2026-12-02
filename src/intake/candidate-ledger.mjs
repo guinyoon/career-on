@@ -12,58 +12,29 @@
 // Source health is kept per batch, so a failed or partial run is never read back as "no new
 // postings". Deterministic, no network, no model calls.
 //
-// Storage: the Enterprise database schema is digest-locked (schema-migration.mjs, v13) and rejects
-// unknown tables, so the ledger lives in its own SQLite file next to it in the same Enterprise data
-// root (CANDIDATE_LEDGER_FILE). Moving these tables into the Enterprise schema needs a v14 migration.
+// Storage (P1-D2): the ledger tables are part of the Enterprise database schema V14
+// (src/candidate-ledger-schema.mjs), so the normal snapshot/restore path (src/recovery.mjs) covers them.
+// P1-D kept them in a standalone file <root>/candidate-ledger.db (user_version 1); readLegacyCandidateLedger
+// and importCandidateLedgerRows move such a file into the Enterprise database
+// (scripts/migrate-enterprise-data-v14.mjs --import-ledger). The constructor never creates tables and never
+// touches PRAGMA user_version: the Enterprise schema version belongs to schema-migration.mjs alone.
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DomainError } from '../store.mjs';
+import { DomainError, Store } from '../store.mjs';
 import { validateContract } from '../contract-validate.mjs';
+import { CANDIDATE_LEDGER_SCHEMA, CANDIDATE_LEDGER_TABLES } from '../candidate-ledger-schema.mjs';
 
-const schema = `
-  CREATE TABLE IF NOT EXISTS candidate_batch_receipt (
-    workspace TEXT NOT NULL,
-    batch_id TEXT NOT NULL,
-    payload_digest TEXT NOT NULL,
-    producer TEXT NOT NULL,
-    observed_at TEXT NOT NULL,
-    observed_ms INTEGER NOT NULL,
-    source_health TEXT NOT NULL,
-    candidate_count INTEGER NOT NULL,
-    received_at TEXT NOT NULL,
-    PRIMARY KEY (workspace, batch_id)
-  ) STRICT;
-  CREATE INDEX IF NOT EXISTS candidate_batch_receipt_producer
-    ON candidate_batch_receipt (workspace, producer, observed_ms);
-  CREATE TABLE IF NOT EXISTS candidate_observation (
-    workspace TEXT NOT NULL,
-    batch_id TEXT NOT NULL,
-    listing_id TEXT NOT NULL,
-    producer TEXT NOT NULL,
-    observed_ms INTEGER NOT NULL,
-    candidate TEXT NOT NULL,
-    PRIMARY KEY (workspace, batch_id, listing_id),
-    FOREIGN KEY (workspace, batch_id) REFERENCES candidate_batch_receipt (workspace, batch_id)
-  ) STRICT;
-  CREATE INDEX IF NOT EXISTS candidate_observation_listing
-    ON candidate_observation (workspace, producer, listing_id, observed_ms);
-`;
-
+/** Name of the P1-D standalone ledger file inside an Enterprise data root (legacy, import source only). */
 export const CANDIDATE_LEDGER_FILE = 'candidate-ledger.db';
-const LEDGER_VERSION = 1;
+const LEGACY_LEDGER_VERSION = 1;
+const RECEIPT_COLUMNS = ['workspace', 'batch_id', 'payload_digest', 'producer', 'observed_at', 'observed_ms', 'source_health', 'candidate_count', 'received_at'];
+const OBSERVATION_COLUMNS = ['workspace', 'batch_id', 'listing_id', 'producer', 'observed_ms', 'candidate'];
 
-/** Opens the ledger file inside an existing, already authenticated Enterprise data root. */
-export function openCandidateLedgerDatabase(root) {
-  const db = new DatabaseSync(join(root, CANDIDATE_LEDGER_FILE));
-  try {
-    db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-  return db;
-}
+const ledgerTablesPresent = db => db.prepare(
+  "SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN (" + CANDIDATE_LEDGER_TABLES.map(() => '?').join(',') + ')',
+).get(...CANDIDATE_LEDGER_TABLES).n === CANDIDATE_LEDGER_TABLES.length;
 
 export const SOURCE_HEALTH = Object.freeze(['complete', 'partial', 'failed', 'not_run']);
 // Worst first: the summary of a run reports its least healthy batch.
@@ -118,10 +89,10 @@ export class CandidateLedger {
     this.#db = db;
     this.#workspace = workspace;
     this.#clock = clock;
-    const { user_version: version } = db.prepare('PRAGMA user_version').get();
-    if (version !== 0 && version !== LEDGER_VERSION) throw new Error('unsupported candidate ledger version ' + version);
-    db.exec(schema);
-    if (version === 0) db.exec('PRAGMA user_version=' + LEDGER_VERSION);
+    // Fail closed on a V13 (or older) Enterprise database instead of creating tables outside the migration.
+    if (!ledgerTablesPresent(db)) {
+      throw new Error('candidate ledger tables missing: Enterprise schema V14 required (scripts/migrate-enterprise-data-v14.mjs)');
+    }
   }
 
   #transaction(fn) {
@@ -169,8 +140,19 @@ export class CandidateLedger {
     });
   }
 
+  /** Stored outcome of one batch (GET /v1/candidates/batches/{batchId}); null when the batch is unknown. */
+  receipt(batchId) {
+    const row = this.#db.prepare(`SELECT batch_id, payload_digest, producer, observed_at, source_health, candidate_count, received_at
+      FROM candidate_batch_receipt WHERE workspace=? AND batch_id=?`).get(this.#workspace, batchId);
+    if (!row) return null;
+    return {
+      batchId: row.batch_id, payloadDigest: row.payload_digest, producer: row.producer, observedAt: row.observed_at,
+      sourceHealth: row.source_health, accepted: row.candidate_count, receivedAt: row.received_at,
+    };
+  }
+
   /**
-   * Read model for clients (Discord feed now, HTTP after P0-10). Per producer: latest run health and
+   * Read model for clients (Discord feed via GET /v1/candidates/ledger, or the CLI export file). Per producer: latest run health and
    * lastCompleteAt; per (producer, listingId): the latest observation with first/last seen times.
    */
   exportView() {
@@ -227,5 +209,110 @@ export class CandidateLedger {
       sources,
       candidates,
     };
+  }
+}
+
+const sameRow = (columns, a, b) => columns.every(column => a[column] === b[column]);
+const objectSignature = db => db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
+  .map(row => JSON.stringify([row.type, row.name, row.tbl_name, row.sql?.replace(/\s+/g, ' ').trim() ?? null])).join('\n');
+
+/**
+ * Reads every row of a P1-D standalone ledger file read-only. Refuses anything that is not an intact
+ * ledger file of version 1 holding exactly the expected tables and indexes.
+ */
+export function readLegacyCandidateLedger(file) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const version = db.prepare('PRAGMA user_version').get().user_version;
+    if (version !== LEGACY_LEDGER_VERSION) throw new Error('unsupported candidate ledger file version ' + version);
+    if (!db.prepare('PRAGMA integrity_check').all().every(row => Object.values(row)[0] === 'ok')) throw new Error('candidate ledger file integrity check failed');
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('candidate ledger file foreign key check failed');
+    const expected = new DatabaseSync(':memory:');
+    try {
+      expected.exec(CANDIDATE_LEDGER_SCHEMA);
+      if (objectSignature(db) !== objectSignature(expected)) throw new Error('candidate ledger file has an unexpected schema');
+    } finally {
+      expected.close();
+    }
+    return {
+      receipts: db.prepare('SELECT ' + RECEIPT_COLUMNS.join(',') + ' FROM candidate_batch_receipt ORDER BY workspace, batch_id').all().map(row => ({ ...row })),
+      observations: db.prepare('SELECT ' + OBSERVATION_COLUMNS.join(',') + ' FROM candidate_observation ORDER BY workspace, batch_id, listing_id').all().map(row => ({ ...row })),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Compares legacy rows with the Enterprise ledger tables without writing. A row already present with
+ * identical values counts as present; the same key with any other value is a conflict.
+ */
+export function planCandidateLedgerImport(db, { receipts, observations }) {
+  if (!ledgerTablesPresent(db)) throw new Error('candidate ledger tables missing: Enterprise schema V14 required');
+  const getReceipt = db.prepare('SELECT ' + RECEIPT_COLUMNS.join(',') + ' FROM candidate_batch_receipt WHERE workspace=? AND batch_id=?');
+  const getObservation = db.prepare('SELECT ' + OBSERVATION_COLUMNS.join(',') + ' FROM candidate_observation WHERE workspace=? AND batch_id=? AND listing_id=?');
+  const plan = { receipts: { add: 0, present: 0 }, observations: { add: 0, present: 0 }, conflicts: [] };
+  for (const row of receipts) {
+    const existing = getReceipt.get(row.workspace, row.batch_id);
+    if (!existing) plan.receipts.add++;
+    else if (sameRow(RECEIPT_COLUMNS, existing, row)) plan.receipts.present++;
+    else plan.conflicts.push({ table: 'candidate_batch_receipt', workspace: row.workspace, batchId: row.batch_id });
+  }
+  for (const row of observations) {
+    const existing = getObservation.get(row.workspace, row.batch_id, row.listing_id);
+    if (!existing) plan.observations.add++;
+    else if (sameRow(OBSERVATION_COLUMNS, existing, row)) plan.observations.present++;
+    else plan.conflicts.push({ table: 'candidate_observation', workspace: row.workspace, batchId: row.batch_id, listingId: row.listing_id });
+  }
+  return plan;
+}
+
+/**
+ * Copies legacy rows into the Enterprise ledger in one transaction. Any conflict refuses the whole
+ * import; every legacy row is re-read and compared before COMMIT. Rows are copied verbatim (digests,
+ * receivedAt), so replay and 409 behaviour carry over unchanged.
+ */
+export function importCandidateLedgerRows(db, rows) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const plan = planCandidateLedgerImport(db, rows);
+    if (plan.conflicts.length) {
+      const error = new Error('candidate ledger import conflicts with existing rows: ' + plan.conflicts.length);
+      error.conflicts = plan.conflicts;
+      throw error;
+    }
+    const insertReceipt = db.prepare('INSERT OR IGNORE INTO candidate_batch_receipt(' + RECEIPT_COLUMNS.join(',') + ') VALUES(' + RECEIPT_COLUMNS.map(() => '?').join(',') + ')');
+    const insertObservation = db.prepare('INSERT OR IGNORE INTO candidate_observation(' + OBSERVATION_COLUMNS.join(',') + ') VALUES(' + OBSERVATION_COLUMNS.map(() => '?').join(',') + ')');
+    for (const row of rows.receipts) insertReceipt.run(...RECEIPT_COLUMNS.map(column => row[column]));
+    for (const row of rows.observations) insertObservation.run(...OBSERVATION_COLUMNS.map(column => row[column]));
+    const after = planCandidateLedgerImport(db, rows);
+    if (after.conflicts.length || after.receipts.add || after.observations.add
+      || after.receipts.present !== rows.receipts.length || after.observations.present !== rows.observations.length) {
+      throw new Error('candidate ledger import verification failed');
+    }
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('candidate ledger import foreign key check failed');
+    db.exec('COMMIT');
+    return { receipts: plan.receipts, observations: plan.observations };
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Opens the candidate ledger of an Enterprise data root for one authenticated principal and closes it
+ * afterwards. Callers (intake CLI, source-health CLI, cycle runner) never need to know where the ledger
+ * is stored. The token comes from tokenFile or <root>/founder.token and must hold `scope` (rechecked in the DB).
+ */
+export function withCandidateLedger({ root = '.enterprise-data', tokenFile = null, scope, clock } = {}, fn) {
+  if (typeof scope !== 'string') throw new Error('candidate ledger scope required');
+  const dataRoot = resolve(root);
+  const store = new Store(dataRoot);
+  try {
+    const token = readFileSync(tokenFile ? resolve(tokenFile) : join(dataRoot, 'founder.token'), 'utf8').trim();
+    const principal = store.require(store.authenticate(token), scope);
+    return fn(new CandidateLedger(store.db, principal.workspace, clock ? { clock } : {}));
+  } finally {
+    store.close();
   }
 }
