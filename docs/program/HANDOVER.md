@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-03 KST · 단계: **제브리스·구인윤·이설 통합 기능 구현**
+최종 갱신: 2026-12-03 KST · 단계: **D25 두 Codex 분담, P5-A 흐름 우선**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -34,9 +34,10 @@
 | D19 | 구인윤 `develop`은 외부 원문(`research/ceo-desk/artifacts/`) 포함 그대로 원격에 올린다. 저장소 비공개 전환은 창업자가 직접 | B8 |
 | D20 | 작업자(에이전트)가 끝낸 작업은 조율자가 다시 검증한다. risk 없는 작업은 조율자가 바로 통합하고, risk 작업은 창업자 확인 뒤 통합한다. 운영 DB 이전·Oracle SQL 실행·운영 봇 전환·배포는 실행 시점마다 따로 승인 | WORKFLOW §5.1 |
 | D21 | AI Hub API 키는 팀이 AI Hub 사이트에서 직접 발급한다. 키는 환경 변수·비밀 저장소에만 두고 Git·대화·로그에 남기지 않는다. 키 발급은 창업자(팀)가 하고 에이전트는 하지 않는다. 실제 AI Hub 호출은 여전히 실행 때 승인 | 2026-12-02 창업자 |
-| D22 | 조율을 두 세션이 나눈다. Codex 세션: 공고 준비·기획안·Discord(P2-H, P3-A~C, F-7, F-9, P1-F, X-1, X-9, X-10). Claude 세션: AI(P4-A, P4-C, P4-B)와 제브리스 AI 연결. develop 통합 직전 최신 develop을 받아 재검증하고, 인수인계 문서는 자기 영역 줄만 고친다. GitHub push는 한쪽만 하며 담당은 미정 | 2026-12-02 창업자 |
+| D22 | ~~(D24로 대체)~~ 조율을 두 세션이 나눈다. Codex 세션: 공고 준비·기획안·Discord(P2-H, P3-A~C, F-7, F-9, P1-F, X-1, X-9, X-10). Claude 세션: AI(P4-A, P4-C, P4-B)와 제브리스 AI 연결. develop 통합 직전 최신 develop을 받아 재검증하고, 인수인계 문서는 자기 영역 줄만 고친다. GitHub push는 한쪽만 하며 담당은 미정 | 2026-12-02 창업자 |
 | D23 | D13의 "재시도 5회"는 연속 실패 5회 시 circuit 개방(10분)으로 해석한다. 호출 1건당 재시도는 최대 2회. 비용이 없는 내부 전송(제브리스 사용량 보고)은 묶음당 최대 5회 | 2026-12-02 창업자 |
-| D24 | D22 대체: Codex가 모든 작업의 주 담당·조율자·push 담당(승인 규칙은 그대로). Claude는 창업자가 지정한 단건만 한다. 이유: Claude 토큰 부족 | 2026-12-02 창업자 |
+| D24 | ~~(D25로 대체)~~ D22 대체: Codex가 모든 작업의 주 담당·조율자·push 담당(승인 규칙은 그대로). Claude는 창업자가 지정한 단건만 한다. 이유: Claude 토큰 부족 | 2026-12-02 창업자 |
+| D25 | D24 대체: Codex 두 세션으로 나눈다. **A**(흐름·통합): 제브리스 전체와 구인윤 `/v1`·서버 연결, 유일한 통합·push·`docs/program` 담당. **B**(공급·알림): Discord·수집·알림·준비 모듈, worktree에서만 작업하고 A가 통합. P5-A(장학금 1 + SW 대회 1 통합 흐름) 통과 전에는 흐름 밖 작업을 동결. 세부는 AGENTS.md "세션 분담" | 2026-12-03 창업자 |
 | D13 | REQUIREMENTS의 [제안] 수치(재시도 5회, circuit 10분, 재경보 6시간, 입력 2,000토큰, 재작업 2회)는 초기값으로 채택하고, 운영 기록을 보고 조정한다 | REQUIREMENTS |
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
@@ -69,32 +70,18 @@
 
 ## 4. 현재 상태와 다음 할 일
 
-제브리스·구인윤·이설 전체의 현재 통합 백로그 구현을 우선한다. 기능을 연결한 통합본을 사용자가 직접 써 본 뒤, 사용 중 확인한 불편을 하나씩 개선한다. 제브리스의 일상 사용 흐름이 입력 방식이나 AI Hub 가용성에 불필요하게 막히지 않는지 검수한다. 이설 공모 기능 품질과 완료 기준의 재정의는 통합 검수 후로 보류한다. [로드맵](ROADMAP.md)
+**방향 (D25):** P5-A 통합 흐름(제브리스 공고 → 준비 요청 → 기획안 비교 → 승인, Discord 알림) 하나를 먼저 끝까지 완성한다. 2026-12-03 점검에서 진행 중 브랜치가 12개로 늘고, 흐름 밖 부가 기능(MCP·CLI·ICS·출처 파서 등)이 먼저 통합되면서 핵심 흐름이 미완성인 채로 남은 것을 확인했다. 그래서 흐름 밖 작업을 동결하고 Codex 두 세션으로 나눈다.
 
-**5차 병렬 묶음 (2026-12-02 착수, 창업자 승인 "진행해")**
+| 세션 | 담당 | 순서 |
+|---|---|---|
+| Codex A 흐름·통합 | 제브리스 전체, 구인윤 `/v1`·`server.mjs`·`v1-staging`·`proposal-drafts`·`contracts`. 유일한 통합·push·`docs/program` 담당 | 정리(worktree 제거·제브리스 미push 3커밋) → P2-H → P3-C → P3-B → P5-A |
+| Codex B 공급·알림 | `apps/discord`, `src/intake`, `src/notify`, outbox, 준비 일정·체크리스트 모듈. worktree에서만 작업 | X-1 → F-7·F-9 → P1-F → F-12 → X-10·X-9 → P1-J·F-10b·F-7b |
 
-| 작업 | 저장소 · worktree · 브랜치 | 범위 | 통합 조건 |
-|---|---|---|---|
-| P0-12 + P0-11 | 구인윤 · `.worktrees/career-on-P0-12` · `feat/P0-12-v1-durability-events` | 내구성 멱등 저장, 토큰 실패 제한, 원격 접근 방식, ext 범위·manifest 연결, 이벤트 피드(`GET /v1/events?cursor=`), `rule_violation` 오류 코드. **회사 DB 스키마 V15 단독 소유** | **통합 완료 `7ecbcb6`** (verify 810/798/0/12). 운영 DB는 V15 스크립트로 |
-| P1-D3 | 구인윤 · `.worktrees/career-on-P1-D3` · `feat/P1-D3-ledger-view` | 출처별 마지막 시도·부분·실패 시각, 연속 미완료, 최신 실행 신규 수, 예상 출처 등록부, 후보 조회 페이지 나눔·1MiB 제한, 검증 전 후보 읽기 범위 정리 | **통합 완료 `64e410a`** (verify 780/768/0/12). 1MiB는 P0-12의 router 변경 뒤 테스트 단언 뒤집기 |
-| X-9 Discord 입력 줄이기 A | 구인윤 · `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | 프로젝트 채널 맥락으로 프로젝트 자동 선택, `/project create` 저장소 선택 메뉴, GitHub 연결 후보 제안 | 조율자 재검증. 운영 반영은 명령 재등록 승인 |
-| X-10 Discord 입력 줄이기 B | 구인윤 · `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | 날짜·시간 빠른 선택과 해석 확인, 스크럼 다중 선택·줄바꿈 입력, 자주 쓰는 값 기억 | 조율자 재검증. 운영 반영은 명령 재등록 승인 |
-| P0-08 + P0-09 | 구인윤 · `.worktrees/career-on-P0-08` · `fix/P0-08-09-discord-types-tokens` | `@types/node` 22, Figma·Notion 토큰을 실제 사용 지점에서만 요구 | **통합 완료 `664ad6f`** (discord 199/199) |
-| F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | **통합 완료 `44d1789`** (28/28) |
-| S0-14 | 제브리스 · `.worktrees/jebris-S0-14` · `docs/S0-14-skills-guide` | `.claude/skills` 안내를 실제 스킬과 Java Servlet/JSP 실정에 맞춤 | **통합 완료 `934fc4c`** |
-
-**통합 검수 선행 작업:** P3-A 기획안 → P3-B 비교 → P3-C 승인과 X-1 Discord 웹훅 outbox가 P5-A에 필요하다. P2-H 준비 요청은 제브리스 알림함에 연결했으며, 실제 업무 생성은 WorkStore 연동이 필요하다. 나머지 범위는 [ROADMAP](ROADMAP.md)에서 단계별로 확인한다.
-
-**후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤과 제브리스 현재 HEAD의 CI 성공 확인. 제브리스 CI에는 공유 fixture 경로가 아직 필요하다. P2-F2는 키 설정과 실호출 승인 뒤.
+동결 목록과 B→A 인계 방식은 AGENTS.md "세션 분담" 절에 있다. 이전 5차 묶음 표는 PROGRESS로 옮긴 것으로 본다 (항목 대부분 통합 완료).
 
 ## 4.1 다음 세션 재개 지점
 
-**2026-12-03 Claude → Codex 인계 (창업자 지시: "남은 거 싹 다 코덱스").** Claude는 이 묶음 뒤 추가 작업을 시작하지 않는다 (D24).
-- 구인윤 로컬 `develop`에 Claude가 통합한 것 (모두 **push 안 함**): P4-C `4cb6488`, X-2 `959b6e1`, F-6 `c92b696`, P1-G2 `56a3a8b`, F-11 `13d73f8`, X-3 `af231df`, X-8 `e49354f`, P1-I `f6c8ba8`과 각 문서 커밋. 최신 verify: npm test 885/873/0/12, `test:mcp` 24/24, `test:cli` 34/34. 제브리스 로컬 `develop`: P4-C `ab5ecbc` 외 AGENTS 커밋 (push 안 함).
-- Codex가 창업자 확인(2026-12-03) 후 P4-A를 `8bab2ba`로 통합했다. 구인윤 `develop` push 승인도 같은 지시로 받았다. 원격 `develop` `3620817`의 [CI가 통과했다](https://github.com/guinyoon/career-on/actions/runs/46979767397). P2-H rebase의 충돌은 `router.mjs`와 `server.mjs`에서 해결했다. 루트 package 파일에는 충돌이 없었다.
-- 정리 필요: `.worktrees/career-on-P4-C` worktree와 `feat/P4-C-ai-usage` 브랜치는 통합 완료라 제거 가능 (확인 후).
-- 남은 todo 전부 Codex 담당: P1-H(risk:security), X-7, F-13(risk:privacy), S0-16, S0-19, P1-L, P1-K2, F-1, F-10b 등과 진행 중 브랜치(P2-H, P3-A, F-7, F-9, P1-F, X-1, X-9, X-10).
-- 이번 묶음의 후속 과제: `/v1` 공고 목록·기획안·업무 조회 경로가 없어 X-3 MCP와 X-8 CLI의 해당 기능이 비어 있음. `apps/cli`와 `apps/mcp`의 `http-client.mjs`·`config.mjs`는 복사본이라 함께 고쳐야 함. P1-I 출처는 필드명 일부 [미확인] (data.go.kr 키 필요, 승인 대상), 수집 전송 미구현, `SCHOLARSHIP_SOURCES`는 출처 상태 화면에 원 id로 표시. 운영 사용에는 `plugin:mcp` 읽기 전용 principal 추가(승인)가 필요.
+**2026-12-03 상태 점검 (Claude, 기획 재정리):** 구인윤 `develop` `d6f1790`은 원격과 같다. 제브리스 `develop`은 원격보다 3커밋 앞서 있다 (`ab5ecbc` P4-C, AGENTS 2건) — push 승인 필요. `feat/P3-C-proposal-decisions`와 `feat/P2-H-preparation-api`는 같은 커밋(`8378563`)이다. `feat/P3-A-proposal-drafts`(`0573a16`)는 develop보다 39커밋 뒤처졌고, 같은 파일을 P2-H가 포함한다. 통합 끝난 worktree 4개(`career-on-P4-A`, `career-on-P4-C`, `jebris-P4-C`, `career-on-prep-integration-check`)가 남아 있다. 이 아래 표는 각 브랜치의 세부 재개 지점이다.
 
 X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그 이후 develop에는 인수인계 문서 커밋이 추가됐다. 원격 현황은 직전 조회 기준으로 구인윤 `2f629a1`, 제브리스 `44d1789`였다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
 
