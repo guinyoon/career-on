@@ -37,8 +37,8 @@
 
 - **로컬 develop 동기화**
   - 기준 worktree의 로컬 `develop`이 원격보다 앞서 있다.
-    - 구인윤 `career-on-codex`: PM 문서 커밋 4개
-    - 제브리스 `jebris`: `ab5ecbc` P4-C와 AGENTS 문서 커밋 4개
+    - 구인윤 `career-on-codex`: PM 문서 커밋들 (`git log origin/develop..develop`으로 확인)
+    - 제브리스 `jebris`: `ab5ecbc` P4-C와 AGENTS 문서 커밋들
   - 각 폴더에서 `git pull --rebase origin develop`을 실행한 뒤 push한다. push는 승인이 필요하다.
   - 이후 이 두 폴더에는 직접 커밋하지 않는다 (README §2).
 - **브랜치 삭제** (모두 develop에 통합되었고 worktree는 제거됨)
