@@ -6,7 +6,7 @@ import {ENTERPRISE_SCHEMAS} from './store.mjs';
 import {migrateSchema} from './schema-migration.mjs';
 const MARKER='careeron-enterprise-v1',SCHEMA='guinyoon-snapshot-v1';
 // Since schema V14 the candidate ledger is inside enterprise.sqlite and every snapshot covers it. A P1-D standalone
-// ledger file that was never imported (scripts/migrate-enterprise-data-v14.mjs --import-ledger) is NOT in the
+// ledger file that was never imported (scripts/migrate-enterprise-data-v15.mjs --import-ledger) is NOT in the
 // snapshot; the manifest names it so an operator never mistakes the snapshot for a complete copy.
 const UNCOVERED_LEGACY_FILES=['candidate-ledger.db'];
 const canonical=p=>{const r=resolve(p);if(realpathSync(r).toLowerCase()!==r.toLowerCase()||lstatSync(r).isSymbolicLink())throw Error('linked path rejected');return r;};

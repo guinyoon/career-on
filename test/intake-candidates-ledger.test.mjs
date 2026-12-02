@@ -276,7 +276,7 @@ test('ledger refuses a database without the V14 tables and never creates them or
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec('PRAGMA user_version=13');
-  assert.throws(() => new CandidateLedger(db, 'W'), /Enterprise schema V14 required/);
+  assert.throws(() => new CandidateLedger(db, 'W'), /Enterprise schema V15 required/);
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'candidate_%'").get().n, 0);
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, 13);
   assert.throws(() => new CandidateLedger(memoryDb(t), 'bad workspace'), { status: 400 });

@@ -88,7 +88,7 @@ test('V14 and V13 fixtures are the pinned schemas; normal startup refuses them, 
  try{
   const s=inspectSchema(db,ENTERPRISE_SCHEMAS);assert.equal(s.version,14);assert.equal(s.targetVersion,15);assert.equal(s.missingObjects,6);
   const o=inspectSchema(old,ENTERPRISE_SCHEMAS);assert.equal(o.version,13);assert.equal(o.missingObjects,10);
-  assert.throws(()=>new CandidateLedger(old,'W'),/Enterprise schema V14 required/);
+  assert.throws(()=>new CandidateLedger(old,'W'),/Enterprise schema V15 required/);
  }finally{db.close();old.close();}
  assert.throws(()=>new Store(f.root),/explicit reviewed migration required/);
  assert.throws(()=>new Store(g.root),/explicit reviewed migration required/);

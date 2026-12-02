@@ -45,8 +45,11 @@ async function listen(t, handler) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+// P0-12: an ext: principal needs a manifest whose permissions cover its scopes.
+const EXT_MANIFESTS = JSON.stringify([{...JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/extension-manifest/devlog.json', import.meta.url), 'utf8')), permissions: ['opportunity:read']}]);
+
 async function v1Server(t, options) {
-  const api = createV1Api({env: {}, clock, ...options});
+  const api = createV1Api({env: {}, clock, extensionManifests: EXT_MANIFESTS, ...options});
   return listen(t, (req, res) => api.handle(req, res));
 }
 
@@ -253,7 +256,7 @@ test('P1-D3: GET ledger pages with limit/cursor in stable order; no parameters k
 test('P1-D3: only first-party principal kinds may read unverified candidates, even with opportunity:read', async t => {
   const tokens = {ext: newToken(), plugin: newToken(), jebris: newToken(), discord: newToken()};
   const config = JSON.stringify([
-    {id: 'ext:calendar', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.ext)},
+    {id: 'ext:devlog', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.ext)},
     {id: 'plugin:reader', scopes: ['opportunity:read', 'candidate:ingest'], tokenSha256: hashToken(tokens.plugin)},
     {id: 'jebris', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.jebris)},
     {id: 'discord', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.discord)},
@@ -280,11 +283,11 @@ test('P1-D3: only first-party principal kinds may read unverified candidates, ev
   }
 });
 
-test('P1-D3: the batch route declares the 1 MiB API.md body limit; the router still enforces 64 KiB until P0-12', async t => {
+test('P1-D3: the batch route declares the 1 MiB API.md body limit and the router honours it (P0-12)', async t => {
   const route = candidateRoutes().find(r => r.method === 'POST');
   assert.equal(route.bodyLimit, 1024 * 1024);
   assert.equal(CANDIDATE_BATCH_BODY_LIMIT, 1048576);
-  // Observed current behaviour, pinned so the P0-12 router change shows up here: a ~100 KiB contract batch is 413 today.
+  // With the P0-12 per-route limit a ~100 KiB contract batch (over the 64 KiB default) is accepted.
   const {tokens, config} = principals();
   const db = memoryDb(t);
   const root = await v1Server(t, {principalsConfig: config, candidates: candidateLedgerSource(db, 'W', {clock})});
@@ -293,6 +296,6 @@ test('P1-D3: the batch route declares the 1 MiB API.md body limit; the router st
   const size = Buffer.byteLength(JSON.stringify(big));
   assert.ok(size > 65536 && size < CANDIDATE_BATCH_BODY_LIMIT, String(size));
   const result = await post(root, tokens.collector, big);
-  assert.equal(code(result), 'body_limit', result.text);
-  assert.equal(result.json.error.details.limitBytes, 65536);
+  assert.equal(result.status, 201, result.text);
+  assert.equal(result.json.accepted, 200);
 });
