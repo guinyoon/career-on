@@ -604,6 +604,8 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - `format=json`(기본)은 제브리스용 일정 데이터, `format=discord`는 메시지 미리보기 JSON, `format=ics`는 `text/calendar`를 반환한다. 세 형식 모두 같은 단계 구간을 사용한다. Discord 발송, 캘린더 등록, 원장 변경은 발생하지 않는다.
 - 현재 리비전이 다르면 409 `revision_conflict`와 `latestRevision`을 반환한다. 열려 있고 검증된 공고와 선택한 확정 마감이 필요하다. 날짜만 확인된 경우 서울 기준 해당 날짜 시작을 계획 기준으로 쓰고, 입력한 예상 시간으로 역산한다.
 
+**GET `/v1/opportunities/{opportunityId}/preparation-checklist`** (F-9) — `opportunity:read` 권한으로 현재 공고의 서류 체크리스트를 읽는다. 공식 근거로 검증한 추천서·동의서·증명서 상태와 학교 추천 마감을 반환한다. 누락·미확인·충돌 조건은 `unknown`이다. 학교 추천 마감에는 학생 접수 마감을 대신 쓰지 않는다. 삭제된 공고는 404다.
+
 **GET `/v1/opportunities/{opportunityId}/revisions?cursor=&limit=`** — revision 이력 `[{revision, revisionReason, verifiedAt, diff:{changedFields:[…]}}]`. 오래된 revision도 보존(알림을 revision 키로 만들기 때문).
 
 오류: 404, 410 `gone`은 쓰지 않음(tombstone으로 대체).

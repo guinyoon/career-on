@@ -1517,7 +1517,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "서류 체크리스트",
    "acceptance": [
     "공고 조건에서 준비물·학교 추천 마감 추출, 미확인은 unknown"
@@ -1528,8 +1528,14 @@
    "owns": [
     "src/prep-checklist*"
    ],
-   "evidence": null,
-   "notes": "39373e8. 확인된 공고 서류 조건 체크리스트, 집중 16/16. 검증된 조건 공급과 준비 흐름 연결 필요."
+   "evidence": {
+    "command": "npm run verify; node --test test/prep-checklist.test.mjs test/prep-plan.test.mjs",
+    "exit": 0,
+    "result": "본체 971개 중 959 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 15/15. 임시 원장·인증 API에서 확인되지 않은 조건과 작업 공간 경계 검증.",
+    "date": "2026-12-03",
+    "commit": "4fceaf7"
+   },
+   "notes": "인증된 공고 준비 체크리스트 API를 현재 공고 원장에 연결했다. 검증된 공식 근거만 확정한다. 운영 공고 수집과 화면에서 소비하는 연결은 후속 작업이다."
   },
   {
    "id": "F-10",
