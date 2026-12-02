@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **P2-H 제브리스 알림함에서 준비 요청 연결**
+최종 갱신: 2026-12-03 KST · 단계: **Claude 단일 작업 묶음 종료, 남은 작업 전부 Codex 인계**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -86,6 +86,13 @@
 **후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤과 제브리스 현재 HEAD의 CI 성공 확인. 제브리스 CI에는 공유 fixture 경로가 아직 필요하다. P2-F2는 키 설정과 실호출 승인 뒤.
 
 ## 4.1 다음 세션 재개 지점
+
+**2026-12-03 Claude → Codex 인계 (창업자 지시: "남은 거 싹 다 코덱스").** Claude는 이 묶음 뒤 추가 작업을 시작하지 않는다 (D24).
+- 구인윤 로컬 `develop`에 Claude가 통합한 것 (모두 **push 안 함**): P4-C `4cb6488`, X-2 `959b6e1`, F-6 `c92b696`, P1-G2 `56a3a8b`, F-11 `13d73f8`, X-3 `af231df`, X-8 `e49354f`, P1-I `f6c8ba8`과 각 문서 커밋. 최신 verify: npm test 885/873/0/12, `test:mcp` 24/24, `test:cli` 34/34. 제브리스 로컬 `develop`: P4-C `ab5ecbc` 외 AGENTS 커밋 (push 안 함).
+- Codex 첫 할 일: P4-A 통합(risk:ai-call, 창업자 확인 기록 필요) → 로컬 develop push(창업자 승인) → P2-H 통합 시 `router.mjs`·`server.mjs`·루트 `package.json`/`package-lock.json` 충돌 정리 (X-3·X-8이 workspace와 verify 스크립트를 바꿈).
+- 정리 필요: `.worktrees/career-on-P4-C` worktree와 `feat/P4-C-ai-usage` 브랜치는 통합 완료라 제거 가능 (확인 후).
+- 남은 todo 전부 Codex 담당: P1-H(risk:security), X-7, F-13(risk:privacy), S0-16, S0-19, P1-L, P1-K2, F-1, F-10b 등과 진행 중 브랜치(P2-H, P3-A, F-7, F-9, P1-F, X-1, X-9, X-10, P4-A).
+- 이번 묶음의 후속 과제: `/v1` 공고 목록·기획안·업무 조회 경로가 없어 X-3 MCP와 X-8 CLI의 해당 기능이 비어 있음. `apps/cli`와 `apps/mcp`의 `http-client.mjs`·`config.mjs`는 복사본이라 함께 고쳐야 함. P1-I 출처는 필드명 일부 [미확인] (data.go.kr 키 필요, 승인 대상), 수집 전송 미구현, `SCHOLARSHIP_SOURCES`는 출처 상태 화면에 원 id로 표시. 운영 사용에는 `plugin:mcp` 읽기 전용 principal 추가(승인)가 필요.
 
 X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그 이후 develop에는 인수인계 문서 커밋이 추가됐다. 원격 현황은 직전 조회 기준으로 구인윤 `2f629a1`, 제브리스 `44d1789`였다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
 
