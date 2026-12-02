@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 · Claude · P4-C 통합과 조율 분담 결정
+
+- [결정] 창업자 "진행해": P4-C 통합(risk:ai-call, `founderConfirmed`), 조율 분담 D22, 재시도 해석 D23.
+- [확인] 구인윤 P4-C를 develop `8162266` 위로 rebase 후 squash 통합 `4cb6488`. `npm run verify` exit 0, 824개 중 812 통과·0 실패·12 건너뜀.
+- [확인] 제브리스 P4-C squash 통합 `ab5ecbc`. `bash tools/run-tests.sh --fetch-servlet-api` exit 0, 테스트 클래스 32 통과·0 실패, 배포 가드 30/30.
+- push하지 않았다 (D22: push 담당 미정). 운영 토큰 발급과 전송 활성화는 하지 않았다.
+- [다음] P4-A를 develop 위로 rebase하고 `aiUsageGate`(`canSpend`·`onUsage`)에 연결한다. 실제 AI Hub 호출은 여전히 승인 대기.
+
+---
+
 ## 2026-12-02 · Claude · P4-C AI 사용량 실제 연결
 
 - [확인] 구인윤 `feat/P4-C-ai-usage` `462b092` (`4bc2738`·`ed0abcd`·`462b092`): `principals.mjs`에 `ai-usage:report` 추가(미등록 범위와 ext 주체는 거부), `routes.mjs`·`router.mjs`의 실제 조립에 `/v1/ai-usage` 연결(원장 없으면 503), `Finance.report()`에 `aiUsage` 요약(숫자만, `creditsEstimated: true`), `aiUsageGate` 제공(원장 없으면 모두 거부). 문자열 예상값을 0으로 보던 `canSpend` 결함 수정. 조율자 재실행 `npm run verify` exit 0, 824개 중 812 통과·0 실패·12 건너뜀, `git diff --check develop...HEAD` 깨끗함.

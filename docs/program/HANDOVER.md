@@ -34,6 +34,8 @@
 | D19 | 구인윤 `develop`은 외부 원문(`research/ceo-desk/artifacts/`) 포함 그대로 원격에 올린다. 저장소 비공개 전환은 창업자가 직접 | B8 |
 | D20 | 작업자(에이전트)가 끝낸 작업은 조율자가 다시 검증한다. risk 없는 작업은 조율자가 바로 통합하고, risk 작업은 창업자 확인 뒤 통합한다. 운영 DB 이전·Oracle SQL 실행·운영 봇 전환·배포는 실행 시점마다 따로 승인 | WORKFLOW §5.1 |
 | D21 | AI Hub API 키는 팀이 AI Hub 사이트에서 직접 발급한다. 키는 환경 변수·비밀 저장소에만 두고 Git·대화·로그에 남기지 않는다. 키 발급은 창업자(팀)가 하고 에이전트는 하지 않는다. 실제 AI Hub 호출은 여전히 실행 때 승인 | 2026-12-02 창업자 |
+| D22 | 조율을 두 세션이 나눈다. Codex 세션: 공고 준비·기획안·Discord(P2-H, P3-A~C, F-7, F-9, P1-F, X-1, X-9, X-10). Claude 세션: AI(P4-A, P4-C, P4-B)와 제브리스 AI 연결. develop 통합 직전 최신 develop을 받아 재검증하고, 인수인계 문서는 자기 영역 줄만 고친다. GitHub push는 한쪽만 하며 담당은 미정 | 2026-12-02 창업자 |
+| D23 | D13의 "재시도 5회"는 연속 실패 5회 시 circuit 개방(10분)으로 해석한다. 호출 1건당 재시도는 최대 2회. 비용이 없는 내부 전송(제브리스 사용량 보고)은 묶음당 최대 5회 | 2026-12-02 창업자 |
 | D13 | REQUIREMENTS의 [제안] 수치(재시도 5회, circuit 10분, 재경보 6시간, 입력 2,000토큰, 재작업 2회)는 초기값으로 채택하고, 운영 기록을 보고 조정한다 | REQUIREMENTS |
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
@@ -94,7 +96,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
 | X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
 | P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `4e47db2`, 깨끗함. 규칙 경로 모델 호출 0, 동시 요청·할당량 보호와 원문 근거 검증. 집중 12/12, 전체 810 통과·0 실패·12 건너뜀 | P4-C 예산 기록 연결, 실제 모델 평가와 D20 통합 승인 대기. 합성 결과는 실제 모델 품질을 측정하지 않음 |
-| P4-C AI 사용량 | `.worktrees/career-on-P4-C` 및 `.worktrees/jebris-P4-C` · `feat/P4-C-ai-usage` | 구인윤 `462b092`: `ai-usage:report` 범위, 실제 `/v1` 라우터에 `/v1/ai-usage` 연결, 재무 보고 `aiUsage` 요약, P4-A용 `aiUsageGate`(`canSpend`·`onUsage`). verify 824/812/0/12. 제브리스 `1158098`: `AiUsageHttpSender`(기본 꺼짐, https·`/v1` 고정, 같은 Idempotency-Key로 최대 5회, 질문·답변 원문 미전송), 테스트 클래스 32/32·전체 컴파일 70·배포 가드 30/30 | risk:ai-call → 창업자 확인 후 통합. P2-H와 `src/api-v1/router.mjs`·`src/server.mjs` 충돌 예정(나중 통합 쪽이 해결). 남음: `v1-staging.mjs` 원장 연결, P4-A가 게이트 호출, API.md 범위 표, 운영 토큰 발급·`CAREERON_V1_PRINCIPALS`에 범위 추가(승인 필요), 401/403 배치 폐기 정책, 재시작 시 미전송 기록 유실 |
+| P4-C AI 사용량 | — | **통합 완료** 구인윤 `4cb6488`(verify 824/812/0/12), 제브리스 `ab5ecbc`(클래스 32/0, 배포 가드 30/30). 창업자 확인 2026-12-02 | 남음: `v1-staging.mjs` 원장 연결, P4-A가 `aiUsageGate` 호출, API.md 범위 표, 운영 토큰 발급·범위 부여(승인), 401/403 폐기 정책, 재시작 시 미전송 유실. P2-H 통합 때 `router.mjs`·`server.mjs` 충돌 정리 필요 |
 
 P0-06은 구인윤 통합 Discord와 독립 이설에서 각각 7/7로 확인했다. 두 저장소의 집중 테스트 파일 Git blob도 일치했다.
 
