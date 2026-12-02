@@ -1154,7 +1154,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "ICS 캘린더 구독",
    "acceptance": [
     "RFC 5545 형식, 날짜만 있는 마감 처리, 토큰 URL"
@@ -1165,7 +1165,8 @@
    "owns": [
     "src/notify/ics*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-X-2 (feat/X-2-ics-feed). Codex는 이 항목을 건드리지 않는다"
   },
   {
    "id": "X-3",
