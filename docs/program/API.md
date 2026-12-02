@@ -444,7 +444,7 @@
 ### 2.1.3 인증·권한
 | 주체 | 자격 | 범위 예 |
 |---|---|---|
-| 클라이언트 서비스(제브리스 서버, Discord 봇, 플러그인) | `Authorization: Bearer <principal token>` — 현재 principal 체계(43자, 해시 저장, 매 호출 재검증) 재사용 | `opportunity:read`, `event:read`, `prep:write`, `proposal:read`, `decision:write`, `team:read`, `team:write`, `activity:ingest`, `activity:read`, `candidate:ingest`, `calendar:feed`, `webhook:manage` |
+| 클라이언트 서비스(제브리스 서버, Discord 봇, 플러그인) | `Authorization: Bearer <principal token>` — 현재 principal 체계(43자, 해시 저장, 매 호출 재검증) 재사용 | `opportunity:read`, `event:read`, `prep:write`, `proposal:read`, `decision:write`, `team:read`, `team:write`, `activity:ingest`, `activity:read`, `candidate:ingest`, `calendar:feed`, `webhook:manage`, `ai-usage:report`(제브리스 주체 전용, [구현 확인] P4-C) |
 | 제브리스 확장 | 확장별 extension token (manifest `auth:"extension-token"`), manifest `permissions`와 같은 scope만 | `project:read`, `activity:read` 등 |
 | Discord 봇 | 봇 전용 principal token(서버 간). Discord bot token은 Discord API에만 쓰고 백엔드에는 보내지 않는다 | `team:*`, `opportunity:read`, `event:read` |
 | 최종 사용자 | 백엔드에 직접 오지 않는다. 제브리스·봇이 익명 `userRef`(예 `usr_<hash>`)만 전달 | — |
@@ -768,6 +768,25 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - `Content-Type: text/calendar; charset=utf-8`. `VEVENT`의 `UID` = `<deadlineId>@career-on`, `SEQUENCE` = opportunity revision, 날짜 정밀도는 `DTSTART;VALUE=DATE:20261220`, 시각은 `DTSTART;TZID=Asia/Seoul:20261220T180000`. 취소는 `STATUS:CANCELLED`로 유지 후 30일 뒤 제거.
 - `ETag`/`If-None-Match` 304. 요청 제한 60/시간/토큰.
 - 피드 토큰 관리: **POST `/v1/calendar/feeds`** `{scope:"user"|"project", projectId?}` → 201 `{feedId, url}`, **DELETE `/v1/calendar/feeds/{feedId}`**.
+
+### 2.2.13 AI 사용량 보고 [구현 확인] (P4-C, `src/ai-usage-routes.mjs`)
+
+두 경로 모두 scope `ai-usage:report`가 필요하고, 호출자는 인증된 `jebris` 주체여야 한다(본문으로 호출자를 정하지 않는다; 다른 주체는 403 `forbidden`). 운영에서는 `CAREERON_V1_PRINCIPALS`의 `jebris` 항목에 범위를 추가해야 동작한다(창업자 승인). 서버에 사용량 원장이 없으면 인증·범위 검사 뒤 503 `unavailable`(`Retry-After: 60`).
+
+**POST `/v1/ai-usage`** — 제브리스가 모아 둔 AI Hub 호출 기록을 보고한다. `Idempotency-Key` 필수, 본문 최대 64KB.
+```json
+{"schemaVersion":1,"records":[
+ {"occurredAt":"2026-12-02T09:30:00+09:00","kind":"chat","model":"flash-next","promptTokens":1200,"completionTokens":300,"credits":7,"cached":false},
+ {"occurredAt":"2026-12-02T09:31:00+09:00","kind":"tts","model":"supertonic","promptTokens":0,"completionTokens":0,"audioSeconds":4,"cached":false}]}
+```
+- `records` 1~100건. 기록 키는 위 8개만 허용(그 외는 `unknown_field`). `occurredAt`은 시간대가 붙은 ISO 시각. `credits`는 AI Hub가 알려준 경우만 보내고, 없으면 백엔드가 산식으로 추정한다(기본 토큰 1개=1크레딧, [가정]).
+- 묶음 전체를 먼저 검증하고 하나라도 틀리면 아무것도 저장하지 않는다(`invalid_field`, `details.field`에 `records[i].필드`).
+- 202 `{schemaVersion, accepted, day, mode, resumesAt, credits, ttsSeconds, alerts, newAlerts}`. 질문·답변 원문과 회원 정보는 받지도 저장하지도 않는다.
+
+**GET `/v1/ai-usage`** — 오늘(서울 날짜) 예산 요약. 200 `{schemaVersion, day, mode, resumesAt, credits, ttsSeconds, alerts}`. 제브리스가 자기 대기 모드를 백엔드와 맞출 때 쓴다.
+
+- 예산: 하루 크레딧 한도의 70%·90%·100%에서 경보, 100%면 서울 자정까지 AI 호출 차단(`mode`). 설정 `CAREERON_AI_CREDIT_DAILY_LIMIT`, `CAREERON_AI_CREDIT_FORMULA`, `CAREERON_AI_TTS_DAILY_SECONDS`. 값이 잘못되면 서버가 시작하지 않는다. 원장 파일 `.enterprise-data/ai-usage/ledger.jsonl`(35일 보관).
+- 같은 원장을 백엔드 AI 어댑터(P4-A의 `aiUsageGate`: 호출 전 `canSpend`, 호출 뒤 `onUsage`)와 재무 보고 `aiUsage` 요약이 함께 쓴다.
 
 ### 2.2.12 상태
 

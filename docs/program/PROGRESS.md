@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-02 · Claude · API.md에 AI 사용량 보고 추가 (단건)
+
+- [확인] API.md §2.1.3 범위 목록에 `ai-usage:report`, §2.2.13에 `POST/GET /v1/ai-usage`(요청·응답·검증·예산·설정·503 조건)를 `src/ai-usage-routes.mjs`·`src/ai-usage.mjs` 코드 기준으로 적었다. 코드 변경 없음.
+
+---
+
 ## 2026-12-02 · Claude · P4-A 예산 게이트 연결과 Codex 인계
 
 - [확인] P4-A `f6584e8`: develop 위 rebase(충돌 없음), `aiUsageGate` 연결, D23 값 고정 테스트. 조율자 재실행 `npm run verify` exit 0, 860개 중 848 통과·0 실패·12 건너뜀. 실제 네트워크·키·AI Hub 호출 0.
