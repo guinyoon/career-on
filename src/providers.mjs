@@ -4,6 +4,8 @@ const fail=(status,message)=>{throw new DomainError(status,message);};
 export const PROVIDERS=Object.freeze([
  Object.freeze({id:'synthetic',mode:'local_fixture',status:'available_for_tests',external:false}),
  Object.freeze({id:'chatgpt_manual',mode:'manual_handoff',status:'available_for_user_handoff',external:false,billing:'existing_chatgpt_subscription',autonomous:false}),
+ // School AI Hub flash-next (P4-A, src/ai-hub.mjs). Free daily credits; each real call still needs founder approval (D21).
+ Object.freeze({id:'ai_hub',mode:'chat_completions',model:'flash-next',status:'blocked_pending_key_and_approval',external:true,billing:'school_free_daily_credits',paidBudgetKrw:0,keyEnv:'AIHUB_API_KEY'}),
  Object.freeze({id:'openai_api',mode:'responses_api',status:'blocked_zero_budget',external:true,billing:'separate_api_billing',paidBudgetKrw:0}),
  ...['codex','claude','opencode','orca'].map(id=>Object.freeze({id,mode:'unconfigured',status:'blocked_pending_verification',external:true}))
 ]);
