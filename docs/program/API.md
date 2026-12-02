@@ -650,7 +650,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - **GET `/v1/prep-requests/{requestId}?userRef=…`** — 제브리스 서비스 인증과 `prep:write` 필요. 제브리스 서버가 인증된 사용자로부터 익명 참조를 결정한다. 다른 요청자 또는 작업 공간의 기록은 404다.
 - 준비 요청 원장이 연결되지 않은 환경에서는 503이다. 기본 서버를 켤 때 `CAREERON_V1_PREPARATION_DIR`(이미 존재하는 절대 경로)와 `CAREERON_V1_PREPARATION_WORKSPACE`를 함께 넣으면 지정 디렉터리의 `preparation.sqlite`를 사용한다. 그 작업 공간의 공고 revision을 같은 파일에서 조회한다. 기존 파일의 SQLite application ID가 준비 원장과 일치해야 하며, 다른 공고 조회 소스를 동시에 지정하면 시작하지 않는다. 합성 검증은 기존 `OpportunityRevisionStore.ingest`로 임시 파일에 공고를 넣었다. 운영 공고 공급과 원장 백업의 연결은 남아 있다.
 
-제브리스 로컬 작업본은 **POST `/api/preparation`** 폼의 `requestId`, `opportunityId`, `revision`을 받아 기존 CSRF 검사를 적용한다. **GET `/api/preparation?requestId=…`**는 같은 로그인 세션에서 조회한다. 제브리스는 로그인 회원에게 연결된 익명 참조를 조회해 전달하고, `CAREERON_API`와 `JEBRIS_CAREERON_SERVICE_TOKEN`으로 백엔드에 접속한다. 사용자가 보낸 회원 ID나 `userRef`는 사용하지 않는다.
+제브리스 로컬 작업본은 **POST `/api/preparation`** 폼의 `opportunityId`, `revision`을 받아 기존 CSRF 검사를 적용한다. **GET `/api/preparation?requestId=…`**는 같은 로그인 세션에서 조회한다. 제브리스는 로그인 회원에게 연결된 익명 참조를 조회해 전달하고, `CAREERON_API`와 `JEBRIS_CAREERON_SERVICE_TOKEN`으로 백엔드에 접속한다. POST의 요청 ID는 제브리스가 익명 사용자 참조·공고 ID·revision으로 생성한다. 브라우저의 회원 ID·익명 참조·요청 ID 입력은 사용하지 않는다. GET은 응답으로 받은 요청 ID로 조회한다. 성공 응답에는 `ok: true`가 포함된다.
 
 ### 2.2.6 기획안 (proposal)
 

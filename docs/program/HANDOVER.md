@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **P2-H 기본 서버의 준비 원장 연결**
+최종 갱신: 2026-12-02 KST · 단계: **P2-H 제브리스 알림함에서 준비 요청 연결**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -78,7 +78,7 @@
 | F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | **통합 완료 `44d1789`** (28/28) |
 | S0-14 | 제브리스 · `.worktrees/jebris-S0-14` · `docs/S0-14-skills-guide` | `.claude/skills` 안내를 실제 스킬과 Java Servlet/JSP 실정에 맞춤 | **통합 완료 `934fc4c`** |
 
-**통합 검수 선행 작업:** P3-A 기획안 → P3-B 비교 → P3-C 승인과 X-1 Discord 웹훅 outbox가 P5-A에 필요하다. P2-H 준비 요청을 사용자 진입점으로 연결한다. 나머지 범위는 [ROADMAP](ROADMAP.md)에서 단계별로 확인한다.
+**통합 검수 선행 작업:** P3-A 기획안 → P3-B 비교 → P3-C 승인과 X-1 Discord 웹훅 outbox가 P5-A에 필요하다. P2-H 준비 요청은 제브리스 알림함에 연결했으며, 실제 업무 생성은 WorkStore 연동이 필요하다. 나머지 범위는 [ROADMAP](ROADMAP.md)에서 단계별로 확인한다.
 
 **후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤과 제브리스 현재 HEAD의 CI 성공 확인. 제브리스 CI에는 공유 fixture 경로가 아직 필요하다. P2-F2는 키 설정과 실호출 승인 뒤.
 
@@ -89,7 +89,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 | 작업 | worktree · 브랜치 | 실제 상태 | 재개 지점 |
 |---|---|---|---|
 | P2-H 준비 요청 | `.worktrees/career-on-P2-H` · `feat/P2-H-preparation-api` | `cd67599` (로컬 API `ff4904b`, P3-A `0573a16` 기반), 깨끗한 작업 트리. 요청·초안 2개·준비 단계 저장 및 조회, 준비 요청 집중 6/6, 전체 809 통과·0 실패·12 건너뜀. 같은 DB의 workspace별 공고·요청 경계 적용 | 제브리스 로그인 기반 호출은 별도 로컬 브랜치에서 구현. 기본 서버의 명시적 준비 원장 설정과 재시작 검증 완료. 운영 공고 공급과 WorkStore 업무 연결이 남음 |
-| P2-H 제브리스 호출 | `.worktrees/jebris-P2-H` · `feat/P2-H-preparation-client` | `f95713e`, 로컬 `/api/preparation` GET·POST에서 로그인 세션의 회원을 연결. 전체 컴파일 68개, 테스트 클래스 29/29 | 설정한 구인윤 기본 서버에서 로컬 검증. 운영 공고 공급, 화면, WorkStore 연결 필요 |
+| P2-H 제브리스 호출 | `.worktrees/jebris-P2-H` · `feat/P2-H-preparation-client` | `b6515a4`, 알림함에서 회원의 최신 OPEN 공고 revision으로 준비 요청. 기존 로그인·CSRF 적용, 서버 생성 요청 ID로 중복 방지. 전체 컴파일 68개, 테스트 클래스 29/29, 실패 0 | 실제 Tomcat 화면, 승인된 공고 공급, 기획안 비교 화면, WorkStore 연결 필요 |
 | P3-A 기획안 초안 | `.worktrees/career-on-P3-A` · `feat/P3-A-proposal-drafts` | `0573a16`, 장학금·SW 대회 초안 각 2개 및 현재 revision 검증. 집중 5/5 | P2-H 로컬 API에서 생성기와 요청 시각 연결 확인. 제브리스 사용자 연동, 실제 업무 원장, P3-B 화면 연결이 남음 |
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
 | X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
