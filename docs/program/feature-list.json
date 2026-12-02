@@ -1748,7 +1748,7 @@
     "jebris/src/main/java/jebris/service/AssistantService.java",
     "jebris/src/test/java/jebris/web/"
    ],
-   "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고 | 2026-12-02 착수: worktree GUINYOON/.worktrees/jebris-P2-G (fix/P2-G-web-security, base a2ccc24)",
+   "notes": "[확인] LogoutServlet.java:28-29 doGet→doPost, src 전체에 csrf 언급 없음. 나머지는 API.md 에이전트 보고 | 2026-12-02 착수: worktree GUINYOON/.worktrees/jebris-P2-G (fix/P2-G-web-security, base a2ccc24) | 2026-12-02 조율자 재검증: 브랜치 399239b(커밋 3개, 23파일). run-tests.sh --fetch-servlet-api exit 0, 테스트 클래스 12/12, 전체 컴파일 37, 배포 가드 30/30. 수정 전 WebSecuritySourceTest 11/1 실패 확인(작업자). 리뷰: CsrfFilter 상수 시간 비교·/api 401/403 분리, 로그인 제한 아이디 5회·IP 20회/15분(429), 채팅 X-Request-Id 회원별 캐시·성공만 저장. 미검증: Tomcat·브라우저 실동작. risk:security → 창업자 확인 대기",
    "evidence": null,
    "risk": [
     "security"
