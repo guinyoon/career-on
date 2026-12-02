@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-02 · Codex · Discord 입력 개선과 AI 작업본 점검
+
+- [확인] X-9를 `4ddfc99` 위로 rebase하고 끝 빈 줄을 정리해 `96f8f63`으로 저장했다. 토큰 없이 `npm run typecheck:discord` exit 0, `npm run test:discord` 첫 실행 exit 1(231 통과·1 실패, 상세 원인 미확정), 로그를 보존한 재실행 exit 0(231/231), `npm run verify` exit 0(810개, 798 통과·0 실패·12 건너뜀). `git diff --check develop...HEAD` exit 0.
+- [확인] X-10에서 기존 날짜·시간 변경을 보존하고 스크럼 다중 선택, 카테고리·스레드의 프로젝트 자동 인식, 줄바꿈·쉼표 입력을 연결했다. 모달과 직접 입력은 같은 저장 함수를 사용하며, 대상 스크럼 채널을 볼 수 없는 사용자의 게시를 차단한다. 구현 `82b1be4`, 사용 안내 `9fb5c65`.
+- [확인] X-10 집중 실행 `node --import tsx --test --test-reporter=spec tests/ux-scrum.test.ts tests/ux-time-flows.test.ts tests/ux-time-picker.test.ts`에서 기존 세 파일 기준 24 통과·10 실패를 재현했다. 구현과 접근 차단 회귀 테스트를 넣은 뒤 35/35, exit 0. rebase 뒤 `npm run typecheck:discord` exit 0, `npm run test:discord` 234/234, `npm run verify` 798 통과·0 실패·12 건너뜀, `git diff --check develop...HEAD` exit 0.
+- [확인] `git merge-tree --write-tree --name-only feat/X-9-discord-project-ux feat/X-10-discord-input-ux` exit 1. 양쪽 테스트 목록이 `apps/discord/package.json`에서 충돌한다. `index.ts`와 README는 자동 병합 후보이며 합친 상태의 실행은 미검증이다.
+- [확인] P4-A에서 `node --input-type=module -`로 합성 fixture 5건 구조 검증, 주입한 가짜 fetch를 통한 응답 및 캐시, 개인정보 입력의 호출 전 차단을 확인했다. P4-C `node --test test/ai-usage.test.mjs` 11/11, exit 0. 루프백 테스트에서만 테스트용 스코프를 주입하며, 실제 서버 조립점과 제브리스 보고는 연결되지 않았다.
+- [다음] X-9·X-10에 권한과 외부 효과 관련 변경을 기록했다. 로컬 `develop` 통합은 독립 리뷰와 D20 창업자 확인 뒤 진행한다. 기능 브랜치에서 문제가 나오면 해당 작업 커밋을 되돌릴 수 있다. 원격·운영 변경과 AI Hub 실제 호출은 없었다.
+
+---
+
 ## 2026-12-02 · Codex · 인수인계·브랜치 현행화
 
 - [확인] `git status --short --branch`, `git worktree list --porcelain`, `git ls-remote --symref` 결과 구인윤 `2f629a1`, 이설 `f2faf21`, 제브리스 `44d1789`의 로컬·원격 develop SHA가 조회 시 일치했다. 3개 기준 worktree는 깨끗했다. 구인윤과 제브리스 main의 SHA는 각각 `88482c3`, `3197f9c`였다.

@@ -2448,14 +2448,18 @@
     "apps/discord/src/ux/project-context",
     "apps/discord/tests/ux-project*"
    ],
-   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-9 (feat/X-9-discord-project-ux) | 현행화: db73415·db59331 재검증 완료. develop 문서 커밋 1개 뒤. 끝 빈 줄 정리 및 로컬 통합 검토 대기.",
+   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-9 (feat/X-9-discord-project-ux) | 2026-12-02 웹훅·워크플로 설치 및 계정·삭제 확인 변경의 독립 리뷰와 D20 승인 대기.",
    "evidence": {
-    "command": "npm run typecheck:discord; npm run test:discord (2회); npm run verify",
+    "command": "npm run typecheck:discord; npm run test:discord; npm run verify; git diff --check develop...HEAD",
     "exit": 0,
-    "result": "타입 검사 성공, Discord 231/231 두 번, 전체 810개 중 798 통과·0 실패·12 건너뜀. 별도 diff 공백 검사 exit 1(project-hub.ts EOF 빈 줄).",
+    "result": "타입 검사 성공, Discord 재실행 231/231, 전체 798 통과·0 실패·12 건너뜀, diff 검사 성공. 최초 Discord 실행 231 통과·1 실패의 상세 원인은 미확정.",
     "date": "2026-12-02",
-    "commit": "db59331"
-   }
+    "commit": "96f8f63"
+   },
+   "risk": [
+    "external-effect",
+    "security"
+   ]
   },
   {
    "id": "X-10",
@@ -2483,7 +2487,18 @@
     "apps/discord/tests/ux-time*",
     "apps/discord/tests/ux-scrum*"
    ],
-   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-10 (feat/X-10-discord-input-ux) | 현행화: 1b6d6c3, 기능 커밋 0개. 추적 파일 4개 수정·미추적 파일 5개. 새로 시작하기 전에 작업본 인수."
+   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-10 (feat/X-10-discord-input-ux) | 2026-12-02 구현 82b1be4. 명령과 모달이 권한을 확인한 뒤 같은 경로로 게시. X-9 통합 뒤 package.json 테스트 목록 충돌 해결과 재검증 필요.",
+   "risk": [
+    "external-effect",
+    "security"
+   ],
+   "evidence": {
+    "command": "npm run typecheck:discord; npm run test:discord; npm run verify; git diff --check develop...HEAD",
+    "exit": 0,
+    "result": "타입 검사와 diff 검사 성공. 입력 집중 테스트 35/35, Discord 234/234, 전체 798 통과·0 실패·12 건너뜀.",
+    "date": "2026-12-02",
+    "commit": "9fb5c65"
+   }
   }
  ]
 }
