@@ -2008,8 +2008,15 @@
    ]
   },
   {
-   "status": "in_progress",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+    "command": "npm ci --ignore-scripts; npm run verify; typecheck:discord; test:discord (develop after squash)",
+    "exit": 0,
+    "result": "810/798/0/12; discord 199/199; schema V15; ERD regenerated",
+    "date": "2026-12-02",
+    "commit": "career-on 7ecbcb6",
+    "founderConfirmed": "2026-12-02"
+   },
    "id": "P0-11",
    "phase": "P0",
    "repo": "career-on",
@@ -2195,7 +2202,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "/v1 운영 보강과 이벤트 피드 기반: 내구성 멱등 저장·토큰 실패 제한·원격 접근 (스키마 V15 소유)",
    "acceptance": [
     "Idempotency-Key를 SQLite에 저장하고 API.md의 보존 기간(30일)을 지킴, 재시작 뒤에도 재생",
@@ -2229,7 +2236,15 @@
    "risk": [
     "security",
     "data-migration"
-   ]
+   ],
+   "evidence": {
+    "command": "npm ci --ignore-scripts; npm run verify; typecheck:discord; test:discord (develop after squash)",
+    "exit": 0,
+    "result": "810/798/0/12; discord 199/199; schema V15; ERD regenerated",
+    "date": "2026-12-02",
+    "commit": "career-on 7ecbcb6",
+    "founderConfirmed": "2026-12-02"
+   }
   },
   {
    "id": "P1-D2",

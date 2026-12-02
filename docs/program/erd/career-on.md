@@ -1,6 +1,6 @@
 # 구인윤(career-on) ERD — 자동 생성
 
-생성: `node scripts/generate-erd.mjs` · 테이블 108개 · 외래키 116개
+생성: `node scripts/generate-erd.mjs` · 테이블 111개 · 외래키 116개
 실제 스키마(`src/*-schema.mjs`, `store.mjs`)로 임시 DB를 만들어 읽은 결과다. 손으로 고치지 말고 스크립트를 다시 실행한다.
 
 대부분의 테이블은 `workspace` 열로 격리되고, JSON `data` 열에 도메인 값을 담는다. 외래키가 선언되지 않은 논리 관계(예: id 참조)는 아래 그림에 나타나지 않는다.
@@ -1441,6 +1441,40 @@ erDiagram
 | actor | TEXT |  | Y |
 | at | INTEGER |  | Y |
 | reason | TEXT |  | Y |
+
+### v1_event
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| sequence | INTEGER | 1 |  |
+| event_id | TEXT |  | Y |
+| type | TEXT |  | Y |
+| subject_kind | TEXT |  | Y |
+| subject_id | TEXT |  | Y |
+| occurred_at | TEXT |  | Y |
+| recorded_ms | INTEGER |  | Y |
+| event | TEXT |  | Y |
+
+### v1_event_feed
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| id | INTEGER | 1 |  |
+| epoch | TEXT |  | Y |
+| purged_through | INTEGER |  | Y |
+
+### v1_idempotency
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| scope_key | TEXT | 1 | Y |
+| principal_id | TEXT |  | Y |
+| body_digest | TEXT |  | Y |
+| status | INTEGER |  | Y |
+| response_text | TEXT |  | Y |
+| response_headers | TEXT |  | Y |
+| created_ms | INTEGER |  | Y |
+| expires_ms | INTEGER |  | Y |
 
 ### work_history
 
