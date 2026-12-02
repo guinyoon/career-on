@@ -11,7 +11,9 @@ import {Store} from '../src/store.mjs';
 import {makeServer} from '../src/server.mjs';
 import {createV1Api} from '../src/api-v1/router.mjs';
 import {hashToken} from '../src/api-v1/principals.mjs';
-import {CANDIDATE_WORKSPACE_ENV, candidateLedgerSource} from '../src/api-v1/candidates.mjs';
+import {
+  CANDIDATE_BATCH_BODY_LIMIT, CANDIDATE_READER_KINDS, CANDIDATE_WORKSPACE_ENV, candidateLedgerSource, candidateRoutes, encodeCursor,
+} from '../src/api-v1/candidates.mjs';
 import {CANDIDATE_LEDGER_SCHEMA} from '../src/candidate-ledger-schema.mjs';
 import {CandidateLedger, candidateBatchDigest} from '../src/intake/candidate-ledger.mjs';
 
@@ -166,7 +168,7 @@ test('GET batch outcome and ledger view; a V13 database answers 503 instead of c
   assert.equal(view.json.schemaVersion, 1);
   assert.equal(view.json.kind, 'candidate-ledger-export');
   assert.deepEqual(view.json, new CandidateLedger(db, 'W', {clock}).exportView());
-  assert.equal(code(await call(root, '/v1/candidates/ledger?limit=1', {token: tokens.discord})), 'unknown_field');
+  assert.equal(code(await call(root, '/v1/candidates/ledger?page=1', {token: tokens.discord})), 'unknown_field');
 
   const v13 = memoryDb(t, {v14: false});
   const old = await v1Server(t, {principalsConfig: config, candidates: candidateLedgerSource(v13, 'W', {clock})});
@@ -191,4 +193,106 @@ test('makeServer binds the ledger to the Enterprise store and the configured wor
   assert.equal((await post(configured, tokens.collector, batch)).status, 201);
   assert.equal(new CandidateLedger(store.db, 'W').exportView().candidates.length, 1);
   assert.equal(new CandidateLedger(store.db, 'other').exportView().candidates.length, 0);
+});
+
+const listing = id => ({listingId: 'iseol:' + id, title: '합성 공고 ' + id, sourceUrl: 'https://portal.example/' + id, organizerUrlHint: null, attachments: [], evidenceRefs: []});
+
+test('P1-D3: GET ledger pages with limit/cursor in stable order; no parameters keeps the full export', async t => {
+  const {tokens, config} = principals();
+  const db = memoryDb(t);
+  const ledger = new CandidateLedger(db, 'W', {clock});
+  ledger.record({schemaVersion: 1, batchId: 'B-page-wevity', producer: 'iseol.collector.wevity', observedAt: '2026-12-01T00:00:00.000Z',
+    sourceHealth: 'complete', candidates: ['w4', 'w2', 'w3', 'w1'].map(listing)});
+  ledger.record({schemaVersion: 1, batchId: 'B-page-linkareer', producer: 'iseol.collector.linkareer', observedAt: '2026-12-01T00:00:00.000Z',
+    sourceHealth: 'partial', candidates: ['l1'].map(listing)});
+  const root = await v1Server(t, {principalsConfig: config, candidates: candidateLedgerSource(db, 'W', {clock})});
+  const full = ledger.exportView();
+
+  const whole = await call(root, '/v1/candidates/ledger', {token: tokens.discord});
+  assert.deepEqual(whole.json, full, 'the Discord feed keeps reading the unpaged export');
+
+  const items = [];
+  let path = '/v1/candidates/ledger?limit=2';
+  let pages = 0;
+  while (path) {
+    const page = await call(root, path, {token: tokens.discord});
+    assert.equal(page.status, 200, page.text);
+    assert.equal(page.json.kind, 'candidate-ledger-page');
+    assert.equal(page.json.candidates, undefined, 'a page never looks like the full candidate list');
+    assert.deepEqual(page.json.sources, full.sources);
+    assert.deepEqual(page.json.incompleteSources, ['iseol.collector.linkareer']);
+    assert.equal(page.json.allSourcesComplete, false);
+    assert.match(String(page.json.nextCursor ?? ''), /^[A-Za-z0-9_-]*$/u);
+    items.push(...page.json.items);
+    path = page.json.nextCursor ? '/v1/candidates/ledger?limit=2&cursor=' + page.json.nextCursor : null;
+    pages++;
+  }
+  assert.equal(pages, 3);
+  assert.deepEqual(items, full.candidates);
+
+  // cursor alone uses the default limit (50); a cursor past the end is an empty last page.
+  const rest = await call(root, '/v1/candidates/ledger?cursor=' + encodeCursor({producer: 'iseol.collector.linkareer', listingId: 'iseol:l1'}), {token: tokens.discord});
+  assert.deepEqual(rest.json.items.map(c => c.listingId), ['iseol:w1', 'iseol:w2', 'iseol:w3', 'iseol:w4']);
+  assert.equal(rest.json.nextCursor, null);
+
+  for (const bad of ['limit=0', 'limit=101', 'limit=abc', 'limit=1.5', 'limit=', 'limit=01']) {
+    const refused = await call(root, '/v1/candidates/ledger?' + bad, {token: tokens.discord});
+    assert.deepEqual([refused.status, code(refused), refused.json.error.details], [400, 'invalid_field', {field: 'limit'}], bad);
+  }
+  const forged = [
+    'not*base64', Buffer.from('{}').toString('base64url'), Buffer.from('[2,"p","l"]').toString('base64url'),
+    Buffer.from('[1,"p"]').toString('base64url'), Buffer.from('[1,"",""]').toString('base64url'), 'A'.repeat(1025), '',
+  ];
+  for (const cursor of forged) {
+    const refused = await call(root, '/v1/candidates/ledger?cursor=' + encodeURIComponent(cursor), {token: tokens.discord});
+    assert.deepEqual([refused.status, code(refused), refused.json.error.details], [400, 'invalid_field', {field: 'cursor'}], cursor);
+  }
+  assert.equal(code(await call(root, '/v1/candidates/ledger?limit=1&limit=2', {token: tokens.discord})), 'invalid_field');
+});
+
+test('P1-D3: only first-party principal kinds may read unverified candidates, even with opportunity:read', async t => {
+  const tokens = {ext: newToken(), plugin: newToken(), jebris: newToken(), discord: newToken()};
+  const config = JSON.stringify([
+    {id: 'ext:calendar', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.ext)},
+    {id: 'plugin:reader', scopes: ['opportunity:read', 'candidate:ingest'], tokenSha256: hashToken(tokens.plugin)},
+    {id: 'jebris', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.jebris)},
+    {id: 'discord', scopes: ['opportunity:read'], tokenSha256: hashToken(tokens.discord)},
+  ]);
+  assert.deepEqual(CANDIDATE_READER_KINDS, ['discord', 'jebris']);
+  const db = memoryDb(t);
+  const root = await v1Server(t, {principalsConfig: config, candidates: candidateLedgerSource(db, 'W', {clock})});
+  const batch = fixture('valid', 'batch');
+  assert.equal((await post(root, tokens.plugin, batch)).status, 201);
+  for (const who of ['ext', 'plugin']) {
+    for (const path of ['/v1/candidates/ledger', '/v1/candidates/ledger?limit=1']) {
+      const refused = await call(root, path, {token: tokens[who]});
+      assert.deepEqual([refused.status, code(refused)], [403, 'forbidden'], who + ' ' + path);
+      assert.equal(refused.text.includes(batch.candidates[0].title), false);
+    }
+  }
+  // The kind check runs before the ledger is touched: an unconfigured ledger still answers 403 to ext:.
+  const unconfigured = await v1Server(t, {principalsConfig: config});
+  assert.equal(code(await call(unconfigured, '/v1/candidates/ledger', {token: tokens.ext})), 'forbidden');
+  for (const who of ['jebris', 'discord']) {
+    const allowed = await call(root, '/v1/candidates/ledger', {token: tokens[who]});
+    assert.equal(allowed.status, 200, who + ' ' + allowed.text);
+    assert.equal(allowed.json.candidates.length, 1);
+  }
+});
+
+test('P1-D3: the batch route declares the 1 MiB API.md body limit; the router still enforces 64 KiB until P0-12', async t => {
+  const route = candidateRoutes().find(r => r.method === 'POST');
+  assert.equal(route.bodyLimit, 1024 * 1024);
+  assert.equal(CANDIDATE_BATCH_BODY_LIMIT, 1048576);
+  // Observed current behaviour, pinned so the P0-12 router change shows up here: a ~100 KiB contract batch is 413 today.
+  const {tokens, config} = principals();
+  const db = memoryDb(t);
+  const root = await v1Server(t, {principalsConfig: config, candidates: candidateLedgerSource(db, 'W', {clock})});
+  const big = {schemaVersion: 1, batchId: 'B-large-batch-0001', producer: 'iseol.collector.wevity', observedAt: '2026-12-01T00:00:00.000Z',
+    sourceHealth: 'complete', candidates: Array.from({length: 200}, (_, i) => ({...listing('big' + i), title: '합성 공고 '.repeat(40) + i}))};
+  const size = Buffer.byteLength(JSON.stringify(big));
+  assert.ok(size > 65536 && size < CANDIDATE_BATCH_BODY_LIMIT, String(size));
+  const result = await post(root, tokens.collector, big);
+  assert.equal(code(result), 'body_limit', result.text);
+  assert.equal(result.json.error.details.limitBytes, 65536);
 });
