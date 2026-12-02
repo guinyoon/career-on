@@ -1183,7 +1183,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "MCP 서버 (읽기 전용)",
    "acceptance": [
     "규정·승인 범위·마감·업무 조회 도구",
@@ -1193,10 +1193,18 @@
     "P0-02"
    ],
    "owns": [
-    "apps/mcp/"
+    "apps/mcp/",
+    "package.json",
+    "package-lock.json"
    ],
-   "evidence": null,
-   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-X-3 (feat/X-3-mcp-readonly). Codex는 이 항목을 건드리지 않는다"
+   "evidence": {
+    "command": "npm run verify (develop after squash; includes npm test 870/858/0/12 and test:mcp 24/24); npm run test:mcp",
+    "exit": 0,
+    "result": "894/882/0/12; mcp 24/24",
+    "date": "2026-12-03",
+    "commit": "af231df"
+   },
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-X-3 (feat/X-3-mcp-readonly). Codex는 이 항목을 건드리지 않는다 | 2026-12-03 통합 af231df. 기획안·업무 조회 도구는 /v1 경로가 생기면 활성화(미충족 일부). 운영 plugin:mcp 주체 추가는 승인 필요. 실제 MCP 클라이언트 미검증"
   },
   {
    "id": "X-4",

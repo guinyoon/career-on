@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 · Claude · X-3 읽기 전용 MCP 서버 (단건, 통합)
+
+- [확인] `feat/X-3-mcp-readonly` → develop squash `af231df`. 새 워크스페이스 `apps/mcp`(외부 의존성 0, MCP JSON-RPC stdio 직접 구현). HTTP는 GET만 허용, https 또는 루프백 http, 리다이렉트 거부, 크기·시간 제한, 토큰 비노출. 루트 `package.json` workspaces·`test:mcp`·`verify`와 `package-lock.json` 변경(직렬 파일, 다른 작업 rebase 시 주의).
+- [확인] 통합 후 `npm run verify` exit 0, 합계 894/882/0/12 (npm test + test:mcp, 전체/통과/실패/건너뜀).
+- [미충족] 기획안(승인 범위)·업무 조회 도구는 백엔드 `/v1` 경로가 아직 없어 "미제공"으로 표시. 실제 MCP 클라이언트·백엔드 대상 실행은 안 함.
+- [승인 필요] 운영 백엔드 `CAREERON_V1_PRINCIPALS`에 읽기 범위만 가진 `plugin:mcp` 주체 추가.
+- [다음·Codex] `/v1/opportunities` 목록·proposals·tasks 경로가 생기면 해당 도구 활성화. `scripts/verify-project.mjs` 문법 검사 대상에 `apps/mcp` 추가 검토.
+
+---
+
 ## 2026-12-03 · Claude · F-11 결과 발표 추적 (단건, 통합)
 
 - [확인] `feat/F-11-result-tracking` → develop squash `13d73f8`. 새 파일 2개(`src/result-tracking.mjs`, `test/result-tracking.test.mjs`), 공유 파일 변경 없음, AI 호출 0.
