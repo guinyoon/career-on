@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<wantedList>
+  <totalCount>3</totalCount>
+  <pageNo>1</pageNo>
+  <numOfRows>10</numOfRows>
+  <resultCode>0</resultCode>
+  <resultMessage>SUCCESS</resultMessage>
+  <servList>
+    <servId>WLFSYN00001</servId>
+    <servNm>합성 대학생 근로장학 지원</servNm>
+    <jurMnofNm>합성부</jurMnofNm>
+    <servDgst>합성 요약: 학업과 근로를 병행하는 학생 지원</servDgst>
+    <servDtlLink>https://www.example.go.kr/welfare/detail?wlfareInfoId=WLFSYN00001&amp;wlfareInfoReldBztpCd=01</servDtlLink>
+    <lifeArray>청년</lifeArray>
+    <intrsThemaArray>교육</intrsThemaArray>
+  </servList>
+  <servList>
+    <servId>WLFSYN00002</servId>
+    <servNm><![CDATA[합성 노인 돌봄 & 지원]]></servNm>
+    <servDtlLink>ftp://files.example.go.kr/x</servDtlLink>
+    <lifeArray>노년</lifeArray>
+    <intrsThemaArray>돌봄</intrsThemaArray>
+  </servList>
+  <servList>
+    <servId></servId>
+    <servNm>합성 식별자 없음</servNm>
+    <lifeArray>청년</lifeArray>
+    <intrsThemaArray>교육</intrsThemaArray>
+  </servList>
+</wantedList>

@@ -1,0 +1,35 @@
+{
+  "resultCode": 200,
+  "resultMessage": "합성 응답",
+  "result": {
+    "pagging": { "totCount": 6, "pageNum": 1, "pageSize": 3 },
+    "youthPolicyList": [
+      {
+        "plcyNo": "20261201000000000001",
+        "plcyNm": "합성 대학생 학업장려금",
+        "plcyKywdNm": "장학금",
+        "lclsfNm": "교육",
+        "mclsfNm": "교육비 지원",
+        "sprvsnInstCdNm": "합성시",
+        "refUrlAddr1": "https://youth.example.go.kr/policy/1",
+        "aplyUrlAddr": "https://apply.example.go.kr/1",
+        "bizPrdBgngYmd": "20260101",
+        "bizPrdEndYmd": "20261231"
+      },
+      {
+        "plcyNo": "20261201000000000002",
+        "plcyNm": "합성 청년 주거 지원",
+        "lclsfNm": "주거",
+        "mclsfNm": "전월세 지원",
+        "refUrlAddr1": "",
+        "aplyUrlAddr": "data:text/html,<script>alert(1)</script>"
+      },
+      {
+        "plcyNo": "../../etc/passwd",
+        "plcyNm": "합성 잘못된 식별자",
+        "lclsfNm": "교육",
+        "mclsfNm": "기타"
+      }
+    ]
+  }
+}
