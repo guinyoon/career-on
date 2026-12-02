@@ -2062,11 +2062,11 @@
   {
    "status": "in_progress",
    "evidence": {
-    "command": "node --test test/api-v1-preparation.test.mjs test/proposal-drafts.test.mjs test/api-v1.test.mjs; git diff --check feat/P3-A-proposal-drafts...HEAD",
+    "command": "node --test test/api-v1-preparation.test.mjs; git diff --check ff4904b...HEAD",
     "exit": 0,
-    "result": "집중 38/38. 요청·기획안 조회, 작업 공간 격리, DB 재오픈 시 재생과 저장 실패 롤백 확인.",
+    "result": "6/6. 기본 서버 임시 DB 재시작, 명시적 설정, 저장·조회와 재전송, 작업 공간 및 타 DB 격리.",
     "date": "2026-12-02",
-    "commit": "ff4904b"
+    "commit": "cd67599"
    },
    "id": "P2-H",
    "phase": "P2",
@@ -2090,7 +2090,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "구인윤 ff4904b에서 로컬 요청 원장과 조회 API 검증. 제브리스 f95713e 세션 기반 호출, 전체 컴파일 68, 테스트 클래스 29/29. 기본 서버 원장 연결·화면·WorkStore 대기."
+   "notes": "구인윤 cd67599 기본 서버에서 명시적 준비 원장 연결 검증. 제브리스 f95713e 세션 기반 호출 검증. 운영 공고 공급·화면·WorkStore 대기."
   },
   {
    "status": "done",

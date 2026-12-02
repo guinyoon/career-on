@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-02 · Codex · P2-H 기본 서버 연결
+
+- [착수] 구인윤 기본 서버에 명시적으로 설정한 별도 준비 원장을 연결한다. Enterprise V15 검증과 격리를 유지하며 임시 DB로만 테스트한다.
+- [구현] `CAREERON_V1_PREPARATION_DIR`와 `CAREERON_V1_PREPARATION_WORKSPACE`가 함께 설정될 때 지정 디렉터리의 `preparation.sqlite`를 연결한다. 기회와 준비 요청은 같은 파일과 작업 공간을 사용한다. 서버 종료 시 파일 연결을 닫는다.
+- [확인] 기본 서버를 임시 DB에서 열어 설정 없음 503과 파일 미생성, 다른 작업 공간 공고 404, 성공 후 재시작과 같은 결과 재전송을 확인했다. 하드링크를 거부하고 Enterprise DB에 준비 요청 테이블을 추가하지 않는다. 집중 6/6.
+- [리뷰] 새 파일에는 SQLite application ID를 설정하고 기존 파일은 읽기 전용으로 먼저 확인한다. 다른 DB 또는 Enterprise DB로 연결된 파일을 열지 않는다. 공고 GET과 준비 POST를 다른 원장에 묶는 설정은 파일 생성 전에 거부한다. 중단된 초기화로 남은 빈 파일은 자동 채택하지 않는다.
+- [검증] `cd67599`에서 `node --test test/api-v1-preparation.test.mjs` 6/6, exit 0. `git diff --check ff4904b...HEAD` exit 0. `npm run verify` 821개 중 809 통과·0 실패·12 건너뜀, exit 0. 확정 공고 공급과 WorkStore, 제브리스 화면은 다음 작업이다.
+
+---
+
 ## 2026-12-02 · Codex · P2-H 제브리스 로그인 기반 호출
 
 - [구현] 제브리스 `feat/P2-H-preparation-client`에 `/api/preparation` GET·POST를 연결했다. 기존 로그인·CSRF 필터를 적용하고, 세션 회원 ID로 기존 계정 연결에서 익명 `userRef`를 가져온다. 브라우저 입력은 요청 ID·공고 ID·revision이며, 개인 조건은 비어 있는 객체로 보낸다.
