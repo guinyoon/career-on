@@ -75,12 +75,13 @@ export function createV1Api({
   principalsConfig = env[PRINCIPALS_ENV],
   clock = () => Date.now(),
   opportunities,
+  candidates,
   idempotency = {},
   extraRoutes = [],
 } = {}) {
   const auth = parsePrincipals(principalsConfig);
   const replay = idempotency instanceof IdempotencyStore ? idempotency : new IdempotencyStore({clock, ...idempotency});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities}), ...extraRoutes];
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates}), ...extraRoutes];
 
   async function handle(req, res) {
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);
