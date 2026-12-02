@@ -2345,7 +2345,7 @@
     "test/intake-",
     "test/api-v1-candidates"
    ],
-   "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02). 페이지 수 등 저장은 계약 선택 필드 승인 뒤 별도. rule_violation 오류 코드는 errors.mjs 소유자(P0-12)가 추가 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D3 (feat/P1-D3-ledger-view)",
+   "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02). 페이지 수 등 저장은 계약 선택 필드 승인 뒤 별도. rule_violation 오류 코드는 errors.mjs 소유자(P0-12)가 추가 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D3 (feat/P1-D3-ledger-view) | 2026-12-02 조율자 재검증: develop 00c3913 위 rebase 574dc83(8파일 +539/-66, 스키마 변경 0). verify 780/768/0/12(+11), 핵심 import 660, test:discord 193/193. 출처별 lastAttemptAt·lastCompleteAt·lastPartialAt·lastFailedAt·consecutiveIncompleteRuns·newInLatestRun, 예상 출처 등록부(src/intake/source-registry.mjs, 수집기 목록과 일치 테스트), /v1/candidates/ledger 키셋 페이지(limit 1–100), ledger 읽기는 discord·jebris 주체만(ext·plugin 403). 1MiB 본문 제한은 router.mjs 변경 필요 → P0-12 작업자에게 요청(합친 뒤 P1-D3 테스트의 413 단언을 201로 뒤집어야 함). risk:security → 창업자 확인 대기",
    "risk": [
     "security"
    ]
