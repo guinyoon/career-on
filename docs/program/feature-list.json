@@ -1395,7 +1395,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "정기 대회 사전 알림",
    "acceptance": [
     "작년 revision 기반 예상 시기, '예상'으로 표시"
@@ -1406,7 +1406,8 @@
    "owns": [
     "src/intake/recurrence*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-F-6 (feat/F-6-recurrence-alert). Codex는 이 항목을 건드리지 않는다"
   },
   {
    "id": "F-7",
