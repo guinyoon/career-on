@@ -2344,7 +2344,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "후보 원장 조회 보강과 API.md 정합",
    "acceptance": [
     "exportView 출처별 lastAttemptAt·lastPartialAt·lastFailedAt·연속 미완료 횟수, newInLatestRun",
@@ -2366,7 +2366,15 @@
    "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02). 페이지 수 등 저장은 계약 선택 필드 승인 뒤 별도. rule_violation 오류 코드는 errors.mjs 소유자(P0-12)가 추가 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D3 (feat/P1-D3-ledger-view) | 2026-12-02 조율자 재검증: develop 00c3913 위 rebase 574dc83(8파일 +539/-66, 스키마 변경 0). verify 780/768/0/12(+11), 핵심 import 660, test:discord 193/193. 출처별 lastAttemptAt·lastCompleteAt·lastPartialAt·lastFailedAt·consecutiveIncompleteRuns·newInLatestRun, 예상 출처 등록부(src/intake/source-registry.mjs, 수집기 목록과 일치 테스트), /v1/candidates/ledger 키셋 페이지(limit 1–100), ledger 읽기는 discord·jebris 주체만(ext·plugin 403). 1MiB 본문 제한은 router.mjs 변경 필요 → P0-12 작업자에게 요청(합친 뒤 P1-D3 테스트의 413 단언을 201로 뒤집어야 함). risk:security → 창업자 확인 대기",
    "risk": [
     "security"
-   ]
+   ],
+   "evidence": {
+    "command": "npm run verify; npm run test:discord (develop after squash)",
+    "exit": 0,
+    "result": "780/768/0/12; discord 199/199. 1 MiB batch limit waits for P0-12 router change",
+    "date": "2026-12-02",
+    "commit": "career-on 64e410a",
+    "founderConfirmed": "2026-12-02"
+   }
   },
   {
    "id": "S0-19",
@@ -2390,6 +2398,61 @@
     "security"
    ],
    "notes": "P0-08 작업자가 npm ci 출력에서 발견 (2026-12-02), 미조사"
+  },
+  {
+   "id": "X-9",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "Discord 봇 입력 줄이기 A: 프로젝트 만들기·채널 맥락·GitHub 연결",
+   "acceptance": [
+    "프로젝트 채널(카테고리) 안에서 실행한 명령은 프로젝트를 자동으로 알아내 project 옵션을 생략 가능",
+    "/project create: 봇이 접근 가능한 GitHub 저장소를 선택 메뉴로 고르고(직접 입력은 예비), 저장소 1개 이상이면 생성, 이름 기본값 제안",
+    "Notion·Figma는 생성 뒤 설정 버튼으로 선택 입력(생성 모달에서 제거 또는 선택)",
+    "GitHub 연결: 사용자명 입력 대신 Discord 표시 이름·기존 커밋 작성자에서 후보 제안 또는 선택, 입력 시 즉시 존재 확인",
+    "토큰 없이 모든 테스트 통과, 실제 네트워크 호출 없음"
+   ],
+   "depends_on": [
+    "P1-C"
+   ],
+   "owns": [
+    "apps/discord/src/commands/project.ts",
+    "apps/discord/src/commands/github.ts",
+    "apps/discord/src/services/project-experience/",
+    "apps/discord/src/services/github-account-discord.ts",
+    "apps/discord/src/ux/project-context",
+    "apps/discord/tests/ux-project*"
+   ],
+   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-9 (feat/X-9-discord-project-ux)"
+  },
+  {
+   "id": "X-10",
+   "phase": "X",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "Discord 봇 입력 줄이기 B: 날짜·시간 빠른 선택, 스크럼 작성, 작업·일정 입력",
+   "acceptance": [
+    "일정·작업 등록에서 날짜를 빠른 선택(오늘 저녁, 내일 오전, 이번 주 금요일 등) 메뉴로 고를 수 있고, 글자 입력도 계속 지원",
+    "입력한 날짜·시간을 어떻게 해석했는지 확인 메시지로 보여 주고 잘못 해석하면 바로 고칠 수 있음",
+    "/scrum write: 전날 TODO를 다중 선택으로 완료 처리, 오늘 할 일은 줄바꿈 입력(쉼표도 지원), 프로젝트 채널 안에서는 프로젝트 자동",
+    "자주 쓰는 값(마지막 선택한 저장소, 기본 일정 길이) 기억",
+    "토큰 없이 모든 테스트 통과"
+   ],
+   "depends_on": [
+    "P1-C"
+   ],
+   "owns": [
+    "apps/discord/src/commands/scrum.ts",
+    "apps/discord/src/services/daily-scrum",
+    "apps/discord/src/services/calendar/calendar-discord.ts",
+    "apps/discord/src/services/project-task-discord.ts",
+    "apps/discord/src/ux/time-picker",
+    "apps/discord/tests/ux-time*",
+    "apps/discord/tests/ux-scrum*"
+   ],
+   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 착수: worktree GUINYOON/.worktrees/career-on-X-10 (feat/X-10-discord-input-ux)"
   }
  ]
 }
