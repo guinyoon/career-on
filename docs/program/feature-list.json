@@ -804,7 +804,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "in_progress",
    "title": "job-feed를 현장실습·인턴·대외활동 피드로",
    "acceptance": [
     "카테고리 분류 규칙(AI 0회)과 테스트"
@@ -816,7 +816,8 @@
     "apps/discord/src/services/job-feed.ts",
     "src/intake/sources/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "이설 통합 코드의 현장실습·인턴·대외활동 규칙 분류와 로컬 조회 경로 구현 중."
   },
   {
    "id": "P2-A",
@@ -996,7 +997,6 @@
     "P1-G"
    ],
    "owns": [
-    "src/contest-workflow.mjs",
     "src/proposal*"
    ],
    "evidence": {
@@ -1006,7 +1006,7 @@
     "date": "2026-12-02",
     "commit": "0573a16"
    },
-   "notes": "분리 worktree에서 내부 기획안 생성기 구현. P2-H 준비 요청, 업무·기획안 저장 및 P3-B 소비 연결은 남음."
+   "notes": "분리 worktree에서 내부 기획안 생성기 구현. P2-H 준비 요청, 업무·기획안 저장 및 P3-B 소비 연결은 남음. 현행 생성기 경로만 소유한다. contest-workflow는 F-10b에 배정했다."
   },
   {
    "id": "P3-B",
@@ -1029,14 +1029,14 @@
     "jebris/src/main/webapp/WEB-INF/views/proposal*"
    ],
    "evidence": null,
-   "notes": "제브리스 f8d2f17, P2-H 브랜치 기반. 본인 초안 비교, 읽기 전용 재개, 단계별·전체 보기. 테스트 클래스 33/33, 합성 DOM 확인. 제스처·음성 조작, 실제 Tomcat 검증 대기."
+   "notes": "제브리스 a1968be. 읽기 전용 재개와 단계별·전체 보기, 명시적으로 켠 카메라 제스처·음성으로 단계 이동. 클래스 33/33 및 합성 입력 검증. 실제 카메라·마이크·Tomcat 검증 필요."
   },
   {
    "id": "P3-C",
    "phase": "P3",
    "repo": "all",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "승인 멱등과 버전 검증",
    "acceptance": [
     "A 보완·B 거절 → 개발 업무 0",
@@ -1051,7 +1051,8 @@
     "src/decision*",
     "jebris/src/main/java/jebris/extension/plan/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "구인윤 P2-H 기반 격리 작업에서 기획안 결정 멱등·소유권·최신 버전 검증 구현 중. 제브리스 제출 화면과 WorkStore 연결 미완료."
   },
   {
    "id": "P4-A",
@@ -1810,7 +1811,7 @@
    "notes": "[확인] src/schedule-analysis.mjs:5 tasks 1~24 제한"
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "F-10b",
    "phase": "F",
@@ -1828,7 +1829,7 @@
     "src/contest-workflow-schema.mjs",
     "src/contest-workflow.mjs"
    ],
-   "notes": "키트 불일치 #6"
+   "notes": "공모전 brief에 심사 항목·배점·출처 revision을 구조화하는 격리 작업 진행 중."
   },
   {
    "status": "todo",
