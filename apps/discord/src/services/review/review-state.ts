@@ -1,5 +1,6 @@
-﻿import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+﻿import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../../storage/atomic-file.js";
 
 type ReviewState = { repository: string; pullNumber: number; headSha: string; reviewedAt: string };
 
@@ -12,10 +13,7 @@ export class ReviewStateStore {
   }
 
   private async write(items: ReviewState[]): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const temp = `${this.file}.tmp`;
-    await writeFile(temp, JSON.stringify(items, null, 2), "utf8");
-    await rename(temp, this.file);
+    await writeJsonAtomic(this.file, items);
   }
 
   async hasReviewed(repository: string, pullNumber: number, headSha: string): Promise<boolean> {

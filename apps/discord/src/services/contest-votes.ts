@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import type { ContestAttachment, ContestSource } from "./contests.js";
 
 export type ContestVote = {
@@ -55,8 +56,7 @@ async function readVotes(): Promise<ContestVote[]> {
 }
 
 async function writeVotes(votes: ContestVote[]): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(votes, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, votes);
 }
 
 export function createContestVoteId(): string {

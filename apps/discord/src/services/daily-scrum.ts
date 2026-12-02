@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import { ChannelType, Client, Guild, TextChannel } from "discord.js";
 import { listProjects, type StoredProject } from "./projects.js";
 import { seoulDateKey } from "./contest-time.js";
@@ -54,8 +55,7 @@ async function readData(): Promise<DailyScrumData> {
 }
 
 async function writeData(data: DailyScrumData): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, data);
 }
 
 async function updateData<T>(updater: (data: DailyScrumData) => T | Promise<T>): Promise<T> {

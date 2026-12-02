@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import type { RepositoryRef } from "./github.js";
 
 export type StoredProject = {
@@ -51,8 +52,7 @@ async function readProjects(): Promise<StoredProject[]> {
 }
 
 async function writeProjects(projects: StoredProject[]): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(projects, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, projects);
 }
 
 export function normalizeRepositoryPair(frontend: RepositoryRef, backend: RepositoryRef): string {

@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import { ChannelType, type Guild } from "discord.js";
 import { config } from "../config.js";
 import { GitHubWebhookService, type RepositoryRef } from "./github.js";
@@ -59,8 +60,7 @@ async function readJson<T>(path: string, fallback: T): Promise<T> {
 }
 
 async function writeJson(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(value, null, 2), "utf8");
+  await writeJsonAtomic(path, value);
 }
 
 function recordsForGuild<T extends GuildScopedRecord>(records: T[], guildId: string): T[] {

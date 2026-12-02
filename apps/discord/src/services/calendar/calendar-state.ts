@@ -1,5 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
+import { readJsonFile, updateJsonFile } from "../../storage/atomic-file.js";
 
 export type CalendarMapping = {
   externalKey: string;
@@ -19,44 +19,36 @@ export class CalendarStateStore {
   constructor(private readonly file = resolve(process.cwd(), "data", "calendar-state.json")) {}
 
   private async read(): Promise<CalendarMapping[]> {
-    try {
-      return JSON.parse(await readFile(this.file, "utf8")) as CalendarMapping[];
-    } catch {
-      return [];
-    }
-  }
-
-  private async write(items: CalendarMapping[]): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const temp = `${this.file}.tmp`;
-    await writeFile(temp, JSON.stringify(items, null, 2), "utf8");
-    await rename(temp, this.file);
+    return readJsonFile<CalendarMapping[]>(this.file, []);
   }
 
   async find(externalKey: string): Promise<CalendarMapping | null> {
     return (await this.read()).find((item) => item.externalKey === externalKey) ?? null;
   }
 
+  // Read-modify-write runs under the per-file lock and writes atomically (src/storage/atomic-file.ts).
   async upsert(mapping: CalendarMapping): Promise<void> {
-    const items = await this.read();
-    const index = items.findIndex((item) => item.externalKey === mapping.externalKey);
-    if (index >= 0) items[index] = mapping;
-    else items.push(mapping);
-    await this.write(items);
+    await updateJsonFile<CalendarMapping[], void>(this.file, [], (items) => {
+      const index = items.findIndex((item) => item.externalKey === mapping.externalKey);
+      if (index >= 0) items[index] = mapping;
+      else items.push(mapping);
+      return { next: items, result: undefined };
+    });
   }
 
   async removeProject(projectId: string): Promise<number> {
-    const items = await this.read();
-    const next = items.filter((item) => item.projectId !== projectId);
-    const removed = items.length - next.length;
-    if (removed > 0) await this.write(next);
-    return removed;
+    return updateJsonFile<CalendarMapping[], number>(this.file, [], (items) => {
+      const next = items.filter((item) => item.projectId !== projectId);
+      const removed = items.length - next.length;
+      return { next, result: removed, write: removed > 0 };
+    });
   }
+
   async remove(externalKey: string): Promise<boolean> {
-    const items = await this.read();
-    const next = items.filter((item) => item.externalKey !== externalKey);
-    if (next.length === items.length) return false;
-    await this.write(next);
-    return true;
+    return updateJsonFile<CalendarMapping[], boolean>(this.file, [], (items) => {
+      const next = items.filter((item) => item.externalKey !== externalKey);
+      const removed = next.length !== items.length;
+      return { next, result: removed, write: removed };
+    });
   }
 }
