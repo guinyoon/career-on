@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **X-9·X-10 기능 브랜치 검증, P4-A·P4-C 합성 점검**
+최종 갱신: 2026-12-02 KST · 단계: **X-9·X-10 독립 리뷰 보완, P4-A·P4-C 합성 점검**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -84,24 +84,23 @@
 
 ## 4.1 다음 세션 재개 지점
 
-이번 기능 재검증의 구인윤 로컬 `develop` 기준은 `4ddfc99`다. 원격 현황은 직전 조회 기준으로 구인윤 `2f629a1`, 제브리스 `44d1789`였다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
+X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그 이후 develop에는 인수인계 문서 커밋이 추가됐다. 원격 현황은 직전 조회 기준으로 구인윤 `2f629a1`, 제브리스 `44d1789`였다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
 
 | 작업 | worktree · 브랜치 | 실제 상태 | 재개 지점 |
 |---|---|---|---|
-| X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `96f8f63`, 깨끗함. `4ddfc99` 위에 rebase, 끝 빈 줄 정리 후 diff 검사 통과. 타입 검사 성공, Discord 재실행 231/231, 전체 798 통과·0 실패·12 건너뜀 | 웹훅·워크플로 설치, 계정 연결 및 프로젝트 삭제 확인 경로 리뷰와 D20 창업자 확인 후 통합. 최초 Discord 실행 231 통과·1 실패는 원인 미확정 |
-| X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `9fb5c65`, 깨끗함. 구현 `82b1be4`, 사용 안내 `9fb5c65`. 타입·diff 검사 성공, 입력 35/35, Discord 234/234, 전체 798 통과·0 실패·12 건너뜀 | 작업자 변경의 독립 리뷰와 D20 창업자 확인 대기. X-9 통합 뒤 rebase할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
+| X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
+| X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
 | P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `9e98f8d`, 기존 추적 2·미추적 4. 합성 fixture 5건의 구조 검사와 가짜 fetch로 응답·캐시·개인정보 차단 확인 | 실패 정책·라우팅의 자동 테스트와 예산 기록 연결 확인. 실제 호출·공개 공고 평가 실행은 별도 승인 |
 | P4-C AI 사용량 | `.worktrees/career-on-P4-C` 및 `.worktrees/jebris-P4-C` · `feat/P4-C-ai-usage` | 구인윤 `9e98f8d`, 미추적 모듈·라우트·테스트 3개. 루프백 단독 테스트 11/11. 제브리스 `44d1789`는 깨끗함 | 구인윤 실 서버 조립점·스코프와 제브리스 보고 연결 미구현. 테스트용 권한 주입과 실제 서버 연결을 구분 |
 
 **창업자 답변 대기**
-- X-9·X-10의 외부 연동과 권한 변경을 독립 리뷰한 뒤 로컬 통합 승인. 운영 슬래시 명령 재등록은 실행 시 별도 승인.
+- X-9 비공개 저장소를 Discord 서버별 허용 목록으로 제한할지, 공개 저장소만 지원할지 결정 대기. X-9·X-10의 D20 로컬 통합 확인과 운영 슬래시 명령 재등록 승인은 별도다.
 1. AI Hub 키 만료(2026-12-31) 뒤 재발급 방식 확인.
 2. 실제 AI Hub 호출을 하루 크레딧 한도 안에서 상시 허용할지(허용 시 P4-A 공개 공고 30건 평가 실행).
 3. Codex 자동 실행(P4-B, ADR-010 차단)을 앞당길지.
 4. 구인윤 저장소 비공개 전환(B8). GitHub Actions 활성 및 해당 HEAD 성공은 확인했다.
 
 **조율자 할 일 (미처리)**
-- API.md 갱신: `/v1` 오류 코드(idempotency_key_required, method_not_allowed, cursor_expired, personal_data_forbidden, internal_error, contract_violation, rule_violation), 본문 제한(기본 64KiB, 후보 배치 1MiB), 이벤트 cursor 규칙(`cursor`/`after`, 409 cursor_expired, limit 1–100), 원격 접근 환경 변수 3개, 후보 원장 페이지 응답·주체 제한(P1-D3).
 - 계약 제안: 이벤트 유형 `candidate.batch_recorded`, candidate 선택 필드(`docs/architecture/proposals/candidate-v1-optional-fields.md`).
 - 다음 묶음 후보: X-1(웹훅 outbox, `v1_event`를 sequence로 읽기), F-1, P1-K2, P2-H, P1-F, S0-19(npm audit 12건).
 

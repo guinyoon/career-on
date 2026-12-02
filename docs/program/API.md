@@ -423,13 +423,14 @@
 
 # 2부. 목표 API v1 [제안]
 
-이 부분은 전부 **[제안]** 이다. 계약 원본은 `career-on/contracts/v1/*.schema.json`(P0-01)에 두며, 현재 그 디렉터리는 없다 [관찰: `career-on-codex/contracts` 없음]. 구현 전 창업자 승인과 소비자 계약 테스트가 먼저다.
+계약 원본은 [contracts/v1](../../contracts/v1/README.md)에 있다. 아래 **[구현 확인]** 항목은 V15 기준 로컬 코드에서 확인한 동작이다. 그 외 최종 목표와 예시는 **[제안]** 이다. 계약 변경은 승인과 소비자 계약 테스트를 거친다.
 
 ## 2.1 공통 규약
 
 ### 2.1.1 기본
 - **기준 경로**: `https://<backend>/v1`. 개발은 기존과 같이 loopback(`127.0.0.1`)만. 기존 `/api/*`는 그대로 두고(내부·포털용) `/v1`을 외부 클라이언트(제브리스·Discord·플러그인) 전용으로 새로 연다.
 - **형식**: 요청·응답 `application/json; charset=utf-8`. ICS 피드만 `text/calendar`.
+- **[구현 확인] 본문 제한** — 기본 64 KiB, `POST /v1/candidates/batches` 1 MiB. 초과는 413 `body_limit`.
 - **필드 이름**: JSON은 `camelCase`. ID는 접두사+UUID(`OPP-…`, `REV-…` 대신 정수 revision). enum 값은 `snake_case` 소문자.
 - **schemaVersion**: 모든 응답 최상위와 이벤트 payload에 `schemaVersion`(정수, 현재 `1`). 요청 본문에도 필수(`candidates`, `decisions`, `activity`). 서버는 모르는 major를 422 `unsupported_schema_version`으로 거부.
 - **알 수 없는 필드**: 요청은 거부(400 `unknown_field`) — 현재 `exact()` 관행 유지. 응답 소비자는 자신이 아는 필드만 추려 검사하고 모르는 필드는 저장하거나 전달하지 않는다. 발행 스키마는 공개 필드를 명시하는 데 사용한다.
@@ -451,12 +452,14 @@
 - 출입구(클라이언트)마다 토큰을 따로 발급하고, 쓰기 scope는 승인 후에만 부여한다(ARCHITECTURE §5 공통 원칙).
 - 토큰은 Git·프롬프트·로그에 남기지 않는다. 회전은 신규 발급 → 병행 → 구 토큰 `active=0`.
 
+**[구현 확인] 원격 접근** — 기본값은 루프백이다. 원격 요청은 `CAREERON_V1_ALLOWED_HOSTS`에 등록된 DNS 이름을 사용하고, 루프백이나 `CAREERON_V1_TRUSTED_PROXIES`에 등록된 프록시 IP에서 전달돼야 한다. 프록시는 `X-Forwarded-Proto: https`를 설정하고 실제 요청 주소를 `X-Forwarded-For` 끝에 추가한다. 설정이 유효하지 않으면 원격 경로가 거부된다. `CAREERON_V1_EXTENSION_MANIFESTS`는 확장 manifest의 JSON 배열이며 확장 토큰의 권한은 해당 manifest의 `permissions` 범위 안으로 제한된다.
+
 ### 2.1.4 오류 봉투
 ```json
 {
   "schemaVersion": 1,
   "error": {
-    "code": "revision_conflict",
+    "code": "idempotency_conflict",
     "message": "같은 batchId에 다른 내용이 이미 등록되었습니다.",
     "details": { "batchId": "B-2026-12-01-01", "storedDigest": "sha256:…" },
     "retryable": false
@@ -467,15 +470,19 @@
 
 | status | code 예 | 의미 |
 |---|---|---|
-| 400 | `invalid_json`, `unknown_field`, `invalid_field` | 형식 오류 |
+| 400 | `invalid_json`, `unknown_field`, `invalid_field`, `idempotency_key_required` | 형식 오류 또는 쓰기 키 누락 |
 | 401 | `unauthorized` | 토큰 없음·무효 |
 | 403 | `forbidden`, `scope_required` | scope 부족, 워크스페이스 불일치 |
 | 404 | `not_found` | 대상 없음(권한 없는 대상도 404로 숨김 — 현재 채팅 `member()` 관행) |
-| 409 | `idempotency_conflict`, `revision_conflict`, `version_conflict` | 같은 키 다른 내용, 오래된 revision |
+| 405 | `method_not_allowed` | 지원하지 않는 메서드, `Allow`에 허용 메서드 표시 |
+| 409 | `idempotency_conflict`, `cursor_expired` | 같은 키로 다른 내용 요청, 만료됐거나 다른 피드의 이벤트 커서 |
 | 413 / 415 | `body_limit`, `json_required` | 본문 |
-| 422 | `rule_violation`, `unsupported_schema_version`, `stale_proposal` | 형식은 맞지만 업무 규칙 위반 |
+| 422 | `rule_violation`, `unsupported_schema_version`, `personal_data_forbidden` | 업무 규칙 위반, 지원하지 않는 버전, 개인정보 입력 |
 | 429 | `rate_limited` | `Retry-After`(초) 필수 |
-| 503 | `unavailable`, `source_unavailable` | 의존 장애·유지보수. `Retry-After` 필수 |
+| 500 | `internal_error`, `contract_violation` | 서버 실패, 저장 데이터가 계약에 맞지 않아 반환을 차단함 |
+| 503 | `unavailable` | 의존 장애·유지보수. `Retry-After` 포함 |
+
+`revision_conflict`, `version_conflict`, `stale_proposal`, `source_unavailable`는 후속 엔드포인트의 오류 코드 제안이다.
 
 ### 2.1.5 상관관계 ID
 - 요청 헤더 `X-Correlation-Id`(UUID, 선택). 없으면 서버가 생성. 모든 응답 헤더와 오류 본문에 `correlationId`. 감사 로그·outbox·하위 호출(AI 호출 포함)에 같은 값을 전달.
@@ -486,7 +493,7 @@
 
 ### 2.1.7 페이지네이션
 - 목록은 커서 기반: `?limit=`(1~100, 기본 50) `&cursor=<opaque>`. 응답 `{"items":[…],"nextCursor":"…"|null}`. 커서는 정렬 키(예 `(updatedAt,id)`)를 base64url로 감싼 불투명 문자열이며 24시간 유효. 오프셋 페이지는 쓰지 않는다.
-- 이벤트 피드는 단조 증가 `sequence` 기반 커서(재시작해도 유지).
+- [구현 확인] 이벤트와 후보 원장은 각 엔드포인트의 커서 규칙을 사용한다. 이벤트 커서는 피드의 보존 기간과 세대에 따르고, 후보 원장 커서에는 시간 만료가 없다.
 
 ### 2.1.8 Rate limit [제안 수치]
 | 주체 | 읽기 | 쓰기 | 비고 |
@@ -542,6 +549,12 @@
 
 **GET `/v1/candidates/batches/{batchId}`** — 처리 결과 재조회(scope 동일).
 
+**[구현 확인] GET `/v1/candidates/ledger?limit=&cursor=`** — `opportunity:read` 스코프를 가진 `discord` 또는 `jebris` 주체만 접근할 수 있다.
+
+- 쿼리를 생략하면 `kind: "candidate-ledger-export"`에 전체 `candidates`를 반환한다.
+- `limit` 또는 `cursor`를 보내면 `kind: "candidate-ledger-page"`, `items`, `nextCursor`를 반환한다. 기본 50개, 허용 범위 1–100개다. 소비자는 마지막 페이지에서 `nextCursor: null`을 받는다.
+- 두 응답 모두 `schemaVersion`, `generatedAt`, `latestRunAt`, `allSourcesComplete`, `incompleteSources`, `sources`를 담는다. 각 페이지는 `producer`, `listingId` 순이며, 앞쪽에 새로 들어온 항목은 다음 전체 순회 때 읽는다.
+
 ### 2.2.2 기회 (opportunity)
 
 **GET `/v1/opportunities`** — scope `opportunity:read`.
@@ -587,7 +600,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.3 이벤트 피드
 
-**GET `/v1/events?after=<cursor>&limit=&types=`** — scope `event:read`.
+**[구현 확인] GET `/v1/events?cursor=<cursor>&limit=&types=`** — `event:read` 스코프. 기존 `after` 별칭도 받는다. `cursor`와 `after`를 동시에 보내면 400이다. `limit`은 1–100이며 기본 50이다.
 ```json
 {
   "schemaVersion": 1,
@@ -604,7 +617,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 }
 ```
 - type 예: `opportunity.created|revised|state_changed`, `prep.task_state_changed`, `proposal.published`, `decision.recorded`, `team.task_changed`, `team.scrum_submitted`, `team.vote_finalized`, `activity.recorded`.
-- 수신 측은 `eventId`로 중복 제거. 커서는 `sequence` 기반이라 보존 기간(제안 30일) 안에서는 재시작 후 이어 읽기 가능. 보존 기간 밖 커서는 409 `cursor_expired` → 스냅샷(`/v1/opportunities?updatedSince=`)으로 재동기화.
+- 수신 측은 `eventId`로 중복을 제거하고 빈 페이지에서도 문자열 `nextCursor`를 저장한다. 피드 보존 기간은 기본 30일이다. 보존 기간이 지난 커서나 다른 피드 세대의 커서는 409 `cursor_expired`로 거부된다. 원본 스냅샷과 다시 동기화하고 커서 없이 읽기 시작한다. 형식이 틀리거나 미래 순번을 가리키는 커서는 400 `invalid_field`다.
 - 페이로드는 최소 정보. 상세는 해당 리소스를 다시 GET.
 
 ### 2.2.4 웹훅 발송 (outbox)
