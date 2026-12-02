@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **P0-06 검증 완료, P4-A 합성 검증, 통합 검수 선행 작업 정리**
+최종 갱신: 2026-12-02 KST · 단계: **P3-A 기획안 생성기 및 공고 원장 검증**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -88,6 +88,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 
 | 작업 | worktree · 브랜치 | 실제 상태 | 재개 지점 |
 |---|---|---|---|
+| P3-A 기획안 초안 | `.worktrees/career-on-P3-A` · `feat/P3-A-proposal-drafts` | `0573a16`, 장학금·SW 대회 초안 각 2개 및 현재 revision 검증. 집중 5/5 | P2-H 요청자 권한·요청 저장 시각 연결, 제안과 업무 원장 저장, P3-B 소비 연결이 남음 |
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
 | X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
 | P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `4e47db2`, 깨끗함. 규칙 경로 모델 호출 0, 동시 요청·할당량 보호와 원문 근거 검증. 집중 12/12, 전체 810 통과·0 실패·12 건너뜀 | P4-C 예산 기록 연결, 실제 모델 평가와 D20 통합 승인 대기. 합성 결과는 실제 모델 품질을 측정하지 않음 |
@@ -104,7 +105,7 @@ P0-06은 구인윤 통합 Discord와 독립 이설에서 각각 7/7로 확인했
 
 **조율자 할 일 (미처리)**
 - 계약 제안: 이벤트 유형 `candidate.batch_recorded`, candidate 선택 필드(`docs/architecture/proposals/candidate-v1-optional-fields.md`).
-- 다음 작업: P3-A는 기존 proposal 계약과 합성 장학금·SW 대회에서 시작한다. X-1은 `v1_event` sequence와 발송 재시도 검증을 합성 환경에서만 진행한다. P2-H는 준비 요청 계약과 중복 요청 멱등을 확인한다.
+- 다음 작업: P3-A 생성기는 현재 원장 revision으로 검증했다. 준비 요청 경로에서 이 함수를 호출하고 요청 기록의 생성 시각을 재사용한다. X-1은 `v1_event` sequence와 발송 재시도 검증을 합성 환경에서만 진행한다. P2-H는 준비 요청 계약과 중복 요청 멱등을 확인한다.
 
 작업 방식은 그대로: 작업마다 worktree, 작업자 완료 → 조율자 재검증 → risk 없으면 통합·있으면 창업자 확인 → feature-list·PROGRESS·HANDOVER 갱신 → push. 보고에는 [PRACTICE.md](PRACTICE.md)를 적용한다.
 

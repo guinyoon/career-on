@@ -977,7 +977,7 @@
    "phase": "P3",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "기획안 생성 업무(부서 협업)와 proposal 계약",
    "acceptance": [
     "2~3개 실질적으로 다른 안, 근거와 가정 구분",
@@ -991,7 +991,14 @@
     "src/contest-workflow.mjs",
     "src/proposal*"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --test test/proposal-drafts.test.mjs; npm run verify; git diff --check develop...HEAD",
+    "exit": 0,
+    "result": "집중 5/5, 전체 803 통과·0 실패·12 건너뜀. 메모리 원장에서 최신 revision·마감 경계·v1 계약 확인.",
+    "date": "2026-12-02",
+    "commit": "0573a16"
+   },
+   "notes": "분리 worktree에서 내부 기획안 생성기 구현. P2-H 준비 요청, 업무·기획안 저장 및 P3-B 소비 연결은 남음."
   },
   {
    "id": "P3-B",
