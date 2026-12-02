@@ -42,6 +42,7 @@ import { prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile }
 import { createV1Api,isV1Path } from './api-v1/router.mjs';
 import { candidateSourceFromEnv } from './api-v1/candidates.mjs';
 import { AiUsageLedger,aiUsageGate } from './ai-usage.mjs';
+import { IcsFeedStore } from './notify/ics-feeds.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -373,7 +374,8 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const dataRoot=resolve('.enterprise-data'),store=new Store(dataRoot);
   // Ledger file: .enterprise-data/ai-usage/ledger.jsonl; a defective CAREERON_AI_* budget variable stops startup.
-  const server=makeServer(store,{aiUsage:AiUsageLedger.atDataRoot(dataRoot)});
+  // X-2 calendar feed tokens (SHA-256 digests only): .enterprise-data/calendar-feeds/feeds.json.
+  const server=makeServer(store,{aiUsage:AiUsageLedger.atDataRoot(dataRoot),v1:{calendar:{feeds:IcsFeedStore.atDataRoot(dataRoot)}}});
   server.listen(5186,'127.0.0.1',()=>console.log('Enterprise calendar: http://127.0.0.1:5186'));
   const stop=()=>server.close(()=>{store.close();process.exit(0);});
   process.on('SIGINT',stop);process.on('SIGTERM',stop);

@@ -119,7 +119,8 @@ function send(res, status, body, correlationId, headers = {}) {
   const out = {...headers, 'X-Correlation-Id': correlationId};
   if (body === null) { res.writeHead(status, out); res.end(); return; }
   const text = typeof body === 'string' ? body : JSON.stringify(body);
-  res.writeHead(status, {...out, 'Content-Type': 'application/json; charset=utf-8'});
+  // JSON unless the route names its own type (the X-2 ICS feed sends text/calendar).
+  res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', ...out});
   res.end(text);
 }
 
@@ -145,6 +146,7 @@ export function createV1Api({
   idempotency = {},
   authFailures = {},
   aiUsage = null,
+  calendar = {},
   extraRoutes = [],
 } = {}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
@@ -152,7 +154,7 @@ export function createV1Api({
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage}), ...extraRoutes];
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}), ...extraRoutes];
 
   async function handle(req, res) {
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);
@@ -226,7 +228,9 @@ export function createV1Api({
         result = {status: error.status, body: errorEnvelope(error, correlationId), headers: error.headers};
       }
       const text = JSON.stringify(result.body);
-      replay.remember(scopeKey, digest, {status: result.status, text, headers: result.headers ?? {}});
+      // A route may store a different replay body, e.g. without a one-time secret (X-2 calendar feed URL).
+      const replayText = Object.hasOwn(result, 'replayBody') ? JSON.stringify(result.replayBody) : text;
+      replay.remember(scopeKey, digest, {status: result.status, text: replayText, headers: result.headers ?? {}});
       return send(res, result.status, text, correlationId, result.headers);
     } catch (error) {
       const failure = error instanceof V1Error ? error : new V1Error('internal_error', 'internal error');
