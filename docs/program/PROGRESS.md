@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 · Codex · P3-B 저장된 기획안 다시 열기
+
+- [구현] 제브리스 `feat/P3-B-proposal-comparison` `b4af3b6`. 기획안 버튼 첫 클릭 시 같은 회원·공고·revision으로 준비 요청 ID를 서버에서 다시 계산해 `GET /api/preparation?view=lookup`으로 조회한다. 저장된 요청은 GET으로 비교 화면을 열고, 해당 키의 요청이 없을 때만 기존 CSRF 보호 POST로 준비한다. 서비스 오류나 조회 중 최신 알림이 달라진 경우에는 POST하지 않는다.
+- [검증] `powershell -NoProfile -File tools/run-tests.ps1` 종료 0. Servlet 소스 72개·테스트 클래스 33/33·공유 예시 18건. 합성 DOM에서 기존 요청은 GET 두 번, 최초 요청은 404 뒤 POST 한 번, 서비스 503 및 조회 중 버전 갱신은 POST 없음, 연속 클릭 중복 방지를 확인했다. `node --check src/main/webapp/js/inbox.js` 종료 0.
+- [상태] 단계별 체험·제스처·음성 및 실제 Tomcat·서비스 연동은 남아 있다. 집계는 구현 커밋 수가 아니라 feature-list의 done 기준이다. 구인윤 30/66, 제브리스 15/21, 이설 전용 2/2, 공통 5/9로 전체 52/98이다.
+
+---
+
 ## 2026-12-03 · Codex · P3-B 알림함 기획안 비교
 
 - [구현] 제브리스 `feat/P3-B-proposal-comparison` `f423d8c`를 P2-H `9a9ae7d` 위에 커밋. 준비 성공 후 같은 버튼에서 현재 방식과 각 대안의 단계·트레이드오프·근거·가정을 비교한다. 알림 갱신으로 공고 버전이 바뀌면 열려 있는 결과를 숨긴다.
