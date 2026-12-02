@@ -1036,21 +1036,27 @@
    "phase": "P4",
    "repo": "career-on",
    "priority": "P2",
-   "status": "blocked",
+   "status": "in_progress",
    "title": "AI Hub flash-next 평가와 어댑터",
    "acceptance": [
-    "공개 공고 30건 평가셋, 근거 없는 확정 0건",
-    "캐시, 토큰 상한, 재시도 상한, circuit breaker",
-    "규칙 경로 모델 호출 0 회귀 테스트"
+    "OpenAI Chat Completions 호환 AI Hub 어댑터: 키는 환경 변수(AIHUB_API_KEY)로만, 로그·프롬프트·Git에 노출 0",
+    "캐시, 입력 토큰 상한, 재시도 상한, circuit breaker, 타임아웃 (D13 초기값)",
+    "규칙 경로 모델 호출 0 회귀 테스트",
+    "평가 도구: 공고 평가셋 형식과 채점(근거 없는 확정 0건 검사, 원문 인용 대조), 합성 셋으로 검증. 실제 공개 공고 30건 평가 실행은 키 설정과 실호출 승인 뒤",
+    "키가 없거나 막히면 로컬 모델 또는 '판단 보류'로 내려가고 업무는 멈추지 않음"
    ],
    "depends_on": [
     "P0-02"
    ],
    "owns": [
     "src/providers.mjs",
-    "src/model-routing.mjs"
+    "src/model-routing.mjs",
+    "src/ai-hub",
+    "src/eval/",
+    "test/ai-hub",
+    "test/eval-"
    ],
-   "notes": "B4: 학교 이용 허가",
+   "notes": "B4: 학교 이용 허가 | 2026-12-02 창업자: 'AI Hub 사이트에서 우리가 키(API) 만들면 됨' → 키 발급 막힘 해소(D21). 개발은 가짜 서버로, 실제 호출은 실행 때 승인. 착수: worktree GUINYOON/.worktrees/career-on-P4-A (feat/P4-A-aihub-adapter)",
    "evidence": null,
    "risk": [
     "ai-call"
@@ -2103,7 +2109,7 @@
    "phase": "P4",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "AI Hub 크레딧 사용량 회계와 예산 경보",
    "acceptance": [
     "제브리스·백엔드의 AI 호출마다 크레딧·토큰을 기록하고 구인윤 finance에 집계",
@@ -2114,11 +2120,14 @@
     "P0-10"
    ],
    "owns": [
-    "src/ai-usage*",
-    "jebris/src/main/java/jebris/service/JebService.java"
+    "src/ai-usage",
+    "jebris/src/main/java/jebris/service/JebService.java",
+    "jebris/src/main/java/jebris/service/AiUsage",
+    "jebris/src/test/java/jebris/service/AiUsage",
+    "test/ai-usage"
    ],
    "reqs": [],
-   "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음",
+   "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음 | 2026-12-02 착수: worktrees career-on-P4-C, jebris-P4-C (feat/P4-C-ai-usage)",
    "evidence": null,
    "risk": [
     "ai-call"
