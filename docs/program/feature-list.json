@@ -1901,7 +1901,7 @@
     "src/server.mjs"
    ],
    "reqs": [],
-   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제 | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-10 (feat/P0-10-v1-api-auth)",
+   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제 | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-10 (feat/P0-10-v1-api-auth) | 2026-12-02 조율자 재검증: 브랜치 10461af(develop 041331b 위 rebase, 8파일 +937, server.mjs 5줄). test/api-v1.test.mjs 19/19, npm run verify 709/697/0/12, 핵심 import 637 node:/src만. 리뷰: 토큰은 SHA-256 digest만 설정(CAREERON_V1_PRINCIPALS), 전체 digest timingSafeEqual 비교, 설정 없음 401·설정 오류 503(fail closed), 개인 필드 422, Idempotency-Key 같은 본문 재생·다른 본문 409, 루프백 Host만. 후속은 P0-12. risk:security → 창업자 확인 대기",
    "risk": [
     "security"
    ]
@@ -2079,6 +2079,33 @@
    "evidence": null,
    "risk": [
     "external-effect"
+   ]
+  },
+  {
+   "id": "P0-12",
+   "phase": "P0",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "/v1 운영 보강: 내구성 멱등 저장·토큰 실패 제한·원격 접근",
+   "acceptance": [
+    "Idempotency-Key를 SQLite에 저장하고 API.md의 보존 기간(30일)을 지킴, 재시작 뒤에도 재생",
+    "잘못된 토큰 반복(API.md의 60초 5회)에 대한 제한",
+    "원격 클라이언트(제브리스 학교 서버) 접근 방식 결정과 구현: 루프백 전용 Host 규칙 변경, TLS 경계",
+    "ext: 주체의 범위를 manifest permissions와 묶음",
+    "계약 본문의 idempotencyKey와 헤더 일치 검사",
+    "API.md에 새 오류 코드(personal_data_forbidden, idempotency_key_required, method_not_allowed, contract_violation)·64KB 본문 제한·correlationId 형식 반영"
+   ],
+   "depends_on": [
+    "P0-10"
+   ],
+   "owns": [
+    "src/api-v1/"
+   ],
+   "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요)",
+   "risk": [
+    "security",
+    "data-migration"
    ]
   }
  ]
