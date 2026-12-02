@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-02 · Claude · P4-A 예산 게이트 연결과 Codex 인계
+
+- [확인] P4-A `f6584e8`: develop 위 rebase(충돌 없음), `aiUsageGate` 연결, D23 값 고정 테스트. 조율자 재실행 `npm run verify` exit 0, 860개 중 848 통과·0 실패·12 건너뜀. 실제 네트워크·키·AI Hub 호출 0.
+- [결정] D24: Claude 토큰 부족으로 Codex가 모든 작업의 주 담당·조율자·push 담당. AGENTS.md(구인윤·제브리스)의 세션 분담 절 갱신.
+- [다음·Codex] P4-A 통합 창업자 확인 → squash. 로컬 develop(구인윤 `fd4ae22` 이후 Claude 커밋 포함, 제브리스 `ab5ecbc`·`c29f298`)이 원격보다 앞서 있어 push 승인 필요.
+
+---
+
 ## 2026-12-02 · Claude · P4-C 통합과 조율 분담 결정
 
 - [결정] 창업자 "진행해": P4-C 통합(risk:ai-call, `founderConfirmed`), 조율 분담 D22, 재시도 해석 D23.
