@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-02 · Codex · P2-H 제브리스 로그인 기반 호출
+
+- [구현] 제브리스 `feat/P2-H-preparation-client`에 `/api/preparation` GET·POST를 연결했다. 기존 로그인·CSRF 필터를 적용하고, 세션 회원 ID로 기존 계정 연결에서 익명 `userRef`를 가져온다. 브라우저 입력은 요청 ID·공고 ID·revision이며, 개인 조건은 비어 있는 객체로 보낸다.
+- [구현] 제브리스 서비스 자격 증명은 `JEBRIS_CAREERON_SERVICE_TOKEN`을 사용한다. 기존 HTTPS·응답 용량 제한·리다이렉트 차단을 재사용한다. 호출 대역에서 요청 헤더·본문과 타인 응답 거부를 검증했다.
+- [확인] 제브리스 `f95713e`에서 Servlet API JAR, 공유 계약 경로, `JEBRIS_REQUIRE_NODE=1`을 설정하고 `powershell -NoProfile -File tools/run-tests.ps1` 실행, exit 0. 전체 소스 68개 컴파일, 클래스 29/29, 공유 fixture 18/18. 독립 코드 리뷰 뒤 토큰 길이와 응답 상태, 연락처 형태 식별자 전송 차단을 검증했다.
+- [남음] 브라우저 버튼과 기획안 비교 화면, 운영 서버 연결 및 WorkStore 업무 생성이 남았다.
+
+---
+
 ## 2026-12-02 · Codex · P2-H 로컬 API 및 요청 원장
 
 - [착수] P3-A `0573a16` 위에 준비 요청 전용 worktree를 만들었다. 요청자 범위와 멱등 테스트부터 작성한다. 임시·메모리 SQLite만 사용한다.

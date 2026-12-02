@@ -650,6 +650,8 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - **GET `/v1/prep-requests/{requestId}?userRef=…`** — 제브리스 서비스 인증과 `prep:write` 필요. 제브리스 서버가 인증된 사용자로부터 익명 참조를 결정한다. 다른 요청자 또는 작업 공간의 기록은 404다.
 - 준비 요청 원장이 연결되지 않은 환경에서는 503이다. 이 연결과 제브리스 화면 연동은 운영에 반영하기 전에 별도로 검증한다.
 
+제브리스 로컬 작업본은 **POST `/api/preparation`** 폼의 `requestId`, `opportunityId`, `revision`을 받아 기존 CSRF 검사를 적용한다. **GET `/api/preparation?requestId=…`**는 같은 로그인 세션에서 조회한다. 제브리스는 로그인 회원에게 연결된 익명 참조를 조회해 전달하고, `CAREERON_API`와 `JEBRIS_CAREERON_SERVICE_TOKEN`으로 백엔드에 접속한다. 사용자가 보낸 회원 ID나 `userRef`는 사용하지 않는다.
+
 ### 2.2.6 기획안 (proposal)
 
 **GET `/v1/proposals/{proposalId}?userRef=…&version=`** — 제브리스 서비스 인증과 `proposal:read` 필요. 요청자 및 작업 공간이 일치할 때 읽을 수 있으며 `version`은 선택이다. 현재 로컬 구현은 원장에 저장한 v1 초안을 반환한다.
