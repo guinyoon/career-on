@@ -870,7 +870,7 @@
     "jebris/src/test/java/jebris/extension/opportunity/"
    ],
    "evidence": null,
-   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C (feat/P2-C-opportunity-inbox). 화면(컨트롤러·JSP)은 P2-G가 소유 중이라 P2-G 통합 뒤 후속으로 연결",
+   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C (feat/P2-C-opportunity-inbox). 화면(컨트롤러·JSP)은 P2-G가 소유 중이라 P2-G 통합 뒤 후속으로 연결 | 2026-12-02 조율자 재검증: 브랜치 0b5959c(a2ccc24 위, 새 파일 17개만, 기존 파일 변경 0). run-tests.sh --fetch-servlet-api exit 0, 테스트 클래스 12/12(기준 8+4), 전체 컴파일 43, 공유 fixture 사용. sql/03_notification_inbox.sql은 CREATE만(DROP·DML 0), DAO 조회·수정 모두 member_id 조건. 미검증: Oracle 실행, 실제 백엔드 응답 형식(data.items 가정). 후속: ExtensionTransport 공개 팩토리, 관심·조건 저장(REQ-JEB-014), sync 호출 주기, 화면(P2-G 뒤). risk:data-migration → 창업자 확인 대기",
    "risk": [
     "data-migration"
    ]

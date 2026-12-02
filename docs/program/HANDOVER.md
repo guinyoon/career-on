@@ -56,7 +56,7 @@
 | P0-10 `/v1` API 골격·서비스 인증 | 구인윤 · `.worktrees/career-on-P0-10` · `feat/P0-10-v1-api-auth` | 에러 봉투, correlationId, schemaVersion, Idempotency-Key, 클라이언트별 범위 토큰, userRef만 허용 | **완료·조율자 재검증 (`10461af`, verify 709/697/0/12)** → 창업자 확인 대기. 후속 P0-12 |
 | P1-D 수집기 → 후보 원장 | 구인윤 · `.worktrees/career-on-P1-D` · `feat/P1-D-collector-ledger` | 이설 수집 결과를 candidate 계약으로 변환해 원장에 기록, Discord 피드가 원장을 읽음. HTTP 연결은 P0-10 뒤 | 조율자 재검증 |
 | P1-A2 v12→v13 이전 스크립트 | 구인윤 · `.worktrees/career-on-P1-A2` · `feat/P1-A2-v13-migration` | 합성 v12 DB 리허설, 레거시 receipt 대사 절차 | **완료·조율자 재검증 (`dd9365e`, verify 708/696/0/12)** → 창업자 확인 대기. 운영 DB 실제 실행은 별도 승인 |
-| P2-C 공고 확장·영속 알림함 | 제브리스 · `.worktrees/jebris-P2-C` · `feat/P2-C-opportunity-inbox` | 기회 API 스텁 조회, Oracle 알림함 테이블·마이그레이션 SQL(실행 안 함), 사용자 간 격리. 화면은 P2-G 뒤 | risk:data-migration → 창업자 확인 |
+| P2-C 공고 확장·영속 알림함 | 제브리스 · `.worktrees/jebris-P2-C` · `feat/P2-C-opportunity-inbox` | 기회 API 스텁 조회, Oracle 알림함 테이블·마이그레이션 SQL(실행 안 함), 사용자 간 격리. 화면은 P2-G 뒤 | **완료·조율자 재검증 (`0b5959c`, 테스트 12/12)** → 창업자 확인 대기. SQL 실제 실행은 별도 승인 |
 
 **다음 묶음 후보:** P1-K(이설 상태·Google 토큰, P1-D와 `apps/discord/src/services/` 겹쳐 P1-D 뒤), P0-08·P0-09(경로를 `apps/discord`로 갱신 완료), P1-E(P1-D 뒤), P0-11.
 
