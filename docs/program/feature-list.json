@@ -1798,7 +1798,7 @@
     "test/migrate-enterprise-data-v13*",
     "docs/DEV-v1-staging-schema-v13-migration*"
    ],
-   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed) | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-A2 (feat/P1-A2-v13-migration)",
+   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed) | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-A2 (feat/P1-A2-v13-migration) | 2026-12-02 조율자 재검증: 브랜치 dd9365e(develop c2ca119 위로 rebase, 4파일 +408). 집중 테스트 18/18, npm run verify 708/696/0/12. 합성 v12 DB만 사용. --plan/--apply/--list-legacy-receipts, 백업 후 트랜잭션·행 단위 SHA 대조, 레거시 receipt digest 미기입. 미검증: 실제 .enterprise-data 실행, 롤백(exit 1)·사후검증 실패(exit 3) 경로. risk:data-migration → 통합과 실제 실행 각각 창업자 확인",
    "risk": [
     "data-migration"
    ]

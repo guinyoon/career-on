@@ -12,6 +12,7 @@
 - 같은 이유로 P1-K는 P1-D 뒤로 미뤘다 (`apps/discord/src/services/` 겹침). P0-08·P0-09의 소유 경로를 P1-C 이후 위치(`apps/discord/...`)로 바꿨다.
 - 구인윤 GitHub Actions: push 후 워크플로 0개, 실행 0회 [미확인: 조직 Actions 정책]. 창업자 확인 요청.
 - [확인] P2-G 완료 보고 → 조율자 재검증 (브랜치 `fix/P2-G-web-security` `399239b`, develop `a2ccc24` 위). `JEBRIS_CONTRACTS_DIR=… bash tools/run-tests.sh --fetch-servlet-api` exit 0: 테스트 클래스 12/12, 전체 컴파일 37개, 배포 가드 30/30. 리뷰한 핵심: `CsrfFilter`(GET·HEAD·OPTIONS·TRACE 외 전부 토큰, 상수 시간 비교, `/api` 미로그인 401·토큰 오류 403), 로그아웃 GET 405, 로그인 제한(아이디 5회·IP 20회/15분, 429, 존재 여부 비노출, 최대 1만 항목), `/api/chat` `X-Request-Id`(회원별 16개·전체 256개·10분, 처리 중 중복은 한 번만 실행, 성공만 저장). 미검증: Tomcat·브라우저 실제 동작, 리버스 프록시 뒤 IP 제한. 창업자 확인 대기 (risk:security).
+- [확인] P1-A2 완료 보고 → 조율자 재검증 (브랜치 `feat/P1-A2-v13-migration` `dd9365e`, develop `c2ca119` 위로 rebase, 4파일 +408, `src/` 변경 0). `node --test test/migrate-enterprise-data-v13.test.mjs` exit 0 18/18, `npm run verify` exit 0 708/696/0/12 (기준 690/678 + 18). 스크립트는 `--plan`(읽기 전용)·`--apply`(백업 후 한 트랜잭션, COMMIT 전 행 단위 SHA 대조)·`--list-legacy-receipts`. 레거시 receipt에는 digest를 만들지 않고 수동 대사 절차를 `docs/DEV-v1-staging-schema-v13-migration-2026-12-02.md`에 적었다. `npm run import:intake`는 이전 뒤 초기 intake 재전송에 409를 받는다(의도). 미검증: 실제 운영 DB, exit 1(롤백)·exit 3 경로. 창업자 확인 대기 (risk:data-migration). 브랜치는 원격에 백업.
 
 ## 2026-12-02 · Claude (조율자) · 대기 브랜치 9개 통합과 원격 백업
 
