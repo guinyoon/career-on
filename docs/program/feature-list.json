@@ -707,7 +707,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "중복 후보 그룹과 canonical identity",
    "acceptance": [
     "같은 제목의 다른 공고 2개 분리",
@@ -720,7 +720,8 @@
    "owns": [
     "src/intake/dedup*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "feat/P1-F-candidate-dedup, 미커밋. CLI 전체 내보내기에 중복 검토 그룹 추가. 조율자 독립 재검증과 커밋 필요."
   },
   {
    "id": "P1-G",
@@ -1056,7 +1057,7 @@
    "phase": "P4",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "AI Hub flash-next 평가와 어댑터",
    "acceptance": [
     "OpenAI Chat Completions 호환 AI Hub 어댑터: 키는 환경 변수(AIHUB_API_KEY)로만, 로그·프롬프트·Git에 노출 0",
@@ -1076,13 +1077,14 @@
     "test/ai-hub",
     "test/eval-"
    ],
-   "notes": "B4: 학교 이용 허가 | 2026-12-02 창업자: 'AI Hub 사이트에서 우리가 키(API) 만들면 됨' → 키 발급 막힘 해소(D21). 개발은 가짜 서버로, 실제 호출은 실행 때 승인. 착수: worktree GUINYOON/.worktrees/career-on-P4-A (feat/P4-A-aihub-adapter) | 4e47db2: 가짜 fetch 회귀, 합성 평가, 독립 리뷰를 반영. P4-C 및 실제 공급자 평가는 대기.",
+   "notes": "창업자 P4-A 통합 및 구인윤 develop push 승인(2026-12-03). 합성 평가 및 어댑터 범위 통합. 실제 공개 공고 30건 평가와 AI Hub 호출은 키 설정·별도 승인 대기. 크레딧 산식은 추정이며 CLI와 서버 원장의 동시 사용은 검증되지 않음.",
    "evidence": {
-    "command": "node --test test/ai-hub.test.mjs test/eval-opportunity-extraction.test.mjs; npm run verify; git diff --check develop...HEAD",
+    "command": "npm run verify; node src/eval/run-opportunity-eval.mjs --dataset src/eval/fixtures/synthetic-opportunities.json; git diff --cached --check",
     "exit": 0,
-    "result": "집중 12/12, 전체 822개 중 810 통과·0 실패·12 건너뜀. 최신 develop 위 rebase 후 코드와 테스트 동일. 실제 공급자 대신 stub 사용.",
-    "date": "2026-12-02",
-    "commit": "4e47db2"
+    "result": "npm test 921/909/0/12, MCP 24/24, CLI 34/34. 합성 dry run 5건, 모델 호출 0. 검증 브랜치 4aa2156과 squash tree 일치.",
+    "date": "2026-12-03",
+    "commit": "8bab2ba",
+    "founderConfirmed": "2026-12-03"
    },
    "risk": [
     "ai-call"
@@ -1138,7 +1140,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "Discord 웹훅 알림 + outbox",
    "acceptance": [
     "이벤트 → outbox → 발송, 재시도 상한, 중복 0",
@@ -1154,7 +1156,8 @@
    "evidence": null,
    "risk": [
     "external-effect"
-   ]
+   ],
+   "notes": "feat/X-1-discord-outbox, staged. v1 이벤트 피드와 합성 발송기. 집중 5/5. 실제 발송 연동·운영 승인 및 독립 리뷰 필요."
   },
   {
    "id": "X-2",
@@ -1444,7 +1447,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "마감 역산 준비 일정",
    "acceptance": [
     "schedule-analysis로 단계별 일정, 제브리스·Discord·ICS로 출력"
@@ -1456,7 +1459,8 @@
     "src/schedule-analysis.mjs",
     "src/prep-plan*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "feat/F-7-preparation-schedule, 미커밋. 마감 역산 및 출력 포맷 초안. 출력 경로 연동 및 재검증 필요."
   },
   {
    "id": "F-8",
@@ -1485,7 +1489,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "서류 체크리스트",
    "acceptance": [
     "공고 조건에서 준비물·학교 추천 마감 추출, 미확인은 unknown"
@@ -1496,7 +1500,8 @@
    "owns": [
     "src/prep-checklist*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "feat/F-9-prep-checklist, staged. 확인된 조건에서 체크리스트를 계산. 조건 공급과 준비 흐름 연결 및 재검증 필요."
   },
   {
    "id": "F-10",

@@ -32,6 +32,6 @@ Distinguish observed facts, assumptions, proposals and unverified results. Repor
 
 - Codex: feature-list의 모든 todo·in_progress 작업 (P4-A·P4-B·P4-C 후속 포함), 재검증·통합, 인수인계 문서 갱신, GitHub push. push·통합·risk 작업은 기존대로 창업자 승인 필요.
 - Claude: 창업자가 지정한 작업 1건. 다른 브랜치·worktree는 건드리지 않는다.
-- 이어받을 상태는 `docs/program/HANDOVER.md` §4.1 표에 있다. P4-A는 브랜치 `feat/P4-A-aihub-adapter` `f6584e8`에서 조율자 재검증까지 끝났고 risk:ai-call 통합 확인만 남았다.
+- 이어받을 상태는 `docs/program/HANDOVER.md` §4.1 표에 있다. P4-A는 2026-12-03 창업자 확인 뒤 구인윤 `develop`에 `8bab2ba`로 통합했다. 실제 AI Hub 호출은 별도 승인 대상이다.
 - `develop` 통합 직전에 최신 `develop`을 받아 다시 검증한다. 커밋 전 `git status`로 다른 세션의 미커밋 수정이 없는지 확인한다.
 - 분담이 바뀌면 이 절과 HANDOVER §2를 함께 고친다.

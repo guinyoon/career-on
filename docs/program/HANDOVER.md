@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-03 KST · 단계: **Claude 단일 작업 묶음 종료, 남은 작업 전부 Codex 인계**
+최종 갱신: 2026-12-03 KST · 단계: **P4-A 어댑터 통합 · 구인윤 develop**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -89,7 +89,7 @@
 
 **2026-12-03 Claude → Codex 인계 (창업자 지시: "남은 거 싹 다 코덱스").** Claude는 이 묶음 뒤 추가 작업을 시작하지 않는다 (D24).
 - 구인윤 로컬 `develop`에 Claude가 통합한 것 (모두 **push 안 함**): P4-C `4cb6488`, X-2 `959b6e1`, F-6 `c92b696`, P1-G2 `56a3a8b`, F-11 `13d73f8`, X-3 `af231df`, X-8 `e49354f`, P1-I `f6c8ba8`과 각 문서 커밋. 최신 verify: npm test 885/873/0/12, `test:mcp` 24/24, `test:cli` 34/34. 제브리스 로컬 `develop`: P4-C `ab5ecbc` 외 AGENTS 커밋 (push 안 함).
-- Codex 첫 할 일: P4-A 통합(risk:ai-call, 창업자 확인 기록 필요) → 로컬 develop push(창업자 승인) → P2-H 통합 시 `router.mjs`·`server.mjs`·루트 `package.json`/`package-lock.json` 충돌 정리 (X-3·X-8이 workspace와 verify 스크립트를 바꿈).
+- Codex가 창업자 확인(2026-12-03) 후 P4-A를 `8bab2ba`로 통합했다. 구인윤 `develop` push 승인도 같은 지시로 받았다. 다음 P2-H 통합 검토 시 `router.mjs`·`server.mjs`·루트 `package.json`/`package-lock.json` 충돌 정리 (X-3·X-8이 workspace와 verify 스크립트를 바꿈).
 - 정리 필요: `.worktrees/career-on-P4-C` worktree와 `feat/P4-C-ai-usage` 브랜치는 통합 완료라 제거 가능 (확인 후).
 - 남은 todo 전부 Codex 담당: P1-H(risk:security), X-7, F-13(risk:privacy), S0-16, S0-19, P1-L, P1-K2, F-1, F-10b 등과 진행 중 브랜치(P2-H, P3-A, F-7, F-9, P1-F, X-1, X-9, X-10, P4-A).
 - 이번 묶음의 후속 과제: `/v1` 공고 목록·기획안·업무 조회 경로가 없어 X-3 MCP와 X-8 CLI의 해당 기능이 비어 있음. `apps/cli`와 `apps/mcp`의 `http-client.mjs`·`config.mjs`는 복사본이라 함께 고쳐야 함. P1-I 출처는 필드명 일부 [미확인] (data.go.kr 키 필요, 승인 대상), 수집 전송 미구현, `SCHOLARSHIP_SOURCES`는 출처 상태 화면에 원 id로 표시. 운영 사용에는 `plugin:mcp` 읽기 전용 principal 추가(승인)가 필요.
@@ -103,8 +103,10 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 | P3-A 기획안 초안 | `.worktrees/career-on-P3-A` · `feat/P3-A-proposal-drafts` | `0573a16`, 장학금·SW 대회 초안 각 2개 및 현재 revision 검증. 집중 5/5 | P2-H 로컬 API에서 생성기와 요청 시각 연결 확인. 제브리스 사용자 연동, 실제 업무 원장, P3-B 화면 연결이 남음 |
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
 | X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
-| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `f6584e8` (develop `8ff56c8` 위 rebase), 깨끗함. P4-C `aiUsageGate` 연결: 게이트 없으면 `budget_unconfigured`로 호출 0, 매 시도 전 `canSpend`, 호출 뒤 `onUsage`(원문 없음), 캐시 적중은 0크레딧. D23 값(재시도 2·연속 5회 차단·10분) 확인 테스트. 조율자 재실행 `npm run verify` 860/848/0/12, `git diff --check` 깨끗함 | **Codex 인계.** risk:ai-call 통합은 창업자 확인 뒤 squash. 남음: 실제 공고 30건 평가(실호출 승인·키 필요), 크레딧 산식 가정, 평가 CLI 사용분은 서버 재시작 전 미반영, `v1-staging.mjs` 원장 연결, API.md 범위 표 |
-| P4-C AI 사용량 | — | **통합 완료** 구인윤 `4cb6488`(verify 824/812/0/12), 제브리스 `ab5ecbc`(클래스 32/0, 배포 가드 30/30). 창업자 확인 2026-12-02 | 남음: `v1-staging.mjs` 원장 연결, P4-A가 `aiUsageGate` 호출, API.md 범위 표, 운영 토큰 발급·범위 부여(승인), 401/403 폐기 정책, 재시작 시 미전송 유실. P2-H 통합 때 `router.mjs`·`server.mjs` 충돌 정리 필요 |
+| P4-A AI Hub 어댑터 | 구인윤 `develop` · 검증 브랜치 `feat/P4-A-aihub-adapter` | **통합 `8bab2ba`**, 검증 브랜치 `4aa2156`, 창업자 확인 2026-12-03. 본체 921개 중 909 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 합성 5건 dry run 호출 0. | 실제 공고 30건 평가(키·실호출 승인), 사용량 산식 확인 및 평가 CLI와 서버 간 원장 동시 사용 검증이 남음 |
+| P4-C AI 사용량 | — | **통합 완료** 구인윤 `4cb6488`(verify 824/812/0/12), 제브리스 `ab5ecbc`(클래스 32/0, 배포 가드 30/30). 창업자 확인 2026-12-02 | 남음: `v1-staging.mjs` 원장 연결, 평가 CLI와 서버 간 원장 동시 사용 검증, 운영 토큰 발급·범위 부여(승인), 401/403 폐기 정책, 재시작 시 미전송 유실. P2-H 통합 때 `router.mjs`·`server.mjs` 충돌 정리 필요 |
+
+P1-F·F-7·F-9·X-1의 구현 중간본은 각 `.worktrees/career-on-<작업 ID>`에 있다. 네 작업은 아직 미커밋 상태다. 검증 범위와 이어갈 점은 feature-list와 PROGRESS를 참조한다.
 
 P0-06은 구인윤 통합 Discord와 독립 이설에서 각각 7/7로 확인했다. 두 저장소의 집중 테스트 파일 Git blob도 일치했다.
 

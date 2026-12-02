@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 · Codex · P4-A 구인윤 develop 통합
+
+- [승인] 창업자가 D24·HANDOVER §4.1에 따라 P4-A 통합과 구인윤 `develop` push를 지시했다. 확인일 2026-12-03.
+- [기준] `git fetch origin develop` 종료 0. 원격 `2f629a1`, 로컬 `2f24344` (원격 전용 0, 로컬 전용 35커밋). P4-A 3개 커밋을 이 기준 위로 충돌 없이 rebase했다(`4aa2156`).
+- [검증] `npm run verify` 종료 0. 본체 921개 중 909 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `npm run typecheck:discord` 및 `npm run test:discord` 종료 0, 199/199. `node src/eval/run-opportunity-eval.mjs --dataset src/eval/fixtures/synthetic-opportunities.json` 종료 0, 합성 공고 5건, 모델 호출 0.
+- [통합] `git merge --squash feat/P4-A-aihub-adapter`, `git diff --cached --check` 종료 0. squash tree가 테스트한 브랜치와 동일함을 대조한 뒤 `8bab2ba` 커밋. 서버는 실제 공급자를 기본 활성화하지 않는다. 실제 30건 평가와 크레딧 산식 검증은 별도 승인·키가 필요하다. CLI 사용량을 서버가 재시작 전 반영하지 못하는 제한이 있다. 코드 롤백은 `8bab2ba` revert.
+- [재개] P1-F 후보 그룹, F-7 준비 일정, F-9 서류 체크리스트, X-1 outbox의 코드는 격리 작업 공간에 미커밋으로 보존했다. X-1은 합성 전송 집중 5/5, 이전 기준의 전체 815개 중 803 통과·0 실패·12 건너뜀. 429는 정해진 간격으로 재시도하고 응답 유실·5xx는 수신 측 중복 방지가 없으므로 대사 대기로 둔다. 실제 전송 설정과 독립 리뷰가 남았다.
+
+---
+
 ## 2026-12-03 · Claude · P1-I 장학금·학생 지원 출처 통합
 
 - develop `f6c8ba8` (squash, 브랜치 `feat/P1-I-scholarship-sources` ed949e4). `npm run verify` 합계 943/931/0/12 (npm test 885/873/0/12 + mcp 24 + cli 34) [확인].
