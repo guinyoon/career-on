@@ -778,7 +778,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "장학금·학생지원 출처 확대",
    "acceptance": [
     "새 출처마다 수집 테스트(fixture)와 이용 조건 기록"
@@ -789,7 +789,14 @@
    "owns": [
     "src/intake/sources/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify (develop after squash); node --test test/intake-sources-*.test.mjs",
+    "exit": 0,
+    "result": "943/931/0/12; 15/15",
+    "date": "2026-12-03",
+    "commit": "f6c8ba8"
+   },
+   "notes": " | 2026-12-03 통합 f6c8ba8. 출처 파서 3개, 이용 조건 README. 필드명 일부 [미확인], 수집 전송 미구현"
   },
   {
    "id": "P1-J",

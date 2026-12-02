@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-03 · Claude · P1-I 장학금·학생 지원 출처 통합
+
+- develop `f6c8ba8` (squash, 브랜치 `feat/P1-I-scholarship-sources` ed949e4). `npm run verify` 합계 943/931/0/12 (npm test 885/873/0/12 + mcp 24 + cli 34) [확인].
+- `src/intake/sources/`: 한국장학재단 학자금지원정보, 온통청년 청년정책, 복지로 중앙부처복지서비스 파서. 저장된 응답 한 페이지 → 후보 계약 + 상태(complete/partial/failed). 규칙 기반, 네트워크·AI 호출 없음. 합성 fixture 3개, 테스트 15건.
+- 이용 조건은 `src/intake/sources/README.md`에 출처별로 기록 (세 곳 모두 data.go.kr "이용허락범위 제한 없음"). 응답 필드명 일부와 호출 한도는 [미확인]. 실제 응답으로 확인하려면 data.go.kr 키가 필요하고 창업자 승인 대상이다. 형태가 다르면 `unexpected_shape`로 실패 처리.
+- 출처 목록은 `SCHOLARSHIP_SOURCES`(별도, `expected:false`, producer `careeron.intake.*`). `SOURCE_REGISTRY`는 Discord 수집기와 1:1 고정 테스트가 있어 손대지 않았다. 그래서 출처 상태 화면에는 한글 이름 대신 원 id로 보인다.
+- 남은 일: 수집 전송(페이지 순회·키 보관·한도·원장 기록 연결), 신청 기간 필드(후보 계약에 칸 없음), KOSAF CSV 파일 파싱.
+
+---
+
 ## 2026-12-03 · Claude · X-8 명령줄 도구 통합
 
 - develop `e49354f` (squash, 브랜치 `feat/X-8-cli` 5cbbaa3). `npm run verify` 합계 928/916/0/12 (npm test 870/858/0/12 + test:mcp 24 + test:cli 34) [확인].
