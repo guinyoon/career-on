@@ -24,6 +24,10 @@
 - 새 태스크 P2-C2(알림함 화면·실제 전송 연결·동기화 시점)를 만들었다. P2-D는 관심 저장을 위해 Oracle SQL 04와 DAO를 소유한다.
 - 착수: P1-D2, P1-E, P1-K(구인윤) / P2-D, P2-C2, F-16(제브리스). `npm run program:check`로 소유 경로 겹침 0.
 - [확인] P1-E 완료 → 조율자 재검증 후 통합 (`e7e8ad5`, risk 없음이라 §5.1에 따라 조율자 통합). 작업자가 손대지 못한 `apps/discord/package.json` 테스트 목록에 새 테스트 1줄을 조율자가 추가. `npm run verify` 747/735/0/12, `test:discord` 165/165, `typecheck:discord` 0. `summarizeSourceHealth`는 모든 출처 완료일 때만 "새 공고 없음"을 쓰고, 생성한 실패 조합 112건에서 금지 문구 0. 수집기는 출처별 `sourceStats`(페이지 수 등)를 추가로 돌려준다. 원장 API 요청 5건(페이지 수 저장, 출처별 마지막 시도·부분·실패 시각과 연속 실패 수, 최신 실행 신규 수, 저장 위치를 감춘 열기 함수, 예상 출처 목록)을 P1-D2 작업자에게 전달.
+- [확인] F-16 완료 → 조율자 재검증 후 통합 (제브리스 `1d338b9`, risk 없음). `JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api` 17/17, GestureCommandsTest가 Node vm으로 명령 규칙 41개 확인. 박수 두 번 → 호출(되돌리기 4초), 손 흔들기·Esc → 취소, 손바닥 1초 → 말 멈춤, 🙌/☝️/👍 → 카드 다음·이전·선택 이벤트, ✌️ → 카드 닫기(한 번 더 해야 실행). 제스처로 승인하는 명령은 없다. 기존 기능(홀로그램, 제스처 10종, 박수 감지)은 그대로. 미검증: 실제 브라우저·카메라(작업자 보고의 수동 시험 8단계 필요).
+- [확인] P1-K 완료 → 조율자 재검증. develop 위로 rebase하며 `apps/discord/package.json` 테스트 목록 충돌 2회를 양쪽 테스트를 모두 남기는 방식으로 해결(`e7a6aec`). `typecheck:discord` 0, `test:discord` 189/189(토큰·키 없이), `verify` 747/735/0/12. Google 토큰은 `data/google-oauth.enc`에 AES-256-GCM으로 저장, 키는 `GOOGLE_TOKEN_KEY`. 키가 없으면 캘린더만 꺼지고 봇은 동작. OAuth state(1회용·5분), 루프백 리다이렉트만. 상태 파일 9곳 원자적 쓰기. 운영 이전 절차·되돌리기는 `apps/discord/docs/operations/google-token-encryption.md`. **운영 영향:** 키 없이 새 버전으로 바꾸면 캘린더가 꺼진다. 창업자 확인 대기.
+- [확인] P2-C2 완료 → 조율자 재검증 (F-16 포함 develop 위 rebase, 21/21, 전체 컴파일 53). 창업자 확인 대기 (external-effect, 실제 전송은 기본 꺼짐).
+- [확인] P2-D 완료 → 조율자 재검증 (`ad4cb04`, 21/21, 전체 컴파일 55, SQL 04 CREATE만). P2-C2+P2-D 임시 결합 25/25·전체 컴파일 61. 창업자 확인 대기 (data-migration). 결정 필요 2건: 방해 금지 시간에 긴급 알림 기본 보류, 조건 일치 판단은 아직 '추천 켜짐'만.
 
 ## 2026-12-02 · Claude (조율자) · 3차 병렬 묶음 착수
 

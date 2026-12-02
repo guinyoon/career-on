@@ -927,7 +927,7 @@
    "risk": [
     "data-migration"
    ],
-   "notes": "2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-D (feat/P2-D-interest-briefing)"
+   "notes": "2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-D (feat/P2-D-interest-briefing) | 2026-12-02 조율자 재검증: develop 위 rebase ad4cb04, 테스트 클래스 21/21, 전체 컴파일 55. sql/04는 CREATE만. P2-C2와 결합 임시 검증 25/25, 전체 컴파일 61. 결정 필요: 방해 금지 시간에는 긴급 알림도 기본 보류(회원이 켜면 예외), '조건 일치'는 아직 추천 켜짐 설정만. risk:data-migration → 창업자 확인 대기"
   },
   {
    "id": "P2-E",
@@ -1542,7 +1542,7 @@
    "phase": "F",
    "repo": "jebris",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "박수·제스처 명령 연결",
    "acceptance": [
     "박수 → 지정 명령, 제스처 → 카드·기획안 조작, 오작동 취소 가능"
@@ -1554,7 +1554,13 @@
     "jebris/src/main/webapp/js/clap.js",
     "jebris/src/main/webapp/js/gestures.js"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api (develop after squash)",
+    "exit": 0,
+    "result": "17 test classes incl. GestureCommandsTest (41 logic assertions in node vm), full compile 47. Real browser/camera not run (manual steps in PROGRESS)",
+    "date": "2026-12-02",
+    "commit": "jebris 1d338b9"
+   },
    "notes": "2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-F-16 (feat/F-16-clap-gesture-commands)"
   },
   {
@@ -2040,7 +2046,7 @@
     "security",
     "data-migration"
    ],
-   "notes": "2026-12-02 범위 분할: WorkStore 이전은 스키마 v14(P1-D2) 뒤 P1-K2로 | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-K (fix/P1-K-discord-secrets)"
+   "notes": "2026-12-02 범위 분할: WorkStore 이전은 스키마 v14(P1-D2) 뒤 P1-K2로 | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-K (fix/P1-K-discord-secrets) | 2026-12-02 조율자 재검증: develop a27c668 위 rebase(apps/discord/package.json 테스트 목록 충돌 해결, 양쪽 유지) → e7a6aec. typecheck 0, test:discord 189/189 (GOOGLE_TOKEN_KEY·토큰 없이), verify 747/735/0/12. AES-256-GCM, 키는 GOOGLE_TOKEN_KEY(32바이트 base64), 키 없으면 캘린더만 꺼짐. OAuth state 1회용·5분·상수 시간 비교, 루프백만. 평문 파일 1회 암호화 이전(기본 평문 백업 없음). risk:security·data-migration → 창업자 확인 대기"
   },
   {
    "id": "P4-C",
@@ -2258,7 +2264,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "P2-C 작업자 보고의 후속 (2026-12-02) | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C2 (feat/P2-C2-inbox-ui)"
+   "notes": "P2-C 작업자 보고의 후속 (2026-12-02) | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C2 (feat/P2-C2-inbox-ui) | 2026-12-02 조율자 재검증: develop(F-16 포함) 위 rebase. 테스트 클래스 21/21, 전체 컴파일 53. /inbox·/api/inbox는 세션 회원만, 잘못된 id는 404, POST는 CSRF. 로그인 후 동기화는 백그라운드·회원당 10분 1회. 실제 전송은 기본 꺼짐. risk:external-effect → 창업자 확인 대기"
   }
  ]
 }

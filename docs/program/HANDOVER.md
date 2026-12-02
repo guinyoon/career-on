@@ -53,10 +53,10 @@
 |---|---|---|---|
 | P1-D2 후보 원장 정식화 | 구인윤 · `.worktrees/career-on-P1-D2` · `feat/P1-D2-ledger-v14` | 회사 DB 스키마 v14 편입·백업, `/v1` 후보 엔드포인트, Discord 피드 HTTP 클라이언트, 주기 실행. **이번 묶음에서 `store.mjs`·`schema-migration.mjs` 단독 소유** | risk:data-migration → 창업자 확인 |
 | P1-E 출처별 수집 상태 | 구인윤 · `.worktrees/career-on-P1-E` · `feat/P1-E-source-health` | 원장 기록에서 출처 상태(마지막 성공, 페이지·후보 수) 계산, 실패 시 "새 공고 없음" 금지 | **통합 완료 `e7e8ad5`** (verify 747/735/0/12, discord 165/165) |
-| P1-K 이설 비밀값·OAuth 안전화 | 구인윤 · `.worktrees/career-on-P1-K` · `fix/P1-K-discord-secrets` | Google 토큰 평문 제거, OAuth state 검증, 상태 파일 원자적 쓰기. WorkStore 이전은 P1-K2로 분리 | risk:security → 창업자 확인 |
-| P2-D 관심·브리핑 | 제브리스 · `.worktrees/jebris-P2-D` · `feat/P2-D-interest-briefing` | 관심·저장·관심없음 저장(Oracle SQL 04, 실행 안 함), 아침 브리핑 묶음, quiet hours | risk:data-migration → 창업자 확인 |
-| P2-C2 알림함 화면 | 제브리스 · `.worktrees/jebris-P2-C2` · `feat/P2-C2-inbox-ui` | 알림함 화면, 실제 HTTPS 전송 연결(기본 비활성), 동기화 시점 | risk:external-effect → 창업자 확인 |
-| F-16 박수·제스처 명령 | 제브리스 · `.worktrees/jebris-F-16` · `feat/F-16-clap-gesture-commands` | 박수 → 지정 명령, 제스처 → 카드 조작, 오작동 취소 | 조율자 재검증 |
+| P1-K 이설 비밀값·OAuth 안전화 | 구인윤 · `.worktrees/career-on-P1-K` · `fix/P1-K-discord-secrets` | Google 토큰 평문 제거, OAuth state 검증, 상태 파일 원자적 쓰기. WorkStore 이전은 P1-K2로 분리 | **완료·재검증 (`e7a6aec`, discord 189/189)** → 창업자 확인 대기 |
+| P2-D 관심·브리핑 | 제브리스 · `.worktrees/jebris-P2-D` · `feat/P2-D-interest-briefing` | 관심·저장·관심없음 저장(Oracle SQL 04, 실행 안 함), 아침 브리핑 묶음, quiet hours | **완료·재검증 (`ad4cb04`, 21/21)** → 창업자 확인 대기 |
+| P2-C2 알림함 화면 | 제브리스 · `.worktrees/jebris-P2-C2` · `feat/P2-C2-inbox-ui` | 알림함 화면, 실제 HTTPS 전송 연결(기본 비활성), 동기화 시점 | **완료·재검증 (21/21)** → 창업자 확인 대기 |
+| F-16 박수·제스처 명령 | 제브리스 · `.worktrees/jebris-F-16` · `feat/F-16-clap-gesture-commands` | 박수 → 지정 명령, 제스처 → 카드 조작, 오작동 취소 | **통합 완료 `1d338b9`** (17/17). 브라우저 수동 시험 남음 |
 
 **다음 묶음 후보:** P0-12(/v1 보강), P0-11(이벤트 피드), X-1(웹훅 outbox), F-1(활동 기록 원장) — 회사 DB 스키마가 필요해 P1-D2 v14 통합 뒤. P2-H, P1-F, P1-K2, P0-08·P0-09.
 
