@@ -5,6 +5,7 @@ import {validateContract} from '../contract-validate.mjs';
 import {V1Error, V1_SCHEMA_VERSION} from './errors.mjs';
 import {candidateRoutes, unavailableCandidateSource} from './candidates.mjs';
 import {eventRoutes, unavailableEventSource} from './events.mjs';
+import {aiUsageRoutes} from '../ai-usage-routes.mjs';
 
 const opportunityId = '([A-Za-z0-9][A-Za-z0-9._:@-]{0,159})'; // common#/$defs/id without '/'
 
@@ -18,8 +19,10 @@ function positiveInteger(raw, field) {
   return Number(raw);
 }
 
-export function defaultRoutes({authState, opportunities = emptyOpportunitySource, candidates = unavailableCandidateSource, events = unavailableEventSource}) {
+export function defaultRoutes({authState, opportunities = emptyOpportunitySource, candidates = unavailableCandidateSource, events = unavailableEventSource, aiUsage = null}) {
   return [
+    // P4-C AI usage ledger (src/ai-usage-routes.mjs); 503 until an AiUsageLedger is passed as `aiUsage`.
+    ...aiUsageRoutes({ledger: aiUsage}),
     // P1-D2 candidate ledger (src/api-v1/candidates.mjs); 503 until a ledger source is configured.
     ...candidateRoutes({candidates}),
     // P0-11 event feed (src/api-v1/events.mjs); 503 until an event source (schema V15 database) is configured.

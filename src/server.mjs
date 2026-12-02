@@ -41,6 +41,7 @@ import { SpecialInstructions } from './special-instructions.mjs';
 import { prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile } from './codex-container-account.mjs';
 import { createV1Api,isV1Path } from './api-v1/router.mjs';
 import { candidateSourceFromEnv } from './api-v1/candidates.mjs';
+import { AiUsageLedger,aiUsageGate } from './ai-usage.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -69,13 +70,16 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={}}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null}={}){
   // /v1 is the external client API; it has its own principals and never reaches the /api token path.
   // The candidate ledger (P1-D2) answers 503 unless CAREERON_V1_CANDIDATE_WORKSPACE names its workspace.
   // db: durable Idempotency-Key replay and the event feed (schema V15, P0-12/P0-11).
-  const v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1.env??process.env,{clock}),...v1});
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
-  return createServer(async(req,res)=>{
+  // aiUsage (P4-C): an AiUsageLedger backing /v1/ai-usage, the finance report's `aiUsage` and server.aiUsage
+  // (canSpend/onUsage for a backend AI adapter). Null keeps all three fail closed (503 / null / canSpend false).
+  if(aiUsage!==null&&!(aiUsage instanceof AiUsageLedger))throw new TypeError('aiUsage must be an AiUsageLedger or null');
+  const v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1.env??process.env,{clock}),aiUsage,...v1});
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock,aiUsage}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
+  const server=createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
@@ -363,9 +367,13 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       reply(404,{error:'not found'});
     }catch(e){if(!res.headersSent) reply(e instanceof DomainError?e.status:500,{error:e instanceof DomainError?e.message:'internal error'});}
   });
+  server.aiUsage=aiUsageGate(aiUsage);
+  return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const store=new Store(resolve('.enterprise-data'));const server=makeServer(store);
+  const dataRoot=resolve('.enterprise-data'),store=new Store(dataRoot);
+  // Ledger file: .enterprise-data/ai-usage/ledger.jsonl; a defective CAREERON_AI_* budget variable stops startup.
+  const server=makeServer(store,{aiUsage:AiUsageLedger.atDataRoot(dataRoot)});
   server.listen(5186,'127.0.0.1',()=>console.log('Enterprise calendar: http://127.0.0.1:5186'));
   const stop=()=>server.close(()=>{store.close();process.exit(0);});
   process.on('SIGINT',stop);process.on('SIGTERM',stop);

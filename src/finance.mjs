@@ -6,7 +6,8 @@ const fail=(status,message)=>{throw new DomainError(status,message);};
 const exact=(v,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!==[...keys].sort().join(','))fail(400,'invalid fields');};
 const bounded=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 export class Finance{
- constructor(store,{clock=()=>Date.now()}={}){this.store=store;this.db=store.db;this.clock=clock;this.people=new People(store,{clock});}
+ // aiUsage: optional AiUsageLedger (P4-C). report() then carries its budgetSummary(); null when absent.
+ constructor(store,{clock=()=>Date.now(),aiUsage=null}={}){this.store=store;this.db=store.db;this.clock=clock;this.aiUsage=aiUsage;this.people=new People(store,{clock});}
  record(p,input){
   p=this.store.require(p,'finance:record');exact(input,['projectId','kind','amountKrw','evidenceRef']);
   const project=text(input.projectId,80,'projectId'),evidence=text(input.evidenceRef,160,'evidence reference'),kind=input.kind,amount=input.amountKrw;
@@ -36,7 +37,7 @@ export class Finance{
   const rows=this.db.prepare("SELECT e.kind,r.decision,count(*) AS n,sum(e.amount_krw) AS total FROM finance_entry e LEFT JOIN finance_review r ON r.workspace=e.workspace AND r.entry_id=e.id WHERE e.workspace=? GROUP BY e.kind,r.decision").all(p.workspace);
   const sum=kind=>rows.find(r=>r.kind===kind&&r.decision==='PASS')?.total??null;
   const inflow=sum('inflow'),outflow=sum('outflow');
-  return {paperInvestmentMandate:PAPER_MANDATE,reviewedInflowKrw:inflow,reviewedOutflowKrw:outflow,observedNetKrw:inflow===null||outflow===null?null:inflow-outflow,reviewedEstimateKrw:sum('estimate'),pendingOrBlocked:rows.filter(r=>r.decision!=='PASS').reduce((n,r)=>n+r.n,0),evidenceVerifiedBySystem:false,ledgerComplete:false,additionalSpendAuthorizedKrw:0,paymentAuthorized:false};
+  return {paperInvestmentMandate:PAPER_MANDATE,reviewedInflowKrw:inflow,reviewedOutflowKrw:outflow,observedNetKrw:inflow===null||outflow===null?null:inflow-outflow,reviewedEstimateKrw:sum('estimate'),pendingOrBlocked:rows.filter(r=>r.decision!=='PASS').reduce((n,r)=>n+r.n,0),evidenceVerifiedBySystem:false,ledgerComplete:false,aiUsage:this.aiUsage?this.aiUsage.budgetSummary():null,additionalSpendAuthorizedKrw:0,paymentAuthorized:false};
  }
  task(p,id,v){
   const row=this.db.prepare('SELECT t.*,pr.version AS pv,pr.data AS pd FROM task t JOIN project pr ON pr.workspace=t.workspace AND pr.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,text(id,80,'task id'));

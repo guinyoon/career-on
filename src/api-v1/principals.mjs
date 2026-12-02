@@ -15,6 +15,9 @@ export const SCOPES = Object.freeze([
   'opportunity:read', 'event:read', 'prep:write', 'proposal:read', 'decision:write',
   'team:read', 'team:write', 'activity:ingest', 'activity:read', 'candidate:ingest',
   'calendar:feed', 'webhook:manage', 'project:read',
+  // P4-C: report and read AI Hub usage (POST/GET /v1/ai-usage). Not a read scope, so `ext:` principals
+  // can never hold it; the route additionally admits only the `jebris` principal.
+  'ai-usage:report',
 ]);
 const knownScopes = new Set(SCOPES);
 const principalId = /^(?:jebris|discord|(?:ext|plugin):[a-z][a-z0-9-]{0,39})$/u;

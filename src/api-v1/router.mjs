@@ -127,7 +127,8 @@ function send(res, status, body, correlationId, headers = {}) {
  * Build the /v1 handler. `principalsConfig` defaults to process.env[CAREERON_V1_PRINCIPALS];
  * with no configuration every authenticated route answers 401 (fail closed).
  * `db` (an Enterprise database at schema V15) makes Idempotency-Key replay durable and serves the
- * event feed; makeServer always passes it. Without `db` and without an explicit `idempotency` store
+ * event feed; makeServer always passes it. `aiUsage` (an AiUsageLedger) backs /v1/ai-usage; without it
+ * those routes answer 503. Without `db` and without an explicit `idempotency` store
  * instance, replay falls back to the bounded in-memory IdempotencyStore (tests only).
  */
 export function createV1Api({
@@ -143,6 +144,7 @@ export function createV1Api({
   events = db ? eventLogSource(db, {clock}) : undefined,
   idempotency = {},
   authFailures = {},
+  aiUsage = null,
   extraRoutes = [],
 } = {}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
@@ -150,7 +152,7 @@ export function createV1Api({
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events}), ...extraRoutes];
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage}), ...extraRoutes];
 
   async function handle(req, res) {
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);
