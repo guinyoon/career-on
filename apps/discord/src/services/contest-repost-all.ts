@@ -5,13 +5,14 @@ import {
   contestVoteComponents,
   contestVoteEmbed,
   getEligibleHumans,
+  loadContestFeedListings,
   majorityOf,
   type ContestAudienceFilter,
 } from "./contest-feed.js";
 import { matchesStrictContestAudience } from "./contest-audience-match.js";
 import { createContestVoteId, saveContestVote } from "./contest-votes.js";
 import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
-import { listActiveItContests, type Contest } from "./contests.js";
+import { type Contest } from "./contests.js";
 
 const CONTEST_FEED_FILE = resolve(process.cwd(), "data", "contest-feed.json");
 const CONTEST_AUDIENCE_FILE = resolve(process.cwd(), "data", "contest-audience-feeds.json");
@@ -145,7 +146,9 @@ export async function repostAllContests(client: Client, guildId: string): Promis
     throw new Error("먼저 /contest setup 또는 /contest filter로 공모전 채널을 만들어주세요.");
   }
 
-  const contests = await listActiveItContests();
+  // CONTEST_FEED_SOURCE selects the crawler (default, unchanged) or the backend candidate ledger (P1-D2).
+  // In ledger mode a missing, failing or stale ledger throws here, before anything is posted.
+  const { contests } = await loadContestFeedListings();
   let channelCount = 0;
   let postedCount = 0;
 

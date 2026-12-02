@@ -12,10 +12,13 @@ import {
   contestAudienceFilterLabel,
   contestVoteComponents,
   contestVoteEmbed,
+  describeContestSyncOutcome,
   findContestFeed,
   getEligibleHumans,
+  loadContestFeedListings,
   majorityOf,
   type ContestAudienceFilter,
+  type ContestFeedListings,
 } from "./contest-feed.js";
 import { matchesStrictContestAudience } from "./contest-audience-match.js";
 import {
@@ -25,7 +28,7 @@ import {
   updateContestVote,
 } from "./contest-votes.js";
 import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
-import { listActiveItContests, type Contest } from "./contests.js";
+import { type Contest } from "./contests.js";
 
 const DATA_FILE = resolve(process.cwd(), "data", "contest-audience-feeds.json");
 const POLL_INTERVAL_MS = 60 * 60 * 1000;
@@ -151,6 +154,27 @@ function contestKey(contest: Contest): string {
   return normalizeTitle(contest.title) || contest.url;
 }
 
+/**
+ * Posted-state keys. Collector mode keeps the title key only (unchanged). Ledger mode (P1-D2) writes the listing
+ * identity first and still honours the title key, so a switch never reposts what collector mode already posted and
+ * two postings with the same title are not merged.
+ */
+export function contestAudienceFeedKeys(contest: Contest, listings: Pick<ContestFeedListings, "source" | "keysOf">): string[] {
+  const legacy = contestKey(contest);
+  if (listings.source !== "ledger") return [legacy];
+  const [listingKey] = listings.keysOf(contest);
+  return listingKey ? [listingKey, legacy] : [legacy];
+}
+
+/** Collector mode keeps its zero-result warning; ledger mode reports incomplete sources, never "no new postings". */
+function warnAboutListings(listings: ContestFeedListings): void {
+  if (listings.source === "collector") {
+    if (listings.contests.length === 0) console.warn("진행 중 IT 공모전 수집 결과가 0개입니다. 출처 파서/네트워크 상태를 확인해주세요.");
+    return;
+  }
+  if (listings.incompleteSources.length > 0) console.warn(describeContestSyncOutcome(0, listings));
+}
+
 function cachedEligibleVoterIds(channel: TextChannel): string[] {
   return [...channel.guild.members.cache.values()]
     .filter((member) => !member.user.bot)
@@ -244,8 +268,9 @@ async function refreshContestDeadlineCards(channel: TextChannel): Promise<void> 
 async function syncContestAudienceFeedWithContests(
   client: Client,
   state: ContestAudienceFeedState,
-  contests: Contest[],
+  listings: ContestFeedListings,
 ): Promise<number> {
+  const { contests } = listings;
   const guild = client.guilds.cache.get(state.guildId)
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
   if (!guild) return 0;
@@ -261,8 +286,9 @@ async function syncContestAudienceFeedWithContests(
 
   for (const contest of contests) {
     if (!matchesStrictContestAudience(contest, state.audienceFilter)) continue;
-    const key = contestKey(contest);
-    if (posted.has(key)) continue;
+    const keys = contestAudienceFeedKeys(contest, listings);
+    const key = keys[0]!;
+    if (keys.some((candidate) => posted.has(candidate))) continue;
 
     try {
       await publishContest(fetched, contest, eligibleVoterIds);
@@ -292,32 +318,28 @@ export async function syncContestAudienceFeed(
   client: Client,
   state: ContestAudienceFeedState,
 ): Promise<number> {
-  const contests = await listActiveItContests();
-  if (contests.length === 0) {
-    console.warn("진행 중 IT 공모전 수집 결과가 0개입니다. 출처 파서/네트워크 상태를 확인해주세요.");
-  }
-  return syncContestAudienceFeedWithContests(client, state, contests);
+  const listings = await loadContestFeedListings();
+  warnAboutListings(listings);
+  return syncContestAudienceFeedWithContests(client, state, listings);
 }
 
 export async function syncAllContestAudienceFeeds(client: Client): Promise<void> {
   const states = await readStates();
   if (states.length === 0) return;
 
-  let contests: Contest[];
+  // CONTEST_FEED_SOURCE selects the crawler (default, unchanged) or the backend candidate ledger (P1-D2).
+  let listings: ContestFeedListings;
   try {
-    contests = await listActiveItContests();
+    listings = await loadContestFeedListings();
   } catch (error) {
     console.error("참가대상별 공모전 원본 수집 실패", error);
     return;
   }
-
-  if (contests.length === 0) {
-    console.warn("진행 중 IT 공모전 수집 결과가 0개입니다. 출처 파서/네트워크 상태를 확인해주세요.");
-  }
+  warnAboutListings(listings);
 
   for (const state of states) {
     try {
-      const added = await syncContestAudienceFeedWithContests(client, state, contests);
+      const added = await syncContestAudienceFeedWithContests(client, state, listings);
       if (added > 0) {
         console.log(`새 ${contestAudienceFilterLabel(state.audienceFilter)} 대상 IT 공모전 게시 완료: ${added}개`);
       }
