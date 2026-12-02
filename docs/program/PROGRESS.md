@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-03 · Codex · P2-H 충돌 해결과 후속 준비 작업
+
+- [구인윤] `feat/P2-H-preparation-api` `fd05c1a`(develop `3620817`). `router.mjs`의 준비 요청·AI 사용량·캘린더 라우트를 모두 유지했고, `server.mjs`에서 준비 원장 닫기와 AI 게이트를 함께 보존했다. 기본 캘린더 공급원은 이전 구성대로 유지했다. 루트 package 파일 변경 없음.
+- [검증] 구인윤 `node --test test/api-v1-preparation.test.mjs test/ai-usage.test.mjs test/notify-ics.test.mjs test/proposal-drafts.test.mjs` 36/36. `npm run verify` 종료 0, 본체 932개 중 920 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check develop...HEAD` 종료 0.
+- [제브리스] `feat/P2-H-preparation-client` `9a9ae7d`(develop `f52453c`)로 rebase. Servlet API 6.0과 공유 계약으로 `powershell -NoProfile -File tools/run-tests.ps1` 종료 0, 전체 소스 72개 컴파일·테스트 클래스 33/33·공유 fixture 18건. Tomcat 화면과 실제 두 서버의 연동은 미실행.
+- [후속] 이전 세션의 네 작업을 검토하고 각 브랜치에서 커밋한 뒤 최신 develop 위로 rebase했다. P1-F `28173d6` (`node --test test/intake-candidates-ledger.test.mjs`, 19/19), F-7 `bd19989` (`node --test test/prep-plan.test.mjs test/schedule-analysis.test.mjs`, 8/8), F-9 `39373e8` (`node --test test/prep-checklist.test.mjs test/opportunity-revision.test.mjs`, 16/16), X-1 `1d655f4` (`node --test test/webhook-discord-outbox.test.mjs`, 5/5). 집중 검증은 rebase 전 작업 범위에서 실행했다.
+- [조합 검증] 분리 worktree `.worktrees/career-on-prep-integration-check`의 `0076842`에서 구인윤 P2-H 및 후속 4개를 함께 적용했다. `npm run verify` 종료 0, 본체 954개 중 942 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check develop...HEAD` 종료 0.
+- [경계] 제품 코드는 로컬 기능 브랜치에 저장했다. P2-H의 운영 공고 공급, 실제 WorkStore 업무, P3-B 비교 화면과 D20 통합 승인 필요. 운영 데이터·AI Hub·Discord 송신 미실행.
+
+---
+
 ## 2026-12-03 · Codex · P4-A 구인윤 develop 통합
 
 - [승인] 창업자가 D24·HANDOVER §4.1에 따라 P4-A 통합과 구인윤 `develop` push를 지시했다. 확인일 2026-12-03.

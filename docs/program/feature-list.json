@@ -721,7 +721,7 @@
     "src/intake/dedup*"
    ],
    "evidence": null,
-   "notes": "feat/P1-F-candidate-dedup, 미커밋. CLI 전체 내보내기에 중복 검토 그룹 추가. 조율자 독립 재검증과 커밋 필요."
+   "notes": "28173d6. 전체 CLI 내보내기의 중복 후보 검토 그룹, 집중 19/19. 독립 최종 리뷰·통합 대기."
   },
   {
    "id": "P1-G",
@@ -1157,7 +1157,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "feat/X-1-discord-outbox, staged. v1 이벤트 피드와 합성 발송기. 집중 5/5. 실제 발송 연동·운영 승인 및 독립 리뷰 필요."
+   "notes": "1d655f4. 합성 디스패치와 재시도/불명 처리, 집중 5/5. 실제 작업자 연결, 운영 승인·독립 리뷰 대기."
   },
   {
    "id": "X-2",
@@ -1460,7 +1460,7 @@
     "src/prep-plan*"
    ],
    "evidence": null,
-   "notes": "feat/F-7-preparation-schedule, 미커밋. 마감 역산 및 출력 포맷 초안. 출력 경로 연동 및 재검증 필요."
+   "notes": "bd19989. 마감 역산과 제브리스·Discord·ICS 출력 포맷, 집중 8/8. 실제 출력 경로 연결 필요."
   },
   {
    "id": "F-8",
@@ -1501,7 +1501,7 @@
     "src/prep-checklist*"
    ],
    "evidence": null,
-   "notes": "feat/F-9-prep-checklist, staged. 확인된 조건에서 체크리스트를 계산. 조건 공급과 준비 흐름 연결 및 재검증 필요."
+   "notes": "39373e8. 확인된 공고 서류 조건 체크리스트, 집중 16/16. 검증된 조건 공급과 준비 흐름 연결 필요."
   },
   {
    "id": "F-10",
@@ -2144,7 +2144,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "구인윤 cd67599 기본 서버에서 명시적 준비 원장 연결 검증. 제브리스 b6515a4 알림함에서 최신 OPEN 공고 revision 준비 요청. 전체 컴파일 68개, 테스트 클래스 29 통과·0 실패. 실제 Tomcat 화면, 승인된 공고 공급, 기획안 비교 화면, WorkStore 연동 대기."
+   "notes": "구인윤 fd05c1a·제브리스 9a9ae7d를 각 로컬 develop 위로 rebase. 구인윤 npm run verify 본체 920 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 제브리스 클래스 33/33, 전체 소스 72 컴파일, 공유 fixture 18건. D20 통합 승인·WorkStore·공고 공급·Tomcat 실연동 대기."
   },
   {
    "status": "done",
