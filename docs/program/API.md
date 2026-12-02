@@ -475,14 +475,14 @@
 | 403 | `forbidden`, `scope_required` | scope 부족, 워크스페이스 불일치 |
 | 404 | `not_found` | 대상 없음(권한 없는 대상도 404로 숨김 — 현재 채팅 `member()` 관행) |
 | 405 | `method_not_allowed` | 지원하지 않는 메서드, `Allow`에 허용 메서드 표시 |
-| 409 | `idempotency_conflict`, `cursor_expired` | 같은 키로 다른 내용 요청, 만료됐거나 다른 피드의 이벤트 커서 |
+| 409 | `idempotency_conflict`, `cursor_expired`, `revision_conflict` | 같은 키로 다른 내용 요청, 만료됐거나 다른 피드의 이벤트 커서 |
 | 413 / 415 | `body_limit`, `json_required` | 본문 |
 | 422 | `rule_violation`, `unsupported_schema_version`, `personal_data_forbidden` | 업무 규칙 위반, 지원하지 않는 버전, 개인정보 입력 |
 | 429 | `rate_limited` | `Retry-After`(초) 필수 |
 | 500 | `internal_error`, `contract_violation` | 서버 실패, 저장 데이터가 계약에 맞지 않아 반환을 차단함 |
 | 503 | `unavailable` | 의존 장애·유지보수. `Retry-After` 포함 |
 
-`revision_conflict`, `version_conflict`, `stale_proposal`, `source_unavailable`는 후속 엔드포인트의 오류 코드 제안이다.
+`version_conflict`, `stale_proposal`, `source_unavailable`는 후속 엔드포인트의 오류 코드 제안이다.
 
 ### 2.1.5 상관관계 ID
 - 요청 헤더 `X-Correlation-Id`(UUID, 선택). 없으면 서버가 생성. 모든 응답 헤더와 오류 본문에 `correlationId`. 감사 로그·outbox·하위 호출(AI 호출 포함)에 같은 값을 전달.
@@ -632,7 +632,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.5 준비 요청 (prep request)
 
-**POST `/v1/prep-requests`** — scope `prep:write`. 제브리스 → 백엔드.
+**POST `/v1/prep-requests`** — 제브리스 서비스 인증과 `prep:write` 필요.
 ```json
 {
   "schemaVersion": 1,
@@ -644,14 +644,15 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
   "requestedAction": "draft_proposal"
 }
 ```
-- 201 `{"schemaVersion":1,"requestId":"PRQ-…","taskId":"TSK-…","state":"queued"}`. 같은 `requestId`+같은 내용 → 200 재생, 다른 내용 → 409.
-- 422 `stale_revision`: `revision`이 최신이 아니고 그 사이 마감·자격이 바뀐 경우(`details.latestRevision`). 
-- `minimalConditions`는 학교 단계와 팀 규모만 허용한다. 미확인 조건은 생략한다. 이름·연락처·학교명 등은 400.
-- **GET `/v1/prep-requests/{requestId}`** → `{requestId, taskId, state(queued|in_progress|proposal_ready|failed|cancelled), proposalId|null, updatedAt}`.
+- 로컬 브랜치에서 요청과 기획안 두 개가 같은 트랜잭션으로 저장되면 201과 `{schemaVersion,requestId,taskId,state:"proposal_ready",updatedAt,proposalIds}`를 반환한다. `taskId`는 준비 요청 원장 식별자다. 실제 WorkStore 업무 연결은 후속 작업이다.
+- `Idempotency-Key`는 본문의 `requestId`와 같아야 한다. 같은 작업 공간·요청 ID·내용은 200과 `Idempotent-Replayed: true`를 반환한다. 같은 ID에 다른 내용이면 409 `idempotency_conflict`다.
+- 최신 공고 revision과 다르면 409 `revision_conflict`와 `details.latestRevision`를 반환한다. 개인정보 필드는 공통 라우터에서 422로 거부한다. `minimalConditions`에는 학교급과 팀 규모만 허용한다.
+- **GET `/v1/prep-requests/{requestId}?userRef=…`** — 제브리스 서비스 인증과 `prep:write` 필요. 제브리스 서버가 인증된 사용자로부터 익명 참조를 결정한다. 다른 요청자 또는 작업 공간의 기록은 404다.
+- 준비 요청 원장이 연결되지 않은 환경에서는 503이다. 이 연결과 제브리스 화면 연동은 운영에 반영하기 전에 별도로 검증한다.
 
 ### 2.2.6 기획안 (proposal)
 
-**GET `/v1/proposals/{proposalId}?version=`** — scope `proposal:read`. 요청자 `userRef`와 같은 경우만(아니면 404).
+**GET `/v1/proposals/{proposalId}?userRef=…&version=`** — 제브리스 서비스 인증과 `proposal:read` 필요. 요청자 및 작업 공간이 일치할 때 읽을 수 있으며 `version`은 선택이다. 현재 로컬 구현은 원장에 저장한 v1 초안을 반환한다.
 ```json
 {
   "schemaVersion": 1,

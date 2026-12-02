@@ -2060,8 +2060,14 @@
    "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events) | P0-12와 같은 브랜치. 이벤트 계약에 candidate 유형 없음 → 계약 제안 필요(candidate.batch_recorded)"
   },
   {
-   "status": "todo",
-   "evidence": null,
+   "status": "in_progress",
+   "evidence": {
+    "command": "node --test test/api-v1-preparation.test.mjs test/proposal-drafts.test.mjs test/api-v1.test.mjs; git diff --check feat/P3-A-proposal-drafts...HEAD",
+    "exit": 0,
+    "result": "집중 38/38. 요청·기획안 조회, 작업 공간 격리, DB 재오픈 시 재생과 저장 실패 롤백 확인.",
+    "date": "2026-12-02",
+    "commit": "ff4904b"
+   },
    "id": "P2-H",
    "phase": "P2",
    "repo": "all",
@@ -2083,7 +2089,8 @@
    "reqs": [],
    "risk": [
     "external-effect"
-   ]
+   ],
+   "notes": "P3-A 기반 별도 브랜치에서 로컬 준비 요청 원장과 조회 API 구현. 제브리스 로그인 사용자 기반 호출 및 WorkStore 연결 대기."
   },
   {
    "status": "done",
