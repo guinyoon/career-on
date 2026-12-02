@@ -666,7 +666,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "출처별 수집 상태(완료/부분/실패/미실행)",
    "acceptance": [
     "lastSuccessAt, 페이지 수, 후보 수 기록",
@@ -680,8 +680,14 @@
     "src/intake/source-health*",
     "test/intake-source-health*"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-E (feat/P1-E-source-health)"
+   "evidence": {
+    "command": "npm run verify; npm run typecheck:discord; npm run test:discord (develop after squash)",
+    "exit": 0,
+    "result": "747/735/0/12 (+10); discord 165/165 (+3 source-health); 112 generated failure cases never show \"새 공고 없음\"; contest-source-health test fails with contests.ts reverted",
+    "date": "2026-12-02",
+    "commit": "career-on e7e8ad5"
+   },
+   "notes": "2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-E (feat/P1-E-source-health) | 조율자가 apps/discord/package.json 테스트 목록에 새 테스트 1줄 추가. 남은 일: pagesFetched 저장(P1-D2 원장 API 요청 5건 전달), 오래된 '정상' 판정의 시간 제한, 웹훅 경보(X-1)·상태판(F-12)"
   },
   {
    "id": "P1-F",
