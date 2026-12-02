@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **X-9·X-10 독립 리뷰 보완, P4-A·P4-C 합성 점검**
+최종 갱신: 2026-12-02 KST · 단계: **P0-06 검증 완료, P4-A 합성 검증, 통합 검수 선행 작업 정리**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -78,7 +78,7 @@
 | F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | **통합 완료 `44d1789`** (28/28) |
 | S0-14 | 제브리스 · `.worktrees/jebris-S0-14` · `docs/S0-14-skills-guide` | `.claude/skills` 안내를 실제 스킬과 Java Servlet/JSP 실정에 맞춤 | **통합 완료 `934fc4c`** |
 
-**다음 묶음 후보 (스키마 V15 통합 뒤):** X-1 Discord 웹훅 outbox, F-1 활동 기록 원장, P1-K2 이설 상태 → WorkStore, P2-H 준비 요청, P1-F 중복 후보 그룹. 그 뒤 P3-A(기획안) 계열.
+**통합 검수 선행 작업:** P3-A 기획안 → P3-B 비교 → P3-C 승인과 X-1 Discord 웹훅 outbox가 P5-A에 필요하다. P2-H 준비 요청을 사용자 진입점으로 연결한다. 나머지 범위는 [ROADMAP](ROADMAP.md)에서 단계별로 확인한다.
 
 **후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤과 제브리스 현재 HEAD의 CI 성공 확인. 제브리스 CI에는 공유 fixture 경로가 아직 필요하다. P2-F2는 키 설정과 실호출 승인 뒤.
 
@@ -90,8 +90,10 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 |---|---|---|---|
 | X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `9359e74`, 깨끗함. 생성은 서버 채널 관리 권한 확인. 삭제는 두 경로 모두 확인을 거쳐, 사용자와 봇의 대상·하위 채널 권한 확인. 타입 검사·Discord 234/234·diff 검증 통과 | 비공개 저장소의 서버별 허용 범위 결정 대기. 나머지 리뷰 사항과 이전 실패 이력은 PROGRESS 참조. D20 통합 확인 필요 |
 | X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1822398`, 깨끗함. 일정 시간 수정은 제목·메타데이터·기본 길이를 보존하고, 스크럼은 기존 구분자와 접근 권한을 확인. 타입 검사·Discord 237/237·diff 검증 통과 | 외부 연동 경로 변경으로 D20 통합 확인 필요. 다른 기능 브랜치와 순차 통합할 때 `apps/discord/package.json` 양쪽 테스트 목록을 합치고 Discord 전체 재실행 |
-| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `9e98f8d`, 기존 추적 2·미추적 4. 합성 fixture 5건의 구조 검사와 가짜 fetch로 응답·캐시·개인정보 차단 확인 | 실패 정책·라우팅의 자동 테스트와 예산 기록 연결 확인. 실제 호출·공개 공고 평가 실행은 별도 승인 |
+| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `4e47db2`, 깨끗함. 규칙 경로 모델 호출 0, 동시 요청·할당량 보호와 원문 근거 검증. 집중 12/12, 전체 810 통과·0 실패·12 건너뜀 | P4-C 예산 기록 연결, 실제 모델 평가와 D20 통합 승인 대기. 합성 결과는 실제 모델 품질을 측정하지 않음 |
 | P4-C AI 사용량 | `.worktrees/career-on-P4-C` 및 `.worktrees/jebris-P4-C` · `feat/P4-C-ai-usage` | 구인윤 `9e98f8d`, 미추적 모듈·라우트·테스트 3개. 루프백 단독 테스트 11/11. 제브리스 `44d1789`는 깨끗함 | 구인윤 실 서버 조립점·스코프와 제브리스 보고 연결 미구현. 테스트용 권한 주입과 실제 서버 연결을 구분 |
+
+P0-06은 구인윤 통합 Discord와 독립 이설에서 각각 7/7로 확인했다. 두 저장소의 집중 테스트 파일 Git blob도 일치했다.
 
 **창업자 답변 대기**
 - X-9 비공개 저장소를 Discord 서버별 허용 목록으로 제한할지, 공개 저장소만 지원할지 결정 대기. X-9·X-10의 D20 로컬 통합 확인과 운영 슬래시 명령 재등록 승인은 별도다.
@@ -102,7 +104,7 @@ X-9·X-10의 코드 기준점은 구인윤 로컬 `develop`의 `4ddfc99`다. 그
 
 **조율자 할 일 (미처리)**
 - 계약 제안: 이벤트 유형 `candidate.batch_recorded`, candidate 선택 필드(`docs/architecture/proposals/candidate-v1-optional-fields.md`).
-- 다음 묶음 후보: X-1(웹훅 outbox, `v1_event`를 sequence로 읽기), F-1, P1-K2, P2-H, P1-F, S0-19(npm audit 12건).
+- 다음 작업: P3-A는 기존 proposal 계약과 합성 장학금·SW 대회에서 시작한다. X-1은 `v1_event` sequence와 발송 재시도 검증을 합성 환경에서만 진행한다. P2-H는 준비 요청 계약과 중복 요청 멱등을 확인한다.
 
 작업 방식은 그대로: 작업마다 worktree, 작업자 완료 → 조율자 재검증 → risk 없으면 통합·있으면 창업자 확인 → feature-list·PROGRESS·HANDOVER 갱신 → push. 보고에는 [PRACTICE.md](PRACTICE.md)를 적용한다.
 

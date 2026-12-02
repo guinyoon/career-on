@@ -516,7 +516,7 @@
    "phase": "P0",
    "repo": "iseol",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "이전 대화의 잘린 8파일 변경 검증",
    "acceptance": [
     "partialSources, GPT 리드, possibleDuplicates 동작을 테스트로 확인하고 결과 기록"
@@ -527,7 +527,13 @@
    "owns": [
     "iseol-bot/tests/opportunity-candidates.test.ts"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --import tsx --test tests/opportunity-candidates.test.ts (독립 이설과 통합 Discord에서 각각 실행)",
+    "exit": 0,
+    "result": "독립 이설 f2faf21과 통합 d7aa23f 각각 7/7. partialSources, GPT 힌트와 공식 원문 링크, possibleDuplicates, 토큰 없는 research-only 내보내기 확인. 두 테스트 파일 Git blob 일치.",
+    "date": "2026-12-02",
+    "commit": "d7aa23f"
+   }
   },
   {
    "id": "P1-A",
@@ -1056,8 +1062,14 @@
     "test/ai-hub",
     "test/eval-"
    ],
-   "notes": "B4: 학교 이용 허가 | 2026-12-02 창업자: 'AI Hub 사이트에서 우리가 키(API) 만들면 됨' → 키 발급 막힘 해소(D21). 개발은 가짜 서버로, 실제 호출은 실행 때 승인. 착수: worktree GUINYOON/.worktrees/career-on-P4-A (feat/P4-A-aihub-adapter) | 현행화: 9e98f8d, 기능 커밋 0개. 추적 파일 2개 수정·미추적 파일 4개. 실제 공급자 테스트 미실행.",
-   "evidence": null,
+   "notes": "B4: 학교 이용 허가 | 2026-12-02 창업자: 'AI Hub 사이트에서 우리가 키(API) 만들면 됨' → 키 발급 막힘 해소(D21). 개발은 가짜 서버로, 실제 호출은 실행 때 승인. 착수: worktree GUINYOON/.worktrees/career-on-P4-A (feat/P4-A-aihub-adapter) | 4e47db2: 가짜 fetch 회귀, 합성 평가, 독립 리뷰를 반영. P4-C 및 실제 공급자 평가는 대기.",
+   "evidence": {
+    "command": "node --test test/ai-hub.test.mjs test/eval-opportunity-extraction.test.mjs; npm run verify; git diff --check develop...HEAD",
+    "exit": 0,
+    "result": "집중 12/12, 전체 822개 중 810 통과·0 실패·12 건너뜀. 최신 develop 위 rebase 후 코드와 테스트 동일. 실제 공급자 대신 stub 사용.",
+    "date": "2026-12-02",
+    "commit": "4e47db2"
+   },
    "risk": [
     "ai-call"
    ]
