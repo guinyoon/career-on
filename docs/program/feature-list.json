@@ -2566,7 +2566,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "공고 원장 목록 읽기와 ICS 피드·정기 대회 예상 연결",
    "acceptance": [
     "OpportunityRevisionStore에 전체 공고 최신 revision 목록 읽기(페이지 나눔·개수 상한)",
@@ -2588,8 +2588,14 @@
     "test/intake-recurrence"
    ],
    "reqs": [],
-   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-P1-G2 (feat/P1-G2-opportunity-list). Codex는 이 항목을 건드리지 않는다",
-   "evidence": null
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-P1-G2 (feat/P1-G2-opportunity-list). Codex는 이 항목을 건드리지 않는다 | 2026-12-03 통합 56a3a8b. 남음: 운영에서 CAREERON_V1_OPPORTUNITY_WORKSPACE 설정(창업자 승인) 전까지 피드는 빈 캘린더, GET /v1/opportunities는 아직 빈 소스, 목록 비용은 revision 수에 비례(필요 시 스키마 변경), X-1 발송 연결",
+   "evidence": {
+    "command": "npm run verify (develop after squash); node --test test/opportunity-revision.test.mjs test/notify-ics.test.mjs test/notify-ics-feeds.test.mjs test/intake-recurrence.test.mjs",
+    "exit": 0,
+    "result": "860/848/0/12; focused 45/45",
+    "date": "2026-12-03",
+    "commit": "56a3a8b"
+   }
   }
  ]
 }

@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 · Claude · P1-G2 공고 원장 목록 읽기 연결 (단건, 통합)
+
+- [확인] `feat/P1-G2-opportunity-list` → develop squash `56a3a8b`. `OpportunityRevisionStore.list()`·`revisions()`(상한 100, 스키마·인덱스 변경 없음), X-2 피드가 실제 원장을 읽고 사라지거나 미정이 된 마감을 30일간 CANCELLED로 표시, F-6용 `recurrenceAlertsFromStore()`. 공유 파일은 `src/server.mjs` 2줄.
+- [확인] 통합 후 `npm run verify` exit 0, 860개 중 848 통과·0 실패·12 건너뜀. 집중 45/45.
+- [승인 필요] 운영 피드는 `CAREERON_V1_OPPORTUNITY_WORKSPACE`를 설정해야 실제 공고를 보여준다(설정 시 기존 P1-G 원장 테이블 `CREATE TABLE IF NOT EXISTS` 실행).
+- [다음·Codex] `GET /v1/opportunities`는 아직 빈 소스. X-1에서 `recurrenceAlertsFromStore` 발송 연결.
+
+---
+
 ## 2026-12-03 · Claude · F-6 정기 대회 예상 알림 (단건, 통합)
 
 - [확인] `feat/F-6-recurrence-alert` → develop squash `c92b696`. 새 파일 2개(`src/intake/recurrence.mjs`, `test/intake-recurrence.test.mjs`)만 추가, 공유 파일 변경 없음. AI 호출 0.
