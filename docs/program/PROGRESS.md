@@ -29,6 +29,7 @@
 - [확인] P2-C2 완료 → 조율자 재검증 (F-16 포함 develop 위 rebase, 21/21, 전체 컴파일 53). 창업자 확인 대기 (external-effect, 실제 전송은 기본 꺼짐).
 - [확인] P2-D 완료 → 조율자 재검증 (`ad4cb04`, 21/21, 전체 컴파일 55, SQL 04 CREATE만). P2-C2+P2-D 임시 결합 25/25·전체 컴파일 61. 창업자 확인 대기 (data-migration). 결정 필요 2건: 방해 금지 시간에 긴급 알림 기본 보류, 조건 일치 판단은 아직 '추천 켜짐'만.
 - P1-D2 작업자가 사용량 한도(5시간)로 중단됐다가 재개. 중단 시점: 커밋 3개(`e5f4414` V14 편입, `aab8162` /v1 후보 엔드포인트, `16ac90f` 출처 상태 읽기 경로), 미커밋 v14 이전 스크립트·테스트. 작업 손실 없음.
+- [확인] P1-D2 완료 → 조율자 재검증 (브랜치 `feat/P1-D2-ledger-v14` `6b0d989`, develop `baee7ef` 위, 커밋 7개). `npm run verify` 769/757/0/12, 핵심 import 659개 node:/src만, `typecheck:discord` 0, `test:discord` 169/169. 후보 원장을 회사 DB 스키마 **V14**에 편입해 백업·복구가 원장을 포함한다. `scripts/migrate-enterprise-data-v14.mjs`(`--plan`·`--apply`·`--import-ledger`·`--list-legacy-receipts`)는 V12·V13 DB 모두 받는다. `/v1/candidates/batches`(candidate:ingest, Idempotency-Key = batchId, 재시작 뒤에도 재생)와 `/v1/candidates/ledger`(opportunity:read). Discord 원장 모드는 HTTP로 읽고(루프백만), 수집→기록→내보내기 주기 실행은 잠금이 있는 `npm run candidates:cycle`(OS 스케줄러용, 설치 안 함). **운영 영향:** 이 브랜치를 합친 코드는 V13 DB에서 후보 경로를 열지 않는다(503·exit 1). 운영 DB에는 P1-A2의 V13 스크립트 대신 V14 스크립트를 쓴다. 남은 일은 새 태스크 P1-D3. 창업자 확인 대기 (data-migration).
 
 ## 2026-12-02 · Claude (조율자) · 3차 병렬 묶음 착수
 

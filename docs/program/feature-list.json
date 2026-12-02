@@ -2207,7 +2207,7 @@
     "test/intake-candidates*",
     "test/api-v1-candidates*"
    ],
-   "notes": "P1-D 작업자 보고의 남은 일 | 2026-12-02: 이번 묶음에서 회사 DB 스키마(store.mjs·schema-migration.mjs) 단독 소유 | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D2 (feat/P1-D2-ledger-v14)",
+   "notes": "P1-D 작업자 보고의 남은 일 | 2026-12-02: 이번 묶음에서 회사 DB 스키마(store.mjs·schema-migration.mjs) 단독 소유 | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D2 (feat/P1-D2-ledger-v14) | 2026-12-02 조율자 재검증: 브랜치 6b0d989(develop baee7ef 위, 커밋 7개, 26파일 +1657/-306). verify 769/757/0/12(기준 747+22), 핵심 import 659 node:/src만, typecheck:discord 0, test:discord 169/169 토큰 없이. 결정: 별도 파일 대신 스키마 V14(백업·복구가 원장 포함). V14 스크립트는 V12·V13 모두 받음, 기존 candidate-ledger.db 가져오기는 별도 단계. V13 스크립트는 V14 코드에서 실행 거부, V13 테스트의 V12 검사는 V14 테스트로 옮김(조율자 확인: 대상 스크립트가 대체되어 정당). 소유 밖 최소 수정: router.mjs·server.mjs 각 2줄, source-health-cli, 테스트 3개. 미반영: ERD 재생성(통합 때 조율자), API.md 1MiB 본문·rule_violation·페이지 나눔. risk:data-migration → 창업자 확인 대기",
    "risk": [
     "data-migration"
    ]
@@ -2265,6 +2265,34 @@
     "external-effect"
    ],
    "notes": "P2-C 작업자 보고의 후속 (2026-12-02) | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C2 (feat/P2-C2-inbox-ui) | 2026-12-02 조율자 재검증: develop(F-16 포함) 위 rebase. 테스트 클래스 21/21, 전체 컴파일 53. /inbox·/api/inbox는 세션 회원만, 잘못된 id는 404, POST는 CSRF. 로그인 후 동기화는 백그라운드·회원당 10분 1회. 실제 전송은 기본 꺼짐. risk:external-effect → 창업자 확인 대기"
+  },
+  {
+   "id": "P1-D3",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "후보 원장 조회 보강과 API.md 정합",
+   "acceptance": [
+    "exportView 출처별 lastAttemptAt·lastPartialAt·lastFailedAt·연속 미완료 횟수, newInLatestRun",
+    "예상 출처 목록을 백엔드 등록부에서 제공(하드코딩 제거)",
+    "페이지 수·목록 수·상세 실패 수 저장(계약 선택 필드 제안 승인 뒤)",
+    "API.md와 맞춤: 후보 배치 1MiB 본문 제한, rule_violation 오류 코드, 원장 조회 페이지 나눔",
+    "ext: 주체의 opportunity:read가 검증 전 후보까지 읽는 문제 정리(범위 분리 여부 결정)"
+   ],
+   "depends_on": [
+    "P1-D2",
+    "P1-E"
+   ],
+   "owns": [
+    "src/intake/candidate-ledger.mjs",
+    "src/intake/source-health*",
+    "src/api-v1/candidates*"
+   ],
+   "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02)",
+   "risk": [
+    "security"
+   ]
   }
  ]
 }

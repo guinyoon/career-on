@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **3차 묶음 통합 완료, 4차 병렬 묶음 진행 (P1-D2·P1-E·P1-K·P2-D·P2-C2·F-16)**
+최종 갱신: 2026-12-02 KST · 단계: **4차 묶음 6개 완료·재검증. P1-E·F-16 통합, P1-D2·P1-K·P2-C2·P2-D 창업자 확인 대기**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -51,7 +51,7 @@
 
 | 작업 | 저장소 · worktree · 브랜치 | 범위 | 통합 조건 |
 |---|---|---|---|
-| P1-D2 후보 원장 정식화 | 구인윤 · `.worktrees/career-on-P1-D2` · `feat/P1-D2-ledger-v14` | 회사 DB 스키마 v14 편입·백업, `/v1` 후보 엔드포인트, Discord 피드 HTTP 클라이언트, 주기 실행. **이번 묶음에서 `store.mjs`·`schema-migration.mjs` 단독 소유** | risk:data-migration → 창업자 확인 |
+| P1-D2 후보 원장 정식화 | 구인윤 · `.worktrees/career-on-P1-D2` · `feat/P1-D2-ledger-v14` | 회사 DB 스키마 v14 편입·백업, `/v1` 후보 엔드포인트, Discord 피드 HTTP 클라이언트, 주기 실행. **이번 묶음에서 `store.mjs`·`schema-migration.mjs` 단독 소유** | **완료·재검증 (`6b0d989`, verify 769/757/0/12, discord 169/169)** → 창업자 확인 대기. 운영 DB는 V14 스크립트로 이전(별도 승인) |
 | P1-E 출처별 수집 상태 | 구인윤 · `.worktrees/career-on-P1-E` · `feat/P1-E-source-health` | 원장 기록에서 출처 상태(마지막 성공, 페이지·후보 수) 계산, 실패 시 "새 공고 없음" 금지 | **통합 완료 `e7e8ad5`** (verify 747/735/0/12, discord 165/165) |
 | P1-K 이설 비밀값·OAuth 안전화 | 구인윤 · `.worktrees/career-on-P1-K` · `fix/P1-K-discord-secrets` | Google 토큰 평문 제거, OAuth state 검증, 상태 파일 원자적 쓰기. WorkStore 이전은 P1-K2로 분리 | **완료·재검증 (`e7a6aec`, discord 189/189)** → 창업자 확인 대기 |
 | P2-D 관심·브리핑 | 제브리스 · `.worktrees/jebris-P2-D` · `feat/P2-D-interest-briefing` | 관심·저장·관심없음 저장(Oracle SQL 04, 실행 안 함), 아침 브리핑 묶음, quiet hours | **완료·재검증 (`ad4cb04`, 21/21)** → 창업자 확인 대기 |
