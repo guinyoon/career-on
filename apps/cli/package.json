@@ -1,0 +1,17 @@
+{
+  "name": "careeron-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only command line client (lookup and export) for the career-on /v1 API",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "careeron": "src/index.mjs"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}
