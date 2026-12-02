@@ -649,7 +649,10 @@
     "test/intake-candidates*"
    ],
    "evidence": null,
-   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D (feat/P1-D-collector-ledger). src/server.mjs는 P0-10 소유. HTTP 전송은 P0-10 통합 뒤 연결하고 이번 범위는 계약 변환·원장 기록·파일/표준입력 경로"
+   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D (feat/P1-D-collector-ledger). src/server.mjs는 P0-10 소유. HTTP 전송은 P0-10 통합 뒤 연결하고 이번 범위는 계약 변환·원장 기록·파일/표준입력 경로 | 2026-12-02 조율자 재검증: 브랜치 1946355(develop dd99d33 위 rebase, 8파일 +1167). npm run verify 700/688/0/12, 핵심 import 633 node:/src만, typecheck:discord 0, test:discord 162/162 토큰 없이. 설계 이탈: 원장을 회사 DB가 아니라 별도 SQLite(<root>/candidate-ledger.db)에 둠(v13 스키마 digest 고정 때문), importIntake 직접 호출 대신 같은 멱등 규칙. 소유 밖 수정 2곳(apps/discord/package.json 테스트 목록, export-opportunities.ts --contract) 조율자 승인. 새 데이터 저장소라 risk:data-migration 추가 → 창업자 확인 대기. 후속 P1-D2",
+   "risk": [
+    "data-migration"
+   ]
   },
   {
    "id": "P1-E",
@@ -2105,6 +2108,35 @@
    "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요)",
    "risk": [
     "security",
+    "data-migration"
+   ]
+  },
+  {
+   "id": "P1-D2",
+   "phase": "P1",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "후보 원장 정식화: 회사 DB v14 편입·백업·/v1 엔드포인트·주기 실행",
+   "acceptance": [
+    "candidate-ledger를 store 스키마 v14로 편입하거나 별도 파일을 백업·복구 대상에 포함(결정 기록)",
+    "POST /v1/candidates/batches(candidate:ingest)와 원장 조회 엔드포인트가 CandidateLedger.record·exportView를 감쌈",
+    "Discord 피드의 파일 읽기를 /v1 HTTP 클라이언트로 교체",
+    "수집 → record → export 연쇄의 주기 실행 방식 결정과 구현",
+    "contest-audience-feed.ts·contest-repost-all.ts도 원장 모드 지원",
+    "candidate 계약에 기간·대상·주최·주제 선택 필드 추가 제안(ADR-015 절차)"
+   ],
+   "depends_on": [
+    "P1-D",
+    "P0-10"
+   ],
+   "owns": [
+    "src/intake/",
+    "apps/discord/src/services/contest-audience-feed.ts",
+    "apps/discord/src/services/contest-repost-all.ts"
+   ],
+   "notes": "P1-D 작업자 보고의 남은 일",
+   "risk": [
     "data-migration"
    ]
   }

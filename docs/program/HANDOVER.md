@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **3차 병렬 묶음 진행 (P2-G·P0-10·P1-D·P1-A2·P2-C)**
+최종 갱신: 2026-12-02 KST · 단계: **3차 병렬 묶음 5개 완료·재검증, 통합 확인 대기**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -54,11 +54,13 @@
 |---|---|---|---|
 | P2-G 웹 보안 | 제브리스 · `.worktrees/jebris-P2-G` · `fix/P2-G-web-security` | CSRF, POST 로그아웃, 로그인 시도 제한, `/api/chat` 멱등 키 | **완료·조율자 재검증 (`399239b`, 테스트 12/12)** → 창업자 확인 대기 |
 | P0-10 `/v1` API 골격·서비스 인증 | 구인윤 · `.worktrees/career-on-P0-10` · `feat/P0-10-v1-api-auth` | 에러 봉투, correlationId, schemaVersion, Idempotency-Key, 클라이언트별 범위 토큰, userRef만 허용 | **완료·조율자 재검증 (`10461af`, verify 709/697/0/12)** → 창업자 확인 대기. 후속 P0-12 |
-| P1-D 수집기 → 후보 원장 | 구인윤 · `.worktrees/career-on-P1-D` · `feat/P1-D-collector-ledger` | 이설 수집 결과를 candidate 계약으로 변환해 원장에 기록, Discord 피드가 원장을 읽음. HTTP 연결은 P0-10 뒤 | 조율자 재검증 |
+| P1-D 수집기 → 후보 원장 | 구인윤 · `.worktrees/career-on-P1-D` · `feat/P1-D-collector-ledger` | 이설 수집 결과를 candidate 계약으로 변환해 원장에 기록, Discord 피드가 원장을 읽음. HTTP 연결은 P0-10 뒤 | **완료·조율자 재검증 (`1946355`, verify 700/688/0/12, discord 162/162)** → 별도 SQLite 원장이라 창업자 확인 대기. 후속 P1-D2 |
 | P1-A2 v12→v13 이전 스크립트 | 구인윤 · `.worktrees/career-on-P1-A2` · `feat/P1-A2-v13-migration` | 합성 v12 DB 리허설, 레거시 receipt 대사 절차 | **완료·조율자 재검증 (`dd9365e`, verify 708/696/0/12)** → 창업자 확인 대기. 운영 DB 실제 실행은 별도 승인 |
 | P2-C 공고 확장·영속 알림함 | 제브리스 · `.worktrees/jebris-P2-C` · `feat/P2-C-opportunity-inbox` | 기회 API 스텁 조회, Oracle 알림함 테이블·마이그레이션 SQL(실행 안 함), 사용자 간 격리. 화면은 P2-G 뒤 | **완료·조율자 재검증 (`0b5959c`, 테스트 12/12)** → 창업자 확인 대기. SQL 실제 실행은 별도 승인 |
 
-**다음 묶음 후보:** P1-K(이설 상태·Google 토큰, P1-D와 `apps/discord/src/services/` 겹쳐 P1-D 뒤), P0-08·P0-09(경로를 `apps/discord`로 갱신 완료), P1-E(P1-D 뒤), P0-11.
+**통합 순서(확인 후):** 제브리스 P2-G → P2-C, 구인윤 P1-A2 → P0-10 → P1-D. 합칠 때마다 검증 재실행.
+
+**다음 묶음 후보:** P1-K(이설 상태·Google 토큰, P1-D 통합 뒤), P0-12(/v1 보강), P1-D2(원장 정식화), P0-08·P0-09(경로를 `apps/discord`로 갱신 완료), P1-E(P1-D 뒤), P0-11.
 
 **후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤 GitHub Actions가 push 후에도 워크플로 0개로 보임 (조직 Actions 설정 확인 필요, 창업자). P0-05 GitHub Actions는 포크에서 성공(run 46774528460).
 
