@@ -14,6 +14,7 @@ import {
   CLEAN_RUN_PHRASES, DEFAULT_EXPECTED_SOURCES, SOURCE_LABELS, SOURCE_STATUS, deriveSourceHealth, summarizeSourceHealth,
 } from '../src/intake/source-health.mjs';
 import { parseArgs } from '../src/intake/source-health-cli.mjs';
+import { EXPECTED_SOURCES, SOURCE_DISPLAY_NAMES } from '../src/intake/source-registry.mjs';
 
 const cli = fileURLToPath(new URL('../src/intake/source-health-cli.mjs', import.meta.url));
 const clock = () => Date.parse('2026-12-02T03:00:00Z');
@@ -274,4 +275,75 @@ test('CLI reads the ledger with a read-only principal and prints JSON; exit 4 wh
   const ok = runCli(['--from-export', clean]);
   assert.equal(ok.status, 0, ok.err);
   assert.equal(JSON.parse(ok.out).summary.text, '모든 출처 확인 완료 · 새 공고 없음');
+});
+
+test('P1-D3: per-source instants, incomplete-run streak and new counts are read from the ledger view, not re-derived', t => {
+  const ledger = memoryLedger(t);
+  recordRun(ledger, RUN1, {}, { [P.wevity]: ['w1'] });
+  recordRun(ledger, RUN2, { [P.wevity]: 'partial' }, { [P.wevity]: ['w1', 'w2'] });
+  recordRun(ledger, RUN3, { [P.wevity]: 'failed' });
+  const view = ledger.exportView();
+  const wevity = deriveSourceHealth(view).sources.find(s => s.producer === P.wevity);
+  assert.deepEqual(
+    [wevity.status, wevity.lastAttemptAt, wevity.lastSuccessAt, wevity.lastPartialAt, wevity.lastFailedAt, wevity.consecutiveIncompleteRuns],
+    ['failed', RUN3, RUN1, RUN2, RUN3, 2],
+  );
+  // The values are the view's own: a changed view row changes the report.
+  const row = view.sources.find(s => s.producer === P.linkareer);
+  Object.assign(row, { newInLatestRun: 4, lastAttemptAt: RUN1, consecutiveIncompleteRuns: 0 });
+  const linkareer = deriveSourceHealth(view).sources.find(s => s.producer === P.linkareer);
+  assert.equal(linkareer.newCandidateCount, 4);
+  assert.equal(linkareer.lastAttemptAt, RUN1);
+  // A never-recorded source has no instants and no streak.
+  const missing = deriveSourceHealth(view, { expectedSources: [...DEFAULT_EXPECTED_SOURCES, 'iseol.collector.future'] })
+    .sources.find(s => s.producer === 'iseol.collector.future');
+  assert.deepEqual([missing.status, missing.lastFailedAt, missing.consecutiveIncompleteRuns], ['missing', null, 0]);
+});
+
+test('P1-D3: an export without the per-source fields is refused instead of guessing what is new', t => {
+  const ledger = memoryLedger(t);
+  recordRun(ledger, RUN1);
+  for (const key of ['lastAttemptAt', 'lastPartialAt', 'lastFailedAt', 'consecutiveIncompleteRuns', 'newInLatestRun']) {
+    const view = ledger.exportView();
+    delete view.sources[0][key];
+    assert.throws(() => deriveSourceHealth(view), /P1-D3/, key);
+  }
+  const bad = ledger.exportView();
+  bad.sources[0].newInLatestRun = -1;
+  assert.throws(() => deriveSourceHealth(bad), TypeError);
+});
+
+test('P1-D3: "새 공고 없음" still needs every expected source complete, also when one run mixes batch outcomes', t => {
+  const ledger = memoryLedger(t);
+  recordRun(ledger, RUN1, {}, { [P.wevity]: ['w1'] });
+  recordRun(ledger, RUN2, {}, { [P.wevity]: ['w1'] });
+  // A second wevity batch in the same run reports partial: the run is partial, so no clean-run claim.
+  ledger.record({ ...batch(P.wevity, RUN2, 'partial', ['w9']), batchId: 'B-wevity-second-page' });
+  const report = deriveSourceHealth(ledger.exportView());
+  const wevity = report.sources.find(s => s.producer === P.wevity);
+  assert.equal(wevity.status, 'partial');
+  assert.equal(wevity.lastSuccessAt, RUN2, 'the complete batch of the run is still its last complete batch');
+  assert.equal(wevity.newCandidateCount, 1);
+  const summary = summarizeSourceHealth(report);
+  assert.equal(summary.canReportNoNewPostings, false);
+  assert.equal(claimsCleanRun(summary.text), false, summary.text);
+
+  // Next clean run with nothing new: every source complete → "새 공고 없음" is allowed again.
+  recordRun(ledger, RUN3, {}, { [P.wevity]: ['w1', 'w9'] });
+  const clean = summarizeSourceHealth(deriveSourceHealth(ledger.exportView()));
+  assert.equal(clean.text, '모든 출처 확인 완료 · 새 공고 없음');
+});
+
+test('P1-D3: expected sources and labels come from the backend registry; unknown producers are still shown', t => {
+  assert.deepEqual(DEFAULT_EXPECTED_SOURCES, EXPECTED_SOURCES);
+  assert.deepEqual(SOURCE_LABELS, SOURCE_DISPLAY_NAMES);
+  const ledger = memoryLedger(t);
+  recordRun(ledger, RUN1);
+  ledger.record(batch('plugin.collector.unlisted', RUN1, 'failed'));
+  const report = deriveSourceHealth(ledger.exportView());
+  const unknown = report.sources.find(s => s.producer === 'plugin.collector.unlisted');
+  assert.deepEqual([unknown.expected, unknown.label, unknown.status], [false, 'plugin.collector.unlisted', 'failed']);
+  const summary = summarizeSourceHealth(report);
+  assert.equal(summary.canReportNoNewPostings, false, 'an unknown producer that failed the latest run still blocks');
+  assert.match(summary.text, /plugin\.collector\.unlisted 실패/);
 });

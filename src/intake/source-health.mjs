@@ -1,40 +1,23 @@
 // Per-source collection status (P1-E, REQ-OPP-003/004/005, FLOWS §2).
 //
 // Derives, for every expected collector source, a status (completed / partial / failed / not_run /
-// missing), lastSuccessAt, lastAttemptAt, pages fetched and candidate counts. Input is the read model
+// missing), lastSuccessAt, lastAttemptAt, pages fetched and candidate counts. Since P1-D3 the per-source
+// instants, consecutive incomplete runs and new-listing counts come from the ledger view itself, and the
+// expected sources come from the backend registry (source-registry.mjs). Input is the read model
 // returned by CandidateLedger#exportView() (P1-D) — the ledger is treated as an interface, never queried
 // directly, so the storage move into the Enterprise schema (P1-D2) does not change this module.
 //
 // Rules only: deterministic, no network, no model calls. Fail-closed: anything that is not a recorded,
 // completed run of an expected source blocks the "새 공고 없음" / "모든 출처 확인 완료" wording.
 
+import { EXPECTED_SOURCES, SOURCE_DISPLAY_NAMES, sourceDisplayName } from './source-registry.mjs';
+
 export const SOURCE_STATUS = Object.freeze(['completed', 'partial', 'failed', 'not_run', 'missing']);
 
-/**
- * The seven portal collectors (REQ-OPP-001). Producer ids follow the Discord collector
- * (`apps/discord/src/services/opportunity-candidates.ts` COLLECTOR_SOURCE_SLUGS); root src/ must not
- * import from apps/*, so the list is repeated here and pinned by a test.
- */
-export const DEFAULT_EXPECTED_SOURCES = Object.freeze([
-  'iseol.collector.wevity',
-  'iseol.collector.thinkcontest',
-  'iseol.collector.contestkorea',
-  'iseol.collector.allcon',
-  'iseol.collector.linkareer',
-  'iseol.collector.detizen',
-  'iseol.collector.spectory',
-]);
-
-export const SOURCE_LABELS = Object.freeze({
-  'iseol.collector.wevity': '위비티',
-  'iseol.collector.thinkcontest': '씽굿',
-  'iseol.collector.contestkorea': '콘테스트코리아',
-  'iseol.collector.allcon': '올콘',
-  'iseol.collector.linkareer': '링커리어',
-  'iseol.collector.detizen': '대티즌',
-  'iseol.collector.spectory': '스펙토리',
-  'iseol.collector.gpt-research': 'GPT 리서치',
-});
+// Expected sources and display names come from the backend registry (source-registry.mjs, P1-D3). The two
+// exports below keep their P1-E names for existing callers.
+export const DEFAULT_EXPECTED_SOURCES = EXPECTED_SOURCES;
+export const SOURCE_LABELS = SOURCE_DISPLAY_NAMES;
 
 const STATUS_LABELS = Object.freeze({
   completed: '완료', partial: '부분 수집', failed: '실패', not_run: '미실행', missing: '기록 없음',
@@ -48,11 +31,12 @@ export const CLEAN_RUN_PHRASES = Object.freeze(['새 공고 없음', '새 공고
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const toMs = value => (typeof value === 'string' ? Date.parse(value) : NaN);
+const isInstantOrNull = value => value === null || Number.isFinite(toMs(value));
+const isCount = value => Number.isInteger(value) && value >= 0;
 const sameInstant = (a, b) => Number.isFinite(toMs(a)) && toMs(a) === toMs(b);
 
-export function sourceLabel(producer) {
-  return Object.hasOwn(SOURCE_LABELS, producer) ? SOURCE_LABELS[producer] : producer;
-}
+/** Display name from the registry; an unknown producer keeps its raw id. */
+export const sourceLabel = sourceDisplayName;
 
 function assertLedgerView(view) {
   if (!isObject(view) || view.kind !== 'candidate-ledger-export' || view.schemaVersion !== 1
@@ -62,6 +46,11 @@ function assertLedgerView(view) {
   for (const source of view.sources) {
     if (!isObject(source) || typeof source.producer !== 'string' || typeof source.inLatestRun !== 'boolean') {
       throw new TypeError('candidate-ledger-export has a malformed source row');
+    }
+    // P1-D3 per-source fields. An export written before them cannot say what is new; re-export instead of guessing.
+    if (!['lastAttemptAt', 'lastCompleteAt', 'lastPartialAt', 'lastFailedAt'].every(key => isInstantOrNull(source[key]))
+        || !isCount(source.consecutiveIncompleteRuns) || !isCount(source.newInLatestRun)) {
+      throw new TypeError('candidate-ledger-export source row lacks the P1-D3 fields; export the ledger again');
     }
   }
 }
@@ -89,6 +78,7 @@ function deriveOne(producer, entry, candidates, stats, expected) {
     return {
       producer, label: sourceLabel(producer), expected, status: 'missing', reason: 'no_batch_recorded',
       ledgerHealth: null, inLatestRun: false, lastAttemptAt: null, lastSuccessAt: null,
+      lastPartialAt: null, lastFailedAt: null, consecutiveIncompleteRuns: 0,
       pagesFetched: null, candidateCount: 0, newCandidateCount: 0, knownCandidateCount: 0, batchIds: [],
     };
   }
@@ -103,13 +93,17 @@ function deriveOne(producer, entry, candidates, stats, expected) {
     producer, label: sourceLabel(producer), expected, status, reason,
     ledgerHealth: entry.sourceHealth ?? null,
     inLatestRun: entry.inLatestRun,
-    lastAttemptAt: entry.latestObservedAt ?? null,
+    // Read from the ledger view (P1-D3), never re-derived here.
+    lastAttemptAt: entry.lastAttemptAt,
     // Only a complete batch counts as success; failed / partial runs keep the previous value (REQ-OPP-005).
-    lastSuccessAt: entry.lastCompleteAt ?? null,
+    lastSuccessAt: entry.lastCompleteAt,
+    lastPartialAt: entry.lastPartialAt,
+    lastFailedAt: entry.lastFailedAt,
+    consecutiveIncompleteRuns: entry.consecutiveIncompleteRuns,
     pagesFetched: stat && sameInstant(stat.observedAt, entry.latestObservedAt) ? stat.pagesFetched : null,
     candidateCount: Number.isInteger(entry.latestCandidateCount) ? entry.latestCandidateCount : 0,
-    // First seen in this source's latest attempt.
-    newCandidateCount: own.filter(c => sameInstant(c.firstSeenAt, entry.latestObservedAt)).length,
+    // Listings first seen in this source's latest run, counted by the ledger.
+    newCandidateCount: entry.newInLatestRun,
     knownCandidateCount: own.length,
     batchIds: Array.isArray(entry.latestBatchIds) ? [...entry.latestBatchIds] : [],
   };

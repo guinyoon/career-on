@@ -152,44 +152,101 @@ export class CandidateLedger {
   }
 
   /**
-   * Read model for clients (Discord feed via GET /v1/candidates/ledger, or the CLI export file). Per producer: latest run health and
-   * lastCompleteAt; per (producer, listingId): the latest observation with first/last seen times.
+   * Per-producer source rows plus the run instants the candidate rows need. A producer's "run" is every batch
+   * it recorded at one observedAt; the run's health is its least healthy batch.
+   *
+   * - lastAttemptAt: newest batch that was not `not_run` (the collector actually tried the source).
+   * - lastCompleteAt / lastPartialAt / lastFailedAt: newest batch with that health (a later failure never
+   *   erases an earlier success, REQ-OPP-005).
+   * - consecutiveIncompleteRuns: this producer's newest runs that did not complete (partial, failed or not_run),
+   *   counted back to its last complete run. A global run the producer is missing from is not a recorded run
+   *   of that producer and is reported through inLatestRun=false instead.
+   * - newInLatestRun: listings first observed in this producer's latest run.
    */
-  exportView() {
+  #sourceState() {
     const ws = this.#workspace;
     const receipts = this.#db.prepare(`SELECT batch_id, producer, observed_at, observed_ms, source_health, candidate_count
       FROM candidate_batch_receipt WHERE workspace=? ORDER BY producer, observed_ms, batch_id`).all(ws);
     const latestRunMs = receipts.reduce((max, row) => Math.max(max, row.observed_ms), -Infinity);
     const producers = new Map();
+    const lastAtKey = { complete: 'lastCompleteAt', partial: 'lastPartialAt', failed: 'lastFailedAt' };
     for (const row of receipts) {
-      const entry = producers.get(row.producer) ?? { producer: row.producer, latestMs: -Infinity, batches: [], lastCompleteAt: null };
-      if (row.observed_ms > entry.latestMs) { entry.latestMs = row.observed_ms; entry.batches = []; entry.latestObservedAt = row.observed_at; }
-      if (row.observed_ms === entry.latestMs) entry.batches.push(row);
-      if (row.source_health === 'complete') entry.lastCompleteAt = row.observed_at;
+      const entry = producers.get(row.producer) ?? {
+        producer: row.producer, latestMs: -Infinity, batches: [], runs: [],
+        lastAttemptAt: null, lastCompleteAt: null, lastPartialAt: null, lastFailedAt: null,
+      };
+      if (row.observed_ms > entry.latestMs) {
+        entry.latestMs = row.observed_ms; entry.batches = []; entry.latestObservedAt = row.observed_at;
+        entry.runs.push({ ms: row.observed_ms, health: row.source_health });
+      }
+      entry.batches.push(row);
+      const run = entry.runs.at(-1);
+      if (healthRank[row.source_health] < healthRank[run.health]) run.health = row.source_health;
+      // Rows arrive in observed_ms order, so the last assignment is the newest instant.
+      if (row.source_health !== 'not_run') entry.lastAttemptAt = row.observed_at;
+      if (Object.hasOwn(lastAtKey, row.source_health)) entry[lastAtKey[row.source_health]] = row.observed_at;
       producers.set(row.producer, entry);
     }
+    const firstSeen = this.#db.prepare(`SELECT producer, first_ms, COUNT(*) AS n FROM (
+        SELECT producer, listing_id, MIN(observed_ms) AS first_ms FROM candidate_observation WHERE workspace=? GROUP BY producer, listing_id)
+      GROUP BY producer, first_ms`).all(ws);
+    const newCount = new Map(firstSeen.map(row => [row.producer + '\u0000' + row.first_ms, row.n]));
     const sources = [...producers.values()].map(entry => {
-      const health = entry.batches.map(b => b.source_health).sort((a, b) => healthRank[a] - healthRank[b])[0];
+      let incompleteRuns = 0;
+      for (let i = entry.runs.length - 1; i >= 0 && entry.runs[i].health !== 'complete'; i--) incompleteRuns++;
       return {
         producer: entry.producer,
-        sourceHealth: health,
+        sourceHealth: entry.runs.at(-1).health,
         latestObservedAt: entry.latestObservedAt,
         latestBatchIds: entry.batches.map(b => b.batch_id),
         latestCandidateCount: entry.batches.reduce((n, b) => n + b.candidate_count, 0),
+        lastAttemptAt: entry.lastAttemptAt,
         lastCompleteAt: entry.lastCompleteAt,
+        lastPartialAt: entry.lastPartialAt,
+        lastFailedAt: entry.lastFailedAt,
+        consecutiveIncompleteRuns: incompleteRuns,
+        newInLatestRun: newCount.get(entry.producer + '\u0000' + entry.latestMs) ?? 0,
         // A source missing from the newest run was not checked in that run.
         inLatestRun: entry.latestMs === latestRunMs,
       };
     });
-    const latestBySource = new Map([...producers.values()].map(entry => [entry.producer, entry.latestMs]));
-    const rows = this.#db.prepare(`SELECT o.producer, o.listing_id, o.batch_id, o.observed_ms, o.candidate, r.observed_at,
-        MIN(o.observed_ms) OVER w AS first_ms, MAX(o.observed_ms) OVER w AS last_ms,
-        ROW_NUMBER() OVER (PARTITION BY o.producer, o.listing_id ORDER BY o.observed_ms DESC, o.batch_id DESC) AS rn
-      FROM candidate_observation o JOIN candidate_batch_receipt r ON r.workspace=o.workspace AND r.batch_id=o.batch_id
-      WHERE o.workspace=?
-      WINDOW w AS (PARTITION BY o.producer, o.listing_id)
-      ORDER BY o.producer, o.listing_id`).all(ws).filter(row => row.rn === 1);
-    const candidates = rows.map(row => ({
+    const incompleteSources = sources.filter(s => s.sourceHealth !== 'complete' || !s.inLatestRun).map(s => s.producer);
+    return {
+      latestRunMs,
+      latestBySource: new Map([...producers.values()].map(entry => [entry.producer, entry.latestMs])),
+      summary: {
+        latestRunAt: Number.isFinite(latestRunMs) ? new Date(latestRunMs).toISOString() : null,
+        // "No new postings" may only be claimed when at least one run exists and every source completed it.
+        allSourcesComplete: sources.length > 0 && incompleteSources.length === 0,
+        incompleteSources,
+        sources,
+      },
+    };
+  }
+
+  /**
+   * Latest observation per (producer, listingId) in (producer, listingId) order. `after` is an exclusive
+   * keyset position; whole (producer, listingId) partitions are filtered before the window, so first/last
+   * seen times stay exact on every page.
+   */
+  #candidateRows(latestBySource, { after = null, limit = null } = {}) {
+    const params = [this.#workspace];
+    let keyset = '';
+    if (after) {
+      keyset = ' AND (o.producer > ? OR (o.producer = ? AND o.listing_id > ?))';
+      params.push(after.producer, after.producer, after.listingId);
+    }
+    let tail = '';
+    if (limit !== null) { tail = ' LIMIT ?'; params.push(limit); }
+    const rows = this.#db.prepare(`SELECT * FROM (
+        SELECT o.producer, o.listing_id, o.batch_id, o.observed_ms, o.candidate, r.observed_at,
+          MIN(o.observed_ms) OVER w AS first_ms, MAX(o.observed_ms) OVER w AS last_ms,
+          ROW_NUMBER() OVER (PARTITION BY o.producer, o.listing_id ORDER BY o.observed_ms DESC, o.batch_id DESC) AS rn
+        FROM candidate_observation o JOIN candidate_batch_receipt r ON r.workspace=o.workspace AND r.batch_id=o.batch_id
+        WHERE o.workspace=?${keyset}
+        WINDOW w AS (PARTITION BY o.producer, o.listing_id))
+      WHERE rn = 1 ORDER BY producer, listing_id${tail}`).all(...params);
+    return rows.map(row => ({
       producer: row.producer,
       ...JSON.parse(row.candidate),
       firstSeenAt: new Date(row.first_ms).toISOString(),
@@ -197,20 +254,52 @@ export class CandidateLedger {
       lastBatchId: row.batch_id,
       seenInLatestRun: row.last_ms === latestBySource.get(row.producer),
     }));
-    const incompleteSources = sources.filter(s => s.sourceHealth !== 'complete' || !s.inLatestRun).map(s => s.producer);
+  }
+
+  /**
+   * Read model for clients (Discord feed via GET /v1/candidates/ledger, or the CLI export file). Per producer: latest run health,
+   * last attempt / complete / partial / failed instants, consecutive incomplete runs and listings new in its latest run;
+   * per (producer, listingId): the latest observation with first/last seen times.
+   */
+  exportView() {
+    const { latestBySource, summary } = this.#sourceState();
     return {
       schemaVersion: 1,
       kind: 'candidate-ledger-export',
       generatedAt: new Date(this.#clock()).toISOString(),
-      latestRunAt: Number.isFinite(latestRunMs) ? new Date(latestRunMs).toISOString() : null,
-      // "No new postings" may only be claimed when at least one run exists and every source completed it.
-      allSourcesComplete: sources.length > 0 && incompleteSources.length === 0,
-      incompleteSources,
-      sources,
-      candidates,
+      ...summary,
+      candidates: this.#candidateRows(latestBySource),
+    };
+  }
+
+  /**
+   * One page of the read model (GET /v1/candidates/ledger?limit=&cursor=). Every page carries the full source
+   * summary (one row per producer) and at most `limit` candidates in stable (producer, listingId) order after the
+   * exclusive key `after`. `next` is the key to continue from, or null on the last page. Its kind differs from the
+   * full export on purpose: a page is never a complete candidate list and must not be read as one.
+   */
+  exportPage({ limit, after = null }) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) invalid('invalid candidate page limit');
+    if (after !== null && (!isObject(after) || typeof after.producer !== 'string' || typeof after.listingId !== 'string')) {
+      invalid('invalid candidate page position');
+    }
+    const { latestBySource, summary } = this.#sourceState();
+    const rows = this.#candidateRows(latestBySource, { after, limit: limit + 1 });
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return {
+      schemaVersion: 1,
+      kind: 'candidate-ledger-page',
+      generatedAt: new Date(this.#clock()).toISOString(),
+      ...summary,
+      items,
+      next: rows.length > limit ? { producer: last.producer, listingId: last.listingId } : null,
     };
   }
 }
+
+/** Upper bound of one ledger page (API.md §2.1.7: limit 1..100). */
+export const MAX_PAGE_LIMIT = 100;
 
 const sameRow = (columns, a, b) => columns.every(column => a[column] === b[column]);
 const objectSignature = db => db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all()
