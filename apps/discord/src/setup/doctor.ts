@@ -1,3 +1,5 @@
+import { GOOGLE_TOKEN_KEY_ENV, parseGoogleTokenKey } from "../services/calendar/google-token-store.js";
+
 export type DoctorInput = {
   env: Record<string, string | undefined>;
   hasStoredGoogleRefreshToken: boolean;
@@ -21,6 +23,14 @@ function has(env: Record<string, string | undefined>, key: string): boolean {
   return Boolean(env[key]?.trim());
 }
 
+function googleTokenKeyReady(env: Record<string, string | undefined>): boolean {
+  try {
+    return parseGoogleTokenKey(env[GOOGLE_TOKEN_KEY_ENV]) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function status(ok: boolean, label: string, missing = "누락"): string {
   return ok ? `✅ ${label} · 준비됨` : `❌ ${label} · ${missing}`;
 }
@@ -42,6 +52,7 @@ export function buildDoctorReport(input: DoctorInput): DoctorReport {
   } else {
     googleLines.push(status(googleClientReady, "OAuth Client"));
     googleLines.push(status(callbackReady, "OAuth callback"));
+    googleLines.push(status(googleTokenKeyReady(env), "Token 암호화 키 (GOOGLE_TOKEN_KEY)", "누락 또는 형식 오류 · 32바이트 base64"));
     if (authorized) {
       googleLines.push("✅ Google authorization · 연결됨");
     } else if (googleReadyForAuthorization) {

@@ -14,6 +14,7 @@ import { handleProjectAutocomplete, handleProjectCommand } from "./commands/proj
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
+import { initializeGoogleTokenStorage } from "./services/calendar/google-token-store.js";
 import { startContestAudienceFeedPolling } from "./services/contest-audience-feed.js";
 import { startContestFeedPolling } from "./services/contest-feed.js";
 import { ensureContestPrepAnnouncementChannels } from "./services/contest-prep-announcement.js";
@@ -228,5 +229,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
   }
 });
+
+// One-time encryption of a legacy plaintext data/google-oauth.json; without GOOGLE_TOKEN_KEY calendar stays off.
+const googleToken = await initializeGoogleTokenStorage();
+if (!config.googleRefreshToken && googleToken.status === "ok") config.googleRefreshToken = googleToken.refreshToken;
 
 await client.login(config.discordToken);

@@ -25,4 +25,4 @@ The full Iseol history is kept. The subtree merge commit has `f2faf21` as its se
 
 ## Deferred
 
-- The Google refresh token is still stored in plaintext in `data/google-oauth.json`. Moving it needs a secret-store and key-management design, so it is handled in P1-K and not in P1-C.
+- ~~The Google refresh token is still stored in plaintext in `data/google-oauth.json`.~~ Done in P1-K: the token is stored AES-256-GCM encrypted in `data/google-oauth.enc` with the key from `GOOGLE_TOKEN_KEY`; the legacy plaintext file is migrated once at startup (`docs/operations/google-token-encryption.md`). Moving state into the backend WorkStore is P1-K2.

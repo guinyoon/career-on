@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import sharp from "sharp";
 import type { RepositoryRef } from "./github.js";
 
@@ -96,8 +97,7 @@ async function readLinks(): Promise<GitHubAccountLink[]> {
 }
 
 async function writeLinks(links: GitHubAccountLink[]): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(links, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, links);
 }
 
 export async function linkGitHubAccount(

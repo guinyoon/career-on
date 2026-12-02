@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 
 export type ProjectTaskStatus = "open" | "completed";
 export type ProjectTaskRepositorySide = "frontend" | "backend";
@@ -39,8 +40,7 @@ async function readTasks(): Promise<StoredProjectTask[]> {
 }
 
 async function writeTasks(tasks: StoredProjectTask[]): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(tasks, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, tasks);
 }
 
 export async function saveProjectTask(

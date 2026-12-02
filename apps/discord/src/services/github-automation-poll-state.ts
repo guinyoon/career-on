@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 
 export type GitHubAutomationPollState = {
   repositories: Record<string, { milestones: Record<string, string> }>;
@@ -22,10 +23,7 @@ export class GitHubAutomationPollStateStore {
   }
 
   private async write(state: GitHubAutomationPollState): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const temp = `${this.file}.tmp`;
-    await writeFile(temp, JSON.stringify(state, null, 2), "utf8");
-    await rename(temp, this.file);
+    await writeJsonAtomic(this.file, state);
   }
 
   async getMilestones(projectId: string, repository: string): Promise<Record<string, string>> {

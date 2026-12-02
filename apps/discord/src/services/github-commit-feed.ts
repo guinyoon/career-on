@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeJsonAtomic } from "../storage/atomic-file.js";
 import { Client, EmbedBuilder, TextChannel } from "discord.js";
 import { config } from "../config.js";
 import type { RepositoryRef } from "./github.js";
@@ -34,8 +35,7 @@ async function readStates(): Promise<CommitFeedState[]> {
 }
 
 async function writeStates(states: CommitFeedState[]): Promise<void> {
-  await mkdir(dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(states, null, 2), "utf8");
+  await writeJsonAtomic(DATA_FILE, states);
 }
 
 function stateKey(project: StoredProject, side: RepositorySide): string {

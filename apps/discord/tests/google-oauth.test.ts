@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -69,13 +70,14 @@ test("google authorization url requests offline calendar access with csrf state"
   assert.match(url.searchParams.get("scope") ?? "", /googleapis\.com\/auth\/calendar/);
 });
 
-test("google oauth token store persists only the refresh token", async () => {
+test("google oauth token store persists only the encrypted refresh token", async () => {
   const dir = await mkdtemp(join(tmpdir(), "iseol-google-oauth-"));
   try {
-    const store = new GoogleOAuthTokenStore(join(dir, "google-oauth.json"));
+    const store = new GoogleOAuthTokenStore({ encryptedPath: join(dir, "google-oauth.enc"), legacyPlaintextPath: join(dir, "google-oauth.json"), env: { GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64") } });
     assert.equal(await store.getRefreshToken(), "");
     await store.saveRefreshToken("refresh-123");
     assert.equal(await store.getRefreshToken(), "refresh-123");
+    assert.doesNotMatch(await readFile(join(dir, "google-oauth.enc"), "utf8"), /refresh-123/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

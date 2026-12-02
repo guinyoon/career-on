@@ -287,7 +287,10 @@ Discord 작업 카드 생성
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 PUBLIC_BASE_URL=https://iseol.example.com
+GOOGLE_TOKEN_KEY=... # 32바이트 난수의 base64. refresh token 암호화 키
 ```
+
+`GOOGLE_TOKEN_KEY`가 없으면 Calendar 연동만 꺼지고 나머지 기능은 동작합니다. 키 생성, 기존 평문 `data/google-oauth.json` 1회 이전, 롤백은 [`docs/operations/google-token-encryption.md`](docs/operations/google-token-encryption.md)를 따릅니다.
 
 Google Cloud Console에서 Calendar API를 활성화하고 OAuth 2.0 Client의 Authorized redirect URI에 다음 주소를 등록합니다.
 
@@ -315,7 +318,7 @@ docker compose up -d --build
 
 승인이 끝나면 이설이 자동으로:
 
-1. refresh token을 `data/google-oauth.json`에 저장
+1. refresh token을 `GOOGLE_TOKEN_KEY`로 암호화해서 `data/google-oauth.enc`에 저장
 2. 프로젝트 Calendar 생성
 3. 프로젝트에 Calendar ID/URL 저장
 4. Discord 허브 상태 갱신
@@ -486,9 +489,13 @@ NOTION_TOKEN=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 PUBLIC_BASE_URL=
+GOOGLE_TOKEN_KEY=
+GOOGLE_TOKEN_KEEP_PLAINTEXT_BACKUP=
 GOOGLE_REFRESH_TOKEN=
 GOOGLE_REDIRECT_URI=
 ```
+
+`GOOGLE_TOKEN_KEEP_PLAINTEXT_BACKUP=1`은 평문 토큰 파일 이전 때 평문 백업을 남기는 opt-in입니다. 기본값(비움)은 평문을 남기지 않습니다.
 
 ### 기타 선택 기능
 
@@ -510,7 +517,8 @@ ISEOL_PORT=8787
 
 - `.env`는 Git에 커밋하지 않습니다.
 - `data/` 전체가 Git ignore 대상입니다.
-- Google OAuth refresh token은 runtime `data/google-oauth.json`에만 저장합니다.
+- Google OAuth refresh token은 runtime `data/google-oauth.enc`에 AES-256-GCM으로 암호화해서만 저장합니다. 키(`GOOGLE_TOKEN_KEY`)는 `.env`/비밀 저장소에만 둡니다.
+- `data/*.json` 상태 파일은 임시 파일 → fsync → rename으로 원자적으로 씁니다(`src/storage/atomic-file.ts`).
 - Docker build context에도 `.env`와 `data/`가 들어가지 않습니다.
 - Discord UI에서 PAT/OAuth Client Secret을 입력받지 않습니다.
 - 자동 복구는 사용자 채널/메시지를 임의 삭제하지 않습니다.
