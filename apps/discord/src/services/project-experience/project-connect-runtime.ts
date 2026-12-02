@@ -145,7 +145,8 @@ async function ensureReview(github: GitHubWebhookService, project: StoredProject
 }
 
 async function ensureCalendar(interaction: ButtonInteraction, project: StoredProject, result: QuickConnectResult): Promise<{ project: StoredProject; authorizationUrl?: string }> {
-  const storedToken = await new GoogleOAuthTokenStore().getRefreshToken().catch(() => "");
+  const tokenStore = new GoogleOAuthTokenStore();
+  const storedToken = await tokenStore.getRefreshToken().catch(() => "");
   const refreshToken = resolveGoogleRefreshToken(config.googleRefreshToken, storedToken);
   const redirectUri = buildGoogleOAuthRedirectUri(config.publicBaseUrl, config.googleRedirectUri);
   const action = googleCalendarConnectAction({ hasCalendar: Boolean(project.calendarId), clientId: config.googleClientId, clientSecret: config.googleClientSecret, publicBaseUrl: redirectUri, refreshToken });
@@ -155,6 +156,11 @@ async function ensureCalendar(interaction: ButtonInteraction, project: StoredPro
   }
   if (action === "needs_admin") {
     result.needsAdmin.push("Google Calendar · OAuth Client/공개 URL 설정");
+    return { project };
+  }
+  if (action === "authorize" && !tokenStore.keyReady()) {
+    // Without GOOGLE_TOKEN_KEY the refresh token cannot be stored encrypted, so do not start OAuth.
+    result.needsAdmin.push("Google Calendar · GOOGLE_TOKEN_KEY(토큰 암호화 키) 설정");
     return { project };
   }
   if (action === "authorize") {

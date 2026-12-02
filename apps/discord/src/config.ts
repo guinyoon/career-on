@@ -1,5 +1,5 @@
 ﻿import "dotenv/config";
-import { readFileSync } from "node:fs";
+import { GoogleOAuthTokenStore } from "./services/calendar/google-token-store.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -14,13 +14,9 @@ function missing(name: string, feature?: string): Error {
     : `${name} 환경변수가 필요합니다.`);
 }
 
-function storedGoogleRefreshToken(): string {
-  try {
-    const parsed = JSON.parse(readFileSync("data/google-oauth.json", "utf8")) as { refreshToken?: unknown };
-    return typeof parsed.refreshToken === "string" ? parsed.refreshToken.trim() : "";
-  } catch {
-    return "";
-  }
+// 저장된 refresh token은 GOOGLE_TOKEN_KEY로 암호화되어 있다. 키가 없으면 ""(Calendar 연동 꺼짐).
+function storedGoogleRefreshToken(env: Env): string {
+  return new GoogleOAuthTokenStore({ env }).loadSync().refreshToken;
 }
 
 // 봇 실행에 꼭 필요한 값. 선언 순서가 곧 검사 순서다.
@@ -61,7 +57,7 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     if (!value) throw missing(name, feature);
     return value;
   };
-  const readStoredToken = options.readStoredGoogleRefreshToken ?? storedGoogleRefreshToken;
+  const readStoredToken = options.readStoredGoogleRefreshToken ?? (() => storedGoogleRefreshToken(env));
 
   return {
     get discordToken(): string {

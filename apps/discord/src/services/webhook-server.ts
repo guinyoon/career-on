@@ -287,6 +287,12 @@ async function handleGoogleOAuthCallback(client: Client, req: IncomingMessage, r
       htmlResponse(res, 400, "연결 요청 만료", "Discord에서 Calendar 연결 버튼을 다시 눌러주세요.");
       return;
     }
+    const tokenStore = new GoogleOAuthTokenStore();
+    if (!tokenStore.keyReady()) {
+      console.warn("Google Calendar OAuth callback 거부: GOOGLE_TOKEN_KEY가 없어 refresh token을 암호화 저장할 수 없습니다.");
+      htmlResponse(res, 503, "연결 준비 필요", "이설 서버의 Google token 암호화 키 설정을 먼저 완료해주세요.");
+      return;
+    }
 
     const project = await findProject(session.projectId);
     if (!project || project.guildId !== session.guildId) {
@@ -300,7 +306,7 @@ async function handleGoogleOAuthCallback(client: Client, req: IncomingMessage, r
       redirectUri,
       code,
     });
-    await new GoogleOAuthTokenStore().saveRefreshToken(refreshToken);
+    await tokenStore.saveRefreshToken(refreshToken);
     config.googleRefreshToken = refreshToken;
 
     let latest = project;
