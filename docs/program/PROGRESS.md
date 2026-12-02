@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 · Claude · F-6 정기 대회 예상 알림 (단건, 통합)
+
+- [확인] `feat/F-6-recurrence-alert` → develop squash `c92b696`. 새 파일 2개(`src/intake/recurrence.mjs`, `test/intake-recurrence.test.mjs`)만 추가, 공유 파일 변경 없음. AI 호출 0.
+- 묶는 규칙: 분류|공식 출처 호스트|연도·회차를 뺀 제목이 정확히 같을 때. 예상 결과는 항상 `estimated: true`·`official: false`·`예상`, 근거 회차와 신뢰도(high/medium/low) 포함. 올해 공식 공고가 진행 중이면 `superseded`.
+- [확인] 통합 후 `npm run verify` exit 0, 851개 중 839 통과·0 실패·12 건너뜀. 집중 12/12.
+- [다음] X-2와 같은 공백: P1-G 공고 원장(`OpportunityRevisionStore`)에 전체 목록 읽기가 없어 실데이터 연결 불가. 발송은 X-1(Codex)에서 `dedupeKey`로 중복 제거.
+
+---
+
 ## 2026-12-03 · Claude · X-2 ICS 마감 캘린더 구독 (단건, 통합)
 
 - [확인] `feat/X-2-ics-feed` → develop squash `959b6e1`. RFC 5545 직렬화(`src/notify/ics.mjs`), 피드 토큰 저장·경로(`src/notify/ics-feeds.mjs`, `.enterprise-data/calendar-feeds/feeds.json`, 다이제스트만 저장). 공유 파일 변경은 `router.mjs`(경로별 Content-Type, `replayBody`)·`routes.mjs`·`server.mjs` 몇 줄. DB 스키마 변경 없음.

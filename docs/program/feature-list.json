@@ -1395,7 +1395,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "정기 대회 사전 알림",
    "acceptance": [
     "작년 revision 기반 예상 시기, '예상'으로 표시"
@@ -1404,10 +1404,17 @@
     "P1-G"
    ],
    "owns": [
-    "src/intake/recurrence*"
+    "src/intake/recurrence*",
+    "test/intake-recurrence"
    ],
-   "evidence": null,
-   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-F-6 (feat/F-6-recurrence-alert). Codex는 이 항목을 건드리지 않는다"
+   "evidence": {
+    "command": "npm run verify (develop after squash); node --test test/intake-recurrence.test.mjs",
+    "exit": 0,
+    "result": "851/839/0/12; focused 12/12",
+    "date": "2026-12-03",
+    "commit": "c92b696"
+   },
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-F-6 (feat/F-6-recurrence-alert). Codex는 이 항목을 건드리지 않는다 | 2026-12-03 통합 c92b696 (라이브러리). 남음: 공고 원장 list() 읽기(X-2와 같은 공백), X-1 발송 연결(dedupeKey), 앱 표시(알림함·ICS 예상 일정). 공고 시점은 \"처음 수집한 날\" 기준이라 늦게 수집하면 예상도 늦어짐"
   },
   {
    "id": "F-7",
