@@ -1481,8 +1481,14 @@
     "src/schedule-analysis.mjs",
     "src/prep-plan*"
    ],
-   "evidence": null,
-   "notes": "bd19989. 마감 역산과 제브리스·Discord·ICS 출력 포맷, 집중 8/8. 실제 출력 경로 연결 필요."
+   "evidence": {
+    "command": "npm run verify; node --test test/prep-plan.test.mjs test/schedule-analysis.test.mjs",
+    "exit": 0,
+    "result": "본체 963개 중 951 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 9/9. 임시 원장·인증 API에서 JSON/Discord/ICS 출력 일치.",
+    "date": "2026-12-03",
+    "commit": "be1d471"
+   },
+   "notes": "현재 리비전과 확정 마감에서 역산하는 읽기 전용 API 연결. 제브리스 화면과 이설 명령에서 API를 호출하는 연결은 남아 있다. 실제 Discord 발송 금지."
   },
   {
    "id": "F-8",

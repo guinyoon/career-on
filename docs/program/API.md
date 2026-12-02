@@ -598,6 +598,12 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 **GET `/v1/opportunities/{opportunityId}`** — 최신 revision. `?revision=N`이면 그 revision. 응답 헤더 `ETag: "OPP-…:4"`. `If-None-Match` 일치 시 304.
 
+**GET `/v1/opportunities/{opportunityId}/preparation-plan`** (F-7) — `opportunity:read` 권한으로 현재 공고의 준비 일정을 미리 본다.
+
+- `revision`, `deadlineId`, `tasks`는 필수다. `tasks`는 URL 인코딩한 JSON 배열이다. 단계마다 `id`, `durationMinutes`, `predecessors`를 보낸다. 최대 24단계, 디코딩한 JSON 문자열은 10,000자까지 허용한다. `bufferMinutes` 기본값은 0이다.
+- `format=json`(기본)은 제브리스용 일정 데이터, `format=discord`는 메시지 미리보기 JSON, `format=ics`는 `text/calendar`를 반환한다. 세 형식 모두 같은 단계 구간을 사용한다. Discord 발송, 캘린더 등록, 원장 변경은 발생하지 않는다.
+- 현재 리비전이 다르면 409 `revision_conflict`와 `latestRevision`을 반환한다. 열려 있고 검증된 공고와 선택한 확정 마감이 필요하다. 날짜만 확인된 경우 서울 기준 해당 날짜 시작을 계획 기준으로 쓰고, 입력한 예상 시간으로 역산한다.
+
 **GET `/v1/opportunities/{opportunityId}/revisions?cursor=&limit=`** — revision 이력 `[{revision, revisionReason, verifiedAt, diff:{changedFields:[…]}}]`. 오래된 revision도 보존(알림을 revision 키로 만들기 때문).
 
 오류: 404, 410 `gone`은 쓰지 않음(tombstone으로 대체).

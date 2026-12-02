@@ -7,6 +7,7 @@ import {candidateRoutes, unavailableCandidateSource} from './candidates.mjs';
 import {eventRoutes, unavailableEventSource} from './events.mjs';
 import {aiUsageRoutes} from '../ai-usage-routes.mjs';
 import {calendarFeedRoutes} from '../notify/ics-feeds.mjs';
+import {preparationPlanRoutes} from '../prep-plan-routes.mjs';
 
 const opportunityId = '([A-Za-z0-9][A-Za-z0-9._:@-]{0,159})'; // common#/$defs/id without '/'
 
@@ -30,6 +31,7 @@ export function defaultRoutes({authState, opportunities = emptyOpportunitySource
     ...candidateRoutes({candidates}),
     // P0-11 event feed (src/api-v1/events.mjs); 503 until an event source (schema V15 database) is configured.
     ...eventRoutes({events}),
+    ...preparationPlanRoutes(opportunities, opportunityId),
     {
       method: 'GET', path: /^\/v1\/health$/u, auth: false,
       // No paths, versions or counts: only whether the API can serve.
