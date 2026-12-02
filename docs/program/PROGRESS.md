@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-03 · Claude · F-11 결과 발표 추적 (단건, 통합)
+
+- [확인] `feat/F-11-result-tracking` → develop squash `13d73f8`. 새 파일 2개(`src/result-tracking.mjs`, `test/result-tracking.test.mjs`), 공유 파일 변경 없음, AI 호출 0.
+- 마감 유형 `announcement`를 결과 발표로 본다. 상태: 결과 대기 → 임박(3일) → 발표 → 미기록(3일 경과) → 기록. 결과는 사람이 입력하고, 후속은 후보 데이터만 만든다(재무 금액 `null`, 기록하지 않음). 저장은 `<dataRoot>/result-tracking/records.json`.
+- [확인] 통합 후 `npm run verify` exit 0, 870/858/0/12 (전체/통과/실패/건너뜀). 집중 10/10.
+- [다음·Codex] `/v1` 경로와 범위, 재무 초안 입력 흐름, 포트폴리오 저장소, 실제 지원 기록 연결, 수상 Discord 알림(REQ-NOTI-025), 마감 유형 어휘 계약화.
+
+---
+
 ## 2026-12-03 · Claude · P1-G2 공고 원장 목록 읽기 연결 (단건, 통합)
 
 - [확인] `feat/P1-G2-opportunity-list` → develop squash `56a3a8b`. `OpportunityRevisionStore.list()`·`revisions()`(상한 100, 스키마·인덱스 변경 없음), X-2 피드가 실제 원장을 읽고 사라지거나 미정이 된 마감을 30일간 CANCELLED로 표시, F-6용 `recurrenceAlertsFromStore()`. 공유 파일은 `src/server.mjs` 2줄.

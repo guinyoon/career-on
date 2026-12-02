@@ -1499,7 +1499,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "결과 발표 추적",
    "acceptance": [
     "결과일 deadline type, 수상 → 재무·포트폴리오"
@@ -1510,8 +1510,14 @@
    "owns": [
     "src/result-tracking*"
    ],
-   "evidence": null,
-   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-F-11 (feat/F-11-result-tracking). Codex는 이 항목을 건드리지 않는다"
+   "evidence": {
+    "command": "npm run verify (develop after squash); node --test test/result-tracking.test.mjs",
+    "exit": 0,
+    "result": "870/858/0/12; focused 10/10",
+    "date": "2026-12-03",
+    "commit": "13d73f8"
+   },
+   "notes": "2026-12-03 Claude 단건(D24, 창업자 지시)으로 착수: worktree GUINYOON/.worktrees/career-on-F-11 (feat/F-11-result-tracking). Codex는 이 항목을 건드리지 않는다 | 2026-12-03 통합 13d73f8. 남음: /v1 경로·범위, 재무 초안 흐름, 포트폴리오 저장소, 실제 지원 기록, 수상 알림, announcement 어휘 계약화"
   },
   {
    "id": "F-12",
