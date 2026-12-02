@@ -707,7 +707,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "중복 후보 그룹과 canonical identity",
    "acceptance": [
     "같은 제목의 다른 공고 2개 분리",
@@ -720,8 +720,14 @@
    "owns": [
     "src/intake/dedup*"
    ],
-   "evidence": null,
-   "notes": "28173d6. 전체 CLI 내보내기의 중복 후보 검토 그룹, 집중 19/19. 독립 최종 리뷰·통합 대기."
+   "evidence": {
+    "command": "npm run verify; node --test test/intake-candidates-ledger.test.mjs",
+    "exit": 0,
+    "result": "본체 975개 중 963 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 후보 원장 19/19. 동일 제목 별개 공고, GPT 리드와 공식 근거, fragment 첨부 보존 확인.",
+    "date": "2026-12-03",
+    "commit": "8d2cb9f"
+   },
+   "notes": "후보 원장 전체 조회의 possibleDuplicates에 검토용 그룹을 반환한다. 후보·원본 근거·공고 리비전을 보존한다."
   },
   {
    "id": "P1-G",

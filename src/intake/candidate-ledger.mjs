@@ -8,7 +8,7 @@
 // unchanged listing would be a 409 instead of a new observation.
 //
 // Every observation is kept per (batchId, listingId). Nothing is merged by title or domain: two
-// listings stay two candidates even when they look identical (grouping belongs to P1-F).
+// listings stay two candidates even when they look identical. The full export can suggest review groups.
 // Source health is kept per batch, so a failed or partial run is never read back as "no new
 // postings". Deterministic, no network, no model calls.
 //
@@ -24,6 +24,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DomainError, Store } from '../store.mjs';
 import { validateContract } from '../contract-validate.mjs';
+import { groupDuplicateCandidates } from './dedup.mjs';
 import { CANDIDATE_LEDGER_SCHEMA, CANDIDATE_LEDGER_TABLES } from '../candidate-ledger-schema.mjs';
 
 /** Name of the P1-D standalone ledger file inside an Enterprise data root (legacy, import source only). */
@@ -259,16 +260,18 @@ export class CandidateLedger {
   /**
    * Read model for clients (Discord feed via GET /v1/candidates/ledger, or the CLI export file). Per producer: latest run health,
    * last attempt / complete / partial / failed instants, consecutive incomplete runs and listings new in its latest run;
-   * per (producer, listingId): the latest observation with first/last seen times.
+   * per (producer, listingId): the latest observation with first/last seen times. Full views can suggest duplicate groups.
    */
   exportView() {
     const { latestBySource, summary } = this.#sourceState();
+    const candidates = this.#candidateRows(latestBySource);
     return {
       schemaVersion: 1,
       kind: 'candidate-ledger-export',
       generatedAt: new Date(this.#clock()).toISOString(),
       ...summary,
-      candidates: this.#candidateRows(latestBySource),
+      candidates,
+      possibleDuplicates: groupDuplicateCandidates(candidates),
     };
   }
 

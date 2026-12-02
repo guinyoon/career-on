@@ -556,6 +556,7 @@
 **[구현 확인] GET `/v1/candidates/ledger?limit=&cursor=`** — `opportunity:read` 스코프를 가진 `discord` 또는 `jebris` 주체만 접근할 수 있다.
 
 - 쿼리를 생략하면 `kind: "candidate-ledger-export"`에 전체 `candidates`를 반환한다.
+- 전체 응답의 `possibleDuplicates`는 서로 다른 후보 2건 이상을 묶은 검토 제안이다. 각 그룹은 `canonicalUrl`, `normalizedTitle`, `members`(각각 `producer`, `listingId`)를 반환한다. URL의 경로·쿼리·fragment와 제목의 연도·회차를 유지한다. 주최기관 URL 단서는 같은 제목과 URL을 직접 관찰한 비-GPT 후보가 있을 때만 사용한다. 이 응답을 만들어도 후보·원본 링크·첨부·기회 revision은 그대로 보존된다.
 - `limit` 또는 `cursor`를 보내면 `kind: "candidate-ledger-page"`, `items`, `nextCursor`를 반환한다. 기본 50개, 허용 범위 1–100개다. 소비자는 마지막 페이지에서 `nextCursor: null`을 받는다.
 - 두 응답 모두 `schemaVersion`, `generatedAt`, `latestRunAt`, `allSourcesComplete`, `incompleteSources`, `sources`를 담는다. 각 페이지는 `producer`, `listingId` 순이며, 앞쪽에 새로 들어온 항목은 다음 전체 순회 때 읽는다.
 

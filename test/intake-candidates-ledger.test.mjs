@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
+import { OpportunityRevisionStore } from '../src/opportunity-revision.mjs';
 import {
   CANDIDATE_LEDGER_FILE, CandidateLedger, candidateBatchDigest, importCandidateLedgerRows, planCandidateLedgerImport,
   readLegacyCandidateLedger, validateCandidateBatch,
@@ -94,6 +95,91 @@ test('same-title postings stay separate candidates; repeated listing keeps first
   assert.equal(view.candidates[0].lastSeenAt, '2026-12-02T09:00:00+09:00');
   assert.equal(view.candidates[0].lastBatchId, 'B-run2-wevity');
   assert.equal(view.allSourcesComplete, true);
+});
+
+test('duplicate review separates same-title notices sharing an organizer and preserves year and edition', t => {
+  const { ledger } = memoryLedger(t);
+  const shared = 'https://organizer.example/notices';
+  ledger.record(batch('B-review-disambiguate', '2026-12-02T00:00:00Z', 'complete', [
+    { ...listing('a', 'Hackathon'), organizerUrlHint: shared },
+    { ...listing('b', 'Hackathon'), organizerUrlHint: shared },
+    listing('old', '2025 1st Hackathon', 'recurring'),
+    listing('new', '2026 2nd Hackathon', 'recurring'),
+    listing('previous-edition', '2026 1st Hackathon', 'recurring'),
+    listing('c', 'Hackathon', 'notice?id=1'),
+    listing('d', 'Hackathon', 'notice?id=2'),
+  ]));
+  const view = ledger.exportView();
+  assert.equal(view.candidates.length, 7);
+  assert.deepEqual(view.possibleDuplicates, []);
+});
+
+test('duplicate review links a corroborated organizer URL and keeps attachment locators', t => {
+  const { ledger } = memoryLedger(t);
+  const at = '2026-12-02T00:00:00Z';
+  const canonicalUrl = 'https://organizer.example/notices/2026?post=12';
+  const official = {
+    ...listing('official', 'ＡＩ   Contest 2026'),
+    sourceUrl: 'https://ORGANIZER.example:443/notices/2026?post=12',
+    attachments: [{ name: 'Guidelines', url: 'https://organizer.example/rules.pdf#page=3', sha256: null }],
+  };
+  ledger.record(batch('B-review-portal', at, 'complete', [
+    { ...listing('syndicated', 'AI Contest 2026'), organizerUrlHint: canonicalUrl },
+  ]));
+  ledger.record(batch('B-review-organizer', at, 'complete', [official], 'official.capture'));
+  ledger.record(batch('B-review-mirror', at, 'complete', [
+    { ...listing('mirror', 'AI Contest 2026'), sourceUrl: canonicalUrl, organizerUrlHint: canonicalUrl },
+  ], 'linked.capture'));
+  const view = ledger.exportView();
+  assert.deepEqual(view.possibleDuplicates, [{
+    canonicalUrl, normalizedTitle: 'ai contest 2026',
+    members: [
+      { producer: 'iseol.collector.wevity', listingId: 'iseol:syndicated' },
+      { producer: 'linked.capture', listingId: 'iseol:mirror' },
+      { producer: 'official.capture', listingId: 'iseol:official' },
+    ],
+  }]);
+  assert.equal(view.candidates.length, 3);
+  assert.deepEqual(view.candidates.find(c => c.listingId === official.listingId).attachments, official.attachments);
+  assert.equal(view.candidates.find(c => c.listingId === official.listingId).sourceUrl, official.sourceUrl);
+});
+
+test('a grouped GPT lead remains a candidate and cannot change a verified revision', t => {
+  const { db, ledger } = memoryLedger(t);
+  const opportunities = new OpportunityRevisionStore(db, 'synthetic', { clock });
+  const input = JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/opportunity/revision-1.json', import.meta.url), 'utf8'));
+  const { snapshot } = opportunities.ingest(input);
+  const canonicalUrl = snapshot.sourceRefs[0].url;
+  const official = { ...listing('official', snapshot.title), sourceUrl: canonicalUrl, evidenceRefs: ['ev:official-1'] };
+  const lead = { ...official, evidenceRefs: ['lead:reported-2026-12-25'] };
+  ledger.record(batch('B-review-official', '2026-12-02T00:00:00Z', 'complete', [official], 'official.capture'));
+  ledger.record(batch('B-review-gpt', '2026-12-03T00:00:00Z', 'complete', [lead], 'iseol.collector.gpt-research'));
+  const view = ledger.exportView();
+  assert.deepEqual(view.possibleDuplicates, [{
+    canonicalUrl, normalizedTitle: snapshot.title,
+    members: [
+      { producer: 'iseol.collector.gpt-research', listingId: official.listingId },
+      { producer: 'official.capture', listingId: official.listingId },
+    ],
+  }]);
+  assert.deepEqual(view.candidates.map(c => c.evidenceRefs), [lead.evidenceRefs, official.evidenceRefs]);
+  const persisted = opportunities.get(snapshot.opportunityId);
+  assert.deepEqual(persisted, snapshot);
+  assert.equal(persisted.deadlines.find(d => d.type === 'application').date, '2026-12-20');
+  assert.equal(count(db, 'opportunity_revision_entry'), 1);
+});
+
+test('a GPT source URL does not corroborate another candidate’s organizer hint', t => {
+  const { ledger } = memoryLedger(t);
+  const at = '2026-12-02T00:00:00Z';
+  const url = 'https://organizer.example/notices/2026';
+  ledger.record(batch('B-review-hint', at, 'complete', [
+    { ...listing('portal', 'Hackathon'), organizerUrlHint: url },
+  ]));
+  ledger.record(batch('B-review-unverified', at, 'complete', [
+    { ...listing('gpt', 'Hackathon'), sourceUrl: url },
+  ], 'iseol.collector.gpt-research'));
+  assert.deepEqual(ledger.exportView().possibleDuplicates, []);
 });
 
 test('failed or partial runs are kept as source status, never as "no new postings"', t => {
