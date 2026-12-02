@@ -49,6 +49,14 @@ function assertSchemaVersion(body) {
   }
 }
 
+// Handlers are synchronous so the idempotency check and the stored result
+// cannot interleave with another request carrying the same key.
+function run(handler, context) {
+  const result = handler(context);
+  if (typeof result?.then === 'function') throw new Error('v1 handlers must be synchronous');
+  return result;
+}
+
 function send(res, status, body, correlationId, headers = {}) {
   if (res.headersSent) return;
   const out = {...headers, 'X-Correlation-Id': correlationId};
@@ -106,7 +114,7 @@ export function createV1Api({
       }
 
       const context = {principal, params: match.slice(1), query, headers: req.headers, correlationId, body: undefined};
-      if (!route.write) return reply(route.handler(context));
+      if (!route.write) return reply(run(route.handler, context));
 
       const body = await readJson(req);
       if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -122,7 +130,7 @@ export function createV1Api({
 
       let result;
       try {
-        result = route.handler({...context, body});
+        result = run(route.handler, {...context, body});
       } catch (error) {
         // Deterministic client errors are replayed too; server errors are not, so a retry can succeed.
         if (!(error instanceof V1Error) || error.status >= 500) throw error;

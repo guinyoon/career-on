@@ -428,6 +428,15 @@ test('the default server has /v1 auth disabled when the environment carries no p
   assertEnvelope(await call(base, '/v1/opportunities/OPP-1', {token: newToken()}), 401, 'unauthorized');
 });
 
+test('asynchronous handlers are refused so idempotent writes cannot interleave', async t => {
+  const {tokens, config} = principals();
+  const asyncRoute = {method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true, handler: async () => ({status: 202, body: {}})};
+  const {root, api} = await v1Server(t, {principalsConfig: config, extraRoutes: [asyncRoute]});
+  const failed = await call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: fixture('valid/prep-request', 'draft-proposal.json'), headers: {'Idempotency-Key': 'async-key-01'}});
+  assertEnvelope(failed, 500, 'internal_error');
+  assert.equal(api.idempotency.size, 0);
+});
+
 test('fixtures used above exist (guards against silent fixture renames)', () => {
   assert.ok(readdirSync(new URL('valid/prep-request/', fixtures)).includes('draft-proposal.json'));
 });
