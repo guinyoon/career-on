@@ -325,7 +325,7 @@
    "phase": "S0",
    "repo": "jebris",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "제브리스 .claude 스킬 안내 정정",
    "acceptance": [
     ".claude/skills/README.md가 실제 존재하는 스킬만 안내",
@@ -335,8 +335,14 @@
    "owns": [
     "jebris/.claude/skills/"
    ],
-   "evidence": null,
-   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/jebris-S0-14 (docs/S0-14-skills-guide)"
+   "evidence": {
+    "command": "bash tools/run-tests.sh --fetch-servlet-api; bash -n create-pr.sh; git diff --name-only (only .claude/skills)",
+    "exit": 0,
+    "result": "25/25; README lists 6 real skills (7 missing names removed); Kotlin/Spring rules rewritten for Java Servlet/JSP/JDBC; push/PR/gh api steps gated on founder approval; ORA-00942 guidance warns setup_db.bat drops tables",
+    "date": "2026-12-02",
+    "commit": "jebris 934fc4c"
+   },
+   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/jebris-S0-14 (docs/S0-14-skills-guide) | 남은 흠: git-commit 스킬 allowed-tools가 Bash 전체(본문에서 push 금지 명시). 도메인 scope 목록은 컨트롤러 이름에서 추정한 것"
   },
   {
    "id": "S0-15",
