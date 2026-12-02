@@ -52,7 +52,7 @@
 
 | 작업 | 명령·파일 | 주의 |
 |---|---|---|
-| 구인윤 운영 DB 이전 | `npm run db:migrate:v14:plan` → `db:migrate:v14` → (기존 원장 파일이 있으면) `db:migrate:v14:import-ledger` | V12·V13 모두 받는다. V13 스크립트는 V14 코드에서 거부됨. 이전 전에는 후보 경로가 503 |
+| 구인윤 운영 DB 이전 | P0-12 통합 뒤: `npm run db:migrate:v15:plan` → `db:migrate:v15` → (기존 원장 파일이 있으면) `db:migrate:v15:import-ledger`. 통합 전에는 v14 스크립트 | V12·V13·V14를 받는다. 이전 버전 스크립트는 새 코드에서 거부됨. 이전 전에는 후보·/v1 경로가 503 |
 | 제브리스 Oracle | `sql/03_notification_inbox.sql` → `sql/04_interest_briefing.sql` 순서 | CREATE만. 두 번 실행하면 ORA-00955로 멈춤 |
 | 이설 운영 봇 전환 (B3) | `apps/discord` 빌드·배포 | `GOOGLE_TOKEN_KEY` 없이 전환하면 캘린더만 꺼짐. 평문 토큰은 첫 실행 때 암호화 이전 |
 | 제브리스 학교 서버 배포 | `deploy_server.bat` (P0-07 가드) | upstream/main에 합쳐진 커밋만 배포됨 |
@@ -63,7 +63,7 @@
 
 | 작업 | 저장소 · worktree · 브랜치 | 범위 | 통합 조건 |
 |---|---|---|---|
-| P0-12 + P0-11 | 구인윤 · `.worktrees/career-on-P0-12` · `feat/P0-12-v1-durability-events` | 내구성 멱등 저장, 토큰 실패 제한, 원격 접근 방식, ext 범위·manifest 연결, 이벤트 피드(`GET /v1/events?cursor=`), `rule_violation` 오류 코드. **회사 DB 스키마 V15 단독 소유** | risk:security·data-migration → 창업자 확인 |
+| P0-12 + P0-11 | 구인윤 · `.worktrees/career-on-P0-12` · `feat/P0-12-v1-durability-events` | 내구성 멱등 저장, 토큰 실패 제한, 원격 접근 방식, ext 범위·manifest 연결, 이벤트 피드(`GET /v1/events?cursor=`), `rule_violation` 오류 코드. **회사 DB 스키마 V15 단독 소유** | **완료·재검증 (verify 810/798/0/12)** → 창업자 확인 대기. 운영 DB는 V15 스크립트로 |
 | P1-D3 | 구인윤 · `.worktrees/career-on-P1-D3` · `feat/P1-D3-ledger-view` | 출처별 마지막 시도·부분·실패 시각, 연속 미완료, 최신 실행 신규 수, 예상 출처 등록부, 후보 조회 페이지 나눔·1MiB 제한, 검증 전 후보 읽기 범위 정리 | **통합 완료 `64e410a`** (verify 780/768/0/12). 1MiB는 P0-12의 router 변경 뒤 테스트 단언 뒤집기 |
 | X-9 Discord 입력 줄이기 A | 구인윤 · `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | 프로젝트 채널 맥락으로 프로젝트 자동 선택, `/project create` 저장소 선택 메뉴, GitHub 연결 후보 제안 | 조율자 재검증. 운영 반영은 명령 재등록 승인 |
 | X-10 Discord 입력 줄이기 B | 구인윤 · `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | 날짜·시간 빠른 선택과 해석 확인, 스크럼 다중 선택·줄바꿈 입력, 자주 쓰는 값 기억 | 조율자 재검증. 운영 반영은 명령 재등록 승인 |

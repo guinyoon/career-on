@@ -2025,7 +2025,7 @@
    ],
    "owns": [],
    "reqs": [],
-   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events)"
+   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events) | P0-12와 같은 브랜치. 이벤트 계약에 candidate 유형 없음 → 계약 제안 필요(candidate.batch_recorded)"
   },
   {
    "status": "todo",
@@ -2225,7 +2225,7 @@
     "test/schema-migration",
     "test/migrate-enterprise-data-v1"
    ],
-   "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요) | 2026-12-02 5차 묶음: P0-11(이벤트 피드)과 한 작업자가 함께 진행, 회사 DB 스키마 V15 단독 소유 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events)",
+   "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요) | 2026-12-02 5차 묶음: P0-11(이벤트 피드)과 한 작업자가 함께 진행, 회사 DB 스키마 V15 단독 소유 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events) | 2026-12-02 조율자 재검증: develop(P1-D3·P0-08/09 포함) 위 rebase 충돌 없음. 통합 후속 커밋 1개(조율자): P1-D3 테스트에 ext 주체 manifest 제공, 1MiB 배치 단언을 201로 전환, 원장 오류 문구를 V15 스크립트로. verify 810/798/0/12, 핵심 import 673, typecheck 0, discord 199/199. 스키마 V15(v1_idempotency·v1_event·v1_event_feed+인덱스 3), 멱등 30일 SQLite, 잘못된 토큰 60초 5회 → 429, 원격 접근은 CAREERON_V1_ALLOWED_HOSTS+TRUSTED_PROXIES+https 프록시 헤더가 모두 있을 때만(기본 루프백), ext 범위 ⊆ manifest permissions(CAREERON_V1_EXTENSION_MANIFESTS), /v1/events cursor 피드(30일, 복원 시 epoch 교체), work_outbox 재사용 안 함. V14 스크립트는 V15 코드에서 거부. risk:security·data-migration → 창업자 확인 대기",
    "risk": [
     "security",
     "data-migration"

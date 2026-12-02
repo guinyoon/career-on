@@ -23,6 +23,7 @@
 - [확인] P0-08·P0-09 완료 → 조율자 재검증 후 통합 (구인윤 `664ad6f`, risk 없음). `@types/node` ^22.13.0, 루트·앱 lockfile 모두 갱신(`apps/discord` `npm ci --dry-run` 통과). Figma·Notion 토큰이 없어도 `/project delete`의 나머지 정리와 다른 연동 폴링이 계속된다. `verify` 769/757/0/12, `test:discord` 199/199. 작업자 첫 실행의 780 수치는 다른 worktree 결과로 보이며 조율자 재실행은 기준선과 일치. `npm ci`가 보고한 보안 경고 12건은 새 태스크 S0-19로 등록.
 - 창업자 확인 2026-12-02: P1-D3 통합 (`64e410a`, verify 780/768/0/12, discord 199/199).
 - 창업자 요청: "디코봇도 사용자가 일일이 값 넣지 않게". 조율자 조사 결과 직접 입력 지점: `/project create` 모달(이름·GitHub 주소 2개 필수, 저장소 2개 강제), `/scrum`의 프로젝트 옵션(프로젝트 채널 안에서도 다시 선택)과 쉼표 구분 TODO, 일정·작업 모달의 날짜 자유 입력(해석 결과 미표시), `/github connect` 사용자명 입력. 새 태스크 X-9(프로젝트·맥락·GitHub)와 X-10(날짜 빠른 선택·스크럼·작업 입력)으로 나눠 착수. 슬래시 명령 정의가 바뀌면 운영 반영 때 명령 재등록(`register:prod`)이 필요하다(창업자 승인).
+- [확인] P0-12+P0-11 완료 → 조율자 재검증. develop 위 rebase 뒤 P1-D3과의 통합 실패 2건(ext 주체에 manifest 필요, 1MiB 본문 제한이 실제로 켜짐)을 조율자 커밋 1개로 맞췄다. `npm run verify` 810/798/0/12, `typecheck:discord` 0, `test:discord` 199/199. 회사 DB **스키마 V15**: 멱등 키를 SQLite에 30일 보관(재시작 뒤 재생), 잘못된 토큰 60초 5회 → 429, 원격 접근은 허용 호스트·신뢰 프록시·https 전달 헤더가 모두 있을 때만(기본은 이 PC만), 확장 범위를 manifest 권한 안으로 제한, `GET /v1/events?cursor=` 이벤트 피드. 새 환경 변수 3개(`CAREERON_V1_ALLOWED_HOSTS`, `CAREERON_V1_TRUSTED_PROXIES`, `CAREERON_V1_EXTENSION_MANIFESTS`). **운영 영향:** 운영 DB는 V15 스크립트(`db:migrate:v15*`)로 이전, V14 스크립트는 거부된다. API.md 갱신 목록(오류 코드 7개, 본문 제한, 이벤트 cursor 규칙, 원격 접근)과 계약 제안(`candidate.batch_recorded`)은 통합 때 조율자가 반영. 창업자 확인 대기.
 
 ## 2026-12-02 · Claude (조율자) · 3차 묶음 통합과 4차 묶음 착수
 
