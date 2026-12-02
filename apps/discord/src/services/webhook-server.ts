@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Client, EmbedBuilder, TextChannel } from "discord.js";
-import { config } from "../config.js";
+import { config, type Config } from "../config.js";
 import { FigmaWebhookService, NO_FIGMA_VERSION, type FigmaComment, type FigmaVersion } from "./figma.js";
 import { NotionService, type NotionPageSnapshot } from "./notion.js";
 import { findProject, listProjects, updateProject, type StoredProject } from "./projects.js";
@@ -21,6 +21,10 @@ import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
+
+type FigmaPoller = Pick<FigmaWebhookService, "listNamedVersions" | "listComments">;
+type NotionPoller = Pick<NotionService, "getPage">;
+type PollingConfig = Pick<Config, "hasFigmaToken" | "figmaToken" | "hasNotionToken" | "notionToken">;
 
 export function integrationHealthPayload(): { ok: true; service: "iseol" } {
   return { ok: true, service: "iseol" };
@@ -107,7 +111,7 @@ async function notifyNotionUpdate(client: Client, project: StoredProject, page: 
   await channel.send({ embeds: [embed] });
 }
 
-async function pollProjectVersions(client: Client, figma: FigmaWebhookService, project: StoredProject): Promise<void> {
+async function pollProjectVersions(client: Client, figma: FigmaPoller, project: StoredProject): Promise<void> {
   if (!project.figmaFileKey || !project.figmaChannelId) return;
 
   const versions = await figma.listNamedVersions(project.figmaFileKey);
@@ -138,7 +142,7 @@ async function pollProjectVersions(client: Client, figma: FigmaWebhookService, p
   }
 }
 
-async function pollProjectComments(client: Client, figma: FigmaWebhookService, project: StoredProject): Promise<void> {
+async function pollProjectComments(client: Client, figma: FigmaPoller, project: StoredProject): Promise<void> {
   if (!project.figmaFileKey || !project.figmaChannelId) return;
 
   const comments = await figma.listComments(project.figmaFileKey);
@@ -158,7 +162,7 @@ async function pollProjectComments(client: Client, figma: FigmaWebhookService, p
   await updateProject(project.id, { figmaKnownCommentIds: currentIds });
 }
 
-async function pollProjectNotion(client: Client, notion: NotionService, project: StoredProject): Promise<void> {
+async function pollProjectNotion(client: Client, notion: NotionPoller, project: StoredProject): Promise<void> {
   if (!project.notionPageId || !project.notionChannelId) return;
 
   const page = await notion.getPage(project.notionPageId);
@@ -180,19 +184,52 @@ async function pollProjectNotion(client: Client, notion: NotionService, project:
   await updateProject(project.id, { notionLastEditedTime: page.last_edited_time });
 }
 
-async function pollAllProjects(client: Client): Promise<void> {
-  const figma = new FigmaWebhookService(config.figmaToken);
-  const notion = new NotionService(config.notionToken);
-  const projects = await listProjects();
+export type PollAllProjectsDeps = {
+  config?: PollingConfig;
+  listProjects?: () => Promise<StoredProject[]>;
+  createFigma?: (token: string) => FigmaPoller;
+  createNotion?: (token: string) => NotionPoller;
+};
+
+/** 토큰이 없어 감시하지 않는 선택 연동 이름. Figma·Notion은 선택 기능이다. */
+export function skippedPollingIntegrations(cfg: PollingConfig): Array<"Figma" | "Notion"> {
+  const skipped: Array<"Figma" | "Notion"> = [];
+  if (!cfg.hasFigmaToken) skipped.push("Figma");
+  if (!cfg.hasNotionToken) skipped.push("Notion");
+  return skipped;
+}
+
+/**
+ * 모든 프로젝트의 Figma 버전·댓글과 Notion 수정을 확인한다.
+ * 토큰이 없는 연동만 건너뛰고 나머지는 계속 확인한다. 토큰이 없다고 던지지 않는다.
+ */
+export async function pollAllProjects(
+  client: Client,
+  deps: PollAllProjectsDeps = {},
+): Promise<{ skipped: Array<"Figma" | "Notion"> }> {
+  const cfg = deps.config ?? config;
+  const createFigma = deps.createFigma ?? ((token: string) => new FigmaWebhookService(token));
+  const createNotion = deps.createNotion ?? ((token: string) => new NotionService(token));
+  const figma = cfg.hasFigmaToken ? createFigma(cfg.figmaToken) : null;
+  const notion = cfg.hasNotionToken ? createNotion(cfg.notionToken) : null;
+  const skipped = skippedPollingIntegrations(cfg);
+  if (!figma && !notion) return { skipped };
+
+  const projects = await (deps.listProjects ?? listProjects)();
 
   for (const project of projects) {
-    try { await pollProjectVersions(client, figma, project); }
-    catch (error) { console.error(`Figma 버전 확인 실패 (${project.name})`, error); }
-    try { await pollProjectComments(client, figma, project); }
-    catch (error) { console.error(`Figma 댓글 확인 실패 (${project.name})`, error); }
-    try { await pollProjectNotion(client, notion, project); }
-    catch (error) { console.error(`Notion 수정 확인 실패 (${project.name})`, error); }
+    if (figma) {
+      try { await pollProjectVersions(client, figma, project); }
+      catch (error) { console.error(`Figma 버전 확인 실패 (${project.name})`, error); }
+      try { await pollProjectComments(client, figma, project); }
+      catch (error) { console.error(`Figma 댓글 확인 실패 (${project.name})`, error); }
+    }
+    if (notion) {
+      try { await pollProjectNotion(client, notion, project); }
+      catch (error) { console.error(`Notion 수정 확인 실패 (${project.name})`, error); }
+    }
   }
+  return { skipped };
 }
 
 function repositoryName(project: StoredProject, side: "frontend" | "backend"): string {
@@ -457,6 +494,13 @@ export function startWebhookServer(client: Client): NodeJS.Timeout {
 
   void run();
   const timer = setInterval(() => void run(), POLL_INTERVAL_MS);
-  console.log("Figma 버전/댓글 + Notion 수정 감시 시작: 5분 간격");
+  const watched = [
+    config.hasFigmaToken ? "Figma 버전/댓글" : null,
+    config.hasNotionToken ? "Notion 수정" : null,
+  ].filter(Boolean).join(" + ");
+  if (watched) console.log(`${watched} 감시 시작: 5분 간격`);
+  for (const name of skippedPollingIntegrations(config)) {
+    console.log(`${name} 감시 건너뜀: ${name.toUpperCase()}_TOKEN이 설정되지 않았습니다.`);
+  }
   return timer;
 }

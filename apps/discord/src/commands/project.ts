@@ -9,12 +9,12 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import { config } from "../config.js";
+import { config, type Config } from "../config.js";
 import { CalendarStateStore } from "../services/calendar/calendar-state.js";
 import { GoogleCalendarService } from "../services/calendar/google-calendar.js";
 import { FigmaWebhookService } from "../services/figma.js";
 import { GitHubWebhookService } from "../services/github.js";
-import { deleteProject, listProjects } from "../services/projects.js";
+import { deleteProject, listProjects, type StoredProject } from "../services/projects.js";
 
 export const projectCommand = new SlashCommandBuilder()
   .setName("project")
@@ -100,6 +100,74 @@ async function resolveProjectCategory(interaction: ChatInputCommandInteraction, 
   return { channels, category, project };
 }
 
+type WebhookCleanupConfig = Pick<
+  Config,
+  "githubToken" | "hasFigmaToken" | "figmaToken" | "publicBaseUrl" | "figmaWebhookPasscode"
+>;
+
+export type ProjectWebhookCleanupDeps = {
+  config?: WebhookCleanupConfig;
+  createGitHub?: (token: string) => Pick<GitHubWebhookService, "deleteWebhook">;
+  createFigma?: (cfg: WebhookCleanupConfig) => Pick<FigmaWebhookService, "deleteWebhook">;
+};
+
+export const FIGMA_CLEANUP_SKIPPED_MESSAGE =
+  "FIGMA_TOKEN이 설정되지 않아 Figma 연동 정리를 건너뛰었습니다. 나머지 정리는 진행했습니다.";
+
+/**
+ * 프로젝트의 GitHub webhook과 Figma 연동을 정리한다.
+ * Figma는 선택 연동이라 FIGMA_TOKEN이 없으면 건너뛰고 `skipped`에 안내 문구를 남긴다.
+ * Notion은 외부에 등록한 webhook이 없어 삭제할 때 정리할 것이 없다.
+ */
+export async function cleanupProjectWebhooks(
+  project: StoredProject,
+  deps: ProjectWebhookCleanupDeps = {},
+): Promise<{ warnings: string[]; skipped: string[] }> {
+  const cfg = deps.config ?? config;
+  const createGitHub = deps.createGitHub ?? ((token: string) => new GitHubWebhookService(token));
+  const createFigma = deps.createFigma ?? ((value: WebhookCleanupConfig) => new FigmaWebhookService(
+    value.figmaToken,
+    value.publicBaseUrl,
+    value.figmaWebhookPasscode,
+  ));
+  const warnings: string[] = [];
+  const skipped: string[] = [];
+  const github = createGitHub(cfg.githubToken);
+
+  const githubHooks = [
+    [project.frontend, project.frontendHookId, "Frontend GitHub webhook"],
+    [project.backend, project.backendHookId, "Backend GitHub webhook"],
+    [project.frontend, project.frontendAutomationHookId, "Frontend automation webhook"],
+    [project.backend, project.backendAutomationHookId, "Backend automation webhook"],
+  ] as const;
+
+  for (const [repository, hookId, label] of githubHooks) {
+    if (hookId === undefined) continue;
+    try {
+      await github.deleteWebhook(repository, hookId);
+    } catch (error) {
+      console.warn(`${label} 삭제 실패 (${project.name})`, error);
+      warnings.push(label);
+    }
+  }
+
+  if (project.figmaWebhookId) {
+    if (!cfg.hasFigmaToken) {
+      console.info(`Figma 연동 정리 건너뜀: FIGMA_TOKEN 없음 (${project.name})`);
+      skipped.push(FIGMA_CLEANUP_SKIPPED_MESSAGE);
+    } else {
+      try {
+        await createFigma(cfg).deleteWebhook(project.figmaWebhookId);
+      } catch (error) {
+        console.warn(`Figma 연동 정리 실패 (${project.name})`, error);
+        warnings.push("Figma");
+      }
+    }
+  }
+
+  return { warnings, skipped };
+}
+
 async function handleDeleteProject(interaction: ChatInputCommandInteraction): Promise<void> {
   if (!interaction.guild) return;
   await interaction.deferReply();
@@ -115,39 +183,7 @@ async function handleDeleteProject(interaction: ChatInputCommandInteraction): Pr
       return;
     }
 
-    const warnings: string[] = [];
-    const github = new GitHubWebhookService(config.githubToken);
-    const figma = new FigmaWebhookService(
-      config.figmaToken,
-      config.publicBaseUrl,
-      config.figmaWebhookPasscode,
-    );
-
-    const githubHooks = [
-      [project.frontend, project.frontendHookId, "Frontend GitHub webhook"],
-      [project.backend, project.backendHookId, "Backend GitHub webhook"],
-      [project.frontend, project.frontendAutomationHookId, "Frontend automation webhook"],
-      [project.backend, project.backendAutomationHookId, "Backend automation webhook"],
-    ] as const;
-
-    for (const [repository, hookId, label] of githubHooks) {
-      if (hookId === undefined) continue;
-      try {
-        await github.deleteWebhook(repository, hookId);
-      } catch (error) {
-        console.warn(`${label} 삭제 실패 (${project.name})`, error);
-        warnings.push(label);
-      }
-    }
-
-    if (project.figmaWebhookId) {
-      try {
-        await figma.deleteWebhook(project.figmaWebhookId);
-      } catch (error) {
-        console.warn(`Figma 연동 정리 실패 (${project.name})`, error);
-        warnings.push("Figma");
-      }
-    }
+    const { warnings, skipped } = await cleanupProjectWebhooks(project);
 
     if (project.calendarId) {
       if (config.googleClientId && config.googleClientSecret && config.googleRefreshToken) {
@@ -182,7 +218,8 @@ async function handleDeleteProject(interaction: ChatInputCommandInteraction): Pr
     const warningText = warnings.length
       ? `\n⚠️ 외부 연동 정리 실패: ${warnings.join(", ")} (서버 로그 확인)`
       : "";
-    await interaction.editReply(`✅ **${project.name}** 프로젝트 방과 저장 정보를 삭제했습니다.${warningText}`);
+    const skippedText = skipped.map((note) => `\nℹ️ ${note}`).join("");
+    await interaction.editReply(`✅ **${project.name}** 프로젝트 방과 저장 정보를 삭제했습니다.${warningText}${skippedText}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
     await interaction.editReply(`❌ 프로젝트 방 삭제에 실패했습니다.\n\`${message}\``);

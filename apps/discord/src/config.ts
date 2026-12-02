@@ -33,6 +33,7 @@ export interface ConfigOptions {
  * - `discordToken`을 읽으면 핵심 필수 값(DISCORD_TOKEN → DISCORD_CLIENT_ID → GITHUB_TOKEN)을 모두 검사한다.
  *   봇(`index.ts`)과 명령 등록(`register-commands.ts`)은 시작할 때 이 값을 읽으므로 예전처럼 즉시 실패한다.
  * - `figmaToken`, `notionToken`은 선택 기능용이다. 없으면 해당 기능을 쓰는 시점에 명확한 오류를 던진다.
+ *   선택 연동을 건너뛸지 판단할 때는 던지지 않는 `hasFigmaToken`, `hasNotionToken`을 쓴다.
  */
 export function createConfig(env: Env = process.env, options: ConfigOptions = {}) {
   const values = {
@@ -76,6 +77,8 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     get notionToken(): string {
       return requireValue("NOTION_TOKEN", values.notionToken, "Notion");
     },
+    hasFigmaToken: values.figmaToken !== "",
+    hasNotionToken: values.notionToken !== "",
     discordGuildId: read(env, "DISCORD_GUILD_ID"),
     figmaWebhookPasscode: read(env, "FIGMA_WEBHOOK_PASSCODE"),
     publicBaseUrl: read(env, "PUBLIC_BASE_URL"),
