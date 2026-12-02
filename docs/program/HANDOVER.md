@@ -65,8 +65,8 @@
 |---|---|---|---|
 | P0-12 + P0-11 | 구인윤 · `.worktrees/career-on-P0-12` · `feat/P0-12-v1-durability-events` | 내구성 멱등 저장, 토큰 실패 제한, 원격 접근 방식, ext 범위·manifest 연결, 이벤트 피드(`GET /v1/events?cursor=`), `rule_violation` 오류 코드. **회사 DB 스키마 V15 단독 소유** | risk:security·data-migration → 창업자 확인 |
 | P1-D3 | 구인윤 · `.worktrees/career-on-P1-D3` · `feat/P1-D3-ledger-view` | 출처별 마지막 시도·부분·실패 시각, 연속 미완료, 최신 실행 신규 수, 예상 출처 등록부, 후보 조회 페이지 나눔·1MiB 제한, 검증 전 후보 읽기 범위 정리 | **완료·재검증 (`574dc83`, verify 780/768/0/12)** → 창업자 확인 대기. 1MiB는 P0-12의 router 변경 뒤 |
-| P0-08 + P0-09 | 구인윤 · `.worktrees/career-on-P0-08` · `fix/P0-08-09-discord-types-tokens` | `@types/node` 22, Figma·Notion 토큰을 실제 사용 지점에서만 요구 | 조율자 재검증 |
-| F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | 조율자 재검증 (음성 변환 실제 호출 없음) |
+| P0-08 + P0-09 | 구인윤 · `.worktrees/career-on-P0-08` · `fix/P0-08-09-discord-types-tokens` | `@types/node` 22, Figma·Notion 토큰을 실제 사용 지점에서만 요구 | **통합 완료 `664ad6f`** (discord 199/199) |
+| F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | **통합 완료 `44d1789`** (28/28) |
 | S0-14 | 제브리스 · `.worktrees/jebris-S0-14` · `docs/S0-14-skills-guide` | `.claude/skills` 안내를 실제 스킬과 Java Servlet/JSP 실정에 맞춤 | **통합 완료 `934fc4c`** |
 
 **다음 묶음 후보 (스키마 V15 통합 뒤):** X-1 Discord 웹훅 outbox, F-1 활동 기록 원장, P1-K2 이설 상태 → WorkStore, P2-H 준비 요청, P1-F 중복 후보 그룹. 그 뒤 P3-A(기획안) 계열.
