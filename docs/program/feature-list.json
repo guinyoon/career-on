@@ -325,7 +325,7 @@
    "phase": "S0",
    "repo": "jebris",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 .claude 스킬 안내 정정",
    "acceptance": [
     ".claude/skills/README.md가 실제 존재하는 스킬만 안내",
@@ -335,7 +335,8 @@
    "owns": [
     "jebris/.claude/skills/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/jebris-S0-14 (docs/S0-14-skills-guide)"
   },
   {
    "id": "S0-15",
@@ -905,7 +906,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "관심·저장·관심없음, 아침 브리핑, quiet hours",
    "acceptance": [
     "설정에 따라 브리핑 묶음과 중요 이벤트 분리",
@@ -923,7 +924,14 @@
     "jebris/src/test/java/jebris/service/Briefing",
     "jebris/src/test/java/jebris/service/Interest"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "same runners",
+    "exit": 0,
+    "result": "25/25, full compile 61. sql/04 not executed. Founder accepted defaults: quiet hours hold urgent unless member opts in; match = recommendations-on only",
+    "date": "2026-12-02",
+    "commit": "jebris 1627968",
+    "founderConfirmed": "2026-12-02"
+   },
    "risk": [
     "data-migration"
    ],
@@ -1568,7 +1576,7 @@
    "phase": "F",
    "repo": "jebris",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "음성 아침 브리핑",
    "acceptance": [
     "템플릿 문구로 AI 0회, supertonic 음성 변환은 opt-in"
@@ -1577,9 +1585,15 @@
     "P2-D"
    ],
    "owns": [
-    "jebris/src/main/java/jebris/service/Briefing*"
+    "jebris/src/main/java/jebris/service/Briefing",
+    "jebris/src/main/java/jebris/controller/Briefing",
+    "jebris/src/main/webapp/WEB-INF/views/briefing",
+    "jebris/src/main/webapp/js/briefing",
+    "jebris/src/test/java/jebris/service/Briefing",
+    "jebris/src/test/java/jebris/web/Briefing"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/jebris-F-17 (feat/F-17-voice-briefing)"
   },
   {
    "id": "P0-07",
@@ -1618,7 +1632,7 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "in_progress",
    "title": "@types/node 버전을 런타임(Node 22)에 맞춤",
    "acceptance": [
     "@types/node 22.x, tsc 통과"
@@ -1631,7 +1645,7 @@
     "package-lock.json"
    ],
    "evidence": null,
-   "notes": "2026-12-02 P1-C 이후 경로를 apps/discord로 변경"
+   "notes": "2026-12-02 P1-C 이후 경로를 apps/discord로 변경 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-08 (fix/P0-08-09-discord-types-tokens)"
   },
   {
    "status": "todo",
@@ -1891,7 +1905,7 @@
    ]
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "P0-09",
    "phase": "P0",
@@ -1909,7 +1923,7 @@
     "apps/discord/src/commands/project.ts",
     "apps/discord/src/services/webhook-server.ts"
    ],
-   "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증] | 2026-12-02 P1-C 이후 경로를 apps/discord로 변경. 행 번호는 재확인 필요"
+   "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증] | 2026-12-02 P1-C 이후 경로를 apps/discord로 변경. 행 번호는 재확인 필요 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-08 (fix/P0-08-09-discord-types-tokens)"
   },
   {
    "status": "todo",
@@ -1970,7 +1984,7 @@
    ]
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "P0-11",
    "phase": "P0",
@@ -1985,11 +1999,9 @@
    "depends_on": [
     "P0-10"
    ],
-   "owns": [
-    "src/api-v1/events*",
-    "src/events*"
-   ],
-   "reqs": []
+   "owns": [],
+   "reqs": [],
+   "notes": "2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events)"
   },
   {
    "status": "todo",
@@ -2018,8 +2030,15 @@
    ]
   },
   {
-   "status": "in_progress",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+    "command": "npm run verify; typecheck:discord; test:discord without DISCORD_TOKEN/GOOGLE_TOKEN_KEY",
+    "exit": 0,
+    "result": "769/757/0/12; discord 193/193 (=169+24); typecheck 0",
+    "date": "2026-12-02",
+    "commit": "career-on 794afa2",
+    "founderConfirmed": "2026-12-02"
+   },
    "id": "P1-K",
    "phase": "P1",
    "repo": "career-on",
@@ -2152,8 +2171,8 @@
    "phase": "P0",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
-   "title": "/v1 운영 보강: 내구성 멱등 저장·토큰 실패 제한·원격 접근",
+   "status": "in_progress",
+   "title": "/v1 운영 보강과 이벤트 피드 기반: 내구성 멱등 저장·토큰 실패 제한·원격 접근 (스키마 V15 소유)",
    "acceptance": [
     "Idempotency-Key를 SQLite에 저장하고 API.md의 보존 기간(30일)을 지킴, 재시작 뒤에도 재생",
     "잘못된 토큰 반복(API.md의 60초 5회)에 대한 제한",
@@ -2166,9 +2185,23 @@
     "P0-10"
    ],
    "owns": [
-    "src/api-v1/"
+    "src/api-v1/router.mjs",
+    "src/api-v1/principals.mjs",
+    "src/api-v1/idempotency.mjs",
+    "src/api-v1/errors.mjs",
+    "src/api-v1/routes.mjs",
+    "src/api-v1/events",
+    "src/events",
+    "src/store.mjs",
+    "src/schema-migration.mjs",
+    "src/recovery.mjs",
+    "scripts/migrate-enterprise-data-v15",
+    "test/api-v1.test",
+    "test/api-v1-events",
+    "test/schema-migration",
+    "test/migrate-enterprise-data-v1"
    ],
-   "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요)",
+   "notes": "P0-10 작업자 보고의 미구현·질문 항목. 범위 이름은 API.md의 candidate:ingest를 따름(창업자·조율자 확인 필요) | 2026-12-02 5차 묶음: P0-11(이벤트 피드)과 한 작업자가 함께 진행, 회사 DB 스키마 V15 단독 소유 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-12 (feat/P0-12-v1-durability-events)",
    "risk": [
     "security",
     "data-migration"
@@ -2179,7 +2212,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "후보 원장 정식화: 회사 DB v14 편입·백업·/v1 엔드포인트·주기 실행",
    "acceptance": [
     "candidate-ledger를 store 스키마 v14로 편입하거나 별도 파일을 백업·복구 대상에 포함(결정 기록)",
@@ -2210,7 +2243,15 @@
    "notes": "P1-D 작업자 보고의 남은 일 | 2026-12-02: 이번 묶음에서 회사 DB 스키마(store.mjs·schema-migration.mjs) 단독 소유 | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D2 (feat/P1-D2-ledger-v14) | 2026-12-02 조율자 재검증: 브랜치 6b0d989(develop baee7ef 위, 커밋 7개, 26파일 +1657/-306). verify 769/757/0/12(기준 747+22), 핵심 import 659 node:/src만, typecheck:discord 0, test:discord 169/169 토큰 없이. 결정: 별도 파일 대신 스키마 V14(백업·복구가 원장 포함). V14 스크립트는 V12·V13 모두 받음, 기존 candidate-ledger.db 가져오기는 별도 단계. V13 스크립트는 V14 코드에서 실행 거부, V13 테스트의 V12 검사는 V14 테스트로 옮김(조율자 확인: 대상 스크립트가 대체되어 정당). 소유 밖 최소 수정: router.mjs·server.mjs 각 2줄, source-health-cli, 테스트 3개. 미반영: ERD 재생성(통합 때 조율자), API.md 1MiB 본문·rule_violation·페이지 나눔. risk:data-migration → 창업자 확인 대기",
    "risk": [
     "data-migration"
-   ]
+   ],
+   "evidence": {
+    "command": "npm ci --ignore-scripts; npm run verify; typecheck:discord; test:discord (develop after squash)",
+    "exit": 0,
+    "result": "769/757/0/12, core imports 659 node:/src only; discord 193/193 with P1-K. ERD regenerated (schema V14)",
+    "date": "2026-12-02",
+    "commit": "career-on fde989c",
+    "founderConfirmed": "2026-12-02"
+   }
   },
   {
    "id": "P1-K2",
@@ -2240,7 +2281,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "알림함 화면·실서버 전송 연결·동기화 실행",
    "acceptance": [
     "알림함 화면(목록·읽음·모두 읽음, 안 읽은 수 배지)이 OpportunityInbox 서비스 API만 사용, 세션 회원만",
@@ -2264,19 +2305,26 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "P2-C 작업자 보고의 후속 (2026-12-02) | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C2 (feat/P2-C2-inbox-ui) | 2026-12-02 조율자 재검증: develop(F-16 포함) 위 rebase. 테스트 클래스 21/21, 전체 컴파일 53. /inbox·/api/inbox는 세션 회원만, 잘못된 id는 404, POST는 CSRF. 로그인 후 동기화는 백그라운드·회원당 10분 1회. 실제 전송은 기본 꺼짐. risk:external-effect → 창업자 확인 대기"
+   "notes": "P2-C 작업자 보고의 후속 (2026-12-02) | 2026-12-02 4차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C2 (feat/P2-C2-inbox-ui) | 2026-12-02 조율자 재검증: develop(F-16 포함) 위 rebase. 테스트 클래스 21/21, 전체 컴파일 53. /inbox·/api/inbox는 세션 회원만, 잘못된 id는 404, POST는 CSRF. 로그인 후 동기화는 백그라운드·회원당 10분 1회. 실제 전송은 기본 꺼짐. risk:external-effect → 창업자 확인 대기",
+   "evidence": {
+    "command": "JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api; powershell run-tests.ps1 -FetchServletApi (develop after squash)",
+    "exit": 0,
+    "result": "25 test classes both runners (with P2-D), full compile 61, deploy guard 30/30. Real transport off by default; Tomcat/browser not run",
+    "date": "2026-12-02",
+    "commit": "jebris ffaf04c",
+    "founderConfirmed": "2026-12-02"
+   }
   },
   {
    "id": "P1-D3",
    "phase": "P1",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "후보 원장 조회 보강과 API.md 정합",
    "acceptance": [
     "exportView 출처별 lastAttemptAt·lastPartialAt·lastFailedAt·연속 미완료 횟수, newInLatestRun",
     "예상 출처 목록을 백엔드 등록부에서 제공(하드코딩 제거)",
-    "페이지 수·목록 수·상세 실패 수 저장(계약 선택 필드 제안 승인 뒤)",
     "API.md와 맞춤: 후보 배치 1MiB 본문 제한, rule_violation 오류 코드, 원장 조회 페이지 나눔",
     "ext: 주체의 opportunity:read가 검증 전 후보까지 읽는 문제 정리(범위 분리 여부 결정)"
    ],
@@ -2286,10 +2334,12 @@
    ],
    "owns": [
     "src/intake/candidate-ledger.mjs",
-    "src/intake/source-health*",
-    "src/api-v1/candidates*"
+    "src/intake/source-health",
+    "src/api-v1/candidates",
+    "test/intake-",
+    "test/api-v1-candidates"
    ],
-   "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02)",
+   "notes": "P1-E·P1-D2 작업자 보고의 남은 일 (2026-12-02). 페이지 수 등 저장은 계약 선택 필드 승인 뒤 별도. rule_violation 오류 코드는 errors.mjs 소유자(P0-12)가 추가 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D3 (feat/P1-D3-ledger-view)",
    "risk": [
     "security"
    ]

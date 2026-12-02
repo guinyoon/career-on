@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **4차 묶음 6개 완료·재검증. P1-E·F-16 통합, P1-D2·P1-K·P2-C2·P2-D 창업자 확인 대기**
+최종 갱신: 2026-12-02 KST · 단계: **4차 묶음까지 통합 완료, 5차 병렬 묶음 진행 (P0-11·P0-12·P1-D3·P0-08·P0-09·F-17·S0-14)**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -29,38 +29,49 @@
 | D14 | 제브리스는 창업자 계정 포크(`sunwoo162/jebris`)에서 개발하고, 완성 기능을 PR로 나눠 원본(`yeondon125/jebris`, 같은 팀)에 합친다. 원본 변경은 주기적으로 받아오고, 합치기 전까지 학교 서버 배포는 원본 기준으로 유지한다 | WORKFLOW §2.1 |
 | D15 | 서비스 간 계약은 JSON Schema + 공유 fixture로 버전 관리한다 | ADR-015 |
 | D16 | 첫 병렬 묶음(P1-A, P1-B, P0-04, P2-F)을 develop에 통합한다. P1-A(risk:data-migration), P2-F(risk:privacy) 포함 | PROGRESS 2026-12-01 |
+| D17 | 방해 금지 시간(기본 22:00–07:00)에는 긴급 알림도 기본으로 보류하고, 회원이 켜면 예외로 즉시 보낸다 | P2-D, REQ-NOTI-012 |
+| D18 | 공고의 "조건 일치"는 당분간 회원의 '추천 받기 켜짐'으로만 판단한다. 학년·분야 등 세부 조건 비교는 후속 | P2-D |
+| D19 | 구인윤 `develop`은 외부 원문(`research/ceo-desk/artifacts/`) 포함 그대로 원격에 올린다. 저장소 비공개 전환은 창업자가 직접 | B8 |
+| D20 | 작업자(에이전트)가 끝낸 작업은 조율자가 다시 검증한다. risk 없는 작업은 조율자가 바로 통합하고, risk 작업은 창업자 확인 뒤 통합한다. 운영 DB 이전·Oracle SQL 실행·운영 봇 전환·배포는 실행 시점마다 따로 승인 | WORKFLOW §5.1 |
 | D13 | REQUIREMENTS의 [제안] 수치(재시도 5회, circuit 10분, 재경보 6시간, 입력 2,000토큰, 재작업 2회)는 초기값으로 채택하고, 운영 기록을 보고 조정한다 | REQUIREMENTS |
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
 
-| 저장소 | 로컬 통합 기준 | 기준선 재실행 | 원격 |
+| 저장소 | 통합 기준 (`develop`) | 기준선 재실행 | 원격 |
 |---|---|---|---|
-| 구인윤 `career-on-codex` | `develop` `d4be6a6` 이후 문서 커밋. P1-A·P1-B·P0-01·P0-02·P1-B2·P1-G·P1-C·**P1-A2·P0-10·P1-D** 포함 | `npm run verify` exit 0, 737개 중 725 통과·0 실패·12 skip. `typecheck:discord` exit 0, `test:discord` 토큰 없이 162/162 | `origin/develop` push (`guinyoon/career-on`, 현재 공개 · 비공개 전환은 창업자 B8) |
-| 이설 `iseol-bot` | `develop` `f2faf21` (보존용, 코드는 구인윤 `apps/discord`) | 타입 검사 exit 0, 148 통과 | `origin/develop` = `f2faf21` |
-| 제브리스 `jebris` | `develop` `1aca443`. P2-F·P2-A·P0-05·P0-07·P2-A2·P0-03·P2-B·**P2-G·P2-C** 포함 | 두 러너 exit 0, 테스트 클래스 16개·전체 컴파일 47개, 배포 가드 30/30. Tomcat·Oracle 미검증 | 포크 `origin/develop` push. 원본·포크 `main`은 `3197f9c` 그대로 |
+| 구인윤 `career-on-codex` | `794afa2` 이후 문서 커밋. 회사 DB **스키마 V14** | `npm run verify` exit 0, 769개 중 757 통과·0 실패·12 skip, 핵심 import 659개 node:/src만. `typecheck:discord` exit 0, `test:discord` 토큰 없이 193/193 | `guinyoon/career-on` `develop` push (현재 공개, D19) |
+| 이설 `iseol-bot` | `f2faf21` (보존용. 코드는 구인윤 `apps/discord`) | 타입 검사 exit 0, 148 통과 | `sunwoo162/iseol-bot` `develop` |
+| 제브리스 `jebris` | `1627968` | 두 러너 exit 0, 테스트 클래스 25개·전체 컴파일 61개, 배포 가드 30/30. Tomcat·Oracle 미검증 | 포크 `sunwoo162/jebris` `develop` push, GitHub Actions 성공 기록 있음. 원본·포크 `main`은 `3197f9c` |
 
-- 로컬 `upstream`(원본 제브리스)의 push 차단이 유지되어 있다.
-- 구인윤 원본 작업 사본(`GUINYOON/career-on`)의 미커밋 파일 298개와 회사 플랫폼 DEV-01 / CAL-01 PR #1은 보존했다.
-- 운영 실행은 하지 않았다: 운영 DB v13 이전(P1-A2), Oracle `sql/03_notification_inbox.sql`(P2-C), 이설 운영 봇 전환(B3)은 각각 실행 때 별도 승인.
+**통합된 기능 (작업 ID · 한 줄)**
+
+- 구인윤: P1-A 배치 digest 멱등·409 · P1-B/B2 공식 원문 스냅샷 URL별 · P0-01/02 공통 계약 v1과 검증기 · P1-G 복수 마감 revision 원장 · P1-C 이설 통합(`apps/discord`, 음악·음성 삭제) · P1-A2 V13 이전 스크립트(이제 V14 스크립트가 대체) · P0-10 `/v1` 골격·서비스 토큰·개인정보 차단 · P1-D 수집 결과 → 후보 원장 · P1-E 출처별 수집 상태 · P1-D2 원장 V14 편입·`/v1` 후보 API·주기 실행 · P1-K Google 토큰 암호화·OAuth state·원자적 상태 파일.
+- 제브리스: P2-F 프롬프트 개인정보 최소화 · P2-A/A2 복수 마감·서울 시각 판단 · P0-05 전체 컴파일 · P0-07 배포 가드 · P0-03 공유 계약 테스트 · P2-B 확장 라우터 · P2-G CSRF·POST 로그아웃·로그인 제한·채팅 멱등 · P2-C 영속 알림함 · F-16 박수·제스처 명령 · P2-C2 알림함 화면·동기화 · P2-D 관심·브리핑·방해 금지 시간.
+
+**실행하지 않은 운영 작업 (각각 실행 때 승인, D20)**
+
+| 작업 | 명령·파일 | 주의 |
+|---|---|---|
+| 구인윤 운영 DB 이전 | `npm run db:migrate:v14:plan` → `db:migrate:v14` → (기존 원장 파일이 있으면) `db:migrate:v14:import-ledger` | V12·V13 모두 받는다. V13 스크립트는 V14 코드에서 거부됨. 이전 전에는 후보 경로가 503 |
+| 제브리스 Oracle | `sql/03_notification_inbox.sql` → `sql/04_interest_briefing.sql` 순서 | CREATE만. 두 번 실행하면 ORA-00955로 멈춤 |
+| 이설 운영 봇 전환 (B3) | `apps/discord` 빌드·배포 | `GOOGLE_TOKEN_KEY` 없이 전환하면 캘린더만 꺼짐. 평문 토큰은 첫 실행 때 암호화 이전 |
+| 제브리스 학교 서버 배포 | `deploy_server.bat` (P0-07 가드) | upstream/main에 합쳐진 커밋만 배포됨 |
 
 ## 4. 현재 상태와 다음 할 일
 
-3차 묶음 5개(P2-G·P2-C·P1-A2·P0-10·P1-D)는 2026-12-02 창업자 확인 후 통합했다.
-
-**4차 병렬 묶음 (2026-12-02 착수, 창업자 승인 "다음 개발도 진행")**
+**5차 병렬 묶음 (2026-12-02 착수, 창업자 승인 "진행해")**
 
 | 작업 | 저장소 · worktree · 브랜치 | 범위 | 통합 조건 |
 |---|---|---|---|
-| P1-D2 후보 원장 정식화 | 구인윤 · `.worktrees/career-on-P1-D2` · `feat/P1-D2-ledger-v14` | 회사 DB 스키마 v14 편입·백업, `/v1` 후보 엔드포인트, Discord 피드 HTTP 클라이언트, 주기 실행. **이번 묶음에서 `store.mjs`·`schema-migration.mjs` 단독 소유** | **완료·재검증 (`6b0d989`, verify 769/757/0/12, discord 169/169)** → 창업자 확인 대기. 운영 DB는 V14 스크립트로 이전(별도 승인) |
-| P1-E 출처별 수집 상태 | 구인윤 · `.worktrees/career-on-P1-E` · `feat/P1-E-source-health` | 원장 기록에서 출처 상태(마지막 성공, 페이지·후보 수) 계산, 실패 시 "새 공고 없음" 금지 | **통합 완료 `e7e8ad5`** (verify 747/735/0/12, discord 165/165) |
-| P1-K 이설 비밀값·OAuth 안전화 | 구인윤 · `.worktrees/career-on-P1-K` · `fix/P1-K-discord-secrets` | Google 토큰 평문 제거, OAuth state 검증, 상태 파일 원자적 쓰기. WorkStore 이전은 P1-K2로 분리 | **완료·재검증 (`e7a6aec`, discord 189/189)** → 창업자 확인 대기 |
-| P2-D 관심·브리핑 | 제브리스 · `.worktrees/jebris-P2-D` · `feat/P2-D-interest-briefing` | 관심·저장·관심없음 저장(Oracle SQL 04, 실행 안 함), 아침 브리핑 묶음, quiet hours | **완료·재검증 (`ad4cb04`, 21/21)** → 창업자 확인 대기 |
-| P2-C2 알림함 화면 | 제브리스 · `.worktrees/jebris-P2-C2` · `feat/P2-C2-inbox-ui` | 알림함 화면, 실제 HTTPS 전송 연결(기본 비활성), 동기화 시점 | **완료·재검증 (21/21)** → 창업자 확인 대기 |
-| F-16 박수·제스처 명령 | 제브리스 · `.worktrees/jebris-F-16` · `feat/F-16-clap-gesture-commands` | 박수 → 지정 명령, 제스처 → 카드 조작, 오작동 취소 | **통합 완료 `1d338b9`** (17/17). 브라우저 수동 시험 남음 |
+| P0-12 + P0-11 | 구인윤 · `.worktrees/career-on-P0-12` · `feat/P0-12-v1-durability-events` | 내구성 멱등 저장, 토큰 실패 제한, 원격 접근 방식, ext 범위·manifest 연결, 이벤트 피드(`GET /v1/events?cursor=`), `rule_violation` 오류 코드. **회사 DB 스키마 V15 단독 소유** | risk:security·data-migration → 창업자 확인 |
+| P1-D3 | 구인윤 · `.worktrees/career-on-P1-D3` · `feat/P1-D3-ledger-view` | 출처별 마지막 시도·부분·실패 시각, 연속 미완료, 최신 실행 신규 수, 예상 출처 등록부, 후보 조회 페이지 나눔·1MiB 제한, 검증 전 후보 읽기 범위 정리 | risk:security → 창업자 확인 |
+| P0-08 + P0-09 | 구인윤 · `.worktrees/career-on-P0-08` · `fix/P0-08-09-discord-types-tokens` | `@types/node` 22, Figma·Notion 토큰을 실제 사용 지점에서만 요구 | 조율자 재검증 |
+| F-17 | 제브리스 · `.worktrees/jebris-F-17` · `feat/F-17-voice-briefing` | 아침 브리핑 화면·음성(템플릿 문구, AI 0회, 음성 변환은 회원 선택), 브리핑 실행 주기 | 조율자 재검증 (음성 변환 실제 호출 없음) |
+| S0-14 | 제브리스 · `.worktrees/jebris-S0-14` · `docs/S0-14-skills-guide` | `.claude/skills` 안내를 실제 스킬과 Java Servlet/JSP 실정에 맞춤 | 조율자 재검증 |
 
-**다음 묶음 후보:** P0-12(/v1 보강), P0-11(이벤트 피드), X-1(웹훅 outbox), F-1(활동 기록 원장) — 회사 DB 스키마가 필요해 P1-D2 v14 통합 뒤. P2-H, P1-F, P1-K2, P0-08·P0-09.
+**다음 묶음 후보 (스키마 V15 통합 뒤):** X-1 Discord 웹훅 outbox, F-1 활동 기록 원장, P1-K2 이설 상태 → WorkStore, P2-H 준비 요청, P1-F 중복 후보 그룹. 그 뒤 P3-A(기획안) 계열.
 
-**후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤 GitHub Actions가 워크플로 0개로 보임(조직 Actions 설정, 창업자).
+**후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤 GitHub Actions 워크플로 0개(조직 Actions 설정, 창업자). P2-F2는 AI Hub 실호출 허가(B4) 뒤.
 
 ## 4.1 다음 세션 재개 지점
 
