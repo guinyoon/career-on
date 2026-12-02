@@ -110,11 +110,86 @@ test('failed or partial runs are kept as source status, never as "no new posting
   const wevity = view.sources.find(s => s.producer === 'iseol.collector.wevity');
   assert.deepEqual({ ...wevity }, {
     producer: 'iseol.collector.wevity', sourceHealth: 'failed', latestObservedAt: '2026-12-02T09:00:00+09:00',
-    latestBatchIds: ['B-run2-wevity'], latestCandidateCount: 0, lastCompleteAt: '2026-12-01T09:00:00+09:00', inLatestRun: true,
+    latestBatchIds: ['B-run2-wevity'], latestCandidateCount: 0,
+    lastAttemptAt: '2026-12-02T09:00:00+09:00', lastCompleteAt: '2026-12-01T09:00:00+09:00', lastPartialAt: null,
+    lastFailedAt: '2026-12-02T09:00:00+09:00', consecutiveIncompleteRuns: 1, newInLatestRun: 0, inLatestRun: true,
   });
   assert.equal(view.sources.find(s => s.producer === 'iseol.collector.linkareer').latestCandidateCount, 2);
   // The failed source's earlier listing is kept (not closed) and marked as not seen in the latest run.
   assert.deepEqual(view.candidates.find(c => c.listingId === 'iseol:one').seenInLatestRun, false);
+});
+
+test('P1-D3 source fields: last attempt/complete/partial/failed, consecutive incomplete runs, new in latest run', t => {
+  const { ledger } = memoryLedger(t);
+  const at = day => `2026-12-0${day}T09:00:00+09:00`;
+  const linkareer = 'iseol.collector.linkareer';
+  ledger.record(batch('B-d1-wevity', at(1), 'complete', [listing('a', 'A')]));
+  ledger.record(batch('B-d2-wevity', at(2), 'partial', [listing('a', 'A'), listing('b', 'B')]));
+  ledger.record(batch('B-d3-wevity', at(3), 'failed', []));
+  ledger.record(batch('B-d4-wevity', at(4), 'not_run', []));
+  // linkareer: one run made of two batches (complete + partial) is a partial run; then a clean run with two new listings.
+  ledger.record(batch('B-d3-linkareer-0', at(3), 'complete', [listing('l1', 'L1')], linkareer));
+  ledger.record(batch('B-d3-linkareer-1', at(3), 'partial', [listing('l2', 'L2')], linkareer));
+  ledger.record(batch('B-d4-linkareer', at(4), 'complete', [listing('l1', 'L1'), listing('l3', 'L3'), listing('l4', 'L4')], linkareer));
+  const bySource = Object.fromEntries(ledger.exportView().sources.map(s => [s.producer, s]));
+  const pick = s => ({
+    sourceHealth: s.sourceHealth, lastAttemptAt: s.lastAttemptAt, lastCompleteAt: s.lastCompleteAt, lastPartialAt: s.lastPartialAt,
+    lastFailedAt: s.lastFailedAt, consecutiveIncompleteRuns: s.consecutiveIncompleteRuns, newInLatestRun: s.newInLatestRun,
+  });
+  assert.deepEqual(pick(bySource['iseol.collector.wevity']), {
+    // A not_run batch is a record, not an attempt: lastAttemptAt stays on the failed run.
+    sourceHealth: 'not_run', lastAttemptAt: at(3), lastCompleteAt: at(1), lastPartialAt: at(2),
+    lastFailedAt: at(3), consecutiveIncompleteRuns: 3, newInLatestRun: 0,
+  });
+  assert.deepEqual(pick(bySource[linkareer]), {
+    sourceHealth: 'complete', lastAttemptAt: at(4), lastCompleteAt: at(4), lastPartialAt: at(3),
+    lastFailedAt: null, consecutiveIncompleteRuns: 0, newInLatestRun: 2,
+  });
+
+  // The day-2 partial run brought listing b; a run of only partial/failed batches since day 1 counts each run once.
+  const { ledger: second } = memoryLedger(t);
+  second.record(batch('B-second-1', at(1), 'partial', [listing('a', 'A')]));
+  second.record(batch('B-second-2a', at(2), 'failed', []));
+  second.record(batch('B-second-2b', at(2), 'partial', [listing('b', 'B')]));
+  const only = second.exportView().sources[0];
+  assert.equal(only.sourceHealth, 'failed', 'a run reports its least healthy batch');
+  assert.equal(only.consecutiveIncompleteRuns, 2, 'never complete: every recorded run counts, batches of one run count once');
+  assert.equal(only.lastCompleteAt, null);
+  assert.equal(only.newInLatestRun, 1);
+});
+
+test('exportPage walks every candidate once in stable (producer, listingId) order with exact first/last seen', t => {
+  const { ledger } = memoryLedger(t);
+  const linkareer = 'iseol.collector.linkareer';
+  ledger.record(batch('B-p1-wevity', '2026-12-01T00:00:00Z', 'complete', ['w3', 'w1', 'w2'].map(id => listing(id, id))));
+  ledger.record(batch('B-p1-linkareer', '2026-12-01T00:00:00Z', 'complete', ['l2', 'l1'].map(id => listing(id, id)), linkareer));
+  ledger.record(batch('B-p2-wevity', '2026-12-02T00:00:00Z', 'failed', []));
+  ledger.record(batch('B-p2-linkareer', '2026-12-02T00:00:00Z', 'complete', [listing('l1', 'l1 수정')], linkareer));
+  const full = ledger.exportView();
+  const seen = [];
+  let after = null;
+  let pages = 0;
+  do {
+    const page = ledger.exportPage({ limit: 2, after });
+    assert.equal(page.kind, 'candidate-ledger-page');
+    assert.deepEqual(page.sources, full.sources, 'every page carries the full source summary');
+    assert.equal(page.allSourcesComplete, false);
+    assert.ok(page.items.length <= 2);
+    seen.push(...page.items);
+    after = page.next;
+    pages++;
+  } while (after);
+  assert.equal(pages, 3);
+  assert.deepEqual(seen, full.candidates, 'pages concatenate to the full export, same order and same rows');
+  assert.deepEqual(seen.map(c => c.listingId), ['iseol:l1', 'iseol:l2', 'iseol:w1', 'iseol:w2', 'iseol:w3']);
+  assert.equal(seen[0].firstSeenAt, '2026-12-01T00:00:00.000Z', 'the keyset filter never cuts a listing history');
+  assert.equal(seen[0].title, 'l1 수정');
+  const exact = ledger.exportPage({ limit: 5 });
+  assert.equal(exact.items.length, 5);
+  assert.equal(exact.next, null, 'a page that ends exactly at the last row has no next key');
+  assert.deepEqual(ledger.exportPage({ limit: 1, after: { producer: 'zzz', listingId: 'x' } }).items, []);
+  for (const limit of [0, 101, 1.5, '2']) assert.throws(() => ledger.exportPage({ limit }), /limit/);
+  assert.throws(() => ledger.exportPage({ limit: 1, after: { producer: 'p' } }), /position/);
 });
 
 test('a source missing from the newest run counts as unchecked', t => {
