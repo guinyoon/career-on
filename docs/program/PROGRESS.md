@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-02 · Claude (조율자) · 3차 병렬 묶음 착수
+
+- 창업자 승인: P0-10, P1-D, P1-A2, P2-C 착수 (P2-G는 앞서 착수). 기준: 구인윤 `develop` `7237a94` 이후, 제브리스 `develop` `a2ccc24`.
+- 소유 경로 분리: P0-10은 `src/api-v1/`·`src/server.mjs`, P1-D는 `src/intake/`와 이설 수집 서비스 2개, P1-A2는 v13 이전 스크립트·`package.json`, P2-C는 `extension/opportunity/`·`sql/`·알림함 DAO/DTO, P2-G는 컨트롤러·필터·webapp. `npm run program:check`로 겹침 0 확인.
+- 같은 이유로 P1-K는 P1-D 뒤로 미뤘다 (`apps/discord/src/services/` 겹침). P0-08·P0-09의 소유 경로를 P1-C 이후 위치(`apps/discord/...`)로 바꿨다.
+- 구인윤 GitHub Actions: push 후 워크플로 0개, 실행 0회 [미확인: 조직 Actions 정책]. 창업자 확인 요청.
+
 ## 2026-12-02 · Claude (조율자) · 대기 브랜치 9개 통합과 원격 백업
 
 **창업자 승인 (2026-12-02):** 원격 백업 push, 대기 브랜치 9개 통합(P0-07·P1-C 포함), 문서 현행화와 P2-G 착수.

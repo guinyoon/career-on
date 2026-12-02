@@ -631,7 +631,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "수집기 통합: 이설 포털 수집 → 백엔드 후보 원장",
    "acceptance": [
     "이설 수집 결과가 candidate 계약으로 원장에 기록",
@@ -644,9 +644,12 @@
    ],
    "owns": [
     "src/intake/",
-    "apps/discord/src/services/contest-feed.ts"
+    "apps/discord/src/services/contest-feed.ts",
+    "apps/discord/src/services/opportunity-candidates.ts",
+    "test/intake-candidates*"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-D (feat/P1-D-collector-ledger). src/server.mjs는 P0-10 소유. HTTP 전송은 P0-10 통합 뒤 연결하고 이번 범위는 계약 변환·원장 기록·파일/표준입력 경로"
   },
   {
    "id": "P1-E",
@@ -848,7 +851,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "공고 확장과 영속 알림함",
    "acceptance": [
     "백엔드 기회 API 조회(스텁으로 테스트)",
@@ -861,9 +864,16 @@
    ],
    "owns": [
     "jebris/src/main/java/jebris/extension/opportunity/",
-    "jebris/sql/"
+    "jebris/sql/",
+    "jebris/src/main/java/jebris/dao/Notification",
+    "jebris/src/main/java/jebris/dto/Notification",
+    "jebris/src/test/java/jebris/extension/opportunity/"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/jebris-P2-C (feat/P2-C-opportunity-inbox). 화면(컨트롤러·JSP)은 P2-G가 소유 중이라 P2-G 통합 뒤 후속으로 연결",
+   "risk": [
+    "data-migration"
+   ]
   },
   {
    "id": "P2-D",
@@ -1564,7 +1574,7 @@
   {
    "id": "P0-08",
    "phase": "P0",
-   "repo": "iseol",
+   "repo": "career-on",
    "priority": "P3",
    "status": "todo",
    "title": "@types/node 버전을 런타임(Node 22)에 맞춤",
@@ -1575,10 +1585,11 @@
     "P0-04"
    ],
    "owns": [
-    "iseol-bot/package.json",
-    "iseol-bot/package-lock.json"
+    "apps/discord/package.json",
+    "package-lock.json"
    ],
-   "evidence": null
+   "evidence": null,
+   "notes": "2026-12-02 P1-C 이후 경로를 apps/discord로 변경"
   },
   {
    "status": "todo",
@@ -1766,7 +1777,7 @@
    ]
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "P1-A2",
    "phase": "P1",
@@ -1783,9 +1794,11 @@
    ],
    "owns": [
     "scripts/migrate-enterprise-data-v13.mjs",
-    "package.json"
+    "package.json",
+    "test/migrate-enterprise-data-v13*",
+    "docs/DEV-v1-staging-schema-v13-migration*"
    ],
-   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed)",
+   "notes": "P1-A 이후 v12 DB는 일반 시작 거부. 레거시 receipt 재접수는 409(의도된 fail-closed) | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P1-A2 (feat/P1-A2-v13-migration)",
    "risk": [
     "data-migration"
    ]
@@ -1826,21 +1839,21 @@
    "evidence": null,
    "id": "P0-09",
    "phase": "P0",
-   "repo": "iseol",
+   "repo": "career-on",
    "priority": "P2",
    "title": "Figma·Notion 토큰을 실제 사용 지점에서만 요구",
    "acceptance": [
-    "project.ts:121 정리 명령이 Figma 없는 설치에서도 동작",
-    "webhook-server.ts:182-183 폴링에서 토큰 없는 연동만 건너뛰고 나머지는 계속"
+    "apps/discord/src/commands/project.ts (원 project.ts:121) 정리 명령이 Figma 없는 설치에서도 동작",
+    "apps/discord/src/services/webhook-server.ts (원 182-183행) 폴링에서 토큰 없는 연동만 건너뛰고 나머지는 계속"
    ],
    "depends_on": [
     "P0-04"
    ],
    "owns": [
-    "iseol-bot/src/commands/project.ts",
-    "iseol-bot/src/services/webhook-server.ts"
+    "apps/discord/src/commands/project.ts",
+    "apps/discord/src/services/webhook-server.ts"
    ],
-   "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증]"
+   "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증] | 2026-12-02 P1-C 이후 경로를 apps/discord로 변경. 행 번호는 재확인 필요"
   },
   {
    "status": "todo",
@@ -1867,7 +1880,7 @@
    ]
   },
   {
-   "status": "todo",
+   "status": "in_progress",
    "evidence": null,
    "id": "P0-10",
    "phase": "P0",
@@ -1888,7 +1901,7 @@
     "src/server.mjs"
    ],
    "reqs": [],
-   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제",
+   "notes": "독립 리뷰 지적: P2-C·P3-C·F-14의 전제 | 2026-12-02 3차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-10 (feat/P0-10-v1-api-auth)",
    "risk": [
     "security"
    ]
