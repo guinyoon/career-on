@@ -27,6 +27,7 @@
 - 창업자 확인 2026-12-02: P0-12+P0-11 통합 (`7ecbcb6`, verify 810/798/0/12, discord 199/199). 스키마 V15 기준으로 ERD 재생성.
 - X-9 1차 완료(`1ee0892`): `/project create`는 이름만 입력하고 저장소를 목록에서 선택(1–2개), `/github connect`는 후보 목록 선택 또는 즉시 확인되는 직접 입력, 프로젝트 채널 안의 `/project delete`는 프로젝트 자동 인식. 작업자 보고 test:discord 227/227. **조율자 리뷰에서 반려:** 저장소 1개 프로젝트는 frontend·backend 필드가 같은 저장소를 가리켜 커밋 피드·자동화 폴링이 알림을 두 번 올릴 수 있다. 저장소 중복 제거와 테스트를 추가하도록 작업자에게 돌려보냄(범위 확장 승인: github-commit-feed·github-automation-polling·review-workflow-install). 슬래시 명령 옵션 2개가 선택형으로 바뀌어 운영 반영에 명령 재등록 필요.
 - 창업자 질의 "제브리스·구인윤이 AI Hub·GPT·Codex 다 쓰는 기획 맞지?"에 코드 기준으로 답했다: 제브리스는 AI Hub flash-next·supertonic 사용 중(embeddinggemma 미사용), 구인윤은 AI Hub 미연결(P4-A)·로컬 Qwen 파일럿, GPT는 수동 전달만(ADR-010), Codex 자동 실행은 차단(P4-B). 창업자: "사이트에서 키 만들면 됨" → D21 기록, B4 부분 해소, P4-A(blocked→in_progress)와 P4-C 착수. 개발·테스트는 가짜 AI Hub 서버로만 하고 실제 호출·평가 실행은 키 설정 뒤 승인.
+- X-9 보완 완료 보고(`601d64a`, 저장소 1개 프로젝트의 폴링·설치 1회). 조율자 재검증은 창업자가 토큰 부족으로 중단하고 인수인계 저장을 요청해 미실행. 열린 작업과 다음 행동은 HANDOVER §4.1.
 
 ## 2026-12-02 · Claude (조율자) · 3차 묶음 통합과 4차 묶음 착수
 

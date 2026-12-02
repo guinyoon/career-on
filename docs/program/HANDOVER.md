@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **4차 묶음까지 통합 완료, 5차 병렬 묶음 진행 (P0-11·P0-12·P1-D3·P0-08·P0-09·F-17·S0-14)**
+최종 갱신: 2026-12-02 KST · 단계: **5차 묶음 통합 완료. X-9 재검증 대기, X-10·P4-A·P4-C 진행 중(세션 종료로 상태 확인 필요)**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -76,11 +76,32 @@
 
 **후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤 GitHub Actions 워크플로 0개(조직 Actions 설정, 창업자). P2-F2는 키 설정과 실호출 승인 뒤.
 
-## 4.1 다음 세션 재개 지점
+## 4.1 다음 세션 재개 지점 (2026-12-02 세션 종료 시점, 토큰 부족으로 저장)
 
-- 작업 기준은 세 저장소의 `develop`이다. `git status --short --branch`, `git log -5 --oneline`, `git worktree list`로 위 표와 대조한다.
-- 다음 스프린트 범위는 [로드맵](ROADMAP.md)과 위 표를 따른다. 병렬 착수 시 `owns` 경로가 겹치지 않게 worktree를 나눈다 (`npm run program:check`가 검사).
-- 작업 보고에는 [회의 연습과 실무 산출물](PRACTICE.md)을 적용한다. 토큰 3% 전 저장 기준은 [WORKFLOW §12](WORKFLOW.md#12-스프린트와-세션-인수인계).
+**열린 작업 (worktree · 브랜치 · 상태)** — 각 worktree에서 `git log develop..HEAD`와 `git status`로 실제 상태부터 확인한다. 작업자 에이전트는 세션과 함께 끝났을 수 있다.
+
+| 작업 | worktree · 브랜치 | 마지막 확인 상태 | 다음 행동 |
+|---|---|---|---|
+| X-9 Discord 입력 줄이기 A | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | 작업자 완료: `bde527a`(기능) + `601d64a`(저장소 1개 프로젝트 알림 중복 제거). 작업자 보고 test:discord 231/231, verify 810/798/0/12. **조율자 재검증 미실행** (중단됨). `tests/optional-integrations.test.ts`에서 Windows EBUSY 임시 폴더 정리 실패가 1회 있었음(재실행 통과, 불안정 테스트 후보) | rebase → `npm ci --ignore-scripts` → `typecheck:discord`, `test:discord` 2회, `verify` → risk 없음이라 조율자가 squash 통합. 슬래시 옵션 2개 선택형 변경 → 운영 반영 때 `register:prod` 승인 필요 |
+| X-10 Discord 입력 줄이기 B | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | 작업자 진행 중이었음(보고 전) | 커밋 확인, 없으면 작업 재지시. 날짜 빠른 선택·해석 확인·스크럼 다중 선택·선호 기억 |
+| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | 작업자 진행 중이었음(보고 전) | 커밋 확인 후 재검증. risk:ai-call → 창업자 확인 뒤 통합 |
+| P4-C AI 사용량 기록 | `.worktrees/career-on-P4-C`, `.worktrees/jebris-P4-C` · 둘 다 `feat/P4-C-ai-usage` | 작업자 진행 중이었음(보고 전) | 두 저장소 커밋 확인 후 재검증. risk:ai-call → 창업자 확인 |
+
+**기준선 (develop):** 구인윤 `bc731bf` 이후 문서 커밋 — verify 810/798/0/12, test:discord 199/199, 스키마 V15. 제브리스 `44d1789` — 테스트 클래스 28, 전체 컴파일 66.
+
+**창업자 답변 대기**
+1. AI Hub 키 만료(2026-12-31) 뒤 재발급 방식 확인.
+2. 실제 AI Hub 호출을 하루 크레딧 한도 안에서 상시 허용할지(허용 시 P4-A 공개 공고 30건 평가 실행).
+3. Codex 자동 실행(P4-B, ADR-010 차단)을 앞당길지.
+4. 구인윤 GitHub Actions 조직 설정(워크플로 0개), 저장소 비공개 전환(B8).
+
+**조율자 할 일 (미처리)**
+- API.md 갱신: `/v1` 오류 코드(idempotency_key_required, method_not_allowed, cursor_expired, personal_data_forbidden, internal_error, contract_violation, rule_violation), 본문 제한(기본 64KiB, 후보 배치 1MiB), 이벤트 cursor 규칙(`cursor`/`after`, 409 cursor_expired, limit 1–100), 원격 접근 환경 변수 3개, 후보 원장 페이지 응답·주체 제한(P1-D3).
+- 계약 제안: 이벤트 유형 `candidate.batch_recorded`, candidate 선택 필드(`docs/architecture/proposals/candidate-v1-optional-fields.md`).
+- `docs/architecture/README.md`의 "ADR-015 (proposed)"를 accepted로.
+- 다음 묶음 후보: X-1(웹훅 outbox, `v1_event`를 sequence로 읽기), F-1, P1-K2, P2-H, P1-F, S0-19(npm audit 12건).
+
+작업 방식은 그대로: 작업마다 worktree, 작업자 완료 → 조율자 재검증 → risk 없으면 통합·있으면 창업자 확인 → feature-list·PROGRESS·HANDOVER 갱신 → push. 보고에는 [PRACTICE.md](PRACTICE.md)를 적용한다.
 
 ## 5. 막힌 것 · 결정 대기 [미확인]
 
