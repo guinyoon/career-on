@@ -1,4 +1,10 @@
-import { buildOpportunityCandidateBatch, type OpportunityResearchLead } from "./opportunity-candidates.js";
+import {
+  buildOpportunityCandidateBatch,
+  CANDIDATE_PRODUCER_PREFIX,
+  COLLECTOR_SOURCE_SLUGS,
+  type CandidateSourceHealth,
+  type OpportunityResearchLead,
+} from "./opportunity-candidates.js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const DETAIL_CONCURRENCY = 6;
@@ -234,6 +240,8 @@ async function fetchHtml(url: string, discovery: boolean): Promise<string> {
 
 async function collectSourceCandidates(source: SourceDefinition, discovery: boolean) {
   const all = new Map<string, Candidate>();
+  // P1-E: list pages actually fetched (HTTP 2xx), reported per source as `pagesFetched`.
+  let pagesFetched = 0;
 
   for (let page = 1; page <= source.maxPages; page += 1) {
     let html: string;
@@ -241,18 +249,19 @@ async function collectSourceCandidates(source: SourceDefinition, discovery: bool
       html = await fetchHtml(source.buildListUrl(page), discovery);
     } catch (error) {
       if (page === 1) throw error;
-      return { candidates: [...all.values()], listComplete: false };
+      return { candidates: [...all.values()], listComplete: false, pagesFetched };
     }
+    pagesFetched += 1;
 
     const candidates = extractCandidates(html, source, discovery);
-    if (candidates.length === 0) return { candidates: [...all.values()], listComplete: true };
+    if (candidates.length === 0) return { candidates: [...all.values()], listComplete: true, pagesFetched };
 
     const before = all.size;
     for (const candidate of candidates) all.set(candidate.url, candidate);
-    if (all.size === before) return { candidates: [...all.values()], listComplete: true };
+    if (all.size === before) return { candidates: [...all.values()], listComplete: true, pagesFetched };
   }
 
-  return { candidates: [...all.values()], listComplete: false };
+  return { candidates: [...all.values()], listComplete: false, pagesFetched };
 }
 
 function escapeRegex(value: string): string {
@@ -485,7 +494,7 @@ async function mapWithConcurrency<T, R>(
 }
 
 async function loadSource(source: SourceDefinition, discovery: boolean) {
-  const { candidates, listComplete } = await collectSourceCandidates(source, discovery);
+  const { candidates, listComplete, pagesFetched } = await collectSourceCandidates(source, discovery);
   const unique = [...new Map(candidates.map((candidate) => [candidate.url, candidate])).values()];
   let detailFailures = 0;
 
@@ -501,7 +510,10 @@ async function loadSource(source: SourceDefinition, discovery: boolean) {
     }
   });
 
-  return { listings: details.filter((contest): contest is Contest => contest !== null), listComplete, detailFailures };
+  return {
+    listings: details.filter((contest): contest is Contest => contest !== null), listComplete, detailFailures,
+    pagesFetched, listingsFound: unique.length,
+  };
 }
 
 function richerValue(current?: string, incoming?: string): string | undefined {
@@ -533,29 +545,51 @@ function mergeContest(current: Contest, incoming: Contest): Contest {
   };
 }
 
+/** P1-E: per-source run metrics (REQ-OPP-005), keyed by the same producer id as the v1 candidate batches. */
+export type CollectorSourceStats = {
+  source: ContestSource;
+  producer: string;
+  sourceHealth: CandidateSourceHealth;
+  pagesFetched: number;
+  listingsFound: number;
+  detailFailures: number;
+};
+
+function sourceStat(
+  source: ContestSource, sourceHealth: CandidateSourceHealth, pagesFetched: number, listingsFound: number, detailFailures: number,
+): CollectorSourceStats {
+  return { source, producer: CANDIDATE_PRODUCER_PREFIX + COLLECTOR_SOURCE_SLUGS[source], sourceHealth, pagesFetched, listingsFound, detailFailures };
+}
+
 async function collectActiveItContestListings(discovery: boolean) {
   const settled = await Promise.allSettled(SOURCES.map((source) => loadSource(source, discovery)));
   const listings: Contest[] = [];
   const failedSources: ContestSource[] = [];
   const partialSources: { source: ContestSource; listComplete: boolean; detailFailures: number }[] = [];
+  const sourceStats: CollectorSourceStats[] = [];
 
   settled.forEach((result, index) => {
     const source = SOURCES[index];
     if (result.status === "rejected") {
       console.warn(`공모전 출처 조회 실패 (${source?.source ?? "알 수 없음"})`, result.reason);
-      if (source) failedSources.push(source.source);
+      if (source) {
+        failedSources.push(source.source);
+        sourceStats.push(sourceStat(source.source, "failed", 0, 0, 0));
+      }
       return;
     }
-    const { listings: sourceListings, listComplete, detailFailures } = result.value;
-    if (source && (!listComplete || detailFailures > 0)) partialSources.push({ source: source.source, listComplete, detailFailures });
+    const { listings: sourceListings, listComplete, detailFailures, pagesFetched, listingsFound } = result.value;
+    const partial = !listComplete || detailFailures > 0;
+    if (source && partial) partialSources.push({ source: source.source, listComplete, detailFailures });
+    if (source) sourceStats.push(sourceStat(source.source, partial ? "partial" : "complete", pagesFetched, listingsFound, detailFailures));
     listings.push(...sourceListings);
   });
-  return { listings, failedSources, partialSources };
+  return { listings, failedSources, partialSources, sourceStats };
 }
 
 export async function collectOpportunityCandidateBatch(researchLeads: readonly OpportunityResearchLead[] = []) {
-  const { listings, failedSources, partialSources } = await collectActiveItContestListings(true);
-  return { ...buildOpportunityCandidateBatch(listings, new Date(), researchLeads), failedSources, partialSources };
+  const { listings, failedSources, partialSources, sourceStats } = await collectActiveItContestListings(true);
+  return { ...buildOpportunityCandidateBatch(listings, new Date(), researchLeads), failedSources, partialSources, sourceStats };
 }
 
 export async function listActiveItContests(): Promise<Contest[]> {

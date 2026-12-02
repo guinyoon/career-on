@@ -1,0 +1,86 @@
+// P1-E: collector side of per-source collection status. Synthetic fetch stubs only, no network, no tokens.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { collectOpportunityCandidateBatch } from "../src/services/contests.js";
+import { toCandidateContractBatches } from "../src/services/opportunity-candidates.js";
+
+const PORTAL_PRODUCERS = [
+  "iseol.collector.wevity", "iseol.collector.thinkcontest", "iseol.collector.contestkorea", "iseol.collector.allcon",
+  "iseol.collector.linkareer", "iseol.collector.detizen", "iseol.collector.spectory",
+];
+
+test("a 503 on a detail page keeps the already-found candidate and marks only that source partial", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== "www.wevity.com") return new Response("<html></html>");
+    if (url.searchParams.get("ix") === "41") return new Response("<h1>합성 SW 공모전 A</h1>");
+    if (url.searchParams.get("ix") === "42") return new Response("", { status: 503 });
+    if (url.searchParams.get("gp") === "1") {
+      return new Response('<a href="/?ix=41">합성 SW 공모전 A</a><a href="/?ix=42">합성 SW 공모전 B</a>');
+    }
+    return new Response("<html></html>"); // page 2 has no listings: the list itself is complete
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  assert.deepEqual(run.failedSources, []);
+  assert.deepEqual(run.partialSources, [{ source: "위비티", listComplete: true, detailFailures: 1 }]);
+  const wevity = run.candidates.filter((c) => c.source === "위비티");
+  assert.equal(wevity.length, 2, "the candidate whose detail page failed must not be dropped");
+  assert.equal(wevity.find((c) => c.listingUrl.endsWith("ix=42"))?.detailStatus, "unavailable");
+  assert.equal(wevity.find((c) => c.listingUrl.endsWith("ix=41"))?.detailStatus, "available");
+
+  const stats = new Map(run.sourceStats.map((s) => [s.producer, s]));
+  assert.deepEqual([...stats.keys()].sort(), [...PORTAL_PRODUCERS].sort(), "every portal source reports metrics");
+  assert.deepEqual(stats.get("iseol.collector.wevity"), {
+    source: "위비티", producer: "iseol.collector.wevity", sourceHealth: "partial",
+    pagesFetched: 2, listingsFound: 2, detailFailures: 1,
+  });
+  assert.equal(stats.get("iseol.collector.linkareer")?.sourceHealth, "complete");
+  assert.equal(stats.get("iseol.collector.linkareer")?.pagesFetched, 1);
+
+  // The v1 contract batch for that source carries both candidates with health "partial".
+  const { batches } = toCandidateContractBatches({ ...run, collectionRan: true });
+  const batch = batches.find((b) => b.producer === "iseol.collector.wevity");
+  assert.equal(batch?.sourceHealth, "partial");
+  assert.equal(batch?.candidates.length, 2);
+});
+
+test("a 503 on the first list page fails only that source, with zero pages fetched", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname === "www.thinkcontest.com") return new Response("", { status: 503 });
+    return new Response("<html></html>");
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  assert.deepEqual(run.failedSources, ["씽굿"]);
+  const failed = run.sourceStats.find((s) => s.producer === "iseol.collector.thinkcontest");
+  assert.deepEqual(failed, {
+    source: "씽굿", producer: "iseol.collector.thinkcontest", sourceHealth: "failed",
+    pagesFetched: 0, listingsFound: 0, detailFailures: 0,
+  });
+  assert.equal(run.sourceStats.filter((s) => s.sourceHealth === "complete").length, 6);
+  const { batches } = toCandidateContractBatches({ ...run, collectionRan: true });
+  assert.equal(batches.find((b) => b.producer === "iseol.collector.thinkcontest")?.sourceHealth, "failed");
+});
+
+test("a 503 on a later list page keeps earlier candidates and marks the list incomplete", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== "linkareer.com") return new Response("<html></html>");
+    if (url.pathname === "/activity/7") return new Response("<h1>합성 해커톤</h1>");
+    if (url.searchParams.get("page") === "1") return new Response('<a href="/activity/7">합성 해커톤</a>');
+    return new Response("", { status: 503 });
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  assert.deepEqual(run.partialSources, [{ source: "링커리어", listComplete: false, detailFailures: 0 }]);
+  assert.equal(run.candidates.filter((c) => c.source === "링커리어").length, 1);
+  const stat = run.sourceStats.find((s) => s.producer === "iseol.collector.linkareer");
+  assert.equal(stat?.sourceHealth, "partial");
+  assert.equal(stat?.pagesFetched, 1);
+  assert.equal(stat?.listingsFound, 1);
+});
