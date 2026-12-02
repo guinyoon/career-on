@@ -20,9 +20,9 @@
 
 ```bash
 npm ci --ignore-scripts      # 외부 의존성 0. lockfile만 있다
-npm run verify               # [확인] 690개 중 678 pass/0 fail/12 skip (develop 027b14b, 2026-12-02)
+npm run verify               # [확인] 737개 중 725 pass/0 fail/12 skip (develop d4be6a6, 2026-12-02)
 npm run typecheck:discord    # [확인] exit 0 (apps/discord = 이설, P1-C)
-npm run test:discord         # [확인] 토큰 없이 151/151
+npm run test:discord         # [확인] 토큰 없이 162/162
 npm run program:check        # 작업 목록 일관성 [확인]
 npm run docs:erd             # ERD 재생성. 임시 DB만 사용 [확인]
 ```
@@ -53,7 +53,7 @@ powershell -NoProfile -File tools/run-tests.ps1
 powershell -NoProfile -File tools/run-tests.ps1 -FetchServletApi
 ```
 
-- 공유 계약 fixture 검사(P0-03)는 `JEBRIS_CONTRACTS_DIR=../career-on-codex/contracts/v1`을 지정한다. 경로가 없으면 명시적으로 건너뛰고, 잘못된 경로는 실패한다. [확인] develop `df0a176`에서 테스트 클래스 8개와 전체 컴파일 33개 통과.
+- 공유 계약 fixture 검사(P0-03)는 `JEBRIS_CONTRACTS_DIR=../career-on-codex/contracts/v1`을 지정한다. 경로가 없으면 명시적으로 건너뛰고, 잘못된 경로는 실패한다. [확인] develop `1aca443`에서 테스트 클래스 16개와 전체 컴파일 47개 통과.
 - 두 번째 명령은 P0-05(develop `124e2f7`)에 추가됐다. Jakarta Servlet API 6.0.0을 Maven Central에서 받아 `tools/servlet-api.sha256`으로 확인한 뒤 `build/dependencies/`에 저장한다. 이후 같은 명령은 캐시를 다시 검증해 사용한다. 이미 받은 JAR은 `JEBRIS_SERVLET_API`에 경로를 지정한다. 이 경로도 같은 SHA-256 검사를 거친다. 검증에 실패한 캐시 파일만 제거하고 다시 실행한다.
 - 전체 컴파일은 Java 17을 대상으로 한다. Oracle·Tomcat 실행은 필요 없다. [Jakarta Servlet 6.0 배포 좌표](https://jakarta.ee/specifications/servlet/6.0/)
 - 웹앱 실행: `start_jebris.bat`. Tomcat 10.1(`C:\tomcat`), Oracle 11g XE, `src/main/java/config.properties`(예시 파일에서 복사, AI Hub 키)가 필요하다. 이 PC에는 Tomcat이 없다 [확인] (HANDOVER B6).

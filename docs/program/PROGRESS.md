@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-02 · Claude (조율자) · 3차 묶음 통합과 4차 묶음 착수
+
+**창업자 확인 2026-12-02:** "진행하고 다음 개발도" → 3차 묶음 5개 통합, 4차 묶음 착수.
+
+| 저장소 | 통합 (squash) | 재검증 [확인] |
+|---|---|---|
+| 제브리스 | P2-G `3a26d31` → P2-C `1aca443` | `JEBRIS_CONTRACTS_DIR=… bash tools/run-tests.sh --fetch-servlet-api` exit 0, 테스트 클래스 16/16(8 + P2-G 4 + P2-C 4), 전체 컴파일 47, 배포 가드 30/30. PowerShell 러너 16/16 |
+| 구인윤 | P1-A2 `ecc4249` → P0-10 `cc68ae3` → P1-D `d4be6a6` | `npm ci --ignore-scripts` 후 `npm run verify` exit 0, 737개 중 725 통과·0 실패·12 skip(678+18+19+10 일치), 핵심 import 647개 node:/src만. `typecheck:discord` exit 0, `test:discord` 토큰 없이 162/162 |
+
+- squash 커밋 제목은 각 브랜치 첫 커밋 제목을 썼고 본문에 브랜치 커밋 목록을 넣었다. 9개 worktree 대신 이번 5개 worktree를 정리했다.
+- 운영 실행 없음: 운영 DB v13 이전, Oracle SQL 03 실행, 이설 운영 봇 전환은 각각 별도 승인.
+
+**4차 묶음 설계 (병목 정리)**
+
+- 새 영속 데이터가 필요한 작업(P0-12, P0-11, X-1, F-1, P1-K의 WorkStore 이전)은 모두 회사 DB 스키마(`store.mjs`, digest 고정)를 바꿔야 한다. 동시에 고치면 충돌하므로 **이번 묶음에서는 P1-D2만 스키마를 소유**하고 v14로 후보 원장을 편입한다. 나머지는 v14 통합 뒤 묶음으로 미뤘다.
+- P1-K는 범위를 나눴다: 이번에는 Google 토큰 평문 제거·OAuth state·상태 파일 원자적 쓰기, WorkStore 이전은 새 태스크 P1-K2.
+- 새 태스크 P2-C2(알림함 화면·실제 전송 연결·동기화 시점)를 만들었다. P2-D는 관심 저장을 위해 Oracle SQL 04와 DAO를 소유한다.
+- 착수: P1-D2, P1-E, P1-K(구인윤) / P2-D, P2-C2, F-16(제브리스). `npm run program:check`로 소유 경로 겹침 0.
+
 ## 2026-12-02 · Claude (조율자) · 3차 병렬 묶음 착수
 
 - 창업자 승인: P0-10, P1-D, P1-A2, P2-C 착수 (P2-G는 앞서 착수). 기준: 구인윤 `develop` `7237a94` 이후, 제브리스 `develop` `a2ccc24`.

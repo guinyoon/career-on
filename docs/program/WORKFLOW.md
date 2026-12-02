@@ -8,9 +8,9 @@
 
 | 저장소 | 언어·런타임 | 한 번에 검증 | 현재 기준선 (2026-12-02) |
 |---|---|---|---|
-| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 690개 중 678 통과, 0 실패, 12 skip (develop 027b14b). 이설은 `apps/discord`: `npm run typecheck:discord` 통과, `npm run test:discord` 151/151 토큰 없이 |
+| `career-on-codex` | Node ≥22.13 ESM, node:sqlite, 외부 의존성 0 | `npm run verify` | 737개 중 725 통과, 0 실패, 12 skip (develop d4be6a6). 이설은 `apps/discord`: `npm run typecheck:discord` 통과, `npm run test:discord` 162/162 토큰 없이 |
 | `iseol-bot` (→ `career-on/apps/discord`) | Node + TypeScript, `tsx --test` | `npx tsc --noEmit && npm test` | 보존용. 타입 검사 통과 / 148개 통과 (develop f2faf21). 새 작업은 구인윤 `apps/discord`에서 한다 |
-| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | `--fetch-servlet-api`로 테스트 클래스 8개 + 전체 컴파일 33개 통과 (develop df0a176). Tomcat·Oracle 실행 미검증 |
+| `jebris` | Java 17 (`--release 17`), Servlet 6 / Tomcat 10.1, Oracle 11g XE | `tools/run-tests.ps1` 또는 `tools/run-tests.sh` (S0-06) | `--fetch-servlet-api`로 테스트 클래스 16개 + 전체 컴파일 47개 통과 (develop 1aca443). Tomcat·Oracle 실행 미검증 |
 
 - 규칙: **통합 전에 해당 저장소의 검증 명령이 초록이어야 한다.** 세 저장소 모두 현재 실패 0이다. 새로운 실패는 허용하지 않는다.
 - ERD는 손으로 그리지 않는다. 구인윤은 `npm run docs:erd`로 생성한다.
