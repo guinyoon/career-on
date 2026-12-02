@@ -39,6 +39,7 @@ import { AIAssignments } from './ai-assignments.mjs';
 import { GPTHandoffs } from './gpt-handoffs.mjs';
 import { SpecialInstructions } from './special-instructions.mjs';
 import { prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile } from './codex-container-account.mjs';
+import { createV1Api,isV1Path } from './api-v1/router.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -67,13 +68,16 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile}}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={}}={}){
+  // /v1 is the external client API; it has its own principals and never reaches the /api token path.
+  const v1Api=createV1Api({clock,...v1});
   const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     res.setHeader('Referrer-Policy','no-referrer');
+    if(isV1Path(req.url))return v1Api.handle(req,res);
     const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
     try{
       // Only loopback clients and matching Origin may use this pilot.
