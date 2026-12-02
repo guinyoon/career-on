@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-02 · Codex · 인수인계·브랜치 현행화
+
+- [확인] `git status --short --branch`, `git worktree list --porcelain`, `git ls-remote --symref` 결과 구인윤 `2f629a1`, 이설 `f2faf21`, 제브리스 `44d1789`의 로컬·원격 develop SHA가 조회 시 일치했다. 3개 기준 worktree는 깨끗했다. 구인윤과 제브리스 main의 SHA는 각각 `88482c3`, `3197f9c`였다.
+- [확인] `gh run view` 로그에서 현재 develop의 CI 3건 성공을 확인했다. 구인윤 [CI](https://github.com/guinyoon/career-on/actions/runs/46815941126)는 796 통과·0 실패·14 건너뜀, Discord 199/199, 타입 검사 성공. 이설 [CI](https://github.com/sunwoo162/iseol-bot/actions/runs/46773583292)는 148/148. 제브리스 [CI](https://github.com/sunwoo162/jebris/actions/runs/46812605689)는 전체 컴파일 66개, 러너 28·0 실패, 배포 가드 30/30. 제브리스 독립 CI는 공유 fixture를 건너뛴다.
+- [확인] 제브리스 로컬에서 `JEBRIS_REQUIRE_NODE=1`, `JEBRIS_CONTRACTS_DIR` 및 Servlet API 6.0.0 JAR 경로를 지정한 뒤 Git Bash `tools/run-tests.sh --fetch-servlet-api` exit 0. 공유 fixture 18건과 클래스 28/28, 전체 컴파일 66개, 배포 가드 30/30.
+- [확인] X-9의 현재 HEAD는 `db59331`이다. `db73415`·`db59331` 두 커밋과 깨끗한 worktree를 확인했다. 토큰 없이 `npm run typecheck:discord` exit 0, `npm run test:discord` 두 번 모두 exit 0 및 231/231, `npm run verify` exit 0 및 798 통과·0 실패·12 건너뜀. 이전 EBUSY는 이번 두 실행에서 재현되지 않았다. `git diff --check develop...HEAD` exit 1로 `project-hub.ts:293` 끝 빈 줄을 확인했고, 이번 문서 점검에서 기능 브랜치는 건드리지 않았다.
+- [확인] X-10, 구인윤 P4-A·P4-C는 기존 worktree에 미커밋 또는 미추적 파일이 남았다. 제브리스 P4-C는 develop과 같고 변경이 없다. 네 작업을 통합 완료로 표시하지 않았다.
+- [확인] 열린 PR은 구인윤 #1, 이설 #506·#507이었다. 제브리스 원본·포크는 0개였다. 이슈가 활성인 세 원본 저장소의 GitHub 마일스톤은 0개였다.
+- [확인] ADR-015 본문이 D15에 따라 accepted임을 확인하고 아키텍처 색인을 맞췄다. 로드맵에서 이미 통합된 작업을 빼고 재개 순서를 현행화했다. 운영 실행과 원격 변경은 수행하지 않았다.
+
+---
+
 ## 2026-12-02 · Claude (조율자) · 4차 묶음 통합과 5차 묶음 착수
 
 **창업자 확인 2026-12-02:** "진행해" → P1-D2·P1-K·P2-C2·P2-D 통합, P2-D 기본값 2건 수용(D17·D18), 5차 묶음 착수.

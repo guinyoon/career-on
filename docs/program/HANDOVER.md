@@ -1,6 +1,6 @@
 # 통합 프로그램 인수인계 (살아있는 문서)
 
-최종 갱신: 2026-12-02 KST · 단계: **5차 묶음 통합 완료. X-9 재검증 대기, X-10·P4-A·P4-C 진행 중(세션 종료로 상태 확인 필요)**
+최종 갱신: 2026-12-02 KST · 단계: **5차 묶음 통합 완료. X-9 검토, X-10·P4-A·P4-C 미커밋 작업 인수**
 이 문서는 "지금 상태"만 담는다. 과거 경위는 PROGRESS.md에, 작업 상태의 원본은 feature-list.json에 있다.
 표기: **[확인]** 실제 실행·코드로 확인한 것 · **[결정]** 창업자 결정 · **[제안]** 미승인 · **[미확인]** 검증하지 않은 것
 
@@ -38,22 +38,28 @@
 
 ## 3. 저장소 현황 [확인] (2026-12-02)
 
-| 저장소 | 통합 기준 (`develop`) | 기준선 재실행 | 원격 |
+| 저장소 | 조회 시 로컬·원격 `develop` | 해당 HEAD의 GitHub Actions | `main` |
 |---|---|---|---|
-| 구인윤 `career-on-codex` | `794afa2` 이후 문서 커밋. 회사 DB **스키마 V15** | `npm run verify` exit 0, 769개 중 757 통과·0 실패·12 skip, 핵심 import 659개 node:/src만. `typecheck:discord` exit 0, `test:discord` 토큰 없이 193/193 | `guinyoon/career-on` `develop` push (현재 공개, D19) |
-| 이설 `iseol-bot` | `f2faf21` (보존용. 코드는 구인윤 `apps/discord`) | 타입 검사 exit 0, 148 통과 | `sunwoo162/iseol-bot` `develop` |
-| 제브리스 `jebris` | `1627968` | 두 러너 exit 0, 테스트 클래스 25개·전체 컴파일 61개, 배포 가드 30/30. Tomcat·Oracle 미검증 | 포크 `sunwoo162/jebris` `develop` push, GitHub Actions 성공 기록 있음. 원본·포크 `main`은 `3197f9c` |
+| 구인윤 `career-on-codex` | `2f629a1`. 회사 DB 코드 스키마 V15 | [CI 성공](https://github.com/guinyoon/career-on/actions/runs/46815941126) · 전체 810개 중 796 통과·0 실패·14 건너뜀, Discord 타입 검사 성공·199/199 | `88482c3` |
+| 이설 `iseol-bot` | `f2faf21`. 보존용 저장소이며 통합본은 구인윤 `apps/discord` | [CI 성공](https://github.com/sunwoo162/iseol-bot/actions/runs/46773583292) · 타입 검사 성공·148/148 | `830e2be` |
+| 제브리스 `jebris` | `44d1789`. 포크 `sunwoo162/jebris` 기준 | [CI 성공](https://github.com/sunwoo162/jebris/actions/runs/46812605689) · Servlet 전체 66개 컴파일, 러너 28·0 실패, 배포 가드 30/30. 러너 수치에는 명시적으로 건너뛴 공유 fixture 클래스가 포함된다. 로컬에서 공유 fixture 18건을 제공해 재실행했고 클래스 28/28, 전체 컴파일 66개, 배포 가드 30/30을 확인했다. | 포크·원본 모두 `3197f9c` |
+
+- 세 기준 worktree는 조회 시 깨끗했고, 원격 `develop`과 SHA가 일치했다. 구인윤 CI 워크플로는 현재 활성이다.
+- 별도 보존 사본 `GUINYOON/career-on`은 `feat/v1-development-execution` `86e01e5`에 있으며, `git status --porcelain` 상태 항목 298개를 확인했다. 통합 작업은 `career-on-codex`에서 재개한다.
+- GitHub 마일스톤은 구인윤·이설·제브리스 원본 각각 0개다. 제브리스 포크의 이슈 기능은 꺼져 있다.
+- 원격 열린 PR은 구인윤 [#1](https://github.com/guinyoon/career-on/pull/1), 이설 [#506](https://github.com/sunwoo162/iseol-bot/pull/506)·[#507](https://github.com/sunwoo162/iseol-bot/pull/507)이다. 제브리스 포크와 원본의 열린 PR은 0개다.
+- 통합·CI 결과와 운영 전환은 구분한다. Tomcat·Oracle 실행, 운영 DB 이전, 운영 봇 전환 및 실제 AI Hub 호출은 이 점검에서 수행하지 않았다.
 
 **통합된 기능 (작업 ID · 한 줄)**
 
-- 구인윤: P1-A 배치 digest 멱등·409 · P1-B/B2 공식 원문 스냅샷 URL별 · P0-01/02 공통 계약 v1과 검증기 · P1-G 복수 마감 revision 원장 · P1-C 이설 통합(`apps/discord`, 음악·음성 삭제) · P1-A2 V13 이전 스크립트(이제 V14 스크립트가 대체) · P0-10 `/v1` 골격·서비스 토큰·개인정보 차단 · P1-D 수집 결과 → 후보 원장 · P1-E 출처별 수집 상태 · P1-D2 원장 V14 편입·`/v1` 후보 API·주기 실행 · P1-K Google 토큰 암호화·OAuth state·원자적 상태 파일.
-- 제브리스: P2-F 프롬프트 개인정보 최소화 · P2-A/A2 복수 마감·서울 시각 판단 · P0-05 전체 컴파일 · P0-07 배포 가드 · P0-03 공유 계약 테스트 · P2-B 확장 라우터 · P2-G CSRF·POST 로그아웃·로그인 제한·채팅 멱등 · P2-C 영속 알림함 · F-16 박수·제스처 명령 · P2-C2 알림함 화면·동기화 · P2-D 관심·브리핑·방해 금지 시간.
+- 구인윤: P1-A 배치 digest 멱등·409 · P1-B/B2 공식 원문 스냅샷 URL별 · P0-01/02 공통 계약 v1과 검증기 · P1-G 복수 마감 revision 원장 · P1-C 이설 통합(`apps/discord`, 음악·음성 삭제) · P1-A2 V13 이전 스크립트(이제 V14 스크립트가 대체) · P0-10 `/v1` 골격·서비스 토큰·개인정보 차단 · P1-D 수집 결과 → 후보 원장 · P1-E 출처별 수집 상태 · P1-D2 원장 V14 편입·`/v1` 후보 API·주기 실행 · P1-D3 출처 상태·원장 페이지 조회 · P0-11/P0-12 이벤트 피드·내구성 멱등·V15 · P0-08/P0-09 Discord 타입·선택 토큰 · P1-K Google 토큰 암호화·OAuth state·원자적 상태 파일.
+- 제브리스: P2-F 프롬프트 개인정보 최소화 · P2-A/A2 복수 마감·서울 시각 판단 · P0-05 전체 컴파일 · P0-07 배포 가드 · P0-03 공유 계약 테스트 · P2-B 확장 라우터 · P2-G CSRF·POST 로그아웃·로그인 제한·채팅 멱등 · P2-C 영속 알림함 · F-16 박수·제스처 명령 · P2-C2 알림함 화면·동기화 · P2-D 관심·브리핑·방해 금지 시간 · F-17 규칙형 아침 브리핑·선택 음성 · S0-14 스킬 안내.
 
 **실행하지 않은 운영 작업 (각각 실행 때 승인, D20)**
 
 | 작업 | 명령·파일 | 주의 |
 |---|---|---|
-| 구인윤 운영 DB 이전 | P0-12 통합 뒤: `npm run db:migrate:v15:plan` → `db:migrate:v15` → (기존 원장 파일이 있으면) `db:migrate:v15:import-ledger`. 통합 전에는 v14 스크립트 | V12·V13·V14를 받는다. 이전 버전 스크립트는 새 코드에서 거부됨. 이전 전에는 후보·/v1 경로가 503 |
+| 구인윤 운영 DB 이전 | 코드 V15 통합 완료. 승인 뒤 `npm run db:migrate:v15:plan` → `npm run db:migrate:v15` → (기존 원장이 있으면) `npm run db:migrate:v15:import-ledger` | V12·V13·V14를 받는다. 이전 버전 스크립트는 새 코드에서 거부됨. 이전 전에는 후보·/v1 경로가 503 |
 | 제브리스 Oracle | `sql/03_notification_inbox.sql` → `sql/04_interest_briefing.sql` 순서 | CREATE만. 두 번 실행하면 ORA-00955로 멈춤 |
 | 이설 운영 봇 전환 (B3) | `apps/discord` 빌드·배포 | `GOOGLE_TOKEN_KEY` 없이 전환하면 캘린더만 꺼짐. 평문 토큰은 첫 실행 때 암호화 이전 |
 | 제브리스 학교 서버 배포 | `deploy_server.bat` (P0-07 가드) | upstream/main에 합쳐진 커밋만 배포됨 |
@@ -74,31 +80,28 @@
 
 **다음 묶음 후보 (스키마 V15 통합 뒤):** X-1 Discord 웹훅 outbox, F-1 활동 기록 원장, P1-K2 이설 상태 → WorkStore, P2-H 준비 요청, P1-F 중복 후보 그룹. 그 뒤 P3-A(기획안) 계열.
 
-**후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤 GitHub Actions 워크플로 0개(조직 Actions 설정, 창업자). P2-F2는 키 설정과 실호출 승인 뒤.
+**후속 확인:** P0-03 단독 CI의 공유 fixture 경로. 구인윤과 제브리스 현재 HEAD의 CI 성공 확인. 제브리스 CI에는 공유 fixture 경로가 아직 필요하다. P2-F2는 키 설정과 실호출 승인 뒤.
 
-## 4.1 다음 세션 재개 지점 (2026-12-02 세션 종료 시점, 토큰 부족으로 저장)
+## 4.1 다음 세션 재개 지점
 
-**열린 작업 (worktree · 브랜치 · 상태)** — 각 worktree에서 `git log develop..HEAD`와 `git status`로 실제 상태부터 확인한다. 작업자 에이전트는 세션과 함께 끝났을 수 있다.
+구인윤 `develop` 조회 기준은 `2f629a1`, 제브리스는 `44d1789`다. 아래 앞섬·뒤처짐은 각각 이 기준과 비교했다. 네 기능 브랜치는 원격에서 찾지 못했다. P4-C는 저장소 두 곳에 같은 브랜치 이름이 있다.
 
-| 작업 | worktree · 브랜치 | 마지막 확인 상태 | 다음 행동 |
+| 작업 | worktree · 브랜치 | 실제 상태 | 재개 지점 |
 |---|---|---|---|
-| X-9 Discord 입력 줄이기 A | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | 작업자 완료: `bde527a`(기능) + `601d64a`(저장소 1개 프로젝트 알림 중복 제거). 작업자 보고 test:discord 231/231, verify 810/798/0/12. **조율자 재검증 미실행** (중단됨). `tests/optional-integrations.test.ts`에서 Windows EBUSY 임시 폴더 정리 실패가 1회 있었음(재실행 통과, 불안정 테스트 후보) | rebase → `npm ci --ignore-scripts` → `typecheck:discord`, `test:discord` 2회, `verify` → risk 없음이라 조율자가 squash 통합. 슬래시 옵션 2개 선택형 변경 → 운영 반영 때 `register:prod` 승인 필요 |
-| X-10 Discord 입력 줄이기 B | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | 작업자 진행 중이었음(보고 전) | 커밋 확인, 없으면 작업 재지시. 날짜 빠른 선택·해석 확인·스크럼 다중 선택·선호 기억 |
-| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | 작업자 진행 중이었음(보고 전) | 커밋 확인 후 재검증. risk:ai-call → 창업자 확인 뒤 통합 |
-| P4-C AI 사용량 기록 | `.worktrees/career-on-P4-C`, `.worktrees/jebris-P4-C` · 둘 다 `feat/P4-C-ai-usage` | 작업자 진행 중이었음(보고 전) | 두 저장소 커밋 확인 후 재검증. risk:ai-call → 창업자 확인 |
-
-**기준선 (develop):** 구인윤 `bc731bf` 이후 문서 커밋 — verify 810/798/0/12, test:discord 199/199, 스키마 V15. 제브리스 `44d1789` — 테스트 클래스 28, 전체 컴파일 66.
+| X-9 Discord 프로젝트 입력 | `.worktrees/career-on-X-9` · `feat/X-9-discord-project-ux` | `db59331`, 깨끗함. `db73415` 기능과 `db59331` 단일 저장소 중복 제거 2개 커밋, develop 문서 커밋 1개 뒤. `git diff --check develop...HEAD`가 `project-hub.ts:293` 끝 빈 줄로 exit 1 | 재검증 완료. Discord 타입 검사 exit 0, 테스트 231/231 두 번, `npm run verify` 798 통과·0 실패·12 건너뜀. 끝 빈 줄 정리와 통합 검토가 남음. 운영 명령 재등록은 별도 승인 |
+| X-10 Discord 날짜·스크럼 입력 | `.worktrees/career-on-X-10` · `feat/X-10-discord-input-ux` | `1b6d6c3`에서 develop 6개 뒤, 기능 커밋 0개. 추적 파일 4개 수정, 미추적 파일 5개(선호·시각 선택 모듈과 테스트) | 기존 수정과 테스트를 먼저 인수해 재검증. 커밋 전 작업본을 보존 |
+| P4-A AI Hub 어댑터 | `.worktrees/career-on-P4-A` · `feat/P4-A-aihub-adapter` | `9e98f8d`, develop 1개 뒤, 기능 커밋 0개. 라우팅·공급자 파일 2개 수정, AI Hub 모듈·합성 평가 파일 4개 미추적 | 기존 변경부터 검토. 합성 서버에서만 검증. 실제 호출·공개 공고 평가 실행은 별도 승인 |
+| P4-C AI 사용량 | `.worktrees/career-on-P4-C` 및 `.worktrees/jebris-P4-C` · `feat/P4-C-ai-usage` | 구인윤 `9e98f8d`, develop 1개 뒤, 사용량 모듈·라우트·테스트 3개 미추적. 제브리스 `44d1789`, develop과 같고 깨끗함. 두 곳 모두 기능 커밋 0개 | 구인윤의 미추적 코드부터 인수. 제브리스 측 구현은 아직 관찰되지 않음 |
 
 **창업자 답변 대기**
 1. AI Hub 키 만료(2026-12-31) 뒤 재발급 방식 확인.
 2. 실제 AI Hub 호출을 하루 크레딧 한도 안에서 상시 허용할지(허용 시 P4-A 공개 공고 30건 평가 실행).
 3. Codex 자동 실행(P4-B, ADR-010 차단)을 앞당길지.
-4. 구인윤 GitHub Actions 조직 설정(워크플로 0개), 저장소 비공개 전환(B8).
+4. 구인윤 저장소 비공개 전환(B8). GitHub Actions 활성 및 해당 HEAD 성공은 확인했다.
 
 **조율자 할 일 (미처리)**
 - API.md 갱신: `/v1` 오류 코드(idempotency_key_required, method_not_allowed, cursor_expired, personal_data_forbidden, internal_error, contract_violation, rule_violation), 본문 제한(기본 64KiB, 후보 배치 1MiB), 이벤트 cursor 규칙(`cursor`/`after`, 409 cursor_expired, limit 1–100), 원격 접근 환경 변수 3개, 후보 원장 페이지 응답·주체 제한(P1-D3).
 - 계약 제안: 이벤트 유형 `candidate.batch_recorded`, candidate 선택 필드(`docs/architecture/proposals/candidate-v1-optional-fields.md`).
-- `docs/architecture/README.md`의 "ADR-015 (proposed)"를 accepted로.
 - 다음 묶음 후보: X-1(웹훅 outbox, `v1_event`를 sequence로 읽기), F-1, P1-K2, P2-H, P1-F, S0-19(npm audit 12건).
 
 작업 방식은 그대로: 작업마다 worktree, 작업자 완료 → 조율자 재검증 → risk 없으면 통합·있으면 창업자 확인 → feature-list·PROGRESS·HANDOVER 갱신 → push. 보고에는 [PRACTICE.md](PRACTICE.md)를 적용한다.
