@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   estimateRecurrences, groupSeries, normalizeTitle, recurrenceAlerts, seriesKey, shiftYears,
+  ledgerSnapshots, recurrenceAlertsFromStore,
 } from '../src/intake/recurrence.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { OpportunityRevisionStore } from '../src/opportunity-revision.mjs';
 
 const at = iso => Date.parse(iso);
 
@@ -190,4 +193,44 @@ test('pure and deterministic: frozen input, same output on repeat', () => {
   const now = at('2026-02-20T00:00:00+09:00');
   assert.deepEqual(recurrenceAlerts(input, { now }), recurrenceAlerts(input, { now }));
   assert.equal(recurrenceAlerts(input, { now }).length, 1);
+});
+
+// P1-G2: the same rules over snapshots read from the opportunity revision ledger.
+test('recurrenceAlertsFromStore reads latest and first revisions from the ledger and matches the full history', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  let clock = at('2024-03-02T10:00:00+09:00');
+  const ledger = new OpportunityRevisionStore(db, 'synthetic', { clock: () => clock });
+  const input = ({ id, title, observedAt, date, state = 'open' }) => ({
+    schemaVersion: 1, opportunityId: id, state, category: 'contest', title,
+    sourceRefs: [{ kind: 'official', url: `https://contest.example.org/notice/${id}`, checkedAt: observedAt }],
+    observedAt, verifiedAt: observedAt, eligibility: [],
+    deadlines: [{ deadlineId: `DL-application-${id}`, type: 'application', date, datetime: null, timezone: 'Asia/Seoul',
+      precision: 'date', evidenceRefs: ['ev:synthetic'], state: 'confirmed' }],
+  });
+  const ingest = item => { clock = at(item.observedAt); return ledger.ingest(input(item)).snapshot; };
+  ingest({ id: 'OPP-24', title: '2024 합성 청소년 AI 경진대회', observedAt: '2024-03-02T10:00:00+09:00', date: '2024-04-08' });
+  ingest({ id: 'OPP-24', title: '2024 합성 청소년 AI 경진대회', observedAt: '2024-03-20T10:00:00+09:00', date: '2024-04-12' });
+  ingest({ id: 'OPP-24', title: '2024 합성 청소년 AI 경진대회', observedAt: '2024-04-13T10:00:00+09:00', date: '2024-04-12', state: 'closed' });
+  ingest({ id: 'OPP-25', title: '2025 합성 청소년 AI 경진대회', observedAt: '2025-03-03T10:00:00+09:00', date: '2025-04-11' });
+  ingest({ id: 'OPP-other', title: '합성 해커톤', observedAt: '2025-06-01T10:00:00+09:00', date: '2025-07-01' });
+
+  const snapshots = [...ledgerSnapshots(ledger)];
+  assert.deepEqual(snapshots.map(item => [item.opportunityId, item.revision]),
+    [['OPP-24', 1], ['OPP-24', 3], ['OPP-25', 1], ['OPP-other', 1]]);
+  const now = at('2026-02-20T09:00:00+09:00');
+  const fullHistory = ['OPP-24', 'OPP-25', 'OPP-other'].flatMap(id => [...ledger.eachRevision(id)]);
+  assert.equal(fullHistory.length, 5);
+  const alerts = recurrenceAlertsFromStore(ledger, { now });
+  assert.deepEqual(alerts, recurrenceAlerts(fullHistory, { now }));
+  assert.equal(alerts.length, 1);
+  const [alert] = alerts;
+  assert.equal(alert.estimated, true);
+  assert.equal(alert.estimate.targetYear, 2026);
+  // Notice date from the first revision's observedAt; deadline from the latest revision.
+  assert.deepEqual(alert.estimate.basis.map(item => [item.opportunityId, item.revision, item.noticeDate]),
+    [['OPP-24', 3, '2024-03-02'], ['OPP-25', 1, '2025-03-03']]);
+  assert.deepEqual(alert.estimate.notice, { from: '2026-03-02', to: '2026-03-03' });
+  assert.deepEqual(alert.estimate.deadlines.map(item => [item.type, item.from, item.to]), [['application', '2026-04-11', '2026-04-12']]);
+  assert.deepEqual(recurrenceAlertsFromStore(new OpportunityRevisionStore(db, 'synthetic-empty'), { now }), []);
 });

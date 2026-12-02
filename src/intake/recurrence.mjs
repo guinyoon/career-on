@@ -301,3 +301,28 @@ export function recurrenceAlerts(snapshots, { now, withinDays = DEFAULT_ALERT_WI
   }
   return alerts.sort((a, b) => a.estimate.notice.from.localeCompare(b.estimate.notice.from) || a.seriesKey.localeCompare(b.seriesKey));
 }
+
+// ---- ledger read path (P1-G2) ----
+
+/**
+ * Snapshots for the functions above, read from an OpportunityRevisionStore (P1-G): the latest revision of
+ * every opportunity plus its first revision when there are several. That pair is all the rules use: the
+ * edition's deadlines come from the latest revision and its notice date from the earliest observedAt, which
+ * is the first revision's, because the ledger ignores observations older than one it has already recorded
+ * (observedAt never decreases across revisions). Reading two rows per opportunity keeps memory bounded by the
+ * number of opportunities rather than revisions. The store is read page by page (list cursor, capped limit).
+ */
+export function* ledgerSnapshots(ledger) {
+  for (const latest of ledger.eachLatest()) {
+    if (latest.revision > 1) {
+      const first = ledger.get(latest.opportunityId, 1);
+      if (first) yield first;
+    }
+    yield latest;
+  }
+}
+
+/** recurrenceAlerts over the ledger's stored snapshots. Pure read: nothing is sent or written. */
+export function recurrenceAlertsFromStore(ledger, options = {}) {
+  return recurrenceAlerts([...ledgerSnapshots(ledger)], options);
+}

@@ -15,14 +15,18 @@
 // Storage: a small JSON file under the data root (`calendar-feeds/feeds.json`, mode 0600, atomic rename), not
 // the Enterprise database, so the V15 schema is unchanged. A file that cannot be read puts the routes in a
 // fail-closed 503 state instead of starting with an empty set that a later write would overwrite.
-// Feed contents come from an opportunity source `{list(): Iterable<opportunity snapshot>}`; until the P1
-// opportunity ledger is connected to /v1 the default source is empty (a valid calendar with no events).
+// Feed contents come from an opportunity source `{list(): Iterable<opportunity snapshot>, withdrawn?({now})}`.
+// opportunityCalendarSource reads the P1-G revision ledger (latest revision per opportunity, plus deadlines whose
+// date an earlier revision had and the latest one dropped). The server connects it when
+// CAREERON_V1_OPPORTUNITY_WORKSPACE names the ledger workspace; otherwise the source is empty (a valid calendar
+// with no events).
 import {createHash, randomBytes, randomUUID, timingSafeEqual} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {V1Error, V1_SCHEMA_VERSION} from '../api-v1/errors.mjs';
 import {validateContract} from '../contract-validate.mjs';
-import {renderCalendar} from './ics.mjs';
+import {CANCELLED_RETENTION_MS, renderCalendar, withdrawnDeadlines} from './ics.mjs';
+import {OpportunityRevisionStore} from '../opportunity-revision.mjs';
 
 export const CALENDAR_FEED_SCOPE = 'calendar:feed';
 export const FEEDS_FILE = join('calendar-feeds', 'feeds.json');
@@ -35,7 +39,31 @@ const feedIdPattern = /^CF-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const projectIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$/u;
 const digestOf = token => createHash('sha256').update(token, 'utf8').digest();
 
+export const OPPORTUNITY_WORKSPACE_ENV = 'CAREERON_V1_OPPORTUNITY_WORKSPACE';
+
 export const emptyCalendarSource = Object.freeze({list: () => []});
+
+/** Calendar source over an OpportunityRevisionStore (P1-G). Reads page by page; nothing is cached. */
+export function opportunityCalendarSource(ledger) {
+  if (!(ledger instanceof OpportunityRevisionStore)) throw new TypeError('opportunityCalendarSource needs an OpportunityRevisionStore');
+  return Object.freeze({
+    list: () => ledger.eachLatest(),
+    *withdrawn({now}) {
+      for (const latest of ledger.eachLatest()) {
+        // No revision after the latest one, so a latest revision older than the retention window cannot have
+        // dropped a date recently enough to matter; skip its history.
+        if (latest.revision < 2 || now - Date.parse(latest.updatedAt) > CANCELLED_RETENTION_MS) continue;
+        yield* withdrawnDeadlines(ledger.eachRevision(latest.opportunityId), {now});
+      }
+    },
+  });
+}
+
+/** Source from the environment: the ledger workspace in CAREERON_V1_OPPORTUNITY_WORKSPACE, else empty. */
+export function opportunityCalendarSourceFromEnv(db, env = process.env) {
+  const workspace = env[OPPORTUNITY_WORKSPACE_ENV]?.trim();
+  return workspace ? opportunityCalendarSource(new OpportunityRevisionStore(db, workspace)) : emptyCalendarSource;
+}
 
 function storedFeed(entry) {
   if (entry === null || typeof entry !== 'object') return null;
@@ -183,8 +211,11 @@ export function calendarFeedRoutes({feeds = null, opportunities = emptyCalendarS
         const wait = store.hit(feed.feedId);
         if (wait > 0) throw new V1Error('rate_limited', 'too many calendar requests', {retryable: true, headers: {'Retry-After': String(wait)}});
         // Producer-side contract check: a snapshot that fails the v1 contract is left out, never half-rendered.
+        const now = store.clock();
         const items = [...opportunities.list()].filter(item => validateContract('opportunity', item));
-        const ics = renderCalendar(items, {now: store.clock()});
+        const withdrawn = typeof opportunities.withdrawn === 'function'
+          ? [...opportunities.withdrawn({now})].filter(item => validateContract('opportunity', item.opportunity)) : [];
+        const ics = renderCalendar(items, {now, withdrawn});
         const etag = '"' + createHash('sha256').update(ics, 'utf8').digest('hex').slice(0, 32) + '"';
         const cache = {ETag: etag, 'Cache-Control': 'private, no-cache', 'Referrer-Policy': 'no-referrer'};
         if (etagMatches(headers['if-none-match'], etag)) return {status: 304, body: null, headers: cache};

@@ -11,7 +11,11 @@ import {createV1Api} from '../src/api-v1/router.mjs';
 import {hashToken} from '../src/api-v1/principals.mjs';
 import {Store} from '../src/store.mjs';
 import {makeServer} from '../src/server.mjs';
-import {CALENDAR_FEED_SCOPE, FEEDS_FILE, IcsFeedStore, MAX_FEEDS_PER_OWNER, calendarFeedRoutes} from '../src/notify/ics-feeds.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {CALENDAR_FEED_SCOPE, FEEDS_FILE, IcsFeedStore, MAX_FEEDS_PER_OWNER, OPPORTUNITY_WORKSPACE_ENV, calendarFeedRoutes, emptyCalendarSource,
+  opportunityCalendarSource, opportunityCalendarSourceFromEnv} from '../src/notify/ics-feeds.mjs';
+import {CANCELLED_RETENTION_MS} from '../src/notify/ics.mjs';
+import {OpportunityRevisionStore} from '../src/opportunity-revision.mjs';
 
 const newToken = () => randomBytes(32).toString('base64url');
 const HOUR = 60 * 60 * 1000;
@@ -273,4 +277,94 @@ test('makeServer serves the feed through /v1; the durable idempotency store neve
     const dump = JSON.stringify(store.db.prepare('SELECT * FROM "' + table.replaceAll('"', '""') + '"').all());
     assert.ok(!dump.includes(token), 'token found in table ' + table);
   }
+});
+
+// P1-G2: the feed reads the real opportunity revision ledger.
+const ledgerInput = name => JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/opportunity/' + name + '.json', import.meta.url), 'utf8'));
+const unknownDeadline = deadline => ({...deadline, date: null, datetime: null, precision: 'unknown', evidenceRefs: [], state: 'unknown'});
+
+// Revision 1 (fixture) dates DL-school_nomination 12-14 and DL-application 12-20. Revision 2 removes the first,
+// makes the second unknown and adds DL-document. OPP-2 has a single revision.
+function seedLedger(ledger, clock) {
+  const first = ledgerInput('revision-1');
+  clock.now = Date.parse('2026-12-02T09:00:00+09:00');
+  ledger.ingest(first);
+  ledger.ingest({...first, opportunityId: 'OPP-2', title: '합성 두 번째 공고',
+    deadlines: [{...first.deadlines[1], deadlineId: 'DL-application-2', date: '2026-12-26'}]});
+  clock.now = Date.parse('2026-12-05T09:00:00+09:00');
+  ledger.ingest({...first, observedAt: '2026-12-05T09:00:00+09:00', deadlines: [unknownDeadline(first.deadlines[1]),
+    {...first.deadlines[1], deadlineId: 'DL-document', type: 'document', date: '2026-12-30'}]});
+}
+
+const eventOf = (ics, uid) => {
+  const start = ics.indexOf('UID:' + uid + '@career-on');
+  return start < 0 ? null : ics.slice(start, ics.indexOf('END:VEVENT', start));
+};
+
+test('feed from the revision ledger: latest revisions, withdrawn dates CANCELLED for 30 days, then dropped', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const ledgerClock = clockAt('2026-12-02T09:00:00+09:00');
+  const ledger = new OpportunityRevisionStore(db, 'synthetic', {clock: ledgerClock});
+  seedLedger(ledger, ledgerClock);
+  const feedClock = clockAt('2026-12-06T12:00:00+09:00');
+  const feeds = new IcsFeedStore({clock: feedClock});
+  const {tokens, config} = principals();
+  const api = createV1Api({env: {}, principalsConfig: config, calendar: {feeds, opportunities: opportunityCalendarSource(ledger)}});
+  const root = await listen(t, (req, res) => api.handle(req, res));
+  const url = (await create(root, tokens.jebris)).json.url;
+
+  const feed = await call(root, url);
+  assert.equal(feed.status, 200, feed.text);
+  const ics = feed.text;
+  assert.equal((ics.match(/BEGIN:VEVENT/gu) ?? []).length, 4);
+  assert.match(eventOf(ics, 'DL-document'), /SEQUENCE:2\r\nDTSTART;VALUE=DATE:20261230[\s\S]*STATUS:CONFIRMED/u);
+  assert.match(eventOf(ics, 'DL-application-2'), /SEQUENCE:1\r\nDTSTART;VALUE=DATE:20261226[\s\S]*STATUS:CONFIRMED/u);
+  assert.match(eventOf(ics, 'DL-school_nomination'), /SEQUENCE:2\r\nDTSTART;VALUE=DATE:20261214[\s\S]*STATUS:CANCELLED/u);
+  assert.match(eventOf(ics, 'DL-application'), /SEQUENCE:2\r\nDTSTART;VALUE=DATE:20261220[\s\S]*STATUS:CANCELLED/u);
+
+  const withdrawnAt = Date.parse('2026-12-05T09:00:00+09:00');
+  feedClock.now = withdrawnAt + CANCELLED_RETENTION_MS;
+  const last = await call(root, url);
+  assert.equal((last.text.match(/STATUS:CANCELLED/gu) ?? []).length, 2, 'still cancelled on day 30');
+  feedClock.now = withdrawnAt + CANCELLED_RETENTION_MS + 1;
+  const after = await call(root, url);
+  assert.equal(after.status, 200);
+  assert.doesNotMatch(after.text, /STATUS:CANCELLED/u);
+  assert.equal(eventOf(after.text, 'DL-school_nomination'), null);
+  assert.equal(eventOf(after.text, 'DL-application'), null);
+  assert.ok(eventOf(after.text, 'DL-document'));
+  assert.notEqual(after.headers.get('etag'), feed.headers.get('etag'));
+
+  assert.throws(() => opportunityCalendarSource({list: () => []}), /OpportunityRevisionStore/u);
+  assert.equal(opportunityCalendarSourceFromEnv(db, {}), emptyCalendarSource);
+  assert.equal(opportunityCalendarSourceFromEnv(db, {[OPPORTUNITY_WORKSPACE_ENV]: '  '}), emptyCalendarSource);
+  assert.throws(() => opportunityCalendarSourceFromEnv(db, {[OPPORTUNITY_WORKSPACE_ENV]: 'bad workspace'}), /workspace/u);
+});
+
+test('makeServer serves the ledger feed selected by CAREERON_V1_OPPORTUNITY_WORKSPACE (same wiring as the server entry point)', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'ics-feeds-ledger-'));
+  const store = new Store(join(root, 'db'), {initialize: true});
+  const ledgerClock = clockAt('2026-12-02T09:00:00+09:00');
+  seedLedger(new OpportunityRevisionStore(store.db, 'synthetic', {clock: ledgerClock}), ledgerClock);
+  new OpportunityRevisionStore(store.db, 'synthetic-other').ingest({...ledgerInput('revision-1'), opportunityId: 'OPP-other',
+    deadlines: [{...ledgerInput('revision-1').deadlines[0], deadlineId: 'DL-other-workspace'}]});
+  const {tokens, config} = principals();
+  const feeds = IcsFeedStore.atDataRoot(join(root, 'data'), {clock: clockAt('2026-12-06T12:00:00+09:00')});
+  const opportunities = opportunityCalendarSourceFromEnv(store.db, {[OPPORTUNITY_WORKSPACE_ENV]: 'synthetic'});
+  const server = makeServer(store, {v1: {env: {}, principalsConfig: config, calendar: {feeds, opportunities}}});
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  t.after(async () => {
+    await new Promise(ok => { server.closeAllConnections(); server.close(ok); });
+    store.close();
+    rmSync(root, {recursive: true, force: true});
+  });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const created = await create(base, tokens.jebris, undefined, 'feed-key-ledger-01');
+  assert.equal(created.status, 201, created.text);
+  const feed = await call(base, created.json.url);
+  assert.equal(feed.status, 200);
+  assert.match(feed.text, /SUMMARY:\[서류 마감\] 합성 장학금 공고\r\n/u);
+  assert.match(eventOf(feed.text, 'DL-application'), /STATUS:CANCELLED/u);
+  assert.equal(eventOf(feed.text, 'DL-other-workspace'), null, 'another workspace is never published');
 });

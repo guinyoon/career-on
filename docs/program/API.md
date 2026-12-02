@@ -777,14 +777,16 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 토큰: 32바이트 무작위(base64url 43자). SHA-256 다이제스트만 저장하고, 조회는 저장된 모든 다이제스트를 `timingSafeEqual`로 비교한다. 형식이 틀리거나 없는 토큰은 모두 같은 404 `not_found`이고 오류에 경로·토큰을 싣지 않는다. 토큰을 로그에 남기지 않는다. 응답에 `Cache-Control: private, no-cache`, `Referrer-Policy: no-referrer`.
 - 요청 제한: 피드마다 60회/시간(메모리, 슬라이딩 창), 넘으면 429 `rate_limited` + `Retry-After`. 304 응답도 센다.
 - 저장소: 스키마 V15를 바꾸지 않으려고 Enterprise DB 대신 `.enterprise-data/calendar-feeds/feeds.json`(0600, 원자적 교체)을 쓴다. 파일을 읽을 수 없으면 덮어쓰지 않고 세 경로 모두 503 `unavailable`. 저장소 없이 조립하면 503.
+- 원장 연결 [구현 확인] (P1-G2, `src/opportunity-revision.mjs`, `src/notify/ics-feeds.mjs` `opportunityCalendarSource`):
+  - 피드는 공고마다 최신 revision 하나를 쓴다. 원장 `list({after, limit})`는 opportunityId 이진 순서, 기본 50·최대 100개, `nextCursor`(마지막 opportunityId)로 다음 쪽을 읽는다. 피드는 모든 쪽을 차례로 읽는다. 기본 키 (workspace, opportunity_id, revision) 인덱스로 처리되어 스키마·인덱스 변경이 없다.
+  - 이전 revision에 날짜가 있던 마감이 최신 revision에서 빠졌거나 `unknown`·`conflict`가 되면, 마지막으로 날짜가 있던 값으로 `STATUS:CANCELLED`를 내보낸다(`SEQUENCE` = 최신 revision, 제목·링크도 최신 revision). 날짜를 없앤 revision의 `updatedAt`부터 30일 유지 후 제거. 이력은 최신부터 거꾸로 읽고 30일 창 밖에서 멈추며, 최신 revision이 30일보다 오래된 공고는 이력을 읽지 않는다.
 - 차이 [결정 필요]:
   - 201 본문은 `{schemaVersion, feedId, url, scope, projectId?, createdAt}`. `url`은 `/v1/calendar/feeds/<token>.ics` 경로(호출자가 아는 /v1 기준 주소에 붙인다). 공개 호스트 설정이 생기면 절대 URL로 바꿀 수 있다.
   - POST는 다른 쓰기처럼 `Idempotency-Key`가 필요하다. 같은 키로 다시 보내면 같은 `feedId`에 `url: null`을 돌려준다(재전송 저장본에 토큰을 남기지 않으려고, 라우터에 `replayBody` 추가). URL을 잃으면 폐기 후 새로 만든다.
   - DELETE는 만든 주체만 할 수 있고(다른 주체는 404), 본문·`Idempotency-Key` 없이 204.
   - 주체당 피드 20개, 전체 500개(넘으면 422 `rule_violation`).
   - `scope`/`projectId`는 저장만 하고 아직 내용 필터는 없다. 사용자 관심 기회·프로젝트 연결 데이터가 생기면 거른다. 지금은 모든 피드가 같은 공개 기회 마감을 보낸다.
-  - 기회 원본은 `{list()}` 인터페이스다. P1 opportunity 원장이 /v1에 연결되기 전까지 기본값은 빈 목록이라, 운영에서는 이벤트 없는 유효한 캘린더가 나온다.
-  - 이전 revision에서 사라진 마감, 날짜가 있다가 `unknown`이 된 마감은 아직 `CANCELLED`로 내보내지 않는다(원장에 목록·이전 revision 조회가 생기면 추가).
+  - 기회 원본은 `{list(), withdrawn?({now})}` 인터페이스다. 서버는 `CAREERON_V1_OPPORTUNITY_WORKSPACE`가 원장 workspace를 가리키면 P1-G 원장(`OpportunityRevisionStore`)을 읽고, 비어 있으면 빈 목록(이벤트 없는 유효한 캘린더)이다. workspace를 요청에서 정하지 않고 서버 설정으로만 정하는 것은 후보 원장(`CAREERON_V1_CANDIDATE_WORKSPACE`)과 같다. 운영 값 설정은 창업자 승인 사항이다.
   - 틀린 토큰은 경로 토큰이 256비트라 추측이 불가능하다는 전제로 주소별 제한(P0-12 limiter)에 넣지 않았다.
 
 ### 2.2.13 AI 사용량 보고 [구현 확인] (P4-C, `src/ai-usage-routes.mjs`)

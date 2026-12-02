@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { OpportunityRevisionStore } from '../src/opportunity-revision.mjs';
+import { DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, OpportunityRevisionStore } from '../src/opportunity-revision.mjs';
 
 function fixture(name) {
   return JSON.parse(readFileSync(new URL(`../contracts/v1/fixtures/valid/opportunity/${name}.json`, import.meta.url)));
@@ -189,4 +189,71 @@ test('a failed write rolls back the observation so the same revision can be retr
   db.exec('DROP TRIGGER fail_revision_insert');
   assert.equal(ledger.ingest(changed).snapshot.revision, 2);
   assert.equal(ledger.eventsAfter(1).length, 1);
+});
+
+// P1-G2: list read of the latest revision per opportunity and the revision history.
+function listed(id, observedAt, title = `Synthetic ${id}`) {
+  return { ...fixture('revision-1'), opportunityId: id, title, observedAt };
+}
+
+test('list returns the latest revision per opportunity in opportunityId order with cursor paging', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const ledger = new OpportunityRevisionStore(db, 'synthetic');
+  const other = new OpportunityRevisionStore(db, 'synthetic-other');
+  other.ingest(listed('OPP-a0', '2026-12-01T09:00:00+09:00'));
+  for (const id of ['OPP-c', 'OPP-a', 'OPP-B', 'OPP-b']) ledger.ingest(listed(id, '2026-12-01T09:00:00+09:00'));
+  ledger.ingest(listed('OPP-a', '2026-12-02T09:00:00+09:00', 'Synthetic OPP-a renamed'));
+  ledger.ingest(listed('OPP-a', '2026-12-03T09:00:00+09:00', 'Synthetic OPP-a renamed again'));
+
+  const first = ledger.list({ limit: 2 });
+  // Binary collation: upper case sorts before lower case. Another workspace never appears.
+  assert.deepEqual(first.items.map(item => [item.opportunityId, item.revision]), [['OPP-B', 1], ['OPP-a', 3]]);
+  assert.equal(first.items[1].title, 'Synthetic OPP-a renamed again');
+  assert.deepEqual(first.items[1], ledger.get('OPP-a'));
+  assert.equal(first.nextCursor, 'OPP-a');
+  const second = ledger.list({ after: first.nextCursor, limit: 2 });
+  assert.deepEqual(second.items.map(item => item.opportunityId), ['OPP-b', 'OPP-c']);
+  assert.equal(second.nextCursor, null, 'an exactly full last page has no next cursor');
+  assert.deepEqual(ledger.list({ after: 'OPP-c' }), { items: [], nextCursor: null });
+  assert.deepEqual(ledger.list().items.map(item => item.opportunityId), ['OPP-B', 'OPP-a', 'OPP-b', 'OPP-c']);
+  assert.deepEqual([...ledger.eachLatest({ pageSize: 1 })], ledger.list().items);
+  assert.deepEqual(other.list().items.map(item => item.opportunityId), ['OPP-a0']);
+  assert.deepEqual(new OpportunityRevisionStore(db, 'synthetic-empty').list(), { items: [], nextCursor: null });
+});
+
+test('list and revisions enforce the hard page cap and validate cursors', t => {
+  const ledger = inMemoryStore(t);
+  for (let index = 0; index < MAX_LIST_LIMIT + 1; index += 1) {
+    ledger.ingest(listed(`OPP-${String(index).padStart(3, '0')}`, '2026-12-01T09:00:00+09:00'));
+  }
+  assert.equal(MAX_LIST_LIMIT, 100);
+  const full = ledger.list({ limit: MAX_LIST_LIMIT });
+  assert.equal(full.items.length, MAX_LIST_LIMIT);
+  assert.equal(full.nextCursor, 'OPP-099');
+  assert.equal(ledger.list().items.length, DEFAULT_LIST_LIMIT);
+  assert.equal([...ledger.eachLatest()].length, MAX_LIST_LIMIT + 1);
+  for (const limit of [0, -1, 1.5, MAX_LIST_LIMIT + 1, '10', null]) {
+    assert.throws(() => ledger.list({ limit }), error => error.status === 400 && /list limit/.test(error.message));
+    assert.throws(() => ledger.revisions('OPP-000', { limit }), /revision limit/);
+  }
+  for (const after of ['', ' OPP', 'OPP\n', 7]) assert.throws(() => ledger.list({ after }), /list cursor/);
+  for (const before of [0, -2, 1.5, '2']) assert.throws(() => ledger.revisions('OPP-000', { before }), /revision cursor/);
+});
+
+test('revisions pages the history newest first and eachRevision reads lazily', t => {
+  const ledger = inMemoryStore(t);
+  for (let day = 1; day <= 5; day += 1) {
+    ledger.ingest(listed('OPP-h', `2026-12-0${day}T09:00:00+09:00`, `Synthetic history ${day}`));
+  }
+  ledger.ingest(listed('OPP-i', '2026-12-01T09:00:00+09:00'));
+  assert.deepEqual(ledger.revisions('OPP-h', { limit: 2 }).map(item => item.revision), [5, 4]);
+  assert.deepEqual(ledger.revisions('OPP-h', { before: 4, limit: 2 }).map(item => item.revision), [3, 2]);
+  assert.deepEqual(ledger.revisions('OPP-h', { before: 2 }).map(item => item.title), ['Synthetic history 1']);
+  assert.deepEqual(ledger.revisions('OPP-missing'), []);
+  assert.deepEqual([...ledger.eachRevision('OPP-h', { pageSize: 2 })].map(item => item.revision), [5, 4, 3, 2, 1]);
+  assert.deepEqual([...ledger.eachRevision('OPP-h', { pageSize: 2 })][2], ledger.get('OPP-h', 3));
+  const lazy = ledger.eachRevision('OPP-h', { pageSize: 2 });
+  assert.equal(lazy.next().value.revision, 5);
+  lazy.return();
 });

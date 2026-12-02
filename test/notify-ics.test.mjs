@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CANCELLED_RETENTION_MS, escapeText, foldLine, renderCalendar} from '../src/notify/ics.mjs';
+import {CANCELLED_RETENTION_MS, escapeText, foldLine, renderCalendar, withdrawnDeadlines} from '../src/notify/ics.mjs';
 import {validateContract} from '../src/contract-validate.mjs';
 
 const fixture = name => JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/opportunity/' + name, import.meta.url), 'utf8'));
@@ -171,4 +171,86 @@ test('feed contains only title, deadline and official link (no eligibility, evid
   assert.deepEqual([...properties].sort(), ['BEGIN', 'CALSCALE', 'DESCRIPTION', 'DTEND', 'DTSTAMP', 'DTSTART', 'END', 'METHOD', 'NAME', 'PRODID',
     'REFRESH-INTERVAL', 'SEQUENCE', 'STATUS', 'SUMMARY', 'TRANSP', 'TZID', 'TZNAME', 'TZOFFSETFROM', 'TZOFFSETTO', 'UID', 'URL', 'VERSION',
     'X-PUBLISHED-TTL', 'X-WR-CALNAME', 'X-WR-TIMEZONE']);
+});
+
+// P1-G2: dates withdrawn by a later revision (removed, unknown or conflict) become STATUS:CANCELLED.
+const DAY = 24 * 60 * 60 * 1000;
+const dl = (deadlineId, date, changedAtRevision = 1) => ({deadlineId, type: 'submission', date, datetime: null,
+  timezone: 'Asia/Seoul', precision: 'date', evidenceRefs: ['ev:1'], state: 'confirmed', changedAtRevision});
+const undated = (deadlineId, state = 'unknown') => ({deadlineId, type: 'application', date: null, datetime: null,
+  timezone: 'Asia/Seoul', precision: 'unknown', evidenceRefs: state === 'conflict' ? ['ev:1', 'ev:2'] : [], state});
+const revisionAt = (revision, updatedAt, deadlines, overrides = {}) =>
+  opportunity({revision, updatedAt, deadlines, revisionReason: revision === 1 ? 'initial' : 'deadline_changed', ...overrides});
+
+test('withdrawnDeadlines: removed, unknown and conflicting dates are withdrawn at the revision that dropped them', () => {
+  const history = [ // newest first
+    revisionAt(4, '2026-12-10T09:00:00+09:00', [dl('DL-kept', '2026-12-31'), undated('DL-unknown'), undated('DL-conflict', 'conflict')],
+      {title: '합성 공모전 (제목 수정)'}),
+    revisionAt(3, '2026-12-08T09:00:00+09:00', [dl('DL-kept', '2026-12-31'), undated('DL-unknown'), undated('DL-conflict', 'conflict')]),
+    revisionAt(2, '2026-12-05T09:00:00+09:00', [dl('DL-kept', '2026-12-31'), dl('DL-removed', '2026-12-15'), dl('DL-unknown', '2026-12-21', 2),
+      dl('DL-conflict', '2026-12-22')]),
+    revisionAt(1, '2026-12-01T09:00:00+09:00', [dl('DL-kept', '2026-12-30'), dl('DL-removed', '2026-12-14'), dl('DL-unknown', '2026-12-20'),
+      dl('DL-never-dated', null)].map(item => (item.date === null ? undated(item.deadlineId) : item))),
+  ];
+  for (const item of history) assert.ok(validateContract('opportunity', item), 'synthetic revision ' + item.revision);
+  const now = Date.parse('2026-12-11T09:00:00+09:00');
+  const withdrawn = withdrawnDeadlines(history, {now});
+  assert.deepEqual(withdrawn.map(item => [item.deadline.deadlineId, item.deadline.date, new Date(item.withdrawnAt).toISOString()]), [
+    // Last dated version (revision 2), withdrawn by revision 3.
+    ['DL-removed', '2026-12-15', '2026-12-08T00:00:00.000Z'],
+    ['DL-unknown', '2026-12-21', '2026-12-08T00:00:00.000Z'],
+    ['DL-conflict', '2026-12-22', '2026-12-08T00:00:00.000Z'],
+  ]);
+  assert.ok(withdrawn.every(item => item.opportunity === history[0]));
+
+  const ics = unfold(renderCalendar([history[0]], {now, withdrawn}));
+  const event = uid => ics.slice(ics.indexOf('UID:' + uid + '@career-on'), ics.indexOf('END:VEVENT', ics.indexOf('UID:' + uid + '@career-on')));
+  assert.match(event('DL-kept'), /DTSTART;VALUE=DATE:20261231[\s\S]*STATUS:CONFIRMED/u);
+  for (const [uid, date] of [['DL-removed', '20261215'], ['DL-unknown', '20261221'], ['DL-conflict', '20261222']]) {
+    const lines = event(uid);
+    assert.match(lines, new RegExp('DTSTART;VALUE=DATE:' + date), uid);
+    assert.match(lines, /SEQUENCE:4\r\n/u, uid);
+    assert.match(lines, /DTSTAMP:20261210T000000Z/u, uid);
+    assert.match(lines, /SUMMARY:\[제출 마감\] 합성 공모전 \(제목 수정\)/u, uid);
+    assert.match(lines, /STATUS:CANCELLED/u, uid);
+  }
+  assert.doesNotMatch(ics, /DL-never-dated/u);
+  assert.equal((ics.match(/BEGIN:VEVENT/gu) ?? []).length, 4);
+
+  // Retention: kept for 30 days after the withdrawing revision, then gone (in both the scan and the renderer).
+  const withdrawnAt = Date.parse('2026-12-08T09:00:00+09:00');
+  assert.equal(withdrawnDeadlines(history, {now: withdrawnAt + CANCELLED_RETENTION_MS}).length, 3);
+  assert.deepEqual(withdrawnDeadlines(history, {now: withdrawnAt + CANCELLED_RETENTION_MS + 1}), []);
+  const late = renderCalendar([history[0]], {now: withdrawnAt + CANCELLED_RETENTION_MS + 1, withdrawn});
+  assert.equal((late.match(/BEGIN:VEVENT/gu) ?? []).length, 1);
+  assert.doesNotMatch(late, /STATUS:CANCELLED/u);
+});
+
+test('withdrawnDeadlines: a re-dated deadline uses its last date; a single revision or a dated latest withdraws nothing', () => {
+  const history = [
+    revisionAt(4, '2026-12-20T09:00:00+09:00', []),
+    revisionAt(3, '2026-12-15T09:00:00+09:00', [dl('DL-x', '2027-01-10', 3)]),
+    revisionAt(2, '2026-12-10T09:00:00+09:00', [undated('DL-x')]),
+    revisionAt(1, '2026-12-05T09:00:00+09:00', [dl('DL-x', '2027-01-05')]),
+  ];
+  const now = Date.parse('2026-12-21T09:00:00+09:00');
+  assert.deepEqual(withdrawnDeadlines(history, {now}).map(item => [item.deadline.date, item.withdrawnAt]),
+    [['2027-01-10', Date.parse('2026-12-20T09:00:00+09:00')]]);
+  assert.deepEqual(withdrawnDeadlines(history.slice(1), {now}), [], 'the latest revision dates it again');
+  assert.deepEqual(withdrawnDeadlines(history.slice(3), {now}), []);
+  assert.deepEqual(withdrawnDeadlines([], {now}), []);
+  assert.throws(() => withdrawnDeadlines(history, {}), /now/u);
+});
+
+test('withdrawnDeadlines stops reading history at the retention cut-off', () => {
+  const latest = revisionAt(3, '2026-12-01T09:00:00+09:00', []);
+  const old = revisionAt(2, '2026-09-01T09:00:00+09:00', []);
+  let read = 0;
+  function* lazy() {
+    for (const item of [latest, old]) { read += 1; yield item; }
+    throw new Error('read past the retention window');
+  }
+  assert.deepEqual(withdrawnDeadlines(lazy(), {now: Date.parse('2026-12-02T09:00:00+09:00')}), []);
+  assert.equal(read, 2, 'stops before the third revision');
+  assert.equal(DAY * 30, CANCELLED_RETENTION_MS);
 });

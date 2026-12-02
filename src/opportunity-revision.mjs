@@ -27,6 +27,8 @@ const seoulDate = new Intl.DateTimeFormat('en-CA', {
 });
 const uriChars = "A-Za-z0-9._~!$&'()*+,;=:@%";
 const uriTail = new RegExp('^(?:/[' + uriChars + '/-]*)?(?:\\?[' + uriChars + '/?-]*)?(?:#[' + uriChars + '/?-]*)?$', 'u');
+export const DEFAULT_LIST_LIMIT = 50;
+export const MAX_LIST_LIMIT = 100;
 const invalid = field => { throw new DomainError(400, `invalid ${field}`); };
 
 function matching(value, pattern, field) {
@@ -162,6 +164,55 @@ export class OpportunityRevisionStore {
       ? this.#db.prepare(query + ' ORDER BY revision DESC LIMIT 1').get(this.#workspace, opportunityId)
       : this.#db.prepare(query + ' AND revision=?').get(this.#workspace, opportunityId, revision);
     return row ? JSON.parse(row.snapshot) : null;
+  }
+
+  // Latest revision of every opportunity in the workspace, ordered by opportunityId (binary collation).
+  // `after` is the opaque cursor returned as `nextCursor` (the last opportunityId of the previous page).
+  // Served by the primary key (workspace, opportunity_id, revision): a range scan on opportunity_id and
+  // one index seek per row for the latest revision, so no extra index is needed.
+  list({ after = null, limit = DEFAULT_LIST_LIMIT } = {}) {
+    if (after !== null) id(after, 'list cursor');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIST_LIMIT) invalid('list limit');
+    const rows = this.#db.prepare(`
+      SELECT e.opportunity_id, e.snapshot FROM opportunity_revision_entry e
+      WHERE e.workspace=? AND e.opportunity_id>? AND e.revision=(
+        SELECT max(revision) FROM opportunity_revision_entry WHERE workspace=e.workspace AND opportunity_id=e.opportunity_id
+      ) ORDER BY e.opportunity_id LIMIT ?
+    `).all(this.#workspace, after ?? '', limit + 1);
+    const items = rows.slice(0, limit).map(row => JSON.parse(row.snapshot));
+    return { items, nextCursor: rows.length > limit ? rows[limit - 1].opportunity_id : null };
+  }
+
+  // Every latest snapshot, read page by page (each page bounded by MAX_LIST_LIMIT).
+  *eachLatest({ pageSize = MAX_LIST_LIMIT } = {}) {
+    let after = null;
+    do {
+      const page = this.list({ after, limit: pageSize });
+      yield* page.items;
+      after = page.nextCursor;
+    } while (after !== null);
+  }
+
+  // Revision history of one opportunity, newest first. `before` pages to older revisions.
+  revisions(opportunityId, { before = null, limit = DEFAULT_LIST_LIMIT } = {}) {
+    if (before !== null && (!Number.isSafeInteger(before) || before < 1)) invalid('revision cursor');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIST_LIMIT) invalid('revision limit');
+    return this.#db.prepare(`
+      SELECT snapshot FROM opportunity_revision_entry WHERE workspace=? AND opportunity_id=? AND revision<?
+      ORDER BY revision DESC LIMIT ?
+    `).all(this.#workspace, opportunityId, before ?? Number.MAX_SAFE_INTEGER, limit).map(row => JSON.parse(row.snapshot));
+  }
+
+  // Every revision of one opportunity, newest first, read lazily page by page: a consumer that stops early
+  // (for example at a retention cut-off) reads no further pages.
+  *eachRevision(opportunityId, { pageSize = MAX_LIST_LIMIT } = {}) {
+    let before = null;
+    for (;;) {
+      const page = this.revisions(opportunityId, { before, limit: pageSize });
+      yield* page;
+      if (page.length < pageSize) return;
+      before = page.at(-1).revision;
+    }
   }
 
   eventsAfter(sequence, limit = 100) {

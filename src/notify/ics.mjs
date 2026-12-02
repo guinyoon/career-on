@@ -10,6 +10,9 @@
 // - precision `minute`: DTSTART;TZID=Asia/Seoul:YYYYMMDDTHHMMSS (point in time, no DTEND), with a VTIMEZONE
 //   for Asia/Seoul (fixed +09:00, no DST since 1988) emitted whenever a timed event is present.
 // - Deadlines without a date (state unknown/conflict) are omitted: there is nothing to put on a calendar.
+// - A deadline that had a date in an earlier revision and is removed, or no longer dated, in the latest revision
+//   is sent as STATUS:CANCELLED with its last date (SEQUENCE = latest revision) for 30 days after the revision
+//   that dropped the date (withdrawnDeadlines), so subscribed calendars remove it instead of keeping a stale date.
 // - Opportunities in state `cancelled` or `merged` keep their events as STATUS:CANCELLED for 30 days after
 //   updatedAt, then disappear. Tombstones carry no deadlines and are skipped.
 // Only the opportunity title, deadline and official link are written: no personal data.
@@ -105,43 +108,79 @@ function statusOf(opportunity, now) {
   return null; // tombstone or unknown state
 }
 
+const dated = deadline => deadline?.state === 'confirmed' &&
+  ((deadline.precision === 'date' && typeof deadline.date === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(deadline.date)) ||
+   (deadline.precision === 'minute' && typeof deadline.datetime === 'string'));
+
+// One VEVENT for a dated deadline, presented with the (latest) opportunity snapshot's title, link and revision.
+function deadlineEvent(opportunity, deadline, status) {
+  if (!dated(deadline)) return null;
+  let when;
+  if (deadline.precision === 'date') {
+    const {start, end} = dateValue(deadline.date);
+    when = ['DTSTART;VALUE=DATE:' + start, 'DTEND;VALUE=DATE:' + end];
+  } else {
+    when = ['DTSTART;TZID=' + ICS_TZID + ':' + seoulLocal(timeOf(deadline.datetime))];
+  }
+  const link = officialLink(opportunity);
+  const label = deadlineLabels[deadline.type] ?? deadline.type + ' 마감';
+  return {
+    uid: deadline.deadlineId + '@career-on',
+    timed: deadline.precision === 'minute',
+    lines: [
+      'BEGIN:VEVENT',
+      'UID:' + deadline.deadlineId + '@career-on',
+      'DTSTAMP:' + utcStamp(timeOf(opportunity.updatedAt)),
+      'SEQUENCE:' + opportunity.revision,
+      ...when,
+      'SUMMARY:' + escapeText('[' + label + '] ' + opportunity.title),
+      ...(link ? ['URL:' + link, 'DESCRIPTION:' + escapeText('공식 공고: ' + link)] : []),
+      'STATUS:' + status,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT',
+    ],
+  };
+}
+
 /** Content lines (unfolded) for the VEVENTs of one opportunity snapshot. */
 export function opportunityEventLines(opportunity, {now}) {
   const status = statusOf(opportunity, now);
   if (status === null || !Array.isArray(opportunity.deadlines)) return [];
-  const stamp = utcStamp(timeOf(opportunity.updatedAt));
-  const link = officialLink(opportunity);
-  const events = [];
-  for (const deadline of opportunity.deadlines) {
-    if (deadline?.state !== 'confirmed') continue;
-    let when;
-    if (deadline.precision === 'date' && typeof deadline.date === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(deadline.date)) {
-      const {start, end} = dateValue(deadline.date);
-      when = ['DTSTART;VALUE=DATE:' + start, 'DTEND;VALUE=DATE:' + end];
-    } else if (deadline.precision === 'minute' && typeof deadline.datetime === 'string') {
-      when = ['DTSTART;TZID=' + ICS_TZID + ':' + seoulLocal(timeOf(deadline.datetime))];
+  return opportunity.deadlines.map(deadline => deadlineEvent(opportunity, deadline, status)).filter(Boolean);
+}
+
+/**
+ * Deadlines that had a date in an earlier revision but are removed, `unknown` or `conflict` in the latest one.
+ * `revisions` is the history of one opportunity, newest first (latest revision first). Each result is
+ * `{opportunity: latest snapshot, deadline: the last dated version, withdrawnAt: ms}`, where `withdrawnAt` is
+ * the updatedAt of the revision that dropped the date. Withdrawals older than CANCELLED_RETENTION_MS before
+ * `now` are omitted; since revisions are read newest first, reading stops at the first revision that is too
+ * old to matter, so a lazy iterable is consumed only as far as the retention window.
+ */
+export function withdrawnDeadlines(revisions, {now}) {
+  if (!Number.isFinite(now)) throw new TypeError('now is required');
+  const withdrawn = [];
+  let latest = null, newer = null;
+  const settled = new Set();
+  for (const revision of revisions) {
+    const deadlines = Array.isArray(revision?.deadlines) ? revision.deadlines : [];
+    if (latest === null) {
+      latest = revision;
+      for (const deadline of deadlines) if (dated(deadline)) settled.add(deadline.deadlineId);
     } else {
-      continue;
+      // A date this revision had and every newer one lacks was dropped by `newer`, at newer.updatedAt.
+      const withdrawnAt = timeOf(newer.updatedAt);
+      for (const deadline of deadlines) {
+        if (!dated(deadline) || settled.has(deadline.deadlineId)) continue;
+        settled.add(deadline.deadlineId);
+        withdrawn.push({opportunity: latest, deadline, withdrawnAt});
+      }
     }
-    const label = deadlineLabels[deadline.type] ?? deadline.type + ' 마감';
-    events.push({
-      uid: deadline.deadlineId + '@career-on',
-      timed: deadline.precision === 'minute',
-      lines: [
-        'BEGIN:VEVENT',
-        'UID:' + deadline.deadlineId + '@career-on',
-        'DTSTAMP:' + stamp,
-        'SEQUENCE:' + opportunity.revision,
-        ...when,
-        'SUMMARY:' + escapeText('[' + label + '] ' + opportunity.title),
-        ...(link ? ['URL:' + link, 'DESCRIPTION:' + escapeText('공식 공고: ' + link)] : []),
-        'STATUS:' + status,
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT',
-      ],
-    });
+    newer = revision;
+    // Anything older could only have been dropped by this revision or an older one: outside the window.
+    if (now - timeOf(newer.updatedAt) > CANCELLED_RETENTION_MS) break;
   }
-  return events;
+  return withdrawn;
 }
 
 const vtimezone = [
@@ -158,12 +197,17 @@ const vtimezone = [
 
 /**
  * Render a VCALENDAR from opportunity snapshots (contracts/v1 opportunity). Events are ordered by UID and a
- * repeated UID keeps only its first occurrence. `now` (ms) decides the cancellation window.
+ * repeated UID keeps only its first occurrence. `now` (ms) decides the cancellation window. `withdrawn`
+ * (from withdrawnDeadlines) adds STATUS:CANCELLED events for dates an earlier revision had published.
  */
-export function renderCalendar(opportunities, {now, name = 'Career On 마감'} = {}) {
+export function renderCalendar(opportunities, {now, name = 'Career On 마감', withdrawn = []} = {}) {
   if (!Number.isFinite(now)) throw new TypeError('now is required');
   const events = [];
   for (const opportunity of opportunities) events.push(...opportunityEventLines(opportunity, {now}));
+  for (const {opportunity, deadline, withdrawnAt} of withdrawn) {
+    const event = now - withdrawnAt <= CANCELLED_RETENTION_MS ? deadlineEvent(opportunity, deadline, 'CANCELLED') : null;
+    if (event) events.push(event);
+  }
   events.sort((a, b) => (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0));
   const seen = new Set();
   const unique = events.filter(event => !seen.has(event.uid) && seen.add(event.uid));
