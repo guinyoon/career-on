@@ -294,7 +294,7 @@ test('CLI stores the ledger in the Enterprise database (covered by snapshots), n
   assert.equal(existsSync(join(root, CANDIDATE_LEDGER_FILE)), false);
   const db = new DatabaseSync(join(root, 'enterprise.sqlite'), { readOnly: true });
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 14);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 15);
     assert.deepEqual({ ...db.prepare('SELECT workspace, batch_id, candidate_count FROM candidate_batch_receipt').get() },
       { workspace: 'W', batch_id: fixture('valid', 'batch').batchId, candidate_count: 1 });
   } finally {
