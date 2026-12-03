@@ -799,7 +799,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "공식 첨부 수집·검증과 SSRF 방어",
    "acceptance": [
     "허용 호스트, redirect 제한, 크기·압축 폭탄·매크로 차단 테스트"
@@ -811,7 +811,15 @@
     "src/official-source-access.mjs",
     "src/notice-capture.mjs"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "node --test test/notice-capture.test.mjs test/official-opportunity-discovery.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "합성 23/23. 본체 983개 중 971 통과, 실패 0, 건너뜀 12. MCP 24/24, CLI 34/34. 독립 재검토 통과.",
+    "date": "2026-12-03",
+    "commit": "career-on 77d535c (검증 후보)",
+    "founderConfirmed": "2026-12-03"
+   },
+   "notes": "PDF 후보 격리 저장. 실제 공고 수집과 HWP 등 다른 첨부 형식은 보류.",
    "risk": [
     "security"
    ]

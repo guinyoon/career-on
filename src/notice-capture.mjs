@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {resolve,join,dirname} from 'node:path';
 import {lstatSync,realpathSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {OFFICIAL_PDF_MAX_BYTES,requestOfficialPdf} from './official-opportunity-discovery.mjs';
 // Fixed public GET endpoints verified in dated initial intake review; no caller-supplied URL.
 // Catalog is a retrieval allowlist, not a rights or fact certification.
 export const NOTICE_CATALOG=Object.freeze({
@@ -48,8 +49,14 @@ export async function collectNotice(key,{fetcher=fetch,clock=Date.now}={}){
 }
 // Explicit one-shot; success marker written last. Never overwrite, render, extract scripts, or auto-adopt.
 export async function captureNoticeToFolder(input,key,options){
- const root=captureRoot(input),{raw,metadata}=await collectNotice(key,options);
- const id='NOTICE-'+randomUUID(),folder=join(root,id);mkdirSync(folder,{mode:0o700});
+ const root=captureRoot(input),identity=lstatSync(root,{bigint:true});
+ const {raw,metadata}=await collectNotice(key,options);
+ return writeCapture(root,identity,'NOTICE',raw,metadata);
+}
+function writeCapture(root,identity,prefix,raw,metadata){
+ const current=lstatSync(captureRoot(root),{bigint:true});
+ must(current.dev===identity.dev&&current.ino===identity.ino,'capture root changed during retrieval');
+ const id=prefix+'-'+randomUUID(),folder=join(root,id);mkdirSync(folder,{mode:0o700});
  const body=JSON.stringify(metadata);
  writeFileSync(join(folder,'source.bin'),raw,{flag:'wx',mode:0o600});
  writeFileSync(join(folder,'metadata.json'),body,{flag:'wx',mode:0o600});
@@ -67,3 +74,43 @@ export function readVerifiedNoticeCapture(input,id){
 }
 
 export function verifyNoticeCapture(input,id){return readVerifiedNoticeCapture(input,id).metadata;}
+
+function officialAttachmentUrl(key,link){
+ const source=new URL(endpoint(key));
+ must(typeof link==='string'&&link.length>0&&link.length<=2048&&link.trim()===link&&!/[\u0000-\u0020\u007f\\#]/u.test(link),'invalid attachment link');
+ const url=new URL(link,source);
+ must(url.protocol==='https:'&&url.origin===source.origin&&!url.username&&!url.password,'attachment must use the registered notice origin');
+ return url;
+}
+
+function isPdfCandidate(raw){
+ return Buffer.isBuffer(raw)&&raw.length<=OFFICIAL_PDF_MAX_BYTES
+  && /^%PDF-(?:1\.[0-7]|2\.0)[\r\n]/u.test(raw.subarray(0,12).toString('latin1'))
+  && /%%EOF[\t\r\n ]*$/u.test(raw.subarray(-128).toString('latin1'));
+}
+
+export async function captureNoticeAttachmentToFolder(input,key,link,{lookup,request,signal,clock=Date.now}={}){
+ const root=captureRoot(input),identity=lstatSync(root,{bigint:true}),url=officialAttachmentUrl(key,link);
+ const {body}=await requestOfficialPdf(url,{lookup,request,signal});
+ must(isPdfCandidate(body),'PDF attachment signature rejected');
+ const observedAt=clock();
+ must(Number.isSafeInteger(observedAt)&&observedAt>=0,'invalid capture clock');
+ return writeCapture(root,identity,'ATTACHMENT',body,{version:1,kind:'official_attachment_candidate',
+  sourceKey:key,sourceUrl:endpoint(key),attachmentUrl:url.href,observedAt,bytes:body.length,
+  rawDigest:sha(body),contentType:'application/pdf',untrustedData:true,contentParsed:false,externalAuthorized:false});
+}
+
+export function verifyNoticeAttachmentCapture(input,id){
+ const root=captureRoot(input);
+ must(typeof id==='string'&&/^ATTACHMENT-[a-f0-9-]{36}$/u.test(id),'invalid attachment capture ID');
+ const folder=join(root,id),[rawPath,metadataPath,markerPath]=['source.bin','metadata.json','COMPLETE'].map(name=>join(folder,name));
+ must(ordinary(folder,true)&&[rawPath,metadataPath,markerPath].every(path=>ordinary(path,false))
+  &&lstatSync(rawPath).size<=OFFICIAL_PDF_MAX_BYTES&&lstatSync(metadataPath).size<=8192&&lstatSync(markerPath).size<=65,'attachment capture incomplete');
+ const body=readFileSync(metadataPath,'utf8'),raw=readFileSync(rawPath),m=JSON.parse(body);
+ must(readFileSync(markerPath,'utf8').trim()===sha(body)&&m.version===1&&m.kind==='official_attachment_candidate'
+  &&endpoint(m.sourceKey)===m.sourceUrl&&officialAttachmentUrl(m.sourceKey,m.attachmentUrl).href===m.attachmentUrl
+  &&m.bytes===raw.length&&m.rawDigest===sha(raw)&&m.contentType==='application/pdf'&&isPdfCandidate(raw)
+  &&Number.isSafeInteger(m.observedAt)&&m.observedAt>=0
+  &&m.untrustedData===true&&m.contentParsed===false&&m.externalAuthorized===false,'attachment capture integrity rejected');
+ return {...m,captureId:id,localIntegrityVerified:true,metadataAuthenticated:false};
+}

@@ -10,6 +10,7 @@ const ROOT_VALUE='guinyoon-v1-staging-v1';
 const STORE_MARKER='GUINYOON-OFFICIAL-DISCOVERY';
 const STORE_VALUE='guinyoon-official-discovery-v1';
 const MAX_HTML_BYTES=1024*1024;
+export const OFFICIAL_PDF_MAX_BYTES=8*1024*1024;
 const MAX_LINKS=80;
 const TIMEOUT_MS=10000;
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -154,14 +155,30 @@ export function isPublicResearchAddress(address){
  if(normalized.startsWith('2001:db8:')||normalized.startsWith('2001:0:')||normalized.startsWith('2001:10:')||normalized.startsWith('2002:'))return false;
  return true;
 }
-async function pinnedAddress(host){
- const records=await dnsLookup(host,{all:true,verbatim:true});
+async function pinnedAddress(host,lookup,ipv4Only){
+ const records=await lookup(host,{all:true,verbatim:true,...(ipv4Only?{family:4}:{})});
  check(Array.isArray(records)&&records.length>0&&records.length<=16,'official host DNS resolution failed');
- check(records.every(r=>isPublicResearchAddress(r.address)),'official host resolved to a non-public address');
+ check(records.every(r=>r.family===isIP(r.address)&&(!ipv4Only||r.family===4)&&isPublicResearchAddress(r.address)),'official host resolved to a non-public address');
  return records[0];
 }
-async function requestOfficialHtml(url,{maxBytes=MAX_HTML_BYTES,timeoutMs=TIMEOUT_MS,signal}={}){
- const address=await pinnedAddress(url.hostname);
+function requestOfficialHtml(url,options){
+ return requestOfficialResource(url,{...options,accept:'text/html,application/xhtml+xml;q=0.9',
+  contentType:/^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i});
+}
+export function requestOfficialPdf(url,{lookup,request,signal}={}){
+ return requestOfficialResource(url,{lookup,request,signal,ipv4Only:true,maxBytes:OFFICIAL_PDF_MAX_BYTES,
+  accept:'application/pdf',contentType:/^application\/pdf(?:\s*;|$)/i});
+}
+async function requestOfficialResource(url,{maxBytes=MAX_HTML_BYTES,timeoutMs=TIMEOUT_MS,signal,accept,contentType,
+ lookup=dnsLookup,request=httpsRequest,ipv4Only=false}){
+ signal=signal?AbortSignal.any([signal,AbortSignal.timeout(timeoutMs)]):AbortSignal.timeout(timeoutMs);
+ signal.throwIfAborted();
+ const address=await new Promise((resolve,reject)=>{
+  const abort=()=>reject(signal.reason);
+  signal.addEventListener('abort',abort,{once:true});
+  pinnedAddress(url.hostname,lookup,ipv4Only).then(resolve,reject)
+   .finally(()=>signal.removeEventListener('abort',abort));
+ });
  return await new Promise((resolvePromise,reject)=>{
   let settled=false,size=0,req;const chunks=[];
   const finish=(error,value)=>{if(settled)return;settled=true;signal?.removeEventListener('abort',abort);if(error)reject(error);else resolvePromise(value);};
@@ -173,15 +190,15 @@ async function requestOfficialHtml(url,{maxBytes=MAX_HTML_BYTES,timeoutMs=TIMEOU
    if(options?.all)return callback(null,[{address:address.address,family:address.family}]);
    callback(null,address.address,address.family);
   };
-  req=httpsRequest({
+  req=request({
    protocol:'https:',hostname:url.hostname,port:443,servername:url.hostname,
-   path:url.pathname+url.search,method:'GET',agent:false,lookup:lookupPinned,
-   headers:{Accept:'text/html,application/xhtml+xml;q=0.9','Accept-Encoding':'identity','User-Agent':'GUINYOON-OfficialResearch/1.0 (public read only)'}
+   path:url.pathname+url.search,method:'GET',agent:false,rejectUnauthorized:true,lookup:lookupPinned,
+   headers:{Accept:accept,'Accept-Encoding':'identity','User-Agent':'GUINYOON-OfficialResearch/1.0 (public read only)'}
   },res=>{
    const status=Number(res.statusCode)||0,headers=res.headers??{};
    if(status!==200){res.destroy();finish(Error(status>=300&&status<400?'official source redirect rejected':'official source returned non-200 status'));return;}
    const type=String(headers['content-type']??'');
-   if(!/^text\/html(?:;|$)|^application\/xhtml\+xml(?:;|$)/i.test(type)){res.destroy();finish(Error('official source response is not HTML'));return;}
+   if(!contentType.test(type)){res.destroy();finish(Error('official source media type rejected'));return;}
    const encoding=String(headers['content-encoding']??'identity').toLowerCase();
    if(encoding!=='identity'){res.destroy();finish(Error('compressed official source response rejected'));return;}
    const length=headers['content-length'];
@@ -192,7 +209,10 @@ async function requestOfficialHtml(url,{maxBytes=MAX_HTML_BYTES,timeoutMs=TIMEOU
     chunks.push(Buffer.from(chunk));
    });
    res.on('error',error=>finish(error));
-   res.on('end',()=>finish(null,{status,headers,body:Buffer.concat(chunks),finalUrl:url.href}));
+   res.on('end',()=>{
+    if(length!==undefined&&Number(length)!==size){finish(Error('incomplete official source response'));return;}
+    finish(null,{status,headers,body:Buffer.concat(chunks),finalUrl:url.href});
+   });
   });
   req.setTimeout(timeoutMs,()=>req.destroy(Error('official source request timeout')));
   req.on('error',error=>finish(error));
