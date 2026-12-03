@@ -138,6 +138,18 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · F-14 · F-1 연결 및 합성 검증
+
+- B의 F-1 `a343af1`과 F-3 `13cda81`을 받은 별도 worktree에서 진행했다. 제브리스 devlog의 최근 PR·이번 주 팀 활동·공모전 진행·디자인 변경·남은 업무·CI 기록 6종을 `POST /v1/ext/devlog`에 연결했다. 회원 이름·개인 일정·대화·원 발화 없이 로컬 의도와 명시적 프로젝트 ID만 보낸다. 여러 프로젝트는 후보 ID를 되묻는다.
+- 기존 F-1 활동 조회와 업무 조회의 권한 검증을 재사용한다. 사용자 연결에 workspace를 고정하고 두 grant가 같은 범위임을 확인한다. 읽기 전용 POST는 JSON만 읽고 쓰기 영수증이나 멱등 캐시에 사실을 저장하지 않는다. 원장 장애 때 지난 성공·빈 결과로 대신하지 않는다.
+- KST 월요일부터 집계하고, PR·CI는 최근 7일을 조회한다. 현재 프로젝트 버전의 단계별 완료 수, 가장 가까운 오늘 이후 업무 마감까지의 미완료·기한 초과·마감 미확인 수를 구분한다. 디자인 확인 상태는 128개 한도 메모리이며 재시작·퇴거 뒤 첫 확인임을 밝힌다. 늦게 접수된 과거 버전도 확인한다. 페이지는 같은 읽기 snapshot에서 모으며 1,000건·60 KiB·음성 1,300자 상한 초과 시 불완전한 전체 수치 대신 실패한다.
+- F-1에는 PR 작성자·상태·head SHA와 CI 실패 단계·로그가 없어 unknown으로 답한다. 활동 actorRef를 PR 작성자로 추정하지 않는다. 가짜 동기 포트로만 검증된 head SHA·상태·digest·의도·사용자/프로젝트 범위 캐시와 요약 변조 폐기를 검증했다. 실제 provider·모델·요약 포트는 운영에 연결하지 않았고 기본 AI 0회다. F-14는 `in_progress`를 유지한다.
+- 집중 `node --test test/devlog.test.mjs test/devlog-api.test.mjs` 12/12 통과. 혼합 workspace 거부, 1,001건의 무관한 과거 활동, 어순이 바뀐 팀 활동 질문의 개인 일정/모델 경로 진입을 독립 검토에서 찾아 보강했다. 재검토에서 차단 문제 없음을 확인했다. 제브리스 Git Bash 전체 검사 종료 0, 84 소스·클래스 37/37·배포 가드 30/30. 실제 Tomcat 화면은 미검증이다.
+- 최종 `npm run verify` 종료 0, 본체 1,020개 중 1,008 통과·실패 0·건너뜀 12, MCP 24/24, CLI 34/34. `node scripts/check-feature-list.mjs`, 양쪽 `git diff --check` 종료 0. 읽기 snapshot 보강 후 독립 재실행 12/12와 최종 재검토도 통과했다.
+- 제브리스 연결 커밋은 `62e6015`다. 구인윤과 제브리스의 develop만 상시 승인 범위로 통합하며 main·upstream·PR·운영 활성화는 진행하지 않는다.
+- 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-F-14`, `.worktrees\jebris-F-14`다. 기존 운영 DB·Oracle SQL·실제 GitHub/Figma/NEIS/AI Hub 호출·발송·배포·확장 활성화는 수행하지 않았다. 복구는 devlog manifest/연결 비활성화와 이전 호환 앱으로 되돌리는 방식이며 F-1·업무 데이터는 보존한다.
+- 상대에게: `CAREERON_V1_DEVLOG_BINDINGS`와 같은 workspace의 활동·업무 grant가 있어야 연결된다(API.md §2.2.10). 실제 PR/CI 원천 자료 제공은 별도 후속이 필요하다. F-3 제브리스 표시 요청은 F-14 작업에 합치지 않았다. §3.6 다음 항목 F-8은 합성 구현이 통합되어 있고 NEIS 키·실호출·sql/06 승인을 기다리는 상태다. 창업자 대기: Tomcat·Oracle 환경에서 제브리스 비교→승인 실화면 확인.
+
 ### 2026-12-04 · A 레인 통합 worktree 정리
 
 - 창업자 지시에 따라 A 소유 12개 worktree를 정리했다. 각 HEAD가 해당 저장소 `origin/develop`의 조상인지 `git merge-base --is-ancestor`로 확인하고, `git status --porcelain=v1 --untracked-files=all`이 비었을 때만 일반 `git worktree remove`를 실행했다. 제브리스의 ignored `build/`에는 생성된 class·테스트 JAR만 있었다. 강제 제거·reset·clean은 사용하지 않았다.

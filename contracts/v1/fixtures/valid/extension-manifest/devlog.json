@@ -8,10 +8,11 @@
     "커밋"
   ],
   "intents": [
-    "devlog.pr_summary"
+    "devlog.pr_summary", "devlog.team_activity", "devlog.progress",
+    "devlog.design_changes", "devlog.remaining", "devlog.ci_status"
   ],
   "permissions": [
-    "activity:read"
+    "activity:read", "team:read"
   ],
   "endpoint": "${CAREERON_API}/ext/devlog",
   "auth": "extension-token",

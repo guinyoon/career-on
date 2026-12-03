@@ -794,6 +794,8 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.10 확장 (제브리스 extension)
 
+다음 공통 목록·범용 예시는 제안이다. 현재 F-14 구현 범위는 아래 별도 단락을 따른다.
+
 **GET `/v1/extensions`** — scope 없이 확장 manifest 목록(공개 메타데이터만). 응답은 ARCHITECTURE §6 manifest 배열 + `manifestDigest`.
 **GET `/v1/extensions/{id}/manifest`** — 단일 manifest. `ETag`=`manifestDigest`.
 
@@ -824,6 +826,21 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 모르는 `intent` 400, manifest 밖 권한 403, 슬롯 대상이 사용자 소관이 아니면 404.
 - AI 사용 확장은 manifest `ai.cacheKey`로 캐시. 응답 `ai.used/cacheHit`로 호출 여부를 정직하게 표시.
 - 초기 확장 id: `opportunity`, `devlog`, `team`, `portfolio`, `calendar`.
+
+**F-14 개발 기록 질의 [합성 검증 구현]**
+
+- `POST /v1/ext/devlog`, scope `activity:read`. `devlog.progress`·`devlog.remaining`은 `team:read`도 필요하다. 요청은 `schemaVersion:1`, `intent`, `userRef`, `slots`, `locale:"ko-KR"`, `outputs:["voice","card"]`만 허용한다. slots는 빈 객체 또는 `{projectId:"PRJ-1"}`다. PR 번호·원 발화·개인 일정·이름은 받지 않는다. JSON 읽기 전용 POST이며 Idempotency-Key나 영속 쓰기 영수증 없이 매번 권한·최신 사실을 확인한다. 기존 write API의 멱등 규칙은 유지한다.
+- `CAREERON_V1_DEVLOG_BINDINGS`는 `[{"principalId":"ext:devlog","userRef":"usr_fixture-user","workspace":"A","projectIds":["PRJ-1"]}]` 형식이다. 사용자 연결과 F-1 `CAREERON_V1_ACTIVITY_PROJECT_GRANTS`의 workspace가 일치해야 한다. 업무 질의는 `CAREERON_V1_PROJECT_TASK_GRANTS`까지 같은 workspace인지 확인한다. 운영 principal·사용자 연결 설정은 별도 승인 대상이다.
+- 프로젝트가 여러 개면 권한을 재확인한 ID 최대 3개와 `needsProject:true`, `moreProjects`를 반환한다. 제브리스에서 `PRJ-1 공모전 어디까지 됐어?`처럼 명시하면 ID만 slots로 보낸다. 이름에서 프로젝트를 추측하지 않는다.
+- `devlog.pr_summary`: 최근 7일 기록된 PR URL을 중복 제거한다. PR 작성자·상태·head SHA는 F-1에 없어 unknown/null이다. 활동 actorRef를 PR 작성자로 추정하지 않는다. 실제 GitHub 조회는 연결하지 않았다.
+- `devlog.team_activity`: KST 월요일 00시부터 현재까지의 활동 수다. `devlog.progress`: 완료 수와 현재 프로젝트 버전의 단계별 완료 수다. 단계 바인딩이 없으면 unknown이다.
+- `devlog.remaining`: 오늘 이후 가장 가까운 업무 마감일까지의 미완료 목록과 기한 초과·마감 미확인·전체 미완료 수를 구분한다. 가장 가까운 마감이 없으면 전체 미완료를 보여준다. completed/cancelled는 제외한다.
+- `devlog.design_changes`: 마지막 성공 조회 뒤 보지 않은 디자인 버전 digest를 반환한다. 늦게 접수된 과거 버전도 포함한다. 사용자·workspace·프로젝트별 최대 128개 연결 범위의 메모리 상태이며 재시작·퇴거 후 첫 확인임을 밝힌다. 영구 읽음 이력이 아니다.
+- `devlog.ci_status`: 최근 7일 CI 기록과 근거 링크다. 성공·실패·실패 단계·로그는 확인하지 못했다고 답하며 원인을 만들지 않는다.
+- 응답은 `{schemaVersion:1,intent,speech,data,generatedWithAi:false}`다. data에 사실 수치와 activityId/url/digest·stage·aiAssisted가 있다. 연결 설정·workspace 불일치·원장 장애는 실패하고 정상 확인한 0건과 구별한다. 범위 밖 사용자·프로젝트는 404, scope 부족은 403, 설정 오류는 503이다.
+- 같은 읽기 트랜잭션에서 페이지를 모으며 질의 관련 기록/업무 최대 1,000건, 응답 60 KiB, 음성 1,300자다. 넘으면 불완전한 전체 수치를 답하지 않고 실패한다. 활동은 kind/since를 먼저 필터하며 업무 조회는 무관한 활동 전체를 읽지 않는다.
+- 기본 실행은 규칙 템플릿·AI 0회다. 동기 주입 포트로만 가짜 PR 사실·요약기를 검증했고 실서비스에는 연결하지 않는다. 가짜 요약은 검증 문장의 순서 변경만 허용하며 숫자·작성자·상태 변조·누락·예외는 템플릿으로 돌아간다. head SHA·상태·원장 digest·intent·principal/userRef/workspace/project·규칙 버전으로 128개 한도 메모리 캐시를 구성한다. 적중해도 권한·사실을 재조회한다. 실제 PR/CI 원천 연동·AI Hub·Tomcat 검증 미완으로 F-14는 in_progress다.
+- 제브리스의 활성 devlog manifest는 여섯 의도와 어순이 바뀐 팀 활동 질의를 로컬 규칙으로 선택한다. 성공·장애 모두 개인 대화·일정 조회·LLM·TTS로 넘기지 않는다. 운영 활성화·사용자 연결 파일·토큰·배포는 별도 승인이다. 복구는 manifest/연결 비활성화와 이전 호환 앱 배포이며 F-1 원장·업무 DB는 보존한다.
 
 ### 2.2.11 ICS 피드
 

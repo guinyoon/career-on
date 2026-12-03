@@ -206,7 +206,7 @@ export function createV1Api({
       }
 
       const context = {principal, params: match.slice(1), query, headers: req.headers, correlationId, body: undefined};
-      if (!route.write) return reply(run(route.handler, context));
+      if (!route.write && !route.readBody) return reply(run(route.handler, context));
 
       // Per-route limit (route.bodyLimit, e.g. 1 MiB candidate batches); 64 KiB otherwise.
       const body = await readJson(req, route.bodyLimit ?? bodyLimit);
@@ -215,6 +215,8 @@ export function createV1Api({
       }
       assertNoPersonalData(body, {exemptPaths: route.exemptPaths ?? [], location: 'body'});
       assertSchemaVersion(body);
+      // Read-only POST extensions parse the bounded JSON body without durable write/replay receipts.
+      if (!route.write && route.readBody) return reply(run(route.handler, {...context, body}));
       const key = readIdempotencyKey(req.headers['idempotency-key']);
       // API.md §2.1.6: a contract's own key (route.idempotencyKeyField, or any body `idempotencyKey`)
       // takes precedence and the header must carry the same value.

@@ -1739,7 +1739,7 @@
    "phase": "F",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+    "status": "in_progress",
    "title": "통합 질의 (최근 PR 요약 등)",
    "acceptance": [
     "사실은 코드 조회, 요약만 AI, head SHA 캐시",
@@ -1753,7 +1753,12 @@
     "jebris/src/main/java/jebris/extension/devlog/",
     "src/ext/devlog*"
    ],
-   "evidence": null
+    "evidence": {
+      "command": "node --test test/devlog.test.mjs test/devlog-api.test.mjs; npm run verify; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<contracts/v1> bash tools/run-tests.sh --fetch-servlet-api; node scripts/check-feature-list.mjs; git diff --check",
+      "exit": 0,
+      "result": "통합 질의 6종과 최소 슬롯 라우팅. 집중 합성 12/12, 제브리스 84 소스·37/37 클래스·배포 가드 30/30. 서로 다른 workspace 권한 차단, KST 주간·단계별 진행·마감 기준 남은 업무·디자인 첫 확인/늦은 기록·원장 장애·1001건 무관 이력·읽기 snapshot·가짜 head SHA 캐시·요약 변조 폐기 검증. 실제 PR 작성자/상태/head SHA와 CI 실패 세부 연동·Tomcat·AI Hub 검증은 미완이며 기본 AI 0회.",
+      "date": "2026-12-04"
+    }
   },
   {
    "id": "F-15",
