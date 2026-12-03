@@ -27,7 +27,7 @@
 
 ## 2. 네 범위
 
-- 담당 ID: P2-H, P3-A, P3-B, P3-C, P5-A. P5-A가 끝나면 S0-02~S0-05, S0-11, S0-12, P3-D, P3-E, F-10, S0-18도 맡는다.
+- 담당 ID: P2-H, P3-A, P3-B, P3-C, P5-A. P5-A가 끝나면 S0-02·S0-03·S0-04·S0-05, S0-11, S0-12, P3-D, P3-E, F-10, S0-18도 맡는다.
 - 소유 코드: 제브리스 저장소 전체. 구인윤 쪽은 README §1 표의 A 열이다.
 - 작업 폴더: `.worktrees/career-on-P2-H`, `.worktrees/career-on-P3-C`, `.worktrees/jebris-P2-H`. 새 작업은 README §2 절차대로 만든다.
 
@@ -93,7 +93,7 @@
 | 3 | F-10 심사 기준 자가 점검 | P3-A, B의 F-10b | — |
 | 4 | P1-H 공식 첨부 수집·SSRF 방어 | — | security |
 | 5 | S0-18 제브리스 포크·upstream 동기화 세팅 | — | — |
-| 6 | S0-02~S0-05, S0-11, S0-12 문서 검수 (현재 코드와 맞추기) | — | — |
+| 6 | S0-02·S0-03·S0-04·S0-05, S0-11, S0-12 문서 검수 (현재 코드와 맞추기) | — | — |
 | 7 | P2-F2 대화 기록 일정 제목 최소화 (실호출 검증은 승인 뒤) | — | privacy, ai-call |
 | 8 | P2-E Web Push/PWA | — | external-effect, privacy |
 | 9 | P4-B 승인 업무 격리 실행 (ADR-010 차단 해제는 창업자 결정) | P3-C | ai-call, security |
