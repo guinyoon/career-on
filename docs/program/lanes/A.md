@@ -138,6 +138,12 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · X-6 · 구인윤 로컬 `deb5b17`
+
+- X-3의 읽기 클라이언트로 공고 D-day와 서류 체크리스트를 VS Code 상태 표시줄에 연결했다. 합성 `node --test apps/vscode/test/status.test.mjs` 4/4. 체크리스트와 공고의 리비전이 다르면 서류 상태를 표시하지 않는다.
+- `git rev-parse --show-toplevel` 확인 경로는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-X-6`다. 확장 후보는 로컬에 보관한다.
+- 상대에게: 현재 X-3의 `list_project_tasks`는 `not_available`을 반환한다. `GET /v1/projects/{projectId}/tasks`와 프로젝트 접근 범위가 연결되면 현재 업무 표시를 실연동 검증한다.
+
 ### 2026-12-03 · P2-F2·P2-E 후속 · 제브리스 develop `1101bba`, `f34e234`
 
 - 창업자 확인(2026-12-03): 일정 제목 필터 `1101bba`와 구독 관리 검증 후보 `c00fe31`의 `develop` push. 두 변경을 한 번에 반영하면서 구독 관리 커밋은 `f34e234`가 됐다.
