@@ -10,7 +10,7 @@ import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { config } from "./config.js";
-import { handleProjectAutocomplete, handleProjectCommand } from "./commands/project.js";
+import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
@@ -22,7 +22,10 @@ import { startDailyScrumReminderScheduler } from "./services/daily-scrum.js";
 import { handleProjectScrumButton, handleProjectScrumModal, handleProjectScrumSelect } from "./services/daily-scrum-discord.js";
 import { resetGuildState } from "./services/guild-reset.js";
 import {
+  handleGitHubConnectButton,
   handleGitHubConnectModal,
+  handleGitHubConnectScopedModal,
+  handleGitHubConnectSelect,
   handleLegacyProjectJoinButton,
   handleProjectGitHubButton,
 } from "./services/github-account-discord.js";
@@ -31,6 +34,11 @@ import { startJobFeedPolling } from "./services/job-feed.js";
 import { ensureProjectDiscussionChannels } from "./services/project-discussion.js";
 import { handleProjectAdminButton } from "./services/project-experience/project-admin-runtime.js";
 import { handleProjectConnectButton } from "./services/project-experience/project-connect-runtime.js";
+import {
+  handleProjectCreateButton,
+  handleProjectCreateModal,
+  handleProjectCreateSelect,
+} from "./services/project-experience/project-create-flow.js";
 import { handleProjectHubButton } from "./services/project-experience/project-hub.js";
 import { ensureAllProjectExperiences } from "./services/project-experience/project-migration.js";
 import { handleProjectSetupModal } from "./services/project-experience/project-setup.js";
@@ -130,15 +138,41 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "project") {
-        await handleProjectCommand(interaction);
-        await ensureProjectDiscussionChannels(client);
-      }
+      if (interaction.commandName === "project") await handleProjectCommand(interaction);
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
       if (interaction.commandName === "scrum") await handleScrumCommand(interaction);
       return;
+    }
+
+    // X-9: /project create repository picker, /project delete confirmation, GitHub connect picker.
+    if (interaction.isButton() && interaction.customId.startsWith("project_create:")) {
+      if (await handleProjectCreateButton(interaction)) return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("project_create:")) {
+      if (await handleProjectCreateSelect(interaction)) return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("project_create:")) {
+      if (await handleProjectCreateModal(interaction)) return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("project_delete:")) {
+      if (await handleProjectDeleteButton(interaction)) return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("github_connect:")) {
+      if (await handleGitHubConnectButton(interaction)) return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("github_connect:")) {
+      if (await handleGitHubConnectSelect(interaction)) return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("github_connect:")) {
+      if (await handleGitHubConnectScopedModal(interaction)) return;
     }
 
     if (interaction.isButton() && interaction.customId.startsWith("project_task:")) {
@@ -211,10 +245,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isModalSubmit() && interaction.customId === "project_setup_modal") {
-      if (await handleProjectSetupModal(interaction)) {
-        await ensureProjectDiscussionChannels(client);
-        return;
-      }
+      if (await handleProjectSetupModal(interaction)) return;
     }
 
     if (interaction.isModalSubmit() && interaction.customId.startsWith("project_task_")) {

@@ -18,7 +18,7 @@ import {
   resolveGoogleRefreshToken,
 } from "../calendar/google-oauth.js";
 import { GitHubWebhookService, type RepositoryRef } from "../github.js";
-import { findProject, updateProject, type StoredProject } from "../projects.js";
+import { findProject, sameRepository, updateProject, type StoredProject } from "../projects.js";
 import { ensureProjectReviewWorkflows } from "../review/review-workflow-install.js";
 import {
   parseProjectConnectId,
@@ -95,17 +95,22 @@ async function ensureGitHubProjectHooks(interaction: ButtonInteraction, project:
   try {
     const frontendLog = await resolveLogChannel(interaction, project, project.frontendLogChannelId, "💻・frontend-log");
     const backendLog = await resolveLogChannel(interaction, project, project.backendLogChannelId, "🛠・backend-log");
+    // Single-repository projects (X-9) keep one log hook; a second one would duplicate events.
+    const singleRepository = sameRepository(project.frontend, project.backend);
     const [frontendHook, backendHook] = await Promise.all([
       ensureRepositoryLogHook(github, project.frontend, frontendLog, `${project.name} Frontend Log`),
-      ensureRepositoryLogHook(github, project.backend, backendLog, `${project.name} Backend Log`),
+      singleRepository
+        ? Promise.resolve(null)
+        : ensureRepositoryLogHook(github, project.backend, backendLog, `${project.name} Backend Log`),
     ]);
     const updated = await updateProject(project.id, {
       frontendLogChannelId: frontendLog.id,
       backendLogChannelId: backendLog.id,
       frontendHookId: frontendHook.id,
-      backendHookId: backendHook.id,
+      ...(backendHook ? { backendHookId: backendHook.id } : {}),
     }) ?? project;
-    if (frontendHook.created || backendHook.created || !project.frontendHookId || !project.backendHookId) result.connected.push("GitHub 프로젝트");
+    const backendMissing = backendHook ? backendHook.created || !project.backendHookId : false;
+    if (frontendHook.created || backendMissing || !project.frontendHookId) result.connected.push("GitHub 프로젝트");
     else result.unchanged.push("GitHub 프로젝트");
     return updated;
   } catch (error) {

@@ -6,7 +6,7 @@ import { config } from "../config.js";
 import type { RepositoryRef } from "./github.js";
 import { startGitHubAutomationPolling } from "./github-automation-polling.js";
 import { GitHubUserService, listGitHubAccounts, type GitHubRepositoryEvent } from "./github-user.js";
-import { listProjects, type StoredProject } from "./projects.js";
+import { listProjects, projectRepositorySides, type StoredProject } from "./projects.js";
 
 const DATA_FILE = resolve(process.cwd(), "data", "github-commit-feed.json");
 const POLL_INTERVAL_MS = 60_000;
@@ -179,20 +179,28 @@ async function syncRepository(
   state.seenCommitShas = [...seenCommitShas].slice(-MAX_SEEN_COMMITS);
 }
 
+/** One polling target per distinct repository of each project (single-repo projects once). */
+export function commitFeedTargets(projects: StoredProject[]): Array<{ project: StoredProject; side: RepositorySide; key: string }> {
+  return projects.flatMap((project) => projectRepositorySides(project).map((side) => ({
+    project,
+    side,
+    key: stateKey(project, side),
+  })));
+}
+
 export async function syncGitHubCommitFeeds(client: Client): Promise<void> {
   const github = new GitHubUserService(config.githubToken);
   const projects = await listProjects();
   const states = await readStates();
-  const activeKeys = new Set(projects.flatMap((project) => [stateKey(project, "frontend"), stateKey(project, "backend")]));
+  const targets = commitFeedTargets(projects);
+  const activeKeys = new Set(targets.map((target) => target.key));
   const nextStates = states.filter((state) => activeKeys.has(state.key));
 
-  for (const project of projects) {
-    for (const side of ["frontend", "backend"] as const) {
-      try {
-        await syncRepository(client, github, project, side, nextStates);
-      } catch (error) {
-        console.error(`GitHub 연결 사용자 커밋 확인 실패 (${project.name}/${side})`, error);
-      }
+  for (const { project, side } of targets) {
+    try {
+      await syncRepository(client, github, project, side, nextStates);
+    } catch (error) {
+      console.error(`GitHub 연결 사용자 커밋 확인 실패 (${project.name}/${side})`, error);
     }
   }
 

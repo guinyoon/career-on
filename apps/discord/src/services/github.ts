@@ -86,14 +86,6 @@ export class GitHubWebhookService {
     this.octokit = new Octokit({ auth: token });
   }
 
-  async getRepositoryOwner(repository: RepositoryRef): Promise<RepositoryOwner> {
-    const { data } = await this.octokit.rest.repos.get({ owner: repository.owner, repo: repository.repo });
-    if (!data.owner?.login || !data.owner.type) {
-      throw new Error(`GitHub 저장소 owner 정보를 확인할 수 없습니다: ${repository.url}`);
-    }
-    return { login: data.owner.login, type: data.owner.type };
-  }
-
   async getRepositoryVisibility(repository: RepositoryRef): Promise<RepositoryVisibility> {
     const { data } = await this.octokit.rest.repos.get({ owner: repository.owner, repo: repository.repo });
     return data.private ? "private" : "public";

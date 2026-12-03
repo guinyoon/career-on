@@ -45,7 +45,7 @@
 | 4 | **F-10b** 공모전 심사 기준 구조화 | `career-on-F-10b` · `feat/F-10b-judging-criteria` | **미커밋 작업이 있다** (`src/contest-workflow.mjs`, 테스트). 먼저 확인하고 커밋한다 | — |
 | 5 | **P1-J** 현장실습·인턴·대외활동 피드 | `career-on-P1-J` · `88bc3f2` | 규칙 분류(AI 0회)와 테스트를 마무리한다 | — |
 | 6 | **X-10** Discord 날짜·스크럼 입력 | `career-on-X-10` · `d258141` | develop보다 38커밋 뒤에 있어 rebase한다. 운영 반영(`register:prod`)은 승인 대상 | external-effect, security |
-| 7 | **X-9** Discord 프로젝트 입력 | `career-on-X-9` · `e226814` | **막힘.** 비공개 저장소를 어디까지 허용할지 창업자 결정이 필요하다. 그 전에는 rebase만 한다 | external-effect, security |
+| 7 | **X-9** Discord 프로젝트 입력 | `feat/X-9-discord-project-ux` · `f7754c1` | 공개 저장소만 허용(2026-12-03 창업자 결정). develop push 승인 | external-effect, security |
 | 8 | **F-12** 수집 상태판 (새로 시작) | 새 worktree | 관리자 포털에 출처별 상태를 보여 주고, 실패하면 경보를 X-1 outbox로 보낸다 | — |
 | 9 | **F-7b** 내부 마일스톤 (새로 시작) | 새 worktree | F-7이 `develop`에 들어간 뒤 시작한다 | — |
 
@@ -96,7 +96,13 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
-### 2026-12-03 · X-10 · de4aa0b 로컬 검증
+### 2026-12-03 · X-9 · develop e13e2be 기준 조율 검증
+
+- 선택 메뉴에는 공개 조직 저장소만 표시한다. 직접 입력과 선택 모두 프로젝트를 만들기 전에 인증 토큰 없이 GitHub 저장소의 공개 상태와 이름을 확인한다. 비공개·내부·이름 변경·조회 실패는 생성 전 중단한다.
+- `npm run typecheck:discord`, `npm run test:discord`, `npm run verify`, `git diff --check` 종료 0. 본체 979개 중 967 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, 이설 283/283. 운영 명령 재등록과 실제 Discord 발송은 하지 않았다.
+- 공개 저장소만 허용(2026-12-03 창업자 결정). 창업자가 X-9의 develop push를 승인했다. 운영 명령 재등록과 실제 발송은 계속 금지한다.
+
+### 2026-12-03 · X-10 · develop 44fdb72
 
 - 날짜·시간 빠른 선택과 스크럼 변경을 최신 develop에 rebase했다. 운영 명령은 등록하지 않았다.
 - npm run typecheck:discord, npm run test:discord, npm run verify 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, 이설 246/246, 타입 검사 종료 0. 날짜·스크럼 집중 38/38. F-7과 P1-J를 함께 검증했다.

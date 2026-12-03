@@ -2647,7 +2647,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P1",
-   "status": "blocked",
+   "status": "done",
    "title": "Discord 봇 입력 줄이기 A: 프로젝트 만들기·채널 맥락·GitHub 연결",
    "acceptance": [
     "프로젝트 채널(카테고리) 안에서 실행한 명령은 프로젝트를 자동으로 알아내 project 옵션을 생략 가능",
@@ -2667,13 +2667,14 @@
     "apps/discord/src/ux/project-context",
     "apps/discord/tests/ux-project*"
    ],
-   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 독립 리뷰 보완. 서버에서 비공개 저장소를 허용하는 범위 결정 대기. 개발 재개 항목은 HANDOVER와 PROGRESS 참조.",
+   "notes": "공개 저장소만 허용(2026-12-03 창업자 결정). 선택 메뉴에서 공개 조직 저장소만 제공하고, 선택 및 직접 입력 모두 프로젝트 생성 전에 GitHub 공개 상태와 저장소 이름을 별도 조회로 확인한다. 내부·비공개·확인 실패는 생성 없이 중단한다. X-9 develop push 승인. 운영 명령 재등록과 실제 발송은 계속 금지.",
    "evidence": {
-    "command": "npm run typecheck:discord; npm run test:discord; git diff --check develop...HEAD",
+    "command": "npm run typecheck:discord; npm run test:discord; npm run verify; git diff --check",
     "exit": 0,
-    "result": "타입 검사와 diff 검사 통과, Discord 234/234. 생성·삭제 권한 및 삭제 확인 회귀 3건 포함.",
-    "date": "2026-12-02",
-    "commit": "9359e74"
+    "result": "develop e13e2be 기준 재검증. 본체 979개 중 967 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, 이설 283/283, 타입 검사 종료 0.",
+    "date": "2026-12-03",
+    "commit": "6bd2023",
+    "founderConfirmed": "2026-12-03"
    },
    "risk": [
     "external-effect",

@@ -2,6 +2,7 @@ import {
   ChannelType,
   Guild,
   ModalSubmitInteraction,
+  PermissionFlagsBits,
   TextChannel,
 } from "discord.js";
 import { config } from "../../config.js";
@@ -17,15 +18,19 @@ import {
 } from "../github.js";
 import { NotionService, parseNotionPage, type NotionPageRef } from "../notion.js";
 import {
+  assignRepositorySlots,
   deleteProject,
   findProjectByRepositories,
+  sameRepository,
   saveProject,
   updateProject,
+  type ProjectRepository,
   type StoredProject,
 } from "../projects.js";
 import { ensureProjectReviewWorkflows } from "../review/review-workflow-install.js";
 import { ensureProjectHub, ensureProjectHubGuide } from "./project-hub.js";
 import type { ProjectHealth } from "./project-health.js";
+import { getPublicRepositoryOwner } from "./github-directory.js";
 import {
   calendarPinnedGuide,
   discordMessageUrl,
@@ -42,11 +47,47 @@ export type RawProjectSetupFields = {
 
 export type ProjectSetupInput = {
   name: string;
+  /** Legacy slots; equal when the project has a single repository. */
   frontend: RepositoryRef;
   backend: RepositoryRef;
+  /** Picked repositories with roles (X-9). Optional for older callers. */
+  repositories?: ProjectRepository[];
   notion: NotionPageRef | null;
   figma: FigmaFileRef | null;
 };
+
+export const MAX_PROJECT_REPOSITORIES = 2;
+
+export function validateProjectName(raw: string): string {
+  const name = raw.trim();
+  if (name.length < 2 || name.length > 50) {
+    throw new Error("프로젝트 이름은 2~50자로 입력해 주세요.");
+  }
+  return name;
+}
+
+/**
+ * Builds setup input from 1..2 picked repositories (X-9). Notion and Figma are
+ * connected later from the settings buttons, so they start empty.
+ */
+export function projectSetupInputFromRepositories(
+  rawName: string,
+  repositories: ProjectRepository[],
+): ProjectSetupInput {
+  const name = validateProjectName(rawName);
+  if (repositories.length === 0) throw new Error("저장소를 하나 이상 골라 주세요.");
+  if (repositories.length > MAX_PROJECT_REPOSITORIES) {
+    throw new Error(`저장소는 최대 ${MAX_PROJECT_REPOSITORIES}개까지 연결할 수 있어요.`);
+  }
+  const owner = repositories[0]!.owner.toLowerCase();
+  if (repositories.some((item) => item.owner.toLowerCase() !== owner)) {
+    throw new Error("저장소는 모두 같은 GitHub Organization 아래에 있어야 해요.");
+  }
+  const unique = repositories.filter((item, index) =>
+    repositories.findIndex((other) => sameRepository(other, item)) === index);
+  const { frontend, backend } = assignRepositorySlots(unique);
+  return { name, frontend, backend, repositories: unique, notion: null, figma: null };
+}
 
 export type ProjectSetupWarning =
   | "github"
@@ -63,10 +104,7 @@ export type ProjectSetupResult = {
 type GitHubHook = { repository: RepositoryRef; id: number };
 
 export function parseProjectSetupFields(fields: RawProjectSetupFields): ProjectSetupInput {
-  const name = fields.name.trim();
-  if (name.length < 2 || name.length > 50) {
-    throw new Error("프로젝트 이름은 2~50자로 입력해주세요.");
-  }
+  const name = validateProjectName(fields.name);
 
   const frontend = parseGitHubRepository(fields.frontend.trim());
   const backend = parseGitHubRepository(fields.backend.trim());
@@ -80,6 +118,7 @@ export function parseProjectSetupFields(fields: RawProjectSetupFields): ProjectS
     name,
     frontend,
     backend,
+    repositories: [{ ...frontend, role: "frontend" }, { ...backend, role: "backend" }],
     notion: notionValue ? parseNotionPage(notionValue) : null,
     figma: figmaValue ? parseFigmaFile(figmaValue) : null,
   };
@@ -146,21 +185,21 @@ async function sendPinnedGuide(
 export async function createProjectExperience(
   guild: Guild,
   input: ProjectSetupInput,
+  findPublicOwner = getPublicRepositoryOwner,
 ): Promise<ProjectSetupResult> {
+  const repositories = [input.frontend, input.backend, ...(input.repositories ?? [])];
+  const unique = repositories.filter((item, index) => repositories.findIndex((other) => sameRepository(item, other)) === index);
+  const [frontendOwner, ...otherOwners] = await Promise.all(unique.map((repository) => findPublicOwner(repository)));
+  if (!frontendOwner || [frontendOwner, ...otherOwners].some((owner) => owner.type !== "Organization")) {
+    throw new Error("공개 GitHub Organization 저장소만 연결할 수 있어요.");
+  }
+  if (otherOwners.some((owner) => owner.login.toLowerCase() !== frontendOwner.login.toLowerCase())) {
+    throw new Error("저장소는 같은 GitHub Organization 아래에 있어야 해요.");
+  }
+
   await assertProjectSetupNotDuplicate(guild.id, input);
-
   const github = new GitHubWebhookService(config.githubToken);
-  const [frontendOwner, backendOwner] = await Promise.all([
-    github.getRepositoryOwner(input.frontend),
-    github.getRepositoryOwner(input.backend),
-  ]);
-
-  if (frontendOwner.login.toLowerCase() !== backendOwner.login.toLowerCase()) {
-    throw new Error("Frontend와 Backend 저장소는 같은 GitHub Organization 아래에 있어야 합니다.");
-  }
-  if (frontendOwner.type !== "Organization" || backendOwner.type !== "Organization") {
-    throw new Error(`GitHub owner "${frontendOwner.login}"가 Organization이 아닙니다.`);
-  }
+  const singleRepository = sameRepository(input.frontend, input.backend);
 
   const category = await guild.channels.create({
     name: `📁 ${input.name}`,
@@ -196,6 +235,7 @@ export async function createProjectExperience(
       organization: frontendOwner.login,
       frontend: input.frontend,
       backend: input.backend,
+      ...(input.repositories ? { repositories: input.repositories } : {}),
       frontendLogChannelId: frontendLog.id,
       backendLogChannelId: backendLog.id,
       scrumChannelId: scrum.id,
@@ -293,12 +333,17 @@ export async function createProjectExperience(
       const frontHookId = await github.createDiscordWebhook(input.frontend, frontDiscordWebhook.url);
       hooks.push({ repository: input.frontend, id: frontHookId });
 
-      const backDiscordWebhook = await backendLog.createWebhook({
-        name: `${input.name} Backend Log`,
-        reason: `${input.name} backend GitHub integration`,
-      });
-      const backHookId = await github.createDiscordWebhook(input.backend, backDiscordWebhook.url);
-      hooks.push({ repository: input.backend, id: backHookId });
+      // A single-repository project reports into the frontend log only; a second hook
+      // on the same repository would post every event twice.
+      let backHookId: number | undefined;
+      if (!singleRepository) {
+        const backDiscordWebhook = await backendLog.createWebhook({
+          name: `${input.name} Backend Log`,
+          reason: `${input.name} backend GitHub integration`,
+        });
+        backHookId = await github.createDiscordWebhook(input.backend, backDiscordWebhook.url);
+        hooks.push({ repository: input.backend, id: backHookId });
+      }
 
       const automationHooks: {
         frontendAutomationHookId?: number;
@@ -311,20 +356,24 @@ export async function createProjectExperience(
           endpoint,
           config.githubWebhookSecret,
         );
-        automationHooks.backendAutomationHookId = await github.createAutomationWebhook(
-          input.backend,
-          endpoint,
-          config.githubWebhookSecret,
-        );
+        if (!singleRepository) {
+          automationHooks.backendAutomationHookId = await github.createAutomationWebhook(
+            input.backend,
+            endpoint,
+            config.githubWebhookSecret,
+          );
+        }
       }
 
       storedProject = await patchProject(storedProject, {
         frontendHookId: frontHookId,
-        backendHookId: backHookId,
+        ...(backHookId !== undefined ? { backendHookId: backHookId } : {}),
         ...automationHooks,
       });
       await frontendLog.send(`✅ GitHub 연결 · ${input.frontend.url}`).catch(() => undefined);
-      await backendLog.send(`✅ GitHub 연결 · ${input.backend.url}`).catch(() => undefined);
+      await backendLog.send(singleRepository
+        ? `ℹ️ 이 프로젝트는 저장소가 하나라서 GitHub 로그는 💻・frontend-log에 모여요 · ${input.backend.url}`
+        : `✅ GitHub 연결 · ${input.backend.url}`).catch(() => undefined);
     } catch (error) {
       warnings.add("github");
       console.warn(`GitHub 로그 자동 연결 실패 (${input.name})`, error);
@@ -366,7 +415,7 @@ export async function createProjectExperience(
   }
 }
 
-function warningLabel(warning: ProjectSetupWarning): string {
+export function projectSetupWarningLabel(warning: ProjectSetupWarning): string {
   if (warning === "github") return "GitHub 로그";
   if (warning === "notion") return "Notion";
   if (warning === "figma") return "Figma";
@@ -374,10 +423,19 @@ function warningLabel(warning: ProjectSetupWarning): string {
   return "코드리뷰 workflow";
 }
 
+export function canProvisionProject(guild: Guild, userId: string): boolean {
+  return guild.members.resolve(userId)?.permissions.has(PermissionFlagsBits.ManageChannels) ?? false;
+}
+
 export async function handleProjectSetupModal(interaction: ModalSubmitInteraction): Promise<boolean> {
   if (interaction.customId !== "project_setup_modal") return false;
   if (!interaction.guild) {
     await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+
+  if (!canProvisionProject(interaction.guild, interaction.user.id)) {
+    await interaction.reply({ content: "프로젝트를 만들려면 채널 관리 권한이 필요합니다.", ephemeral: true });
     return true;
   }
 
@@ -392,7 +450,7 @@ export async function handleProjectSetupModal(interaction: ModalSubmitInteractio
     });
     const result = await createProjectExperience(interaction.guild, input);
     const warningText = result.warnings.length
-      ? `\n\n⚠️ 추가 설정 필요: ${result.warnings.map(warningLabel).join(", ")}\n프로젝트 자체는 생성되었고 허브에서 상태를 확인할 수 있습니다.`
+      ? `\n\n⚠️ 추가 설정 필요: ${result.warnings.map(projectSetupWarningLabel).join(", ")}\n프로젝트 자체는 생성되었고 허브에서 상태를 확인할 수 있습니다.`
       : "\n\n✅ 가능한 연동을 모두 자동 설정했습니다.";
     await interaction.editReply(`✅ **${result.project.name}** 프로젝트를 만들었습니다.${warningText}`);
   } catch (error) {

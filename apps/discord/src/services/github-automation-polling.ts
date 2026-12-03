@@ -7,7 +7,7 @@ import { reviewWorkflowInstallKey, syncMilestonesFromPoll } from "./github-autom
 import { GitHubAutomationSource } from "./github-automation-source.js";
 import { GitHubScheduleSyncService } from "./github-schedule-sync.js";
 import { GitHubWebhookService, type RepositoryRef } from "./github.js";
-import { listProjects, type StoredProject } from "./projects.js";
+import { listProjects, projectRepositorySides, type StoredProject } from "./projects.js";
 import { validateCiArtifactForPull } from "./review/github-ci-review.js";
 import { GitHubReviewService } from "./review/github-review.js";
 import { reviewRuntimeMessages } from "./review/review-runtime.js";
@@ -133,7 +133,7 @@ export async function syncGitHubAutomationPolling(client: Client): Promise<void>
       console.error(`Iseol review workflow 자동 설치 실패 (${project.name})`, error);
     }
 
-    for (const side of ["frontend", "backend"] as const) {
+    for (const side of projectRepositorySides(project)) {
       const repository = projectRepository(project, side);
       const fullName = repositoryName(repository);
       activeKeys.add(GitHubAutomationPollStateStore.key(project.id, fullName));

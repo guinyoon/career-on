@@ -1,4 +1,4 @@
-import type { StoredProject } from "../projects.js";
+import { sameRepository, type StoredProject } from "../projects.js";
 
 export type ProjectHealthState =
   | "connected"
@@ -26,7 +26,8 @@ const stateCopy: Record<ProjectHealthState, string> = {
 
 export function storedProjectHealth(project: StoredProject): ProjectHealth {
   return {
-    github: project.frontendHookId !== undefined && project.backendHookId !== undefined
+    github: project.frontendHookId !== undefined
+      && (project.backendHookId !== undefined || sameRepository(project.frontend, project.backend))
       ? "connected"
       : "repair",
     review: "checking",

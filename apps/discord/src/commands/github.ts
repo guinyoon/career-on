@@ -9,10 +9,14 @@ import {
 } from "discord.js";
 import { config } from "../config.js";
 import {
+  connectGitHubUsername,
+  GITHUB_CONNECT_SERVER_SCOPE,
+  openGitHubConnectPicker,
+  type GitHubConnectDeps,
+} from "../services/github-account-discord.js";
+import {
   findGitHubAccount,
   GitHubUserService,
-  linkGitHubAccount,
-  listGitHubAccounts,
   renderGitHubGrass,
   unlinkGitHubAccount,
 } from "../services/github-user.js";
@@ -22,13 +26,13 @@ export const githubCommand = new SlashCommandBuilder()
   .setDescription("Discord 사용자와 GitHub 계정을 연결하고 프로필을 확인합니다.")
   .addSubcommand((subcommand) => subcommand
     .setName("connect")
-    .setDescription("내 Discord 계정에 GitHub 사용자명을 연결합니다.")
+    .setDescription("내 GitHub 계정을 목록에서 고르거나 사용자명으로 연결해요.")
     .addStringOption((option) => option
       .setName("username")
-      .setDescription("GitHub 사용자명 (예: sunwoo162)")
+      .setDescription("GitHub 사용자명 (비우면 후보 목록을 보여 드려요)")
       .setMinLength(1)
       .setMaxLength(39)
-      .setRequired(true)))
+      .setRequired(false)))
   .addSubcommand((subcommand) => subcommand
     .setName("profile")
     .setDescription("연결된 GitHub 프로필과 최근 1년 잔디를 확인합니다.")
@@ -39,43 +43,28 @@ export const githubCommand = new SlashCommandBuilder()
     .setName("disconnect")
     .setDescription("내 Discord 계정과 GitHub 연결을 해제합니다."));
 
-function validGitHubUsername(value: string): boolean {
-  return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(value);
-}
+export type GitHubCommandDeps = Partial<GitHubConnectDeps>;
 
-async function handleConnect(interaction: ChatInputCommandInteraction): Promise<void> {
+async function handleConnect(interaction: ChatInputCommandInteraction, deps: GitHubCommandDeps = {}): Promise<void> {
   if (!interaction.guildId) return;
+  const typed = interaction.options.getString("username")?.trim() ?? "";
 
-  await interaction.deferReply({ ephemeral: true });
-  const username = interaction.options.getString("username", true).trim().replace(/^@/, "");
-
-  if (!validGitHubUsername(username)) {
-    await interaction.editReply("❌ 올바른 GitHub 사용자명을 입력해주세요.");
+  if (!typed) {
+    // No username: offer candidates from the server's GitHub Organizations (X-9).
+    await openGitHubConnectPicker(interaction, GITHUB_CONNECT_SERVER_SCOPE, deps);
     return;
   }
 
-  try {
-    const github = new GitHubUserService(config.githubToken);
-    const profile = await github.getProfile(username);
-    const links = await listGitHubAccounts(interaction.guildId);
-    const duplicate = links.find((link) =>
-      link.githubLogin.toLowerCase() === profile.login.toLowerCase()
-      && link.discordUserId !== interaction.user.id,
-    );
-
-    if (duplicate) {
-      await interaction.editReply("❌ 이 GitHub 계정은 이 서버의 다른 Discord 사용자에게 이미 연결되어 있습니다.");
-      return;
-    }
-
-    await linkGitHubAccount(interaction.guildId, interaction.user.id, profile.login);
-    await interaction.editReply(
-      `✅ <@${interaction.user.id}> 계정을 GitHub **@${profile.login}**에 연결했습니다.\n이제 프로젝트 저장소에 커밋하면 연결 사용자 로그에 Discord 계정이 함께 표시됩니다.`,
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
-    await interaction.editReply(`❌ GitHub 계정 연결 실패\n\`${message}\``);
+  await interaction.deferReply({ ephemeral: true });
+  const outcome = await connectGitHubUsername(interaction.guildId, interaction.user.id, typed, deps);
+  if (!outcome.ok) {
+    await interaction.editReply(outcome.message);
+    return;
   }
+  await interaction.editReply(
+    `✅ <@${interaction.user.id}> 계정을 GitHub **@${outcome.link.githubLogin}**에 연결했어요.
+이제 프로젝트 저장소에 커밋하면 연결 사용자 로그에 Discord 계정이 함께 보여요.`,
+  );
 }
 
 async function handleProfile(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -85,7 +74,7 @@ async function handleProfile(interaction: ChatInputCommandInteraction): Promise<
   const link = await findGitHubAccount(interaction.guildId, target.id);
   if (!link) {
     const guide = target.id === interaction.user.id
-      ? "먼저 `/github connect username:<GitHub 사용자명>`으로 계정을 연결해주세요."
+      ? "먼저 `/github connect`로 계정을 연결해 주세요. 사용자명을 비우면 후보 목록을 보여 드려요."
       : "해당 사용자는 이 서버에 GitHub 계정을 연결하지 않았습니다.";
     await interaction.reply({ content: `❌ ${guide}`, ephemeral: true });
     return;
@@ -218,14 +207,17 @@ async function handleDisconnect(interaction: ChatInputCommandInteraction): Promi
   });
 }
 
-export async function handleGitHubCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+export async function handleGitHubCommand(
+  interaction: ChatInputCommandInteraction,
+  deps: GitHubCommandDeps = {},
+): Promise<void> {
   if (!interaction.inGuild() || !interaction.guildId) {
     await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
     return;
   }
 
   const subcommand = interaction.options.getSubcommand();
-  if (subcommand === "connect") await handleConnect(interaction);
+  if (subcommand === "connect") await handleConnect(interaction, deps);
   if (subcommand === "profile") await handleProfile(interaction);
   if (subcommand === "disconnect") await handleDisconnect(interaction);
 }

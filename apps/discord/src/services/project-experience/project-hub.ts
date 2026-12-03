@@ -13,7 +13,7 @@ import { scrumPanelMessage } from "../daily-scrum-discord.js";
 import { githubAccountPanel } from "../github-account-discord.js";
 import { findGitHubAccount } from "../github-user.js";
 import { buildProjectTaskId } from "../project-task-discord.js";
-import { findProject, type StoredProject } from "../projects.js";
+import { findProject, projectRepositories, repositoryRoleLabel, type StoredProject } from "../projects.js";
 import { projectAdminPanel } from "./project-admin.js";
 import {
   buildProjectConnectId,
@@ -129,8 +129,8 @@ export function projectHubAdvancedMessage(project: StoredProject, health: Projec
   const links = [
     project.notionUrl ? linkButton("Notion", project.notionUrl, "📄") : null,
     project.figmaUrl ? linkButton("Figma", project.figmaUrl, "🎨") : null,
-    linkButton("Frontend", project.frontend.url, "🐙"),
-    linkButton("Backend", project.backend.url, "🐙"),
+    ...projectRepositories(project).slice(0, 3).map((repository) =>
+      linkButton(repositoryRoleLabel(repository), repository.url, "🐙")),
   ].filter((button): button is ButtonBuilder => Boolean(button));
 
   const components: ActionRowBuilder<ButtonBuilder>[] = [advancedRow];
@@ -264,8 +264,8 @@ export async function handleProjectHubButton(interaction: ButtonInteraction): Pr
     await interaction.reply({
       content: [
         "🔍 **이설 Code Review**",
-        `Frontend · ${project.frontend.owner}/${project.frontend.repo}`,
-        `Backend · ${project.backend.owner}/${project.backend.repo}`,
+        ...projectRepositories(project).map((repository) =>
+          `${repositoryRoleLabel(repository)} · ${repository.owner}/${repository.repo}`),
         "PR이 생성되거나 새 커밋이 올라오면 자동 리뷰합니다.",
         "workflow 설치 권한이 부족하면 관리자 설정 필요 상태로 표시됩니다.",
       ].join("\n"),

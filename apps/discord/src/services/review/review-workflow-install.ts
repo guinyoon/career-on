@@ -1,5 +1,5 @@
 import type { GitHubWebhookService } from "../github.js";
-import type { StoredProject } from "../projects.js";
+import { sameRepository, type StoredProject } from "../projects.js";
 import {
   DEFAULT_ISEOL_COLLECTOR_REF,
   ISEOL_REVIEW_WORKFLOW_PATH,
@@ -17,7 +17,10 @@ export async function ensureProjectReviewWorkflows(
   project: StoredProject,
   collectorRef = DEFAULT_ISEOL_COLLECTOR_REF,
 ): Promise<ReviewWorkflowInstallResult[]> {
-  const repositories = [project.frontend, project.backend];
+  // A single-repository project stores the same repo in both slots; install once.
+  const repositories = sameRepository(project.frontend, project.backend)
+    ? [project.frontend]
+    : [project.frontend, project.backend];
   const results: ReviewWorkflowInstallResult[] = [];
 
   for (const repository of repositories) {

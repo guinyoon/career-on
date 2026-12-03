@@ -1,20 +1,23 @@
 import {
   ActionRowBuilder,
   AutocompleteInteraction,
+  ButtonBuilder,
+  ButtonInteraction,
+  ButtonStyle,
   ChannelType,
   ChatInputCommandInteraction,
-  ModalBuilder,
+  Guild,
   PermissionFlagsBits,
   SlashCommandBuilder,
-  TextInputBuilder,
-  TextInputStyle,
 } from "discord.js";
 import { config, type Config } from "../config.js";
 import { CalendarStateStore } from "../services/calendar/calendar-state.js";
 import { GoogleCalendarService } from "../services/calendar/google-calendar.js";
 import { FigmaWebhookService } from "../services/figma.js";
 import { GitHubWebhookService } from "../services/github.js";
-import { deleteProject, listProjects, type StoredProject } from "../services/projects.js";
+import { showProjectCreateNameModal } from "../services/project-experience/project-create-flow.js";
+import { deleteProject, findProject, listProjects, type StoredProject } from "../services/projects.js";
+import { resolveProjectFromChannel, type ProjectContextDeps } from "../ux/project-context.js";
 
 export const projectCommand = new SlashCommandBuilder()
   .setName("project")
@@ -23,7 +26,7 @@ export const projectCommand = new SlashCommandBuilder()
   .addSubcommand((subcommand) =>
     subcommand
       .setName("create")
-      .setDescription("한 번의 입력으로 프로젝트 공간과 연동을 자동 설정합니다."),
+      .setDescription("이름만 입력하고 저장소는 목록에서 골라 프로젝트 공간을 만들어요."),
   )
   .addSubcommand((subcommand) =>
     subcommand
@@ -31,40 +34,10 @@ export const projectCommand = new SlashCommandBuilder()
       .setDescription("생성된 프로젝트 방과 연결 정보를 삭제합니다.")
       .addStringOption((option) => option
         .setName("name")
-        .setDescription("삭제할 프로젝트 방 선택")
-        .setRequired(true)
+        .setDescription("삭제할 프로젝트 (프로젝트 채널 안에서는 비워도 돼요)")
+        .setRequired(false)
         .setAutocomplete(true)),
   );
-
-function modalInput(
-  id: string,
-  label: string,
-  placeholder: string,
-  required: boolean,
-) {
-  return new ActionRowBuilder<TextInputBuilder>().addComponents(
-    new TextInputBuilder()
-      .setCustomId(id)
-      .setLabel(label)
-      .setPlaceholder(placeholder)
-      .setRequired(required)
-      .setStyle(TextInputStyle.Short),
-  );
-}
-
-async function showProjectSetupModal(interaction: ChatInputCommandInteraction): Promise<void> {
-  const modal = new ModalBuilder()
-    .setCustomId("project_setup_modal")
-    .setTitle("이설 프로젝트 만들기")
-    .addComponents(
-      modalInput("name", "프로젝트 이름", "예: Rain GJ", true),
-      modalInput("frontend", "Frontend GitHub", "https://github.com/org/frontend", true),
-      modalInput("backend", "Backend GitHub", "https://github.com/org/backend", true),
-      modalInput("notion", "Notion (선택)", "https://www.notion.so/...", false),
-      modalInput("figma", "Figma (선택)", "https://www.figma.com/design/...", false),
-    );
-  await interaction.showModal(modal);
-}
 
 export async function handleProjectAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
   if (!interaction.inGuild() || !interaction.guild || interaction.commandName !== "project") return;
@@ -85,19 +58,6 @@ export async function handleProjectAutocomplete(interaction: AutocompleteInterac
       .slice(0, 25)
       .map((project) => ({ name: project.name.slice(0, 100), value: project.categoryId })),
   );
-}
-
-async function resolveProjectCategory(interaction: ChatInputCommandInteraction, target: string) {
-  if (!interaction.guild) return null;
-  const normalizedTarget = target.trim().toLowerCase();
-  const projects = (await listProjects()).filter((project) => project.guildId === interaction.guild!.id);
-  const project = projects.find((item) =>
-    item.categoryId === target || item.name.trim().toLowerCase() === normalizedTarget,
-  ) ?? null;
-  const channels = await interaction.guild.channels.fetch();
-  const selected = project ? channels.get(project.categoryId) : null;
-  const category = selected?.type === ChannelType.GuildCategory ? selected : null;
-  return { channels, category, project };
 }
 
 type WebhookCleanupConfig = Pick<
@@ -168,76 +128,192 @@ export async function cleanupProjectWebhooks(
   return { warnings, skipped };
 }
 
-async function handleDeleteProject(interaction: ChatInputCommandInteraction): Promise<void> {
-  if (!interaction.guild) return;
-  await interaction.deferReply();
-  const target = interaction.options.getString("name", true).trim();
+export type ProjectDeletionSummary = { warnings: string[]; skipped: string[] };
 
-  try {
-    const resolved = await resolveProjectCategory(interaction, target);
-    const project = resolved?.project;
-    const category = resolved?.category;
-    const channels = resolved?.channels;
-    if (!project || !channels) {
-      await interaction.editReply("❌ 이설로 생성한 프로젝트 정보를 찾을 수 없습니다.");
-      return;
-    }
+/** Removes a project's external hooks, calendar, Discord category/channels and stored record. */
+async function deleteProjectEverything(
+  guild: Guild,
+  project: StoredProject,
+  actor: ButtonInteraction["user"],
+): Promise<ProjectDeletionSummary> {
+  const channels = await guild.channels.fetch();
+  const category = channels.get(project.categoryId);
+  if (category?.type !== ChannelType.GuildCategory) throw new Error("프로젝트 카테고리를 찾을 수 없습니다.");
+  const children = Array.from(channels.values()).filter((channel) => channel?.parentId === category.id);
+  const bot = guild.members.me;
+  const affected = [...children, category];
+  const permissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels];
+  if (!bot || affected.some((channel) => !channel?.permissionsFor(actor)?.has(permissions)
+    || !channel.permissionsFor(bot)?.has(permissions))) {
+    throw new Error("사용자와 봇 모두 프로젝트와 하위 채널을 관리할 권한이 필요합니다.");
+  }
 
-    const { warnings, skipped } = await cleanupProjectWebhooks(project);
+  const { warnings, skipped } = await cleanupProjectWebhooks(project);
 
-    if (project.calendarId) {
-      if (config.googleClientId && config.googleClientSecret && config.googleRefreshToken) {
-        try {
-          await new GoogleCalendarService(
-            config.googleClientId,
-            config.googleClientSecret,
-            config.googleRefreshToken,
-            config.googleRedirectUri,
-          ).deleteProjectCalendar(project.calendarId);
-          await new CalendarStateStore().removeProject(project.id);
-        } catch (error) {
-          console.warn(`Google Calendar 삭제 실패 (${project.name})`, error);
-          warnings.push("Google Calendar");
-        }
-      } else {
+  if (project.calendarId) {
+    if (config.googleClientId && config.googleClientSecret && config.googleRefreshToken) {
+      try {
+        await new GoogleCalendarService(
+          config.googleClientId,
+          config.googleClientSecret,
+          config.googleRefreshToken,
+          config.googleRedirectUri,
+        ).deleteProjectCalendar(project.calendarId);
+        await new CalendarStateStore().removeProject(project.id);
+      } catch (error) {
+        console.warn(`Google Calendar 삭제 실패 (${project.name})`, error);
         warnings.push("Google Calendar");
       }
+    } else {
+      warnings.push("Google Calendar");
     }
-
-    if (category) {
-      const children = channels.filter((channel) => channel?.parentId === category.id);
-      for (const channel of children.values()) {
-        if (channel) await channel.delete(`${project.name} 프로젝트 방 삭제`);
-      }
-      await category.delete(`${project.name} 프로젝트 방 삭제`);
-    }
-
-    if (!await deleteProject(project.id)) {
-      throw new Error("프로젝트 저장 정보를 삭제하지 못했습니다.");
-    }
-    const warningText = warnings.length
-      ? `\n⚠️ 외부 연동 정리 실패: ${warnings.join(", ")} (서버 로그 확인)`
-      : "";
-    const skippedText = skipped.map((note) => `\nℹ️ ${note}`).join("");
-    await interaction.editReply(`✅ **${project.name}** 프로젝트 방과 저장 정보를 삭제했습니다.${warningText}${skippedText}`);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
-    await interaction.editReply(`❌ 프로젝트 방 삭제에 실패했습니다.\n\`${message}\``);
   }
+
+  for (const channel of affected) {
+    await channel?.delete(project.name + " 프로젝트 방 삭제");
+  }
+
+  if (!await deleteProject(project.id)) {
+    throw new Error("프로젝트 저장 정보를 삭제하지 못했습니다.");
+  }
+  return { warnings, skipped };
 }
 
-export async function handleProjectCommand(interaction: ChatInputCommandInteraction): Promise<void> {
+function deletionReport(project: StoredProject, summary: ProjectDeletionSummary): string {
+  const warningText = summary.warnings.length
+    ? `\n⚠️ 외부 연동 정리 실패: ${summary.warnings.join(", ")} (서버 로그 확인)`
+    : "";
+  const skippedText = summary.skipped.map((note) => `\nℹ️ ${note}`).join("");
+  return `✅ **${project.name}** 프로젝트 방과 저장 정보를 삭제했습니다.${warningText}${skippedText}`;
+}
+
+export function buildProjectDeleteId(action: "confirm" | "cancel", projectId: string): string {
+  return `project_delete:${action}:${projectId}`;
+}
+
+export function parseProjectDeleteId(customId: string): { action: "confirm" | "cancel"; projectId: string } | null {
+  const match = /^project_delete:(confirm|cancel):([A-Za-z0-9_-]+)$/.exec(customId);
+  return match ? { action: match[1] as "confirm" | "cancel", projectId: match[2]! } : null;
+}
+
+/** Ephemeral confirmation for both project deletion paths. */
+export function projectDeleteConfirmPanel(project: StoredProject) {
+  return {
+    content: [
+      `🗑️ 프로젝트 **${project.name}**을(를) 삭제할까요?`,
+      "카테고리와 하위 채널, GitHub webhook, 저장 정보가 모두 지워지고 되돌릴 수 없어요.",
+    ].join("\n"),
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(buildProjectDeleteId("confirm", project.id))
+        .setLabel("삭제")
+        .setEmoji("🗑️")
+        .setStyle(ButtonStyle.Danger),
+      new ButtonBuilder()
+        .setCustomId(buildProjectDeleteId("cancel", project.id))
+        .setLabel("취소")
+        .setStyle(ButtonStyle.Secondary),
+    )],
+    ephemeral: true as const,
+  };
+}
+
+export type ProjectCommandDeps = { context?: ProjectContextDeps };
+
+async function canManageProjectCategory(
+  guild: Guild,
+  project: StoredProject,
+  user: ChatInputCommandInteraction["user"],
+): Promise<boolean> {
+  const category = await guild.channels.fetch(project.categoryId).catch(() => null);
+  return category?.type === ChannelType.GuildCategory
+    && (category.permissionsFor(user)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ManageChannels]) ?? false);
+}
+
+async function handleDeleteProject(
+  interaction: ChatInputCommandInteraction,
+  deps: ProjectCommandDeps = {},
+): Promise<void> {
+  if (!interaction.guild) return;
+  const target = interaction.options.getString("name")?.trim() ?? "";
+  const project = target
+    ? (await (deps.context?.listProjects ?? listProjects)()).find((item) =>
+        item.guildId === interaction.guildId
+        && (item.categoryId === target || item.name.trim().toLowerCase() === target.toLowerCase()),
+      ) ?? null
+    : await resolveProjectFromChannel(interaction, deps.context);
+  if (!project) {
+    await interaction.reply({
+      content: target
+        ? "❌ 이설로 생성한 프로젝트 정보를 찾을 수 없습니다."
+        : "ℹ️ 이 채널은 프로젝트 채널이 아니에요. 프로젝트 채널 안에서 실행하거나 `name`에서 프로젝트를 골라 주세요.",
+      ephemeral: true,
+    });
+    return;
+  }
+  if (!await canManageProjectCategory(interaction.guild, project, interaction.user)) {
+    await interaction.reply({ content: "대상 프로젝트의 채널 관리 권한이 있어야 삭제할 수 있어요.", ephemeral: true });
+    return;
+  }
+  await interaction.reply(projectDeleteConfirmPanel(project));
+}
+
+export async function handleProjectDeleteButton(interaction: ButtonInteraction): Promise<boolean> {
+  const parsed = parseProjectDeleteId(interaction.customId);
+  if (!parsed) return false;
+
+  if (parsed.action === "cancel") {
+    await interaction.update({ content: "삭제를 취소했어요.", components: [] });
+    return true;
+  }
+  if (!interaction.guild || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+    await interaction.reply({ content: "채널 관리 권한이 있어야 삭제할 수 있어요.", ephemeral: true });
+    return true;
+  }
+  const project = await findProject(parsed.projectId);
+  if (!project || project.guildId !== interaction.guild.id) {
+    await interaction.update({ content: "이미 삭제되었거나 찾을 수 없는 프로젝트예요.", components: [] });
+    return true;
+  }
+
+  if (!await canManageProjectCategory(interaction.guild, project, interaction.user)) {
+    await interaction.reply({ content: "대상 프로젝트의 채널 관리 권한이 있어야 삭제할 수 있어요.", ephemeral: true });
+    return true;
+  }
+  await interaction.update({ content: `⏳ **${project.name}** 프로젝트를 삭제하고 있어요.`, components: [] });
+  let report: string;
+  try {
+    report = deletionReport(project, await deleteProjectEverything(interaction.guild, project, interaction.user));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다.";
+    report = `❌ 프로젝트 방 삭제에 실패했습니다.\n\`${message}\``;
+  }
+  // The channel this ran in may be gone now; fall back to a DM so the result is not lost.
+  await interaction.editReply({ content: report, components: [] })
+    .catch(() => interaction.user.send(report))
+    .catch(() => undefined);
+  return true;
+}
+
+export async function handleProjectCommand(
+  interaction: ChatInputCommandInteraction,
+  deps: ProjectCommandDeps = {},
+): Promise<void> {
   if (!interaction.inGuild() || !interaction.guild) {
     await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
     return;
   }
 
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+    await interaction.reply({ content: "채널 관리 권한이 필요해요.", ephemeral: true });
+    return;
+  }
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "create") {
-    await showProjectSetupModal(interaction);
+    await showProjectCreateNameModal(interaction);
     return;
   }
   if (subcommand === "delete") {
-    await handleDeleteProject(interaction);
+    await handleDeleteProject(interaction, deps);
   }
 }
