@@ -84,3 +84,15 @@ test('administrator sees failed, missing and prior success; staff, other workspa
   db.exec('DROP TABLE candidate_batch_receipt');
   assert.equal((await fetch(url, {headers: {Authorization: `Bearer ${secret}`}})).status, 503);
 });
+
+test('collection status reads receipt summaries without loading candidate bodies', t => {
+  const {db, ledger} = setup(t);
+  ledger('dashboard').record(fixture);
+  const expected = readCollectionStatus(db, 'dashboard', {clock});
+  assert.ok(fixture.candidates.length > 0);
+  assert.equal(expected.sources.find(source => source.producer === fixture.producer).candidateCount, fixture.candidates.length);
+  assert.ok(ledger('dashboard').exportView().candidates.length > 0);
+  db.prepare("UPDATE candidate_observation SET candidate = ? WHERE workspace = ?").run('invalid-json', 'dashboard');
+  assert.deepEqual(readCollectionStatus(db, 'dashboard', {clock}), expected);
+  assert.throws(() => ledger('dashboard').exportView(), SyntaxError);
+});

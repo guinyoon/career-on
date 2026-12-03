@@ -261,17 +261,18 @@ export class CandidateLedger {
    * Read model for clients (Discord feed via GET /v1/candidates/ledger, or the CLI export file). Per producer: latest run health,
    * last attempt / complete / partial / failed instants, consecutive incomplete runs and listings new in its latest run;
    * per (producer, listingId): the latest observation with first/last seen times. Full views can suggest duplicate groups.
+   * Receipt-only consumers can opt out of candidate bodies and duplicate groups with includeCandidates=false.
    */
-  exportView({includeDuplicateGroups = true} = {}) {
+  exportView({includeDuplicateGroups = true, includeCandidates = true} = {}) {
     const { latestBySource, summary } = this.#sourceState();
-    const candidates = this.#candidateRows(latestBySource);
+    const candidates = includeCandidates ? this.#candidateRows(latestBySource) : [];
     return {
       schemaVersion: 1,
       kind: 'candidate-ledger-export',
       generatedAt: new Date(this.#clock()).toISOString(),
       ...summary,
       candidates,
-      ...(includeDuplicateGroups ? {possibleDuplicates: groupDuplicateCandidates(candidates)} : {}),
+      ...(includeCandidates && includeDuplicateGroups ? {possibleDuplicates: groupDuplicateCandidates(candidates)} : {}),
     };
   }
 

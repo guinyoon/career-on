@@ -96,6 +96,14 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · F-12 후속 · 상태 조회 후보 본문 생략
+
+- 계획 및 결정: 기존 export 기본 동작을 유지하고, 관리자 상태판만 `includeCandidates: false`로 후보 본문 로딩·JSON 파싱·중복 그룹 계산을 생략한다. 출처별 후보 수와 시각은 기존 집계를 재사용한다. 최초 관측 메타데이터 집계는 계속 수행하며 실행 시간 개선 폭은 미측정이다.
+- 회귀 검사: 합성 후보 JSON을 손상시키면 변경 전 상태 조회가 실패했다. 변경 후 상태와 양수 후보 수는 보존되고 기본 전체 export는 오류를 계속 감지한다.
+- 검증: `npm.cmd run verify` 종료 0, 본체 990개 중 978 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `node --test test/collection-status.test.mjs test/intake-candidates-ledger.test.mjs test/intake-source-health.test.mjs` 36/36, 독립 리뷰 후 상태판 3/3 재통과. `git diff --check` 종료 0. 독립 리뷰에서 차단 문제 없음.
+- 실패 모드와 복구: 접수 메타데이터 조회 실패는 기존 503 처리한다. 이 커밋을 revert하면 전체 후보 로딩 경로로 복구된다. 실제 실패 이벤트 발행 연결은 A 계약 이후 후속 작업이다.
+- 다음: F-7b → S0-19 점검 → F-1 우선(F-14 의존). risk 항목 push 전 창업자 확인.
+
 ### 2026-12-03 · F-12 · 관리자 상태판과 경보 수신 검증
 
 - 최신 develop `c300b47`에 rebase한 뒤 `npm.cmd run verify` 종료 0. 본체 989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `node --test test/collection-status.test.mjs test/webhook-discord-outbox.test.mjs` 13/13, `node scripts/check-feature-list.mjs`와 `git diff --check` 종료 0. 독립 리뷰의 작업공간 피드·영속 발행 영수증 선행 조건과 중복 ID 회귀 테스트를 반영했다. 전체 후보를 읽는 상태 조회 비용은 후속 개선 사항이다.
