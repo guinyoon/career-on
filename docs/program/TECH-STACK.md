@@ -70,10 +70,10 @@
 - **트레이드오프·리스크**: 라우팅·본문 크기 제한·에러 처리를 직접 구현해야 한다. architecture/README.md §9는 `server.mjs`가 로컬 모듈 30개를 import하는 중앙 결합을 기록한다 [확인]. Discord·제브리스·플러그인이 붙으면 외부 노출 API가 생기므로 loopback 전제가 깨진다.
 - **재검토 조건**: (1) loopback 밖으로 API를 노출해야 할 때(제브리스가 학교 서버에서 호출하는 경우), (2) 라우트 수가 늘어 직접 구현한 라우팅이 결함 원인이 될 때. 그때도 먼저 "작은 내부 라우터 모듈 + 표준 `Request/Response`" 정리를 시도하고, 프레임워크 도입은 별도 ADR로 [제안].
 
-### 2.4 저장소: SQLite 단일 DB (`node:sqlite`)
+### 2.4 저장소: SQLite (`node:sqlite`)
 - **문제/필요**: 업무 원장, 아카데미, 감사, 공고 revision을 트랜잭션으로 저장하고 백업·복구·마이그레이션해야 한다.
 - **고려한 대안**: PostgreSQL, 파일(JSON) 저장, Oracle 공유(제브리스).
-- **선택 이유**: architecture/README.md §6 "Single SQLite staging database" [확인]. 단일 파일이라 로컬 우선(ADR-009)과 백업·복구 리허설(`src/backup.mjs`, `src/recovery.mjs`가 `node:sqlite` 사용)에 맞다 [확인]. 스키마 규모는 테이블 105개, 외래키 114개 [확인: docs/program/erd/career-on.md:3]. Postgres 대비 근거는 §7.3에 통합 결정으로 정리.
+- **선택 이유**: architecture/README.md §6 "Single SQLite staging database" [확인]. 단일 파일이라 로컬 우선(ADR-009)과 백업·복구 리허설(`src/backup.mjs`, `src/recovery.mjs`가 `node:sqlite` 사용)에 맞다 [확인]. 업무 DB ERD는 테이블 111개, 외래키 116개다 (`node scripts/generate-erd.mjs`). 준비 요청·결정은 별도 준비 DB를 사용하며 같은 작업 공간의 WorkStore로 연결할 수 있다 (`src/api-v1/preparation-source.mjs`, `src/decision-ledger.mjs`). Postgres 대비 근거는 §7.3에 통합 결정으로 정리.
 - **트레이드오프·리스크**: 쓰기는 단일 writer다. 통합 후 백엔드·Discord 봇·플러그인이 모두 같은 원장을 쓰므로, **DB 파일을 직접 여는 프로세스는 백엔드 하나**로 제한해야 한다 (ARCHITECTURE.md §2 "다른 실행 단위는 API로 읽고 쓴다") [확인]. 대부분의 테이블이 JSON `data` 열에 도메인 값을 담는다 [확인: erd/career-on.md:6] → 열 단위 제약·인덱스가 약하다.
 - **재검토 조건**: §7.3 참조.
 
@@ -130,10 +130,8 @@
 - **트레이드오프·리스크**: 메이저 업데이트 시 API 변경. 봇 토큰 유출 시 서버 관리 권한(Manage Channels/Webhooks 등) 노출 [확인: README.md:128-139의 권장 권한 범위].
 - **재검토 조건**: discord.js 메이저 버전 변경 시, 또는 봇 기능이 "알림만"으로 줄어들면 웹훅 전용으로 축소. [결정] D6은 봇+웹훅 둘 다 유지.
 
-### 3.3 음성·음악 의존성 (삭제 예정)
-- **현황**: `@discordjs/voice`, `play-dl`(npm alias `@iamtraction/play-dl`), `libsodium-wrappers` [확인: package.json:21,27-28]. Docker 이미지에 `ffmpeg` 설치 [확인: Dockerfile:19].
-- **결정**: 음악·음성 채널 기능 삭제 [결정 D4, ARCHITECTURE.md §4.2].
-- **후속**: 기능 삭제와 함께 이 3개 패키지와 `ffmpeg`를 제거해야 이미지 크기·공급망 면적이 줄어든다 [제안]. `sharp`는 `github-user.ts`, `voice-grass.ts`에서 쓰인다 [확인: grep 결과] → `voice-grass`가 음성 기능이면 함께 정리 가능한지 확인 필요 [미확인].
+### 3.3 음성·음악 의존성 (통합본 반영)
+- D4에 따라 통합 `apps/discord/package.json`에서 `@discordjs/voice`, `play-dl`, `libsodium-wrappers`를 제외했다. 이미지 기능의 `sharp`는 유지한다.
 
 ### 3.4 입력 검증: zod
 - **현황**: `zod ^4.5.4` [확인: package.json:30]. Gemini 리뷰 결과를 `reviewResultSchema`로 검증 [확인: gemini-review-provider.ts:2].
@@ -352,8 +350,8 @@
 
 ## 8. 알려진 공백 (Known gaps)
 
-### 8.1 제브리스: 빌드 도구와 테스트 러너가 없음 [확인]
-현재: 의존성은 `ojdbc6.jar` 수동 복사, 컴파일은 bat/sh 안 `javac`, 테스트는 `main()`의 `check()` 1개 파일 [확인: OpportunityBriefTest.java:7]. 웹앱 전체 테스트 환경은 [미확인] (HANDOVER.md(program) B6).
+### 8.1 제브리스: 스크립트 기반 빌드와 테스트 [확인]
+현재: JDBC 드라이버는 배포 환경에서 준비한다. `tools/run-tests.sh --fetch-servlet-api`가 고정 Servlet API로 전체 소스를 컴파일하고 Java 테스트 클래스, 공유 계약, 배포 가드를 검증한다. Tomcat·Oracle 실화면 확인은 남아 있다.
 
 | 안 | 장점 | 단점 | 적합 조건 |
 |---|---|---|---|
@@ -364,20 +362,19 @@
 **권고** [제안]: 단기(P0)에 **C**로 기존 `OpportunityBriefTest`를 JUnit 5로 옮겨 실패가 종료 코드로 나오게 하고, 계약 fixture 테스트(§7.4)를 붙인다. 중기에 **A(Maven + Maven Wrapper)** 로 전환해 `mvn -q verify`를 제브리스 검증 명령으로 삼는다. 근거: 이미 Maven 표준 디렉터리 구조라 이동 비용이 가장 낮고, Gradle 대비 학생 팀원에게 설명할 개념이 적다. 결정은 저장소 소유자(yeondon125) 동의가 필요하다 (HANDOVER.md(program) B2).
 **DB가 필요한 테스트**: Oracle XE를 CI에서 띄울지, DAO를 인터페이스 뒤로 빼고 순수 로직만 CI에서 테스트할지 결정 필요 [미확인 → B6]. 기본안은 후자 [제안].
 
-### 8.2 CI 없음 (세 저장소 모두) [확인]
-- [제안] 통합 저장소에 GitHub Actions 1개 워크플로: `npm ci` → 루트 `npm run verify` → `npm -w apps/discord run build && test`. 비용: 공개 저장소의 GitHub 호스팅 러너는 무료로 알려져 있다 [미확인: 저장소 공개 여부와 요금 정책 재확인].
-- 이설 테스트 9개는 `DISCORD_TOKEN`이 없으면 실패한다 [기록: HANDOVER.md(program):33] → CI 전에 설정 로딩을 테스트에서 분리해야 한다 [제안]. 실제 토큰을 CI 비밀로 넣는 방식은 쓰지 않는다.
-- Node 버전: CI와 로컬을 맞추기 위해 `.nvmrc` 또는 `engines`에 상한 없는 하한만 있는 현 상태를 보완 [제안].
+### 8.2 GitHub Actions [확인]
+- 구인윤 `.github/workflows/ci.yml`은 Node 22에서 `npm ci --ignore-scripts`, `npm run verify`, Discord 타입·테스트, 작업 목록 검사를 실행한다.
+- 제브리스 포크 `.github/workflows/ci.yml`은 Java 컴파일·테스트와 배포 가드를 돌린다. 실제 Tomcat·Oracle 연결과 공유 계약 fixture 제공 여부는 실행별로 확인한다.
 
 ### 8.3 기타 공백
 | ID | 공백 | 근거 | 제안 |
 |---|---|---|---|
-| G1 | `@types/node ^24` vs 런타임 Node 22 불일치 | iseol package.json:34, Dockerfile:1 [확인] | `^22`로 맞춤 [제안] |
+| G1 | 통합 Discord의 Node 타입·런타임 일치 | `apps/discord/package.json`, `.github/workflows/ci.yml` | Node 22와 `@types/node ^22`를 함께 유지한다. |
 | G2 | 이설 Figma·Notion 토큰이 필수값 | config.ts:32-33 [확인] | optional + 기능별 비활성 [제안] |
 | G3 | 이설 상태가 JSON 파일 | §3.11 [확인] | 백엔드 SQLite로 이전 [제안] |
-| G4 | 제브리스 배포가 미커밋 코드를 올림 | deploy_server.bat:6, README.md:50 [확인] | 배포 전 clean tree + 테스트 확인 [제안] |
+| G4 | 제브리스 배포 가드 적용 | `tools/deploy-guard.sh`, `tools/test-deploy-guard.sh` | 깨끗한 작업 트리와 upstream/main 포함 여부를 검사한다. |
 | G5 | Oracle 11g XE / ojdbc6 노후 | start_jebris.bat:23,27 [확인], 지원 상태 [미확인] | 서버 DB 업그레이드 시 드라이버 동반 교체 [제안] |
-| G6 | 통합 ADR(012~014)·WORKFLOW·feature-list 부재 | docs 목록 [확인] | S0에서 작성 [제안] |
+| G6 | 통합 ADR·WORKFLOW·feature-list 유지 | `docs/architecture`, `docs/program` | 구현과 문서의 변경을 함께 검수한다. |
 | G7 | 백엔드 운영층이 Windows 전용 | windows-credential-vault.mjs:12, package.json:19-31 [확인] | 서버 이전 결정 전까지 유지, 이전 시 ADR [제안] |
 | G8 | 제브리스 `.claude/skills` 안내가 실제 스택과 다름 | HANDOVER.md(program):44 [기록] | 실제 Java Servlet 기준으로 정정 [제안] |
 | G9 | 백엔드 의존성 0과 Google Calendar/GitHub SDK의 충돌 | §3.5, §3.6 | REST 직접 호출 또는 어댑터 워크스페이스 [제안] |

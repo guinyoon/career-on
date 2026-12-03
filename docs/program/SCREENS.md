@@ -32,6 +32,8 @@
 | 대화 기록 | `jebris/WEB-INF/views/history.jsp` | `/history` (`HistoryServlet.java:17`) | 전체 삭제(확인 대화상자) (28-30행), 질문·답변 검색 (39-41행), 건별 삭제 (57-60행) |
 | 내 정보 | `jebris/WEB-INF/views/mypage.jsp` | `/mypage` (`MyPageServlet.java:17`) | 프로필(이름, 음성 선택) (28-51행), 비밀번호 변경 (57-75행), 회원 탈퇴(확인) (81-84행) |
 | 오류 | `jebris/WEB-INF/views/error.jsp` | `web.xml:42-49` error-page | 404면 "찾는 페이지가 없어요", 그 외 "문제가 생겼어요" (20행) |
+| 알림함·기획안 비교 | `jebris/WEB-INF/views/inbox.jsp`, `jebris/js/inbox.js` | `/inbox` (`InboxServlet.java:23`) | 알림에서 준비 요청, 기획안 비교·체험, 명시적 확인 뒤 승인·보완·거절·보류. 실화면 검수 대기 |
+| 아침 브리핑 | `jebris/WEB-INF/views/briefing.jsp` | `/briefing` (`BriefingServlet.java:29`) | 일정·공고 브리핑, 선택 음성 재생 |
 | 공통 머리 | `jebris/WEB-INF/views/common/head.jspf` | 포함 파일 | 메타, CSS, `common.js` |
 | 공통 상단바 | `jebris/WEB-INF/views/common/nav.jspf` | 포함 파일 | 브랜드, 메뉴 4개(메인·일정·대화 기록·내 정보), 사용자 이름, 로그아웃 폼(`/logout`) |
 | 공통 메시지 | `jebris/WEB-INF/views/common/flash.jspf` | 포함 파일 | 서버 flash 메시지를 토스트로 표시 |

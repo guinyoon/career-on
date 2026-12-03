@@ -67,7 +67,7 @@
 | REQ-JEB-015 | 기회 카드 | 학교 추천일 동시 안내 | 학교 추천 마감이 학생 접수 마감보다 앞서는 장학금은 두 마감을 함께 보여야 한다. | Must | 학교 추천 3/10·접수 3/20 fixture → 카드와 음성에 두 날짜 모두 표시, 먼저 오는 3/10을 첫 행동 기한으로 안내. | — | RM P2-3, P2 수락 기준 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-016 | 아침 브리핑 | 선제 브리핑 | 제브리스는 사용자가 정한 시각에 새 추천·임박 마감·준비 현황을 묶은 브리핑을 제공해야 한다. | Should | 설정 시각 1회 생성, 같은 날 같은 브리핑 중복 0. 브리핑 끄기 설정 시 0회. | 앱을 열 때 표시 | ARCH §4.1 운영 사이클, RM P2-3·P2-4 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-017 | 아침 브리핑 | 음성 브리핑 | 사용자가 음성을 켠 경우 아침 브리핑을 음성으로 읽어야 한다. | Could | 음성 opt-in 사용자만 TTS 1회. | 텍스트 브리핑 | ARCH §4.3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-JEB-018 | 기회 카드 | 준비 요청 | 사용자가 기회에 대해 "준비해 줘"를 요청하면 제브리스는 준비 요청을 백엔드에 보내고 받은 업무 상태를 보여야 한다. | Must | 요청 1회 → `taskId` 1개 표시. 같은 `requestId` 재전송 → 같은 `taskId`. | 백엔드 장애 시 요청을 제브리스 outbox에 보관 | ARCH §3 준비 요청 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-JEB-018 | 기회 카드 | 준비 요청 | 사용자가 기회에 대해 "준비해 줘"를 요청하면 제브리스는 준비 요청을 백엔드에 보내고 받은 업무 상태를 보여야 한다. | Must | 요청 1회 → `taskId` 1개 표시. 같은 `requestId` 재전송 → 같은 `taskId`. | 백엔드 장애 시 요청을 제브리스 outbox에 보관 | ARCH §3 준비 요청 | jebris | 부분 [제브리스 PreparationClient 연결, Tomcat 실화면 대기] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-019 | 준비 현황 | 준비 상황 선제 안내 | 제브리스는 사용자가 준비 요청한 기회의 기획·개발·검수 상태 변화를 먼저 알려야 한다. | Should | 상태가 바뀐 이벤트 1건당 알림함 항목 1건. | — | RM P2-5 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-JEB-020 | 메인 | 박수 호출 | 제브리스는 박수 두 번을 감지하면 음성 입력을 시작해야 한다. | Should | 0.15~0.7초 간격 박수 2회 → 호출 1회, 3회 연속 박수 → 0회. | 버튼 호출 | ARCH §4.3 | jebris | 구현됨 [[JW]js/clap.js:1-12 · [JW]js/jarvis.js:480-481] | v0.1 | Claude (검토 대기) |
 | REQ-JEB-021 | 메인 | 박수 후 오늘 마감 안내 | 박수 호출 직후 "오늘 마감 알려줘"를 말하면 오늘·내일 마감 기회를 음성으로 답해야 한다. | Could | 오늘 마감 fixture 2건 → 2건 모두 언급, 0건이면 "없음"(수집 실패 시에는 "확인 못 함"). | — | IP §3.3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
@@ -168,24 +168,24 @@
 | ID | 화면/채널명 | 요구사항명 | 요구사항 내용 | 중요도 | 수락 기준 | 대체 방안 | 출처 | 담당 서비스 | 현재 상태 | 버전 | 작성자 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | REQ-PLAN-001 | 준비 요청 API | 준비 요청 접수 | 백엔드는 준비 요청(`requestId, opportunityId, revision, userRef, minimalConditions, requestedAction`)을 받아 `taskId, state`를 반환해야 한다. | Must | 계약 fixture valid → 200 + taskId. 존재하지 않는 revision → 409. | — | ARCH §3 준비 요청 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-002 | 준비 요청 API | 준비 요청 멱등 | 같은 `requestId` 재전송은 같은 업무를 반환하고 새 업무를 만들면 안 된다. | Must | 3회 전송 → 업무 1개. | — | ARCH §3 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-002 | 준비 요청 API | 준비 요청 멱등 | 같은 `requestId` 재전송은 같은 업무를 반환하고 새 업무를 만들면 안 된다. | Must | 3회 전송 → 업무 1개. | — | ARCH §3 | backend | 구현됨 [test/e2e/p5-synthetic-services.test.mjs, 준비 요청 재전송] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-003 | 준비 요청 API | 최소 사용자 정보 | 준비 요청에는 익명 `userRef`와 요청에 필요한 최소 조건만 담아야 하며 개인 일정·소득·학교 정보 전체를 보내면 안 된다. | Must | 요청 payload 필드 허용 목록 외 필드 → 400. 이름·학교명 필드 0. | — | HO0 §3 준비 요청, ARCH §2 | jebris, backend | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-004 | 기획 업무 | 조사 단계 | 기획 전에 조사 담당은 주최 목적·사용자 문제·선행 서비스·실현 가능성·규정을 조사하고 사실과 추정을 분리해 기록해야 한다. | Must | 조사 산출물에 다섯 항목 모두 존재, 각 주장에 근거 또는 `가정` 표시. | — | RM P3-1 | backend | 부분 [`research` 단계와 수락 문구 [C]contest-workflow.mjs:33-35] | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-005 | 기획안 | 복수 기획안 | 기획 담당은 실질적으로 다른 접근의 기획안 2~3개를 만들어야 한다. | Must | 기획안 수 2 이상 3 이하. 같은 역할·과제를 대상으로 함. | — | RM P3-1 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-006 | 기획안 | 기획안 계약 필드 | 기획안은 `proposalId, version, opportunityRevision`, 역할·목표·제약, 현재 방식과 대안, 2~3단계 체험, 근거·가정 구분, 비용·부담, 범위, 완료 기준, 대회 AI 규정을 가져야 한다. | Must | JSON Schema valid/invalid fixture 통과. | — | ARCH §3 기획안 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-005 | 기획안 | 복수 기획안 | 기획 담당은 실질적으로 다른 접근의 기획안 2~3개를 만들어야 한다. | Must | 기획안 수 2 이상 3 이하. 같은 역할·과제를 대상으로 함. | — | RM P3-1 | backend | 구현됨 [src/proposal-drafts.mjs, test/proposal-drafts.test.mjs] | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-006 | 기획안 | 기획안 계약 필드 | 기획안은 `proposalId, version, opportunityRevision`, 역할·목표·제약, 현재 방식과 대안, 2~3단계 체험, 근거·가정 구분, 비용·부담, 범위, 완료 기준, 대회 AI 규정을 가져야 한다. | Must | JSON Schema valid/invalid fixture 통과. | — | ARCH §3 기획안 | backend | 구현됨 [contracts/v1/proposal.schema.json, test/proposal-drafts.test.mjs] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-007 | 기획안 | 과장 금지 | 기획안은 근거 없는 신기술·성과 주장을 하면 안 된다. 근거 없는 주장은 `가정`으로 표시해야 한다. | Must | 검수 체크리스트: 근거 없이 수치 성과를 단정한 문장 0건. | — | RM P3-1 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-008 | 기획 체험(제브리스) | 체험 비교 | 제브리스는 같은 사용자 역할·과제에 대해 현재 방식·A안·B안(필요 시 C안)을 비교 가능한 상호작용으로 체험하게 해야 한다. | Must | 기획안 2개 fixture → 현재 방식 포함 3개 체험 경로 제공. | 텍스트 비교표 | RM P3-2 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-008 | 기획 체험(제브리스) | 체험 비교 | 제브리스는 같은 사용자 역할·과제에 대해 현재 방식·A안·B안(필요 시 C안)을 비교 가능한 상호작용으로 체험하게 해야 한다. | Must | 기획안 2개 fixture → 현재 방식 포함 3개 체험 경로 제공. | 텍스트 비교표 | RM P3-2 | jebris | 부분 [제브리스 inbox.js에서 구현, Tomcat 실화면 대기] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-009 | 기획 체험 | 체험 구성 | 각 체험은 목적·시간·장소·제약·불편, 2~3개 행동, 장애·입력 실패, 줄어드는 수고와 새 부담을 보여야 한다. | Must | 체험 1개에 행동 단계 2~3개, 실패 경로 1개 이상. | — | RM P3-2 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-010 | 기획 체험 | 시뮬레이션 한계 고지 | 체험 화면은 "실제 사용자 검증이 아님"을 표시해야 한다. | Should | 모든 체험 화면에 고지 1회. | — | RM P3-2 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-011 | 승인 화면 | 결정 4종 | 사용자는 기획안 버전마다 승인·보완·거절·보류 중 하나를 고를 수 있어야 하며 백엔드는 각각 따로 기록해야 한다. | Must | 4종 결정 fixture → 원장 4행, 종류 일치. | — | ARCH §3 승인, RM P3-3 | jebris, backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-012 | 승인 API | 승인 검증 | 백엔드는 `proposalId, version, scope, digest`가 현재 기획안과 일치하는 승인만 받아야 한다. | Must | 잘못된 version·digest → 409, 다른 사용자 userRef → 403. | — | ARCH §3, HO0 §3 승인 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-011 | 승인 화면 | 결정 4종 | 사용자는 기획안 버전마다 승인·보완·거절·보류 중 하나를 고를 수 있어야 하며 백엔드는 각각 따로 기록해야 한다. | Must | 4종 결정 fixture → 원장 4행, 종류 일치. | — | ARCH §3 승인, RM P3-3 | jebris, backend | 부분 [결정 API·UI 구현, Tomcat 실화면 대기] | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-012 | 승인 API | 승인 검증 | 백엔드는 `proposalId, version, scope, digest`가 현재 기획안과 일치하는 승인만 받아야 한다. | Must | 잘못된 version·digest → 409, 다른 사용자 userRef → 403. | — | ARCH §3, HO0 §3 승인 | backend | 구현됨 [src/decision-ledger.mjs, test/api-v1-decisions.test.mjs] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-013 | 승인 API | 승인 1회 = 개발 업무 1개 | 같은 승인 멱등 키는 개발 업무를 정확히 1개만 만들어야 한다. | Must | 같은 승인 5회 전송 → 개발 업무 1개. | — | ARCH §3, RM P3 수락 기준 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-014 | 승인 API | 보완 시 새 버전 | 보완 요청 후 수정된 기획안은 새 version이 되어야 하며 이전 version 승인은 거부해야 한다. | Must | A v1 보완 → A v2 생성, v1 승인 → 409. | — | RM P3-3 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-015 | 승인 API | 거절·보류 실행 차단 | 거절·보류된 기획안은 개발 업무를 만들면 안 된다. | Must | A 보완 + B 거절 → 개발 업무 0개(RM P3 수락 기준). | — | RM P3-3, P3 수락 기준 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-014 | 승인 API | 보완 시 새 버전 | 보완 요청 후 수정된 기획안은 새 version이 되어야 하며 이전 version 승인은 거부해야 한다. | Must | A v1 보완 → A v2 생성, v1 승인 → 409. | — | RM P3-3 | backend | 부분 [재작성 원장과 이전 버전 차단 검증, UI 작성 경로는 남음] | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-015 | 승인 API | 거절·보류 실행 차단 | 거절·보류된 기획안은 개발 업무를 만들면 안 된다. | Must | A 보완 + B 거절 → 개발 업무 0개(RM P3 수락 기준). | — | RM P3-3, P3 수락 기준 | backend | 구현됨 [test/e2e/p5-synthetic-services.test.mjs] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-016 | 승인 API | 승인 후 변경 재확인 | 승인 뒤 기획안이나 기회 revision이 바뀌면 개발 실행 전에 사용자 재확인을 받아야 한다. | Must | 승인 후 마감 revision 변경 → 실행 대기 + 재확인 알림 1건, 자동 실행 0. | — | HO0 §3 승인 | backend, jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-017 | 승인 API | 승인 종류 분리 | 외부 제출·결제·배포 승인은 개발 승인과 별도로 받아야 한다. | Must | 개발 승인만 있는 업무의 외부 제출 시도 → 차단 1건. | — | HO0 §3 승인 | backend | 부분 [검수는 "실제 제출 승인 아님" [C]contest-workflow.mjs:40 (audit 단계)] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-018 | 승인 화면 | 결과 먼저 알림 | 제브리스는 결정 결과(생성된 업무 또는 차단 이유)를 사용자에게 먼저 알려야 한다. | Should | 결정 1건 → 결과 알림 1건. | — | RM P3-3 | jebris | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-PLAN-019 | 기획 업무 | 장학금은 서류 중심 | 장학금 준비는 서류·추천·일정 업무만 만들고 SW 개발 업무를 만들면 안 된다. | Must | 장학금 준비 요청 → 개발 업무 0개, 서류 체크리스트 업무 1개 이상. | — | RM P3-4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-PLAN-019 | 기획 업무 | 장학금은 서류 중심 | 장학금 준비는 서류·추천·일정 업무만 만들고 SW 개발 업무를 만들면 안 된다. | Must | 장학금 준비 요청 → 개발 업무 0개, 서류 체크리스트 업무 1개 이상. | — | RM P3-4 | backend | 부분 [장학금 개발 업무 0건, 서류 게이트는 별도 장학금 프로젝트] | v0.1 | Claude (검토 대기) |
 | REQ-PLAN-020 | 기획 업무 | 대회 AI 규정 반영 | 대회 AI 규정이 금지이거나 미상이면 AI 산출물 생성 업무를 만들면 안 된다. | Must | `aiUse=application_prohibited`·`unknown` → AI 생산 업무 0개. | 수동 준비 모드 | RM P3 수락 기준 | backend | 부분 [`productionAllowed` 판정 [C]contest-workflow.mjs:23] | v0.1 | Claude (검토 대기) |
 
 ### 2.5 DEV — 개발 연결·활동 기록

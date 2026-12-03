@@ -455,7 +455,7 @@ sequenceDiagram
 
 - 구인윤 업무 원장은 낙관적 동시성 제어를 쓴다: `expectedVersion`이 현재 version과 다르면 `conflict('version conflict')` (`career-on/src/work.mjs:89, 123, 134`), 검수 결정도 `expectedVersion`을 받는다 (148행).
 - 사람 검수 화면은 `career-on/web/reviewer.html` (독립 검수·최종 승인).
-- 기획안(proposal)·사용자 승인(decision) 원장과 "승인 → 개발 업무 1개" 연결은 없다.
+- 제브리스 알림함은 준비 요청에서 생성한 두 기획안을 같은 역할·과제로 비교한다. 결정은 준비 DB에 기록한다. 같은 작업 공간의 WorkStore를 명시적으로 연결한 격리 검수에서 SW 승인당 업무 하나를 생성하고, 재요청에서 같은 ID를 반환했다. 장학금 승인·보완·거절·보류는 개발 업무를 만들지 않는다 (`src/api-v1/preparation.mjs`, `src/decision-ledger.mjs`, `src/preparation-work.mjs`). 운영 연결과 실화면은 별도 확인이 남았다.
 - 이설 공모전 투표는 버튼 `contest_vote:<voteId>` (`iseol/src/services/contest-feed.ts:469`, 처리 `iseol/src/commands/contest.ts:279`).
 
 ### 8.2 목표 [목표]

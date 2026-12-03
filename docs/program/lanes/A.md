@@ -175,6 +175,12 @@
 - 구인윤 `node --test test/api-v1-decisions.test.mjs test/api-v1-preparation.test.mjs test/proposal-drafts.test.mjs test/api-v1.test.mjs` 종료 0, 45/45. 제브리스는 결정 테스트 fixture의 URL에 기존 `/v1` 경로를 추가했다(`7ce07ef`). `JEBRIS_REQUIRE_NODE=1` 및 공유 계약 경로로 `bash tools/run-tests.sh --fetch-servlet-api` 재실행, 종료 0, 72 소스·33/33 클래스·공유 fixture 18건·배포 가드 30/30.
 - 준비 DB는 SW 대회 승인당 업무 생성 의도 한 건을 저장한다. WorkStore 작업 공간·프로젝트 매핑과 승인 의도를 실제 업무 한 건으로 넘기는 재시도 경계가 남아 있다. 공고 수집은 이 흐름의 범위에서 보류했다.
 
+### 2026-12-03 · S0-18 및 S0 문서 검수 · 구인윤 develop `aab271c`
+
+- 제브리스에서 `git fetch upstream`, `git fetch origin` 종료 0. `git rev-list --left-right --count origin/main...upstream/main`은 0/0(`3197f9c`), `git merge-base --is-ancestor upstream/main origin/develop` 종료 0(`1182898`). upstream push 차단과 12월 2일 창업자 팀 공유 기록을 확인했다.
+- S0-02·03·04·05·11·12의 문서 10개, D1~D13, 프로젝트 키트 17개 파일을 확인했다. 준비·기획안·결정 상태, 제브리스 화면·API 목록, CI·Discord 의존성·시험 방식의 오래된 설명을 갱신했다. `node scripts/generate-erd.mjs` 종료 0, 업무 DB 111개 테이블·외래키 116개이고 생성물 diff는 없었다.
+- S0 전체 완료 판정을 위해 핸드북 독립 검토, 아키텍처 기능과 요구사항 전수 연결, 전체 화면·API 목록 대조, 운영 기술 근거와 프로젝트 키트 RACI 전수 대조가 남아 있다.
+
 ### 2026-12-03 · §3.1 정리 및 P2-H 검증 · 구인윤 develop `d5962a1`
 
 - 구인윤과 제브리스 기준 worktree에서 `git pull --rebase origin develop` 종료 0. 구인윤 D25 문서 7커밋을 `git push origin HEAD:develop`으로 올렸고 CI 성공을 확인했다. 제브리스 P4-C는 2026-12-03 승인 후 `44d1789`에서 `13422d2`로 push했다.

@@ -354,11 +354,11 @@
 | JSON 응답 | `Web.json(resp,status,body)` | `Web.java:41` |
 | Rate limit · 멱등키 · 버전 | 없음 | — |
 
-### 1.4.2 엔드포인트 (경로·메서드 15개 + JSP 진입점) [관찰]
+### 1.4.2 엔드포인트 (Servlet과 JSP 진입점) [관찰]
 
 | # | 메서드 · 경로 | 인증 | 요청 | 응답 · 오류 | 근거 |
 |---|---|---|---|---|---|
-| 1 | POST `/api/chat` | 세션 | 폼 `text`(1~500자), `voice=true\|false` | 200/502 JSON `{ok,answer,intent,audio(base64 mp3\|null),ttsError,scheduleChanged,error}`. 빈 질문·500자 초과 400 `{ok:false,error}`. `intent`는 `chat`/`add_schedule`/`query_schedule`. **부수효과**: `add_schedule`이면 SCHEDULE INSERT, 매 호출 CHAT_LOG INSERT. 멱등 아님(재전송 시 일정·로그 중복 가능) | `controller/ChatApiServlet.java:20-42`, `service/AssistantReply.java:26-35`, `service/AssistantService.java:79-115,153-162` |
+| 1 | POST `/api/chat` | 세션 | 폼 `text`(1~500자), `voice=true\|false` | 200/502 JSON `{ok,answer,intent,audio(base64 mp3\|null),ttsError,scheduleChanged,error}`. 빈 질문·500자 초과 400 `{ok:false,error}`. `intent`는 `chat`/`add_schedule`/`query_schedule`. **부수효과**: `add_schedule`이면 SCHEDULE INSERT, 매 호출 CHAT_LOG INSERT. `X-Request-Id`가 있으면 회원별로 10분간 성공 응답을 재사용. 키 없는 요청은 재전송 시 중복 가능 | `controller/ChatApiServlet.java:20-42`, `service/AssistantReply.java:26-35`, `service/AssistantService.java:79-115,153-162` |
 | 2 | GET `/api/today` | 세션 | — | 200 `{ok:true,items:[{id,title,memo,date,time,today,status,overdue}]}` 오늘(KST 00:00)부터 8일 미만 구간. DB 오류 500 `{ok:false,error}` | `controller/TodayApiServlet.java:23-56` |
 | 3 | GET `/schedule?q=&status=&edit=` | 세션 | `status`∈PLANNED/DONE/CANCELED, `edit`=일정 번호 | JSP `schedule`. 수정 대상 없으면 flash + `/schedule` 리다이렉트 | `controller/ScheduleServlet.java:30-48` |
 | 4 | POST `/schedule` | 세션 | `action`=`add\|update\|status\|delete`, `id`, `title`(≤100), `startAt`(`LocalDateTime` ISO, offset 없음), `memo`(≤500), `status`, `backQ`, `backStatus` | PRG: flash + `/schedule?...` 리다이렉트. 검증 실패 시 JSP 재표시. `add`는 1분 이전 과거 시각 거부 | `ScheduleServlet.java:50-166` |
@@ -367,12 +367,16 @@
 | 7 | GET `/join` | 없음 | — | JSP `join` | `controller/JoinServlet.java:23-26` |
 | 8 | POST `/join` | 없음 | `loginId`(`[A-Za-z0-9_]{4,20}`), `memberName`(1~20), `voice`(M1~M5,F1~F5), `password`(8~64), `passwordConfirm` | 성공 시 `/login` 리다이렉트. 중복 아이디·검증 실패는 JSP 재표시 | `JoinServlet.java:28-87` |
 | 9 | GET `/login` | 없음 | — | 로그인 상태면 `/main` 리다이렉트 | `controller/LoginServlet.java:23-30` |
-| 10 | POST `/login` | 없음 | `loginId`, `password` | 성공 시 세션 생성 + `/main`. 실패 메시지는 아이디·비밀번호 구분 없음. **로그인 시도 제한 없음** [관찰] | `LoginServlet.java:32-64` |
+| 10 | POST `/login` | 없음 | `loginId`, `password` | 성공 시 세션 생성 + `/main`. 실패 메시지는 아이디·비밀번호 구분 없음. 로그인 시도 제한은 `LoginAttemptLimiter` 적용 | `LoginServlet.java:32-64` |
 | 11 | POST `/logout` | 없음 | — | 세션 무효화 + `/login` | `controller/LogoutServlet.java:17-25` |
-| 12 | GET `/logout` | 없음 | — | POST와 동일 (GET으로 상태 변경) | `LogoutServlet.java:27-30` |
+| 12 | GET `/logout` | 없음 | — | 405, `Allow: POST` | `LogoutServlet.java:27-30` |
 | 13 | GET `/main` | 세션 | — | JSP `main`, 최근 대화 10건 | `controller/MainServlet.java:16-34` |
 | 14 | GET `/mypage` | 세션 | — | JSP `mypage` | `controller/MyPageServlet.java:23-26` |
 | 15 | POST `/mypage` | 세션 | `action=profile`(`memberName`,`voice`) / `password`(`currentPassword`,`newPassword`,`newPasswordConfirm`) / `withdraw`(`password`) | flash + 리다이렉트. 탈퇴 시 MEMBER DELETE(CASCADE) | `MyPageServlet.java:28-82` |
+| 16 | GET `/inbox` | 세션 | — | 알림함 JSP | `controller/InboxServlet.java:23` |
+| 17 | GET/POST `/api/inbox` | 세션, POST CSRF | 알림함 조회 또는 회원 알림 상태 변경 | 회원 범위 알림 데이터 | `controller/InboxApiServlet.java:24` |
+| 18 | GET/POST `/api/preparation` | 세션, POST CSRF | 준비 상태·비교 조회 또는 공고 준비·버전 지정 결정 | 준비 응답·기획안 비교·업무 ID | `controller/PreparationApiServlet.java:17`, `extension/PreparationClient.java` |
+| 19 | `/briefing`, `/api/briefing` | 세션 | 브리핑 화면·자료 및 선택 음성 | JSP 또는 브리핑 응답 | `controller/BriefingServlet.java:29`, `controller/BriefingApiServlet.java:32` |
 | — | `/` → `index.jsp` (welcome file) | 없음 | — | [미확인: 내용] | `web.xml:9-11`, `src/main/webapp/index.jsp` |
 
 ### 1.4.3 제브리스 → AI Hub 아웃바운드 [관찰]

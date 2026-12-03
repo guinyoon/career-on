@@ -2269,7 +2269,7 @@
    "phase": "S0",
    "repo": "jebris",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "제브리스 포크와 upstream 동기화 세팅",
    "acceptance": [
     "sunwoo162/jebris 포크 생성",
@@ -2282,8 +2282,14 @@
     "jebris git remotes"
    ],
    "reqs": [],
-   "notes": "포크 생성·remote 재설정·upstream push 차단 완료 [확인]. 팀원 공유는 창업자",
-   "evidence": null
+   "notes": "origin은 창업자 포크, upstream은 원본이며 upstream push는 차단되어 있다. 팀 공유는 2026-12-02 창업자 보고(PROGRESS).",
+   "evidence": {
+    "command": "git fetch upstream; git fetch origin; git rev-list --left-right --count origin/main...upstream/main; git merge-base --is-ancestor upstream/main origin/develop",
+    "exit": 0,
+    "result": "두 main은 3197f9c로 일치(0/0). 제브리스 origin/develop 1182898에 upstream/main 포함.",
+    "date": "2026-12-03",
+    "commit": "jebris 1182898"
+   }
   },
   {
    "id": "P2-A2",
