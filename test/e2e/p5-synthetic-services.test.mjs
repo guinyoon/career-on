@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -38,12 +39,24 @@ async function rehearse(t, replayAt, [scholarship, contest], {historical = false
   const token = randomBytes(32).toString('base64url');
   const principalsConfig = JSON.stringify([{
     id: 'jebris', tokenSha256: hashToken(token),
-    scopes: ['opportunity:read', 'prep:write', 'proposal:read', 'decision:write'],
+    scopes: ['opportunity:read', 'prep:write', 'proposal:read', 'decision:write', 'event:read'],
   }]);
   let store = new Store(enterpriseDir, {initialize: true});
+  const outboxDb = new DatabaseSync(join(root, 'discord-outbox.sqlite'));
+  const deliveries = [];
+  const receiver = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    deliveries.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    response.writeHead(204).end();
+  });
+  await new Promise(resolve => receiver.listen(0, '127.0.0.1', resolve));
+  const destination = 'http://127.0.0.1:' + receiver.address().port;
   let server;
   t.after(async () => {
     await stop();
+    await new Promise(resolve => receiver.close(resolve));
+    outboxDb.close();
     store.close();
     rmSync(root, {recursive: true, force: true, maxRetries: 5});
   });
@@ -56,13 +69,22 @@ async function rehearse(t, replayAt, [scholarship, contest], {historical = false
   });
 
   async function start() {
-    server = makeServer(store, {clock, v1: {env, principalsConfig}, preparationWork: {principal: writer, projectId: project.id}});
+    server = makeServer(store, {
+      clock, v1: {env, principalsConfig}, preparationWork: {principal: writer, projectId: project.id},
+      discordWebhook: {
+        db: outboxDb, includeDecisions: true, intervalMs: 60_000,
+        send: body => fetch(destination, {
+          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+        }),
+      },
+    });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   }
   async function stop() {
     if (!server) return;
     const running = server;
     server = undefined;
+    await running.discordWebhook.stop();
     await new Promise((resolve, reject) => running.close(error => error ? reject(error) : resolve()));
   }
   async function call(path, status, {data, access = token} = {}) {
@@ -158,11 +180,32 @@ async function rehearse(t, replayAt, [scholarship, contest], {historical = false
   store.close();
   store = new Store(enterpriseDir);
   await start();
+  // The shared feed can commit before the producer's receipt is stored.
+  updatePrep("CREATE TRIGGER p5_fail_event_receipt BEFORE INSERT ON prep_decision_event_receipt BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END");
+  await submit(approve, 500);
+  const tick = () => server.discordWebhook.runOnce();
+  for (let i = 0; i < 4; i++) await tick();
+  assert.equal(deliveries.length, 4);
+  updatePrep('DROP TRIGGER p5_fail_event_receipt');
+
+  let approvalId;
   for (const replay of await Promise.all([submit(approve, 200), submit(approve, 200)])) {
+    approvalId ??= replay.body.decisionId;
+    assert.equal(replay.body.decisionId, approvalId);
     assert.equal(replay.replay, 'true');
     assert.deepEqual(replay.body.createdTaskIds, [created.id]);
   }
   assert.deepEqual(tasks().map(task => task.id), [created.id]);
+  assert.equal(await tick(), null);
+
+  const {body: feed} = await call('/v1/events?types=decision.recorded', 200);
+  assert.equal(feed.items.length, 4);
+  assert.ok(feed.items.every(event => event.type === 'decision.recorded' && event.subjectRef.kind === 'decision'));
+  assert.deepEqual(feed.items.map(event => event.payload), Array.from({length: 4}, () => ({schemaVersion: 1})));
+  const eventIds = feed.items.map(event => event.eventId);
+  assert.deepEqual(deliveries.map(message => message.embeds[0].footer.text), eventIds);
+  assert.equal(eventIds.filter(id => id === 'EVT-' + approvalId).length, 1);
+  assert.ok(deliveries.every(message => message.allowed_mentions.parse.length === 0));
 
   if (historical) {
     now = Date.parse('2026-12-03T00:00:00Z');

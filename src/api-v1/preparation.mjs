@@ -50,7 +50,7 @@ function readUserRef(query) {
   return ref;
 }
 
-export function createPreparationLedger(db, {workspace, clock = Date.now, preparationWork}) {
+export function createPreparationLedger(db, {workspace, clock = Date.now, preparationWork, decisionEvents}) {
   if (typeof workspace !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/u.test(workspace)) {
     throw new TypeError('preparation workspace required');
   }
@@ -61,7 +61,7 @@ export function createPreparationLedger(db, {workspace, clock = Date.now, prepar
   const ids = db.prepare('SELECT proposal_id FROM prep_proposal WHERE workspace=? AND request_id=? ORDER BY ordinal');
   const insert = db.prepare('INSERT INTO prep_request VALUES(?,?,?,?,?,?,?,?,?)');
   const insertProposal = db.prepare('INSERT INTO prep_proposal VALUES(?,?,?,?,?)');
-  const decisions = createDecisionLedger(db, {workspace, clock, opportunities, preparationWork});
+  const decisions = createDecisionLedger(db, {workspace, clock, opportunities, preparationWork, decisionEvents});
 
   function result(requestId, row) {
     return {

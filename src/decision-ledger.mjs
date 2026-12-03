@@ -4,6 +4,7 @@ import {isProposalOpportunityAvailable} from './proposal-drafts.mjs';
 import {V1Error, V1_SCHEMA_VERSION} from './api-v1/errors.mjs';
 import {bodyDigest} from './api-v1/idempotency.mjs';
 import {assertNoPersonalData} from './api-v1/personal-data.mjs';
+import {EVENT_RETENTION_MS} from './events/log.mjs';
 
 // Additive tables in the dedicated preparation database. Existing v1 drafts
 // stay in prep_proposal so older ledgers can be reopened without rewriting them.
@@ -51,6 +52,12 @@ const schema = `
     PRIMARY KEY (workspace, intent_id),
     FOREIGN KEY (workspace, intent_id) REFERENCES prep_pending_work (workspace, intent_id)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS prep_decision_event_receipt (
+    workspace TEXT NOT NULL,
+    decision_id TEXT NOT NULL,
+    PRIMARY KEY (workspace, decision_id),
+    FOREIGN KEY (workspace, decision_id) REFERENCES prep_decision (workspace, decision_id)
+  ) STRICT;
 `;
 
 function notFound() {
@@ -72,7 +79,7 @@ function decodeProposal(raw, proposalId, version, opportunityRevision) {
   return proposal;
 }
 
-export function createDecisionLedger(db, {workspace, clock, opportunities, preparationWork}) {
+export function createDecisionLedger(db, {workspace, clock, opportunities, preparationWork, decisionEvents}) {
   db.exec(schema);
   const findProposal = db.prepare(`
     SELECT p.document, r.user_ref, r.opportunity_id, r.opportunity_revision
@@ -88,7 +95,7 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
   `);
   const insertRevision = db.prepare('INSERT INTO prep_proposal_revision VALUES(?,?,?,?)');
   const findDecision = db.prepare(`
-    SELECT d.decision_id, d.request_digest, w.intent_id FROM prep_decision d
+    SELECT d.decision_id, d.request_digest, d.created_at, w.intent_id FROM prep_decision d
     LEFT JOIN prep_pending_work w ON d.workspace=w.workspace AND d.decision_id=w.decision_id
     WHERE d.workspace=? AND d.idempotency_key=?
   `);
@@ -104,6 +111,9 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
   const delivery = db.prepare('SELECT destination, task_id FROM prep_work_delivery WHERE workspace=? AND intent_id=?');
   const pinDelivery = db.prepare('INSERT INTO prep_work_delivery VALUES(?,?,?,NULL) ON CONFLICT DO NOTHING');
   const recordDelivery = db.prepare('UPDATE prep_work_delivery SET task_id=? WHERE workspace=? AND intent_id=?');
+
+  const decisionEventSent = db.prepare('SELECT 1 FROM prep_decision_event_receipt WHERE workspace=? AND decision_id=?');
+  const recordDecisionEvent = db.prepare('INSERT INTO prep_decision_event_receipt VALUES(?,?)');
 
   function transaction(write) {
     db.exec('BEGIN IMMEDIATE');
@@ -167,6 +177,20 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
     });
   }
 
+  function publishDecision({decisionId, createdAt}) {
+    if (!decisionEvents || Date.parse(createdAt) <= clock() - EVENT_RETENTION_MS) return;
+    transaction(() => {
+      if (decisionEventSent.get(workspace, decisionId)) return;
+      decisionEvents.log().append({
+        eventId: 'EVT-' + decisionId,
+        type: 'decision.recorded',
+        subjectRef: {kind: 'decision', id: decisionId},
+        occurredAt: createdAt,
+      });
+      recordDecisionEvent.run(workspace, decisionId);
+    });
+  }
+
   function response({decisionId, intentId}, approval) {
     const taskId = intentId && deliver(intentId, approval);
     return {schemaVersion: V1_SCHEMA_VERSION, decisionId, createdTaskIds: taskId ? [taskId] : [],
@@ -185,7 +209,7 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
           if (saved.request_digest !== requestDigest) {
             throw new V1Error('idempotency_conflict', 'Idempotency-Key was already used with a different decision');
           }
-          return {status: 200, decisionId: saved.decision_id, intentId: saved.intent_id};
+          return {status: 200, decisionId: saved.decision_id, intentId: saved.intent_id, createdAt: saved.created_at};
         }
 
         const current = currentProposal(row, proposalId);
@@ -202,17 +226,20 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
         }
 
         const decisionId = 'DEC-' + randomUUID();
+        const createdAt = new Date(now).toISOString();
         insertDecision.run(workspace, decisionId, proposalId, version, digest, scope, decision, idempotencyKey,
-          requestDigest, new Date(now).toISOString());
+          requestDigest, createdAt);
         // The approval and intent are durable before calling the separate WorkStore.
         let intentId;
         if (decision === 'approve' && opportunity.category === 'sw_contest') {
           intentId = 'WINT-' + randomUUID();
           insertIntent.run(workspace, intentId, decisionId);
         }
-        return {status: 201, decisionId, intentId};
+        return {status: 201, decisionId, intentId, createdAt};
       });
-      return {status: result.status, body: response(result, body),
+      const reply = response(result, body);
+      publishDecision(result);
+      return {status: result.status, body: reply,
         ...(result.status === 200 ? {headers: {'Idempotent-Replayed': 'true'}} : {})};
     },
 

@@ -92,11 +92,12 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
   }
   const boundPreparationWork=preparationWork
     ? bindPreparationWork(store,work,v1Env[PREPARATION_WORKSPACE_ENV]?.trim(),preparationWork) : undefined;
-  const preparation=v1.preparation===undefined
-    ? openPreparationSource(v1Env,{clock,preparationWork:boundPreparationWork}) : null;
   const eventsDb=Object.hasOwn(v1,'db') ? v1.db : store.db;
   const discordEvents=discordWebhook && v1.events===undefined && eventsDb
     ? eventLogSource(eventsDb,{clock:v1.clock??clock}) : v1.events;
+  const preparation=v1.preparation===undefined ? openPreparationSource(v1Env,{
+    clock,preparationWork:boundPreparationWork,decisionEvents:discordWebhook?.includeDecisions?discordEvents:undefined,
+  }) : null;
   let v1Api;
   try {
     v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1Env,{clock}),

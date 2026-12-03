@@ -712,7 +712,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 결정은 최신 기획안 버전·digest와 현재 유효한 공고 revision을 사용한다. 불일치는 각각 409 `version_conflict`, `stale_proposal`, `revision_conflict`다. 계약의 `scope`는 `development`만 허용한다.
 - 첫 기록은 201과 `{"schemaVersion":1,"decisionId":"DEC-…","createdTaskIds":[]}` 형식으로 반환한다. 같은 키·본문은 200과 `Idempotent-Replayed: true`를 반환한다. 아직 업무를 만들지 못한 결정은 재요청에서 작업 생성을 재시도할 수 있다. 같은 키로 유효한 다른 결정을 보내면 409 `idempotency_conflict`다. 해당 버전에 최종 결정이 있거나 같은 버전을 다시 보류하면 409 `already_decided`다. 첫 보류 이후 최종 결정을 기록할 수 있다.
 - SW 대회 승인은 먼저 준비 DB에 결정과 업무 생성 의도를 함께 기록한다. WorkStore 연결이 꺼져 있으면 `createdTaskIds: []`와 `pendingWorkIntentId`를 반환한다. 장학금 승인, 보완, 거절, 보류에는 개발 의도가 없다.
-- 운영자가 서버 코드에서 같은 작업 공간의 작성 주체와 기존 공모전·개발 프로젝트를 명시적으로 연결하면 `createdTaskIds`에 실제 WorkStore의 `TASK-…` 식별자 한 개가 들어간다. 생성 직전에 기획안과 공고의 현재 버전을 검사한다. 준비 DB는 첫 연결 대상을 고정하며, 기록 저장에 실패해도 WorkStore의 멱등 영수증으로 같은 업무를 돌려준다. 연결 대상이 바뀐 미완료 기록은 503으로 응답한다. 이 경로에는 업무 실행이나 외부 알림이 연결되어 있지 않다.
+- 운영자가 서버 코드에서 같은 작업 공간의 작성 주체와 기존 공모전·개발 프로젝트를 명시적으로 연결하면 `createdTaskIds`에 실제 WorkStore의 `TASK-…` 식별자 한 개가 들어간다. 생성 직전에 기획안과 공고의 현재 버전을 검사한다. 준비 DB는 첫 연결 대상을 고정하며, 기록 저장에 실패해도 WorkStore의 멱등 영수증으로 같은 업무를 돌려준다. 연결 대상이 바뀐 미완료 기록은 503으로 응답한다. 업무 실행은 별도 경로다. 서버에서 X-1 작업자와 `includeDecisions: true`를 명시한 경우 같은 이벤트 피드에 결정 ID와 발생 시각만 발행한다. 준비 원장 영수증을 저장하기 전에 요청이 실패해도 같은 이벤트 ID를 사용한다. 발행 보존 기간을 넘긴 결정은 재발행하지 않는다. 전송은 주입된 전송기가 담당한다.
 - 보완 뒤에는 신뢰된 서버 코드가 변경된 기획안을 같은 ID의 다음 버전으로 저장할 수 있다. 기존 버전은 조회할 수 있으며 새 버전만 결정의 대상이 된다. 기획안 수정·발행 HTTP API는 없다.
 
 ### 2.2.8 활동 기록 (activity)

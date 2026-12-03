@@ -1127,7 +1127,7 @@
    "phase": "P5",
    "repo": "all",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "통합 E2E: 장학금 1 + SW 대회 1",
    "acceptance": [
     "ROADMAP P5 흐름 전 구간을 합성 fixture → 공개 원문 순으로 통과",
@@ -1142,13 +1142,13 @@
     "test/e2e/"
    ],
    "evidence": {
-    "command": "node --test test/e2e/p5-synthetic-services.test.mjs; npm run verify",
+    "command": "node --test test/e2e/p5-synthetic-services.test.mjs test/webhook-discord-outbox.test.mjs; npm run verify",
     "exit": 0,
-    "result": "1/1. 합성 장학금 1건과 SW 대회 1건으로 공고 조회→준비→기획안 비교→승인. 장학금·보완·거절은 개발 0건, SW 대회 수정안 승인은 1건. 다른 사용자·이전 버전 차단, 업무 저장 직후 장애 및 재시작·동시 재전송에서도 업무 1건. 전체 본체 943/931/0/12, MCP 24/24, CLI 34/34.",
+    "result": "집중 13/13. 합성 및 공식 공고 재현 각각 장학금 개발 0건, SW 수정안 승인 1건. 권한·버전·마감 차단, WorkStore 커밋 및 이벤트 발행 직후 구간 장애, 재시작·동시 재전송 후 중복 업무·중복 알림 0건. 본체 971/959/0/12, MCP 24/24, CLI 34/34.",
     "date": "2026-12-03",
-    "commit": "cf35a9c"
+    "commit": "ee0e1b5"
    },
-   "notes": "합성 및 공식 공고 2건을 접수 기간으로 재현한 HTTP·WorkStore 검수 완료. Tomcat·Oracle 실화면과 X-1 합성 알림 연결은 남음."
+   "notes": "사용자 지시 범위의 P5-A 서비스 검수 통과. 제브리스 Tomcat·Oracle 실화면 확인과 실제 Discord 발송은 별도."
   },
   {
    "id": "X-1",
