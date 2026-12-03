@@ -1155,7 +1155,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "Discord 웹훅 알림 + outbox",
    "acceptance": [
     "이벤트 → outbox → 발송, 재시도 상한, 중복 0",
@@ -1168,11 +1168,18 @@
     "src/outbox*",
     "src/notify/webhook*"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npm run verify; node --test test/webhook-discord-outbox.test.mjs",
+    "exit": 0,
+    "result": "본체 956개 중 944 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. Discord outbox 11/11 (합성 이벤트, 루프백 서버).",
+    "date": "2026-12-03",
+    "commit": "008a574",
+    "founderConfirmed": "2026-12-03"
+   },
    "risk": [
     "external-effect"
    ],
-   "notes": "1d655f4. 합성 디스패치와 재시도/불명 처리, 집중 5/5. 실제 작업자 연결, 운영 승인·독립 리뷰 대기."
+   "notes": "서버 주입형 발송 작업자. 공유 피드·결정 이벤트 선택·중복 방지·목적지 429 대기·정리·보존 공백을 검증했다. 2026-12-03 구인윤 develop push 승인. 실제 Discord 발송 금지. P5-A에서 결정 이벤트 발행을 연결한다."
   },
   {
    "id": "X-2",

@@ -630,6 +630,13 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 헤더: `X-CareerOn-Event-Id`, `X-CareerOn-Delivery-Id`, `X-CareerOn-Timestamp`, `X-CareerOn-Signature: sha256=<HMAC(secret, timestamp + "." + body)>`. 수신 측은 5분 넘은 timestamp를 거부.
 - 재시도: 2xx 외에는 지수 백오프(1m, 5m, 30m, 2h, 6h) 최대 5회 후 `dead`. 4xx(429 제외)는 즉시 `dead`. 결과 불명(timeout)은 재시도하되 수신 측이 `eventId`로 중복 제거.
 
+**Discord 작업자 (X-1)**
+
+- `makeServer(store, {discordWebhook: {db, send}})`에 별도 outbox SQLite 연결과 승인된 전송기를 주입한다. 일반 서버 실행에는 전송기가 설정되지 않는다. 검수는 루프백 가짜 HTTP 서버를 쓴다.
+- 작업자는 `GET /v1/events`와 동일한 이벤트 로그를 읽고, 큐 항목과 읽은 위치를 함께 커밋한다. 별도 채널의 작업자에는 별도 DB를 사용한다. 기본 구독은 공고 이벤트이며, 결정 이벤트 `decision.recorded`는 신뢰된 전용 피드에 대해 `includeDecisions: true`로 선택한다. Discord에는 고정 알림 문구와 이벤트 ID만 보내고 멘션을 차단한다.
+- 발송은 최대 5회 시도한다. 명시적 429만 제공된 지연과 백오프 중 긴 시간 뒤 재시도한다. 제공된 지연 동안 같은 목적지의 새 발송도 보류한다. 2xx는 `sent`, 요청이 거부된 4xx는 `dead`, 408·5xx·응답 유실·만료된 발송 권한은 `unknown`으로 기록한다. `unknown`은 자동 발송을 반복하지 않는다. 피드 세대가 달라지거나 보존 기간의 공백이 생기면 작업자는 커서를 진행하지 않는다.
+- `server.discordWebhook.runOnce()`로 합성 검수에서 주기를 기다리지 않고 실행할 수 있다. 주기 실행은 서버가 수신을 시작할 때 동작한다. 종료할 때 `await server.discordWebhook.stop()`으로 진행 중인 전송을 정리한 뒤 outbox DB를 닫는다. 운영 전송 설정과 실제 발송에는 별도 승인이 필요하다.
+
 ### 2.2.5 준비 요청 (prep request)
 
 **POST `/v1/prep-requests`** — 제브리스 서비스 인증과 `prep:write` 필요.

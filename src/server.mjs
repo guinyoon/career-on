@@ -45,6 +45,8 @@ import { AiUsageLedger,aiUsageGate } from './ai-usage.mjs';
 import { IcsFeedStore,opportunityCalendarSourceFromEnv } from './notify/ics-feeds.mjs';
 import { openPreparationSource,PREPARATION_DIR_ENV,PREPARATION_WORKSPACE_ENV } from './api-v1/preparation-source.mjs';
 import { bindPreparationWork } from './preparation-work.mjs';
+import { attachDiscordWebhookWorker } from './notify/webhook-discord.mjs';
+import { eventLogSource } from './api-v1/events.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -73,7 +75,7 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null,preparationWork=null}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null,preparationWork=null,discordWebhook=null}={}){
   // /v1 is the external client API; it has its own principals and never reaches the /api token path.
   // The candidate ledger (P1-D2) answers 503 unless CAREERON_V1_CANDIDATE_WORKSPACE names its workspace.
   // db: durable Idempotency-Key replay and the event feed (schema V15, P0-12/P0-11).
@@ -92,11 +94,15 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
     ? bindPreparationWork(store,work,v1Env[PREPARATION_WORKSPACE_ENV]?.trim(),preparationWork) : undefined;
   const preparation=v1.preparation===undefined
     ? openPreparationSource(v1Env,{clock,preparationWork:boundPreparationWork}) : null;
+  const eventsDb=Object.hasOwn(v1,'db') ? v1.db : store.db;
+  const discordEvents=discordWebhook && v1.events===undefined && eventsDb
+    ? eventLogSource(eventsDb,{clock:v1.clock??clock}) : v1.events;
   let v1Api;
   try {
     v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1Env,{clock}),
       aiUsage,...v1, opportunities:v1.opportunities??preparation?.opportunities,
-      preparation:v1.preparation??preparation?.ledger});
+      preparation:v1.preparation??preparation?.ledger,
+      ...(discordWebhook ? {events:discordEvents} : {})});
   } catch(error) {
     preparation?.close();
     throw error;
@@ -391,6 +397,10 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
   });
   server.aiUsage=aiUsageGate(aiUsage);
   if(preparation)server.once('close',preparation.close);
+  if(discordWebhook){
+    server.discordWebhook=attachDiscordWebhookWorker(server,{...discordWebhook,clock,
+      log:()=>discordEvents?.log()});
+  }
   return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
