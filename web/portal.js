@@ -40,7 +40,7 @@ function setPanel(name){
  text('private-title',pageTitles[name]??'회사 현황');
  if(name==='dashboard')loadCalendarPreview();
  if(name==='work')loadInstructions();
- if(name==='opportunities')loadOfficialDiscovery();
+ if(name==='opportunities'){loadCollectionStatus();loadOfficialDiscovery();}
  if(name==='calendar')loadCalendar();
  if(name==='reports'){renderActivityAudit();loadBrief();}
  if(name==='system')loadArchitecture();
@@ -638,6 +638,7 @@ function renderStaff(d){
  }
 }
 function logout(){
+ $('collection-status-rows').replaceChildren();text('collection-status-summary','');
  // Browser logout only ends the viewing session. Foreground operation expires by heartbeat; background operation survives.
  generation++;detailRequest++;calendarRequest++;calendarPreviewRequest++;currentTaskDetail=null;calendarData=null;calendarSelection=null;clearTimeout(timer);idleSession.stop();secret='';role='';latestDashboard=null;latestOperation=null;taskView='list';if($('task-detail-dialog').open)$('task-detail-dialog').close();if($('project-detail-dialog').open)$('project-detail-dialog').close();$('task-detail-facts').replaceChildren();$('task-detail-runs').replaceChildren();$('task-detail-events').replaceChildren();$('task-detail-history').replaceChildren();$('task-review-handoff-section').hidden=true;$('task-review-handoff-content').textContent='';$('task-review-handoff-copy').disabled=true;text('task-review-handoff-status','');$('task-detail-block-section').hidden=true;$('task-detail-evidence-section').hidden=true;$('task-detail-review-section').hidden=true;$('task-detail-review-actions').hidden=true;$('task-detail-transition-section').hidden=true;$('task-transition-target').replaceChildren();$('task-transition-reason').value='';$('task-transition-evidence').value='';text('task-transition-status','');$('task-detail-assignment-section').hidden=true;$('task-grant-controls').hidden=true;$('task-grant-bulk-section').hidden=true;$('task-grant-bulk-list').replaceChildren();$('task-grant-revoke').hidden=true;$('task-grant-employee').replaceChildren();$('task-grant-evidence').value='';text('task-assignment-current','');text('task-grant-status','');$('task-review-reason').value='';text('task-review-status','');text('task-review-guidance','');text('task-detail-block','');text('task-detail-evidence','');text('task-detail-review','');$('project-detail-facts').replaceChildren();$('project-detail-source').replaceChildren();$('project-detail-tasks').replaceChildren();$('project-detail-history').replaceChildren();text('task-detail-title','업무 상세');text('task-detail-subtitle','');text('task-detail-description','');text('task-detail-acceptance','');text('project-detail-title','프로젝트 상세');text('project-detail-subtitle','');text('project-detail-notes','');$('task-filter').value='all';$('task-department-filter').value='all';$('task-assignment-filter').value='all';$('secret').value='';$('admin').hidden=true;$('staff').hidden=true;$('admin-nav').hidden=false;
  $('start').disabled=true;$('stop').disabled=true;$('metrics').replaceChildren();$('employee-metrics').replaceChildren();$('employee-list').replaceChildren();$('task-list').replaceChildren();$('task-board').replaceChildren();$('task-board').hidden=true;$('task-list').hidden=false;$('task-view-list').classList.add('is-active');$('task-view-board').classList.remove('is-active');$('task-view-list').setAttribute('aria-pressed','true');$('task-view-board').setAttribute('aria-pressed','false');$('work-flow-summary').replaceChildren();$('project-list').replaceChildren();$('activity-list').replaceChildren();$('current-work').replaceChildren();$('attention-list').replaceChildren();
@@ -697,6 +698,31 @@ function renderOfficialDiscovery(d){
   card.append(top,meta,digest,facts,signalLine,factDetails,attachments,bodyDetails,link);captureRoot.append(card);
  }
  $('official-query-plan').textContent=(plan.queries??[]).map((x,i)=>(i+1)+'. '+x.query).join('\n')||'검색 계획이 없습니다.';
+}
+const collectionLabels={completed:'완료',partial:'부분 성공',failed:'실패',not_run:'미실행',missing:'기록 없음'};
+let collectionRequest=0;
+async function loadCollectionStatus(){
+ if(role!=='admin')return;
+ const g=generation,request=++collectionRequest,button=$('collection-status-refresh'),rows=$('collection-status-rows');
+ const current=()=>g===generation&&request===collectionRequest;
+ rows.replaceChildren();
+ button.disabled=true;
+ text('collection-status-summary','수집 상태를 불러오고 있습니다.');
+ try{
+  const report=await api('collection-status');
+  if(!current())return;
+  text('collection-status-summary',report.latestRunAt?'최근 수집 기록 '+fmtDate(report.latestRunAt):'수집 기록이 없습니다.');
+  for(const source of report.sources){
+   const row=el('tr'),heading=el('th','',source.label);
+   heading.scope='row';
+   row.append(heading,...[collectionLabels[source.status]??'확인 불가',fmtDate(source.lastAttemptAt),fmtDate(source.lastSuccessAt),source.pagesFetched??'미확인',source.candidateCount??'미확인'].map(value=>el('td','',value)));
+   rows.append(row);
+  }
+ }catch{
+  if(current())text('collection-status-summary','수집 기록을 불러오지 못했습니다.');
+ }finally{
+  if(current())button.disabled=false;
+ }
 }
 async function loadOfficialDiscovery(){
  if(role!=='admin')return;
@@ -792,6 +818,7 @@ for(const action of ['start','stop'])$(action).addEventListener('click',async()=
 });
 for(const event of ['pointerdown','keydown','touchstart','wheel','scroll'])window.addEventListener(event,touchSession,{passive:true});
 window.addEventListener('pagehide',logout);
+$('collection-status-refresh').addEventListener('click',loadCollectionStatus);
 $('arch-refresh').addEventListener('click',loadArchitecture);$('blueprint-refresh').addEventListener('click',loadBlueprints);$('official-discovery-refresh').addEventListener('click',loadOfficialDiscovery);$('official-capture-all').addEventListener('click',captureOfficialDiscovery);$('brief-refresh').addEventListener('click',loadBrief);$('instruction-refresh').addEventListener('click',loadInstructions);
 $('staff-refresh').addEventListener('click',async()=>{if(role!=='staff')return;const g=generation,button=$('staff-refresh');button.disabled=true;try{await refreshStaff(g,'업무와 알림을 새로고침했습니다.');}catch(error){if(g===generation)text('staff-task-status','새로고침하지 못했습니다. '+error.message);}finally{if(g===generation)button.disabled=false;}});
 $('instruction-form').addEventListener('submit',async e=>{

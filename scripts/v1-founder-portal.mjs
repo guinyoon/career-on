@@ -1,4 +1,5 @@
 import {makePortal,ManualOperation} from '../src/manual-company-portal.mjs';
+import {readCollectionStatus} from '../src/intake/collection-status.mjs';
 import {SpecialInstructions} from '../src/special-instructions.mjs';
 import {openV1StagingStore,readV1CompanyNextActions} from '../src/v1-staging.mjs';
 import {createV1OperationSession} from '../src/v1-operation-session.mjs';
@@ -59,6 +60,7 @@ try{
   server=makePortal({adminSecret,operation,specialInstructions,instructionPrincipal:commandPrincipal,
    officialDiscoveryRequest:async(action,input)=>action==='read'?readOfficialDiscoveryState(root):action==='capture'?captureOfficialSourcesToStaging(root,input.sourceIds):(()=>{throw Object.assign(Error('unknown official discovery action'),{status:404});})(),
    readDashboard:()=>readV1FounderDashboard(commandStore.db,workspace),
+   readCollectionStatus:()=>readCollectionStatus(commandStore.db,workspace),
    readTaskDetail:id=>readV1FounderTaskDetail(commandStore.db,workspace,id,{reviewActorId:commandPrincipal.id}),
    reviewTask:(id,input)=>new WorkStore(commandStore).review(commandPrincipal,id,input),
    transitionTask:(id,input)=>new WorkStore(commandStore).transition(commandPrincipal,id,input),

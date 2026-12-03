@@ -1,6 +1,7 @@
 import {WebhookOutbox} from '../outbox-discord.mjs';
 
 const LABELS = {
+  'collection.failed': '공고 수집에 실패했습니다. 관리자 포털의 수집 상태판을 확인하세요.',
   'opportunity.created': '새 공고가 등록됐어요.',
   'opportunity.revised': '공고 내용이 바뀌었어요.',
   'opportunity.state_changed': '공고 상태가 바뀌었어요.',
@@ -39,7 +40,7 @@ export async function dispatchDiscordOnce(outbox, send) {
 
 // The injected transport owns the destination and timeout. The DB belongs to the caller.
 export function attachDiscordWebhookWorker(server, {db, log, send, clock = Date.now,
-  includeDecisions = false, intervalMs = 1000, onError = () => {}}) {
+  includeDecisions = false, includeCollectionFailures = false, intervalMs = 1000, onError = () => {}}) {
   if (!db || typeof log !== 'function' || typeof send !== 'function' || typeof onError !== 'function') {
     throw new TypeError('Discord worker needs a database, feed and explicit transport');
   }
@@ -59,7 +60,7 @@ export function attachDiscordWebhookWorker(server, {db, log, send, clock = Date.
         if (stopped) return null;
         const feed = log();
         if (!feed) return null;
-        outbox ??= new WebhookOutbox(db, {clock, includeDecisions});
+        outbox ??= new WebhookOutbox(db, {clock, includeDecisions, includeCollectionFailures});
         outbox.stage(feed);
         return dispatchDiscordOnce(outbox, send);
       }).finally(() => { running = undefined; });

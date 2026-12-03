@@ -1,15 +1,21 @@
 import {randomUUID} from 'node:crypto';
 
 const TYPES = ['opportunity.created', 'opportunity.revised', 'opportunity.state_changed'];
+const COLLECTION_FAILURE = 'collection.failed';
 const RETRY_MS = [60_000, 300_000, 1_800_000, 7_200_000];
 const CLAIM_MS = 30_000;
 
 // The caller supplies a dedicated outbox database and one destination's delivery worker.
 export class WebhookOutbox {
-  constructor(db, {clock = Date.now, includeDecisions = false} = {}) {
+  constructor(db, {clock = Date.now, includeDecisions = false, includeCollectionFailures = false} = {}) {
     this.db = db;
     this.clock = clock;
-    this.types = includeDecisions ? [...TYPES, 'decision.recorded'] : TYPES;
+    this.types = [
+      ...TYPES,
+      ...(includeDecisions ? ['decision.recorded'] : []),
+    ];
+    this.stagedTypes = [...this.types, COLLECTION_FAILURE];
+    if (includeCollectionFailures === true) this.types.push(COLLECTION_FAILURE);
     db.exec(`
       CREATE TABLE IF NOT EXISTS discord_outbox_feed (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -58,7 +64,7 @@ export class WebhookOutbox {
       const now = this.clock();
       let count = 0;
       for (const event of items) {
-        if (this.types.includes(event.type)) {
+        if (this.stagedTypes.includes(event.type)) {
           count += Number(insert.run(event.sequence, event.eventId, event.type, now).changes);
         }
       }

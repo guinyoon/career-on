@@ -262,7 +262,7 @@ export class CandidateLedger {
    * last attempt / complete / partial / failed instants, consecutive incomplete runs and listings new in its latest run;
    * per (producer, listingId): the latest observation with first/last seen times. Full views can suggest duplicate groups.
    */
-  exportView() {
+  exportView({includeDuplicateGroups = true} = {}) {
     const { latestBySource, summary } = this.#sourceState();
     const candidates = this.#candidateRows(latestBySource);
     return {
@@ -271,7 +271,7 @@ export class CandidateLedger {
       generatedAt: new Date(this.#clock()).toISOString(),
       ...summary,
       candidates,
-      possibleDuplicates: groupDuplicateCandidates(candidates),
+      ...(includeDuplicateGroups ? {possibleDuplicates: groupDuplicateCandidates(candidates)} : {}),
     };
   }
 

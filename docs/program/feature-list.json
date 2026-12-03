@@ -1672,7 +1672,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "수집 상태판",
    "acceptance": [
     "관리자 포털에 출처별 상태, 실패 시 웹훅 경보"
@@ -1684,7 +1684,14 @@
    "owns": [
     "web/collection-status*"
    ],
-   "evidence": null
+   "notes": "관리자 포털에 워크스페이스별 수집 상태를 표시하고 X-1 outbox에서 합성 collection.failed 이벤트의 중복과 기본 발송 차단을 검증했다. 실제 후보 접수의 실패 이벤트 발행은 공유 v1 계약과 수집 원장 연결 뒤 이어서 검증한다. 운영 명령 재등록과 실제 발송은 계속 금지.",
+   "evidence": {
+    "command": "npm run verify",
+    "exit": 0,
+    "result": "본체 989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 13/13. 독립 리뷰 보완 반영, 실제 실패 발행 연결은 후속 작업.",
+    "date": "2026-12-03",
+    "commit": "23b0c0e"
+   }
   },
   {
    "id": "F-13",

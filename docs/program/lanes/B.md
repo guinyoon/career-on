@@ -96,6 +96,25 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · F-12 · 관리자 상태판과 경보 수신 검증
+
+- 최신 develop `c300b47`에 rebase한 뒤 `npm.cmd run verify` 종료 0. 본체 989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `node --test test/collection-status.test.mjs test/webhook-discord-outbox.test.mjs` 13/13, `node scripts/check-feature-list.mjs`와 `git diff --check` 종료 0. 독립 리뷰의 작업공간 피드·영속 발행 영수증 선행 조건과 중복 ID 회귀 테스트를 반영했다. 전체 후보를 읽는 상태 조회 비용은 후속 개선 사항이다.
+
+- 지정 작업트리 `GUINYOON/.worktrees/career-on-F-12`의 `feat/F-12-collection-status`로 샌드박스 구현 `5f5fcfc`와 검증 기록 `84e8c62`를 옮겼다. `npm.cmd run verify` 종료 0, 본체 985개 중 973 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check` 종료 0. 실제 실패 이벤트 발행 연결은 후속 작업이며 F-12 상태는 `in_progress`로 유지한다.
+
+- 관리자 포털 공고 화면에서 출처별 완료·부분 성공·실패·미실행·기록 없음, 마지막 시도·성공, 페이지와 후보 수를 표시한다. 접수 원장에 페이지 수가 없으면 미확인으로 표시한다. 원장 조회 실패는 503으로 반환한다.
+- X-1 outbox는 합성 `collection.failed` 이벤트를 중복 없이 대기열에 넣는다. 기본 설정에서는 해당 이벤트를 발송하지 않는다. 테스트는 주입한 가짜 전송 함수만 사용했다.
+- X-9 반영본 `6c9aaa5` 기준 `npm run verify` 종료 0. 본체 985개 중 973 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 화면 스크립트 구문과 관리자 HTTP 경로를 검증했다. 운영 명령 재등록과 실제 발송은 금지 상태다.
+- 상대에게: A가 `contracts/v1/event.schema.json`과 `/v1/events`에 `collection.failed`를 추가한다. 필수 필드는 `schemaVersion: 1`, `type: "collection.failed"`, `eventId`(같은 실패 실행을 재처리해도 동일한 불투명 ID), `sequence`(해당 작업공간 피드의 증가 순번), `occurredAt`(실행의 `observedAt`을 UTC ISO 8601로 정규화), `subjectRef: {kind: "collection_run", id: "<불투명 실행 ID>"}`, `payload: {schemaVersion: 1}`이다. 작업공간은 피드 범위로 적용한다. 이벤트 본문에는 출처 식별자·배치 ID·URL·오류 원문·개인정보를 넣지 않는다.
+  - 발행 연결의 선행 조건은 인증된 작업공간에 한정된 피드 접근이다. 현재 DB 공용 피드에는 작업공간 필터가 없으므로 A는 작업공간별 저장소·피드 격리 또는 서버 권한 필터를 먼저 구현하고 타 작업공간의 실패 시각 노출을 차단한다. 발행 영수증의 `(workspace, producer, observedMs)` 유일 키는 이벤트 보존 삭제 뒤에도 유지하여 늦은 배치와 재접수의 재발행을 막는다.
+  - 실제 수집 실패 → 경보 연결은 A의 계약과 발행 구현 뒤 연결한다. 후보 원장에 `sourceHealth: "failed"`인 접수를 저장하는 트랜잭션에서만 `(workspace, producer, Date.parse(observedAt))`당 이벤트 한 건을 원자적으로 기록한다. 재접수와 같은 실행의 여러 실패 배치는 같은 이벤트로 처리한다. 합성 접수로 중복 제거, 작업공간 격리, 기본 발송 차단을 검증한다.
+
+### 2026-12-03 · F-12 · develop 44fdb72에서 착수
+
+- 독립 작업공간을 만들고 npm ci --ignore-scripts --offline을 종료 0으로 마쳤다. 수집 상태는 기존 candidate-source-health 계산을 재사용하고, 관리자 포털의 권한 검사 뒤에 연결한다.
+- X-1의 현재 이벤트 소비 목록에는 수집 경보가 없다. 수집 경보 이벤트 계약과 연결이 남아 있다. 작성 시 이벤트 중복과 운영 발송 비활성 상태를 합성 데이터로 검증한다.
+- 상대에게: 수집 경보 이벤트 계약 변경이 필요하면 A 소유 계약 파일과 겹치므로 먼저 작업 경계를 맞춘다.
+
 ### 2026-12-03 · X-9 · develop e13e2be 기준 조율 검증
 
 - 선택 메뉴에는 공개 조직 저장소만 표시한다. 직접 입력과 선택 모두 프로젝트를 만들기 전에 인증 토큰 없이 GitHub 저장소의 공개 상태와 이름을 확인한다. 비공개·내부·이름 변경·조회 실패는 생성 전 중단한다.
