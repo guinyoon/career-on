@@ -1,0 +1,21 @@
+{
+  "name": "careeron-status",
+  "displayName": "Career On Status",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "guinyoon",
+  "engines": {"vscode": "^1.90.0"},
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {"supported": false},
+    "virtualWorkspaces": {"supported": false}
+  },
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {"command": "careeron.select", "title": "Career On: 공고 및 프로젝트 선택"},
+      {"command": "careeron.refresh", "title": "Career On: 상태 새로고침"},
+      {"command": "careeron.details", "title": "Career On: 준비 현황 보기"}
+    ]
+  }
+}

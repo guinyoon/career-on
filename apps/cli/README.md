@@ -35,6 +35,7 @@ node apps/cli/src/index.mjs help              # 또는 npx careeron help
 | `whoami` | `GET /v1/principal` | 인증만 | 표, `--json` |
 | `opportunity <id> [--revision N]` | `GET /v1/opportunities/{id}` | `opportunity:read` | JSON (공고 원장이 연결되지 않으면 404) |
 | `deadlines <id>` | 위 응답의 마감·자격 조건·출처만 | `opportunity:read` | 표, `--json` |
+| `tasks <projectId> [--status STATUS] [--cursor C] [--limit N]` | `GET /v1/projects/{id}/tasks` | `team:read` + 프로젝트 권한 | 표, `--json` |
 | `events [--cursor C] [--limit N] [--types a,b]` | `GET /v1/events` | `event:read` | 표, `--json` (피드 미설정이면 503 `unavailable`) |
 | `events --all [--max-pages N]` | 위 경로를 처음부터 끝까지 | `event:read` | 표, `--json` |
 | `candidates [--cursor C] [--limit N]` | `GET /v1/candidates/ledger` | `opportunity:read` | JSON. 백엔드가 `discord`·`jebris` 주체만 허용하므로 `plugin:` 주체는 403 |
@@ -59,7 +60,7 @@ careeron export candidates --out -                   # '-' 또는 --out 생략 =
 
 ## 아직 없는 것
 
-- `GET /v1/opportunities` 목록, `GET /v1/proposals/{id}`, `GET /v1/projects/{id}/tasks`: 백엔드에 경로가 없어 명령도 없다.
+- `GET /v1/opportunities` 목록, `GET /v1/proposals/{id}`: 백엔드에 경로가 없어 명령도 없다.
 - 일정 ICS(`GET /v1/calendar/feeds/{token}.ics`): 경로 안의 토큰이 자격 증명이라 CLI 인자로 받지 않는다. 캘린더 앱에서 피드 URL을 직접 구독한다.
 - `GET /v1/ai-usage`: 백엔드가 `jebris` 주체만 허용한다.
 

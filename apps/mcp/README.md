@@ -60,7 +60,7 @@ Claude Desktop (`claude_desktop_config.json`의 `mcpServers`에 같은 `command`
 | `get_candidate_ledger_page` | `GET /v1/candidates/ledger?limit=&cursor=` | `opportunity:read` | 제한: 백엔드가 `discord`·`jebris` 주체만 허용하므로 `plugin:` 주체는 403 |
 | `list_opportunities` | `GET /v1/opportunities` | `opportunity:read` | **아직 없음** — 호출하면 네트워크 없이 `not_available` |
 | `get_proposal` | `GET /v1/proposals/{id}` (승인 범위·완료 기준·대회 AI 규정) | `proposal:read` | **아직 없음** |
-| `list_project_tasks` | `GET /v1/projects/{id}/tasks` | `team:read` | **아직 없음** |
+| `list_project_tasks` | `GET /v1/projects/{id}/tasks` | `team:read` + 프로젝트 권한 | 동작 (업무 제목·상태·마감·버전) |
 
 `GET /v1/ai-usage`는 백엔드가 `jebris` 주체만 허용하므로 도구로 넣지 않았다.
 

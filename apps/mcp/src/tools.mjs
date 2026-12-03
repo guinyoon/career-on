@@ -146,16 +146,19 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'list_project_tasks',
-    title: 'List project tasks (not available yet)',
-    description: '[NOT AVAILABLE YET] Planned: GET /v1/projects/{projectId}/tasks, scope team:read (API.md §2.2.9). The backend does not serve this route yet.',
+    title: 'List project tasks',
+    description: 'Read a page of task summaries for a granted project (GET /v1/projects/{projectId}/tasks, team:read). Use nextCursor to continue.',
     inputSchema: {
       type: 'object',
-      properties: {projectId: {type: 'string', pattern: opportunityIdPattern}, cursor: cursorSchema},
+      properties: {projectId: {type: 'string', pattern: '^[A-Za-z0-9_-]{1,80}$'}, cursor: cursorSchema,
+        limit: limitSchema, status: {type: 'string',
+          enum: ['open', 'in_progress', 'blocked', 'in_review', 'rework', 'completed', 'cancelled']}},
       required: ['projectId'],
       additionalProperties: false,
     },
-    available: false,
-    route: 'GET /v1/projects/{projectId}/tasks',
+    available: true,
+    run: async (client, {projectId, cursor, status, limit}) =>
+      (await client.get('/v1/projects/' + encodeURIComponent(projectId) + '/tasks', {cursor, status, limit})).body,
   },
 ].map(tool => Object.freeze({...tool, annotations: readOnly})));
 

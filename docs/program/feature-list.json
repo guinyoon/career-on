@@ -1347,7 +1347,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "VS Code 확장",
    "acceptance": [
     "현재 업무·D-day·체크리스트 표시"
@@ -1358,7 +1358,14 @@
    "owns": [
     "apps/vscode/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify; node --test apps/vscode/test/status.test.mjs",
+    "exit": 0,
+    "result": "본체 984개 중 972 통과, 실패 0, 건너뜀 12. MCP 24/24, CLI 34/34. VS Code 합성 4/4, API·클라이언트 독립 검토 29/29.",
+    "date": "2026-12-03",
+    "commit": "feat/X-6-vscode-status"
+   },
+   "notes": "프로젝트별 team:read 권한으로 현재 업무·D-day·체크리스트를 표시한다. 실제 VS Code 확장 호스트 실화면 확인은 대기."
   },
   {
    "id": "X-7",

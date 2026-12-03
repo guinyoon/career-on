@@ -184,6 +184,24 @@ const COMMANDS = {
       if (item.state === 'conflict') out('주의: 출처끼리 내용이 다르다(state conflict). 공식 출처를 직접 확인한다.\n');
     },
   },
+  tasks: {
+    summary: '프로젝트 업무 조회 (GET /v1/projects/{id}/tasks, team:read)',
+    usage: 'careeron tasks <projectId> [--status STATUS] [--cursor C] [--limit 1-100] [--json]',
+    options: {...commonOptions, ...pagingOptions, status: 'value'},
+    async run({client, positionals, options, out}) {
+      if (positionals.length !== 1 || !/^[A-Za-z0-9_-]{1,80}$/u.test(positionals[0])) {
+        throw new UsageError('expected exactly one valid project id');
+      }
+      const [projectId] = positionals;
+      const cursor = cursorOption(options.cursor);
+      const limit = integerOption(options.limit, 'limit', 1, 100);
+      const {body} = await client.get('/v1/projects/' + encodeURIComponent(projectId) + '/tasks',
+        {cursor, limit, status: options.status});
+      if (options.json) return out(safeJson(wrap('project-tasks', body)) + '\n');
+      out(table(['taskId', 'title', 'status', 'end', 'version'].map(key => ({key, label: key})), body.tasks));
+      if (body.nextCursor) out(keyValues([['nextCursor', body.nextCursor]]));
+    },
+  },
   events: {
     summary: '변경 이벤트 피드 (GET /v1/events, event:read)',
     usage: 'careeron events [--cursor C] [--limit 1-100] [--types a,b] [--all [--max-pages N]] [--json]',

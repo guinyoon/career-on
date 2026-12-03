@@ -20,6 +20,7 @@ import {AuthFailureLimiter, EXTENSION_MANIFESTS_ENV, PRINCIPALS_ENV, authenticat
 import {IdempotencyStore, SqliteIdempotencyStore, bodyDigest, readIdempotencyKey} from './idempotency.mjs';
 import {assertNoPersonalData} from './personal-data.mjs';
 import {defaultRoutes} from './routes.mjs';
+import {projectTaskRoutes} from './project-tasks.mjs';
 import {preparationRoutes} from './preparation.mjs';
 import {eventLogSource} from './events.mjs';
 
@@ -149,6 +150,7 @@ export function createV1Api({
   authFailures = {},
   aiUsage = null,
   calendar = {},
+  projectTaskGrants = env.CAREERON_V1_PROJECT_TASK_GRANTS,
   extraRoutes = [],
 } = {}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
@@ -156,7 +158,8 @@ export function createV1Api({
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}), ...preparationRoutes(preparation), ...extraRoutes];
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}),
+    ...preparationRoutes(preparation), ...projectTaskRoutes({db, projectTaskGrants, principals: auth.principals}), ...extraRoutes];
 
   async function handle(req, res) {
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);

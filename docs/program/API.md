@@ -753,9 +753,11 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 
+프로젝트 업무 조회는 `CAREERON_V1_PROJECT_TASK_GRANTS`의 JSON 배열 `[{principalId, workspace, projectId}]`로 토큰 주체를 정확한 작업 공간과 프로젝트에 연결한다. 이 설정이 없거나 잘못되면 이 경로는 503이다. `team:read`가 없으면 403, 조회 허용이 없으면 404다. 한 페이지는 기본 50건, 최대 100건이다. `status`에는 `open`, `in_progress`, `blocked`, `in_review`, `rework`, `completed`, `cancelled`를 사용할 수 있다. `end`는 KST 마감 날짜이며 마감이 없으면 null이다. 응답에는 업무 본문과 검수 증거를 포함하지 않는다.
+
 | 메서드 · 경로 | scope | 요청 · 응답 요약 |
 |---|---|---|
-| GET `/v1/projects/{projectId}/tasks?status=&cursor=` | `team:read` | 업무 목록 `{taskId, title, status(open/completed), assigneeRef, start, end, issueRef:{repo,number,url}, version}` |
+| GET `/v1/projects/{projectId}/tasks?status=&cursor=&limit=` | `team:read` + 프로젝트 권한 | 업무 요약 `{schemaVersion, projectId, tasks:[{taskId,title,status,end,version}], nextCursor}` |
 | POST `/v1/projects/{projectId}/tasks` | `team:write` + `Idempotency-Key` | `{title, body, start, end, repositorySide, assigneeRef}` → 201. GitHub 이슈·캘린더 생성은 outbox로 비동기 |
 | PATCH `/v1/tasks/{taskId}` | `team:write` | `{expectedVersion, status?, title?, start?, end?}`. 불일치 409 `version_conflict` |
 | PUT `/v1/projects/{projectId}/scrum/{date}/{memberRef}` | `team:write` | `{todo, did}`. 같은 (프로젝트, 날짜, 사람)은 덮어쓰기 = 자연 멱등. `date`는 KST 날짜 |
