@@ -1127,7 +1127,7 @@
    "phase": "P5",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "통합 E2E: 장학금 1 + SW 대회 1",
    "acceptance": [
     "ROADMAP P5 흐름 전 구간을 합성 fixture → 공개 원문 순으로 통과",
@@ -1141,7 +1141,14 @@
    "owns": [
     "test/e2e/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --test test/e2e/p5-synthetic-services.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "1/1. 합성 장학금 1건과 SW 대회 1건으로 공고 조회→준비→기획안 비교→승인. 장학금·보완·거절은 개발 0건, SW 대회 수정안 승인은 1건. 다른 사용자·이전 버전 차단, 업무 저장 직후 장애 및 재시작·동시 재전송에서도 업무 1건. 전체 본체 943/931/0/12, MCP 24/24, CLI 34/34.",
+    "date": "2026-12-03",
+    "commit": "cf35a9c"
+   },
+   "notes": "합성 HTTP·WorkStore 서비스 구간 검증 완료. Tomcat·Oracle 실화면, 공개 원문, X-1 합성 알림 연결은 남음."
   },
   {
    "id": "X-1",

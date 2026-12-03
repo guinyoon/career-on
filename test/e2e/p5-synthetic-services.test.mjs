@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import test from 'node:test';
+import {openPreparationSource} from '../../src/api-v1/preparation-source.mjs';
+import {hashToken} from '../../src/api-v1/principals.mjs';
+import {OpportunityRevisionStore} from '../../src/opportunity-revision.mjs';
+import {makeServer} from '../../src/server.mjs';
+import {Store} from '../../src/store.mjs';
+import {WorkStore} from '../../src/work.mjs';
+
+const clock = () => Date.parse('2026-12-03T00:00:00Z');
+const fixture = name => JSON.parse(readFileSync(
+  new URL('../../contracts/v1/fixtures/valid/' + name + '.json', import.meta.url), 'utf8'));
+const member = 'usr_example01';
+const otherMember = 'usr_other01';
+
+test('P5-A: scholarship and SW contest through preparation, comparison and decisions on isolated services', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'p5-synthetic-'));
+  const enterpriseDir = join(root, 'enterprise');
+  const prepDir = join(root, 'prep');
+  mkdirSync(prepDir);
+  const prepFile = join(prepDir, 'preparation.sqlite');
+  const env = {CAREERON_V1_PREPARATION_DIR: prepDir, CAREERON_V1_PREPARATION_WORKSPACE: 'synthetic'};
+  const token = randomBytes(32).toString('base64url');
+  const principalsConfig = JSON.stringify([{
+    id: 'jebris', tokenSha256: hashToken(token),
+    scopes: ['opportunity:read', 'prep:write', 'proposal:read', 'decision:write'],
+  }]);
+  let store = new Store(enterpriseDir, {initialize: true});
+  let server;
+  t.after(async () => {
+    await stop();
+    store.close();
+    rmSync(root, {recursive: true, force: true, maxRetries: 5});
+  });
+
+  const writer = store.authenticate(store.provision({
+    id: 'p5-writer', workspace: 'synthetic', scopes: ['work:read', 'work:write'],
+  }));
+  const project = new WorkStore(store).createProject(writer, {
+    requestKey: 'p5-development', project: {title: '합성 SW 대회 검수', kind: 'development', department: 'A'},
+  });
+
+  async function start() {
+    server = makeServer(store, {clock, v1: {env, principalsConfig}, preparationWork: {principal: writer, projectId: project.id}});
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  }
+  async function stop() {
+    if (!server) return;
+    const running = server;
+    server = undefined;
+    await new Promise((resolve, reject) => running.close(error => error ? reject(error) : resolve()));
+  }
+  async function call(path, status, {data, access = token} = {}) {
+    const url = 'http://127.0.0.1:' + server.address().port + path;
+    const response = await fetch(url, {
+      method: data ? 'POST' : 'GET',
+      headers: {
+        ...(access ? {Authorization: 'Bearer ' + access} : {}),
+        ...(data ? {'Content-Type': 'application/json', 'Idempotency-Key': data.requestId ?? data.idempotencyKey} : {}),
+      },
+      body: data && JSON.stringify(data),
+    });
+    const body = await response.json();
+    assert.ok([status].flat().includes(response.status), path + ' status: ' + JSON.stringify(body));
+    return {body, status: response.status, replay: response.headers.get('Idempotent-Replayed')};
+  }
+  const proposalPath = (id, userRef = member) => '/v1/proposals/' + id + '?userRef=' + userRef;
+  const decision = (proposal, action, key, userRef = member) => ({
+    schemaVersion: 1, proposalId: proposal.proposalId, version: proposal.version, digest: proposal.digest,
+    scope: 'development', userRef, decision: action, idempotencyKey: key,
+  });
+  const submit = (data, status = 201) => call('/v1/decisions', status, {data});
+  const tasks = () => new WorkStore(store).listTasks(writer, project.id);
+
+  await start();
+  const scholarship = fixture('opportunity/revision-1');
+  const contest = {...scholarship, opportunityId: 'OPP-2', category: 'sw_contest', title: '합성 SW 대회'};
+  const db = new DatabaseSync(prepFile);
+  try {
+    const revisions = new OpportunityRevisionStore(db, 'synthetic', {clock});
+    revisions.ingest(scholarship);
+    revisions.ingest(contest);
+  } finally {
+    db.close();
+  }
+
+  async function prepare(opportunity, requestId) {
+    const path = '/v1/opportunities/' + opportunity.opportunityId;
+    assert.equal((await call(path, 401, {access: null})).body.error.code, 'unauthorized');
+    const {body: retrieved} = await call(path, 200);
+    assert.equal(retrieved.category, opportunity.category);
+    const data = {...fixture('prep-request/draft-proposal'), opportunityId: retrieved.opportunityId,
+      revision: retrieved.revision, requestId, minimalConditions: {}};
+    const {body: receipt} = await call('/v1/prep-requests', 201, {data});
+    const replay = await call('/v1/prep-requests', 200, {data});
+    assert.equal(replay.replay, 'true');
+    assert.deepEqual(replay.body, receipt);
+    const receiptPath = '/v1/prep-requests/' + requestId;
+    assert.deepEqual((await call(receiptPath + '?userRef=' + member, 200)).body, receipt);
+    await call(receiptPath + '?userRef=' + otherMember, 404);
+
+    assert.equal(receipt.proposalIds.length, 2);
+    const [a, b] = await Promise.all(receipt.proposalIds.map(async id => (await call(proposalPath(id), 200)).body));
+    assert.equal(a.role, b.role);
+    assert.equal(a.currentApproach, b.currentApproach);
+    assert.notDeepEqual(a.alternatives, b.alternatives);
+    await call(proposalPath(a.proposalId, otherMember), 404);
+    return [a, b];
+  }
+
+  const [scholarshipDraft] = await prepare(scholarship, 'PRQ-p5-scholarship');
+  assert.deepEqual((await submit(decision(scholarshipDraft, 'approve', 'DEC-p5-scholarship'))).body.createdTaskIds, []);
+  assert.deepEqual(tasks(), []);
+
+  const [a, b] = await prepare(contest, 'PRQ-p5-contest');
+  assert.deepEqual((await submit(decision(a, 'rework', 'DEC-p5-rework'))).body.createdTaskIds, []);
+  assert.deepEqual((await submit(decision(b, 'reject', 'DEC-p5-reject'))).body.createdTaskIds, []);
+  assert.deepEqual(tasks(), []);
+  const source = openPreparationSource(env, {clock});
+  try {
+    source.ledger.publishRevision(a.proposalId, member, a.version, {...a, goal: '보완된 합성 SW 검증 목표'});
+  } finally {
+    source.close();
+  }
+  const {body: revised} = await call(proposalPath(a.proposalId), 200);
+  assert.equal(revised.version, 2);
+  assert.equal((await submit(decision(a, 'approve', 'DEC-p5-stale'), 409)).body.error.code, 'version_conflict');
+  await submit(decision(revised, 'approve', 'DEC-p5-other', otherMember), 403);
+  assert.deepEqual(tasks(), []);
+
+  // Simulate loss of the preparation receipt after the separate WorkStore commit.
+  function updatePrep(sql) {
+    const connection = new DatabaseSync(prepFile);
+    try { connection.exec(sql); } finally { connection.close(); }
+  }
+  const approve = decision(revised, 'approve', 'DEC-p5-approve');
+  updatePrep("CREATE TRIGGER p5_fail_receipt BEFORE UPDATE ON prep_work_delivery BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END");
+  await submit(approve, 500);
+  assert.equal(tasks().length, 1);
+  const [created] = tasks();
+  await stop();
+
+  updatePrep('DROP TRIGGER p5_fail_receipt');
+  store.close();
+  store = new Store(enterpriseDir);
+  await start();
+  for (const replay of await Promise.all([submit(approve, 200), submit(approve, 200)])) {
+    assert.equal(replay.replay, 'true');
+    assert.deepEqual(replay.body.createdTaskIds, [created.id]);
+  }
+  assert.deepEqual(tasks().map(task => task.id), [created.id]);
+});
