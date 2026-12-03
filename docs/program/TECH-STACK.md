@@ -383,6 +383,48 @@
 
 ---
 
+
+### 8.4 S0-19 Discord dependency security review (2026-12-03)
+
+[Observed] Isolated branch `feat/S0-19-discord-dependencies`, originally based on `origin/develop` `6b48d74`, rebased to `c4dd542`. Only the root lockfile changes dependency resolution; manifests, application code, tests and root `src/` dependencies are unchanged. `npm ci --ignore-scripts` installed into this worktree without lifecycle scripts. No credentials, personal data, live bot, provider API, deployment or production migration was used. npm metadata/download/audit used `https://registry.npmjs.org`.
+
+The baseline `npm audit --workspace apps/discord --json` reported **12 dependency findings: 6 moderate, 5 high, 1 critical**. These are package findings, including inherited findings, not 12 demonstrated application exploits. `npm explain <package> --workspace apps/discord --json` and the installed package source were examined. In the paths below, `nm/` means root `node_modules/`; only gaxios has an additional vulnerable nested copy.
+
+| Package / baseline installed location | Installed dependency path from apps/discord | Actual application impact and decision |
+|---|---|---|
+| brace-expansion 2.1.4, `nm/brace-expansion` (high) | googleapis → googleapis-common → nested gaxios → rimraf → glob → minimatch → brace-expansion | Nested brace input can exhaust CPU/stack. No application glob/brace input call identified in the reviewed calendar/OAuth path. Compatible defense-in-depth patch to 2.1.8. |
+| cross-spawn 7.0.6, `nm/cross-spawn` (critical) | same chain through glob → foreground-child → cross-spawn | Advisory concerns Windows batch-file spawning with crafted arguments. Application child-process calls use Node APIs; no reachable cross-spawn/batch invocation identified from calendar/OAuth. Compatible patch to 7.1.2. |
+| gaxios 7.1.3, `nm/googleapis-common/node_modules/gaxios` (moderate) | googleapis 176.0.0 → googleapis-common 8.0.3 → gaxios 7.1.3 | Calendar/OAuth HTTP client is used; inherited finding is from rimraf, not a demonstrated HTTP-client flaw. Retained exact parent pin. Separate root gaxios 7.3.1 is not the vulnerable node. |
+| glob 10.5.0, `nm/glob` (moderate) | nested gaxios → rimraf 5.0.10 → glob | AbortSignal cancellation bypass can continue filesystem traversal. No application traversal or glob CLI call identified. Retained transitive range; patch is outside glob 10.x. |
+| googleapis-common 8.0.3, `nm/googleapis-common` (moderate) | googleapis 176.0.0 → googleapis-common | Inherited gaxios/rimraf/glob finding. Latest compatible 8.x still pins gaxios 7.1.3. Retained; no forced parent-major upgrade. |
+| minimatch 9.0.9, `nm/minimatch` (moderate) | glob 10.5.0 → minimatch | Glob-parts amplification and escape mismatch. No application-controlled glob pattern or escape call identified. Retained; patched major is outside glob's ^9.0.4 range. |
+| qs 6.16.0, `nm/qs` (moderate) | googleapis-common → qs | Advisory requires comma-format stringify with an own non-callable toString. Installed `build/src/apirequest.js` uses arrayFormat repeat; http2 has default/custom serialization. Exact exploit not demonstrated; compatible patch to 6.17.1 avoids carrying the defect. |
+| rimraf 5.0.10, `nm/rimraf` (moderate) | nested gaxios 7.1.3 → rimraf | Installed production dependency; inherited glob/minimatch finding. Literal rimraf import/call search in gaxios `build/{cjs,esm}/src` found none. No reachable call identified in reviewed application code; this is not proof of universal unreachability. Retained. |
+| sharp 0.35.3, `nm/sharp` (high) | direct ^0.35.3 | github-user.ts `renderGitHubGrass` rasterizes internally generated SVG from contribution data; arbitrary uploaded HEIF/SVG decode is not exposed here. Native librsvg still participates in the existing SVG path. Patch 0.35.6 plus matching binaries/libvips 1.3.5. |
+| undici 6.28.0, `nm/undici` (high) | discord.js / @discordjs/rest → undici | Network client reachable through Discord. Audit includes TLS validation/renegotiation, content-encoding and WebSocket/EventSource DoS; specific optional WebSocket/EventSource APIs are not directly used by our code. Compatible patch to 6.29.1. |
+| ws 8.21.3, `nm/ws` (high) | discord.js → @discordjs/ws → ws; @google/genai → ws | Discord gateway is an active WebSocket path; unbounded automatic pong responses can exhaust memory. Compatible patch to 8.23.1. Live gateway traffic was not tested. |
+| zod 4.5.4, `nm/zod` (high) | direct ^4.5.4 | External preparation-preview and review schemas use zod. Oversized constrained collections may exhaust memory during validation. Compatible patch to 4.6.7; production exploitability was not demonstrated. |
+
+[Observed] Targeted official npm command: `npm update brace-expansion cross-spawn gaxios glob googleapis-common minimatch qs rimraf sharp undici ws zod --workspace apps/discord --package-lock-only --ignore-scripts --registry=https://registry.npmjs.org`. npm selected compatible versions without manifest changes, overrides or `audit fix --force`. The only additional JS change is semver 7.8.5 → 7.8.6, required by sharp 0.35.6's ^7.8.6 dependency. Other updated entries are sharp's platform binaries/libvips. No new direct dependency was introduced.
+
+[Observed] Post-update audit: **5 moderate, 0 high, 0 critical**. Remaining names: gaxios, glob, googleapis-common, minimatch, rimraf. These remain installed production dependencies. Their reachability assessment above is limited to the examined source and current call paths. No advisory suppression or severity downgrade is used. Official npm metadata shows gaxios 7.1.4+ removes rimraf, but the compatible googleapis-common 8.x line pins 7.1.3. [Founder confirmed 2026-12-04] retain those five findings for this scoped patch; revisit when compatible parent metadata changes, before exposing filesystem-pattern/batch operations, or if a reachable use is found. A parent-major upgrade, package override or SDK replacement needs separate compatibility review.
+
+Sources: npm audit advisory links [brace CPU](https://github.com/advisories/GHSA-q2hr-2g5m-vwhr), [brace recursion](https://github.com/advisories/GHSA-qhr7-859c-m2p7), [brace comma recursion](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p), [Windows injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [glob cancellation](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [minimatch amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249), [minimatch escape](https://github.com/advisories/GHSA-c859-jr93-m5j4), [qs stringify](https://github.com/advisories/GHSA-6pq8-jhm2-2vcw), [sharp libheif](https://github.com/advisories/GHSA-rgj7-g3m4-5g8c), [sharp librsvg](https://github.com/advisories/GHSA-wq5f-xc86-pv6w), [undici TLS](https://github.com/advisories/GHSA-2m5v-pch6-74hx), [ws pong](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), [zod collections](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Full local audit JSON retains the other undici advisory records.
+
+Compatibility and licenses: observed Node v22.23.2 / win32-x64. Changed JS engines accept Node 22: sharp >=20.9, undici >=18.17, ws >=10, qs >=0.6, cross-spawn >=8, semver >=10; zod/brace-expansion declare no engine restriction. sharp is Apache-2.0; zod/undici/ws/cross-spawn/brace-expansion MIT; qs BSD-3-Clause; semver ISC. Matching @img sharp packages retain Apache-2.0 and platform-specific LGPL-3.0-or-later/MIT notices; libvips packages are LGPL-3.0-or-later. Package notices remain required on redistribution. Most sharp binaries require >=20.9; optional win32-ia32 requires ^20.9 and is not validated on Node 22. This run verifies Windows x64 only.
+
+Native smoke: the following command, run from the repository root, used one synthetic contribution day, no network or file output. Passed PNG format, width 30, height 138, 218 bytes, sharp 0.35.6, libvips 8.18.8. This checks the actual application's generated-SVG renderer on Windows x64; HEIF, malformed exploit files, Linux/other binaries and production deployment remain unverified.
+
+```powershell
+node --import tsx --input-type=module -e "import {renderGitHubGrass} from './apps/discord/src/services/github-user.ts'; import sharp from 'sharp'; const image=await renderGitHubGrass({totalContributions:1,totalCommitContributions:1,weeks:[{contributionDays:[{date:'2026-12-03',contributionCount:1,contributionLevel:'FIRST_QUARTILE',weekday:4}]}]}); const metadata=await sharp(image).metadata(); if(metadata.format!=='png'||metadata.width!==30||metadata.height!==138)throw new Error(JSON.stringify(metadata)); console.log(JSON.stringify({format:metadata.format,width:metadata.width,height:metadata.height,bytes:image.length,sharp:sharp.versions.sharp,vips:sharp.versions.vips}));"
+```
+
+Validation on c4dd542: npm ci --ignore-scripts, typecheck:discord, test:discord and verify exited 0. Discord 283/283; root 993 tests / 981 pass / 0 fail / 12 skip; MCP 24/24; CLI 34/34. An earlier patched Discord run had one Windows EBUSY temporary-directory cleanup after-hook failure in ux-time-flows; isolated repeat 10/10 and final complete 283/283 passed without code/test changes. Final audit exited 1 for five retained moderate findings. node scripts/check-feature-list.mjs and git diff --check exited 0.
+
+Rollback: revert this S0-19 commit and run `npm ci --ignore-scripts` from the restored lockfile in the isolated environment. This restores the original vulnerabilities; do not treat rollback as remediation. No schema, runtime data or deployment changed. Independent review completed and the founder approved develop push on 2026-12-04.
+
+---
+
 ## 9. 재검토 트리거 요약
 
 | 트리거 | 다시 볼 결정 |

@@ -2700,7 +2700,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "apps/discord 의존성 보안 경고 점검",
    "acceptance": [
     "npm audit 결과 12건(중간 6·높음 5·치명 1)의 패키지·경로·실제 영향 정리",
@@ -2716,7 +2716,15 @@
    "risk": [
     "security"
    ],
-   "notes": "P0-08 작업자가 npm ci 출력에서 발견 (2026-12-02), 미조사"
+   "notes": "기존 선언 범위의 보안 패치와 잔여 중간 5건 유지에 대해 2026-12-04 창업자가 develop push를 승인했다. googleapis 상위 버전이 제공될 때 중첩 gaxios 고정과 잔여 경고를 재점검한다.",
+   "evidence": {
+    "founderConfirmed": "2026-12-04",
+    "command": "npm.cmd ci --ignore-scripts --offline; npm.cmd run typecheck:discord; npm.cmd run test:discord; npm.cmd run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "691c46c 기준 승인 후 재검증. typecheck 종료 0, Discord 293/293, 본체 1020개 중 1008 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 공식 npm audit 종료 1, 중간 5·높음 0·치명 0. 원래 후보의 Windows x64 sharp 합성 렌더 검증과 잔여 의존 경로 검토를 유지했다. 2026-12-04 창업자가 develop push를 승인했고 googleapis 상위 버전 공개 시 재점검한다.",
+    "date": "2026-12-04",
+    "commit": "5dd2940"
+   }
   },
   {
    "id": "X-9",

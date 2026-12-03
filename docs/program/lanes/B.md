@@ -94,7 +94,17 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 ## 8. 진행 기록 (최신이 위, B만 고친다)
 
-항목 형식은 `### 2026-12-04 · F-3 · 활동 기반 스크럼 초안 통합 후보
+항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
+
+### 2026-12-04 · S0-19 · 창업자 승인 반영
+
+- 창업자가 후보 f2c0c2f의 develop push를 승인했다. evidence.founderConfirmed는 2026-12-04로 기록했다. 최신 develop에 rebase했고 691c46c의 devlog 변경 뒤 전체 검증을 다시 통과했다.
+- 후속 점검은 googleapis 상위 버전이 제공될 때 수행한다. googleapis-common의 중첩 gaxios 고정, rimraf·glob·minimatch 경로, 공식 audit과 실제 호출 경로를 다시 확인하고 호환성 검증 뒤 잔여 중간 5건의 처리 방안을 정한다.
+- §8 형식 안내 문장 안에 끼어든 기존 기록은 내용을 보존하고 각 날짜 제목으로 분리했다.
+
+- 승인 후 재검증은 npm.cmd ci --ignore-scripts --offline, npm.cmd run typecheck:discord, npm.cmd run test:discord, npm.cmd run verify 종료 0이다. 본체 1020개 중 1008 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, 이설 293/293. 공식 npm audit는 잔여 중간 5건으로 종료 1이며 높음·치명은 0건이다.
+
+### 2026-12-04 · F-3 · 활동 기반 스크럼 초안 통합 후보
 
 - 계획은 actor별 전날 KST 읽기 전용 API → 명시적 Discord 매핑과 제한 전송 → 기존 모달 두 진입점 연결 → 사용자 권한·수동 입력·시간 제한·근거 보존 회귀 → 전체 검증과 독립 리뷰 → 완료 범위 통합 순서다.
 - 전용 활동 원장과 기존 프로젝트 grant를 재사용하고 actor grant를 추가한다. 스키마 변경 없이 전날 범위의 commit·pr·design_version을 최대 20건 읽어 근거와 부분 결과 여부를 반환한다. 모델·공급자 호출은 0회다.
@@ -116,7 +126,6 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 - 상대에게: F-14는 GET `/v1/projects/{projectId}/activity`와 `/portfolio`를 사용한다. 계약 필드, digest, 현재 확인된 stage 또는 unknown, 페이지 커서를 제공한다. 포트폴리오는 sentences의 text·citations(activityId,url)·aiAssisted·stage를 표시한다. API.md §2.2.8에 scope와 설정을 기록했다. 실제 GitHub·Figma 수집기 및 제브리스 화면 연결은 해당 후속 기능에서 합성 데이터로 검증한다.
 - 실패·복구는 전용 설정이 잘못되면 503으로 닫고, 저장 실패는 전체 트랜잭션을 롤백한다. 코드 rollback 전에 이 기능을 비활성화하고 전용 DB는 보존한다. 배포·운영 principal·실데이터 연결은 실행하지 않았다.
 
-### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
 ### 2026-12-03 · F-7b · develop c4dd542 · 검증 후보 b1f0784
 
@@ -127,6 +136,16 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 - 실패·롤백: 알 수 없는 단계, 잘못된 날짜, 공식 마감 초과와 역전 의존 날짜는 저장 전에 거부한다. 승인 후 변경하려면 새 프로젝트 버전과 재승인이 필요하다. 기존 코드는 새 필드를 읽지 못하므로 롤백 전 해당 브리프를 종료하거나 후속 버전으로 교체해야 한다. 스키마·실제 데이터·외부 호출·배포 변경 없음.
 - 검증: 기준선 `npm run verify` 종료 0(989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34). 수정 전 `node --test --test-name-pattern='milestone' test/contest-workflow.test.mjs`의 두 회귀가 `invalid contest brief`로 실패했다. 구현 후 `node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs test/prep-plan.test.mjs test/work.test.mjs` 종료 0(40개 중 39 통과·0 실패·선택 렌더 1 건너뜀). 독립 리뷰에서 실행 차단 결함 없음, 직접 호출의 Date 맵은 실패 회귀 후 일반 객체만 허용하도록 보강했다. 조율자 독립 재실행 `node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs` 종료 0(20개 중 19 통과·0 실패·1 건너뜀). rebase 후 첫 `npm run verify`는 996개 중 983 통과·1 실패·12 건너뜀: `V1 founder portal starts with separated command principals and serves the persistent calendar`에서 `founder portal exited before readiness`. 같은 후보에서 `node --test test/v1-founder-portal.startup.test.mjs`는 2/2 통과. 원인은 미확인이며 관련 코드는 변경하지 않았다. 최종 `npm run verify` 재실행 종료 0(996개 중 984 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34). `git diff --check` 및 `node scripts/check-feature-list.mjs` 종료 0. 원격 c4dd542에 충돌 없이 rebase했고, 이후 제품 코드 변경은 없다.
 - 상대에게: `stageDueDays` 필드와 기본값·의존 순서 규칙은 API.md의 F-7b 설명에서 확인할 수 있다.
+
+
+### 2026-12-03 · S0-19 · 로컬 후보, 창업자 확인 대기
+
+- origin/develop 6b48d74에서 전용 worktree/브랜치를 만들고 c4dd542로 rebase했다. 공식 npm 도구로 기존 범위 안의 취약 의존성만 갱신했다. manifest·제품 코드·테스트는 바꾸지 않았다. sharp 0.35.6, zod 4.6.7, undici 6.29.1, ws 8.23.1, qs 6.17.1, cross-spawn 7.1.2, brace-expansion 2.1.8 및 sharp 필수 semver/바이너리만 변경한다.
+- 공식 npm audit --workspace apps/discord --json --registry=https://registry.npmjs.org 결과: 12건(중간 6·높음 5·치명 1) → 5건(중간 5·높음 0·치명 0), 잔여 경고로 종료 1. googleapis-common 8.x의 gaxios 7.1.3 고정으로 남은 gaxios·glob·googleapis-common·minimatch·rimraf는 설치된 production 의존성이다. 검토한 gaxios 런타임·캘린더/OAuth 경로에서 rimraf 호출을 찾지 못했으며 전체 도달 불가를 보장하지 않는다. 강제 업그레이드·override 대신 잔여 위험과 재검토 조건을 TECH-STACK §8.4에 기록했다.
+- npm.cmd ci --ignore-scripts --registry=https://registry.npmjs.org, npm.cmd run typecheck:discord, npm.cmd run test:discord, npm.cmd run verify 종료 0. 최종 이설 283/283, 본체 993개 중 981 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 최초 패치 이설 실행은 ux-time-flows after-hook의 Windows 임시 디렉터리 EBUSY 정리 실패 1건; 같은 파일 독립 재실행 10/10과 최종 전체 283/283 통과, 테스트 변경 없음. node scripts/check-feature-list.mjs와 git diff --check 종료 0.
+- 실제 renderGitHubGrass 합성 하루 native smoke: PNG 30×138, 218 bytes, sharp 0.35.6/libvips 8.18.8, Node 22.23.2 Windows x64 통과. 변경 패키지 라이선스·Node 엔진과 sharp LGPL notices 확인. win32-ia32 Node 20 한정, 다른 플랫폼·악성 HEIF/SVG·운영은 미검증이다. 실토큰·개인 데이터·외부 발송·배포·운영 이전 없음.
+- 창업자 대기: security risk 후보와 중간 5건 잔여 위험 확인. founderConfirmed를 기록하지 않았으며 통합·push하지 않았다. F-7b 뒤 조율자가 독립 검토/확인 후 통합한다.
+- 상대에게: 핵심 src 외부 의존성 0 유지. 후속 F-1 활동 원장 우선순위는 조율자가 진행한다.
 
 ### 2026-12-03 · F-12 후속 · 상태 조회 후보 본문 생략
 
