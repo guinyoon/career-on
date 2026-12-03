@@ -1450,7 +1450,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "팀원별 기여 기록",
    "acceptance": [
     "커밋·디자인 기여 집계 AI 0회"
@@ -1461,7 +1461,14 @@
    "owns": [
     "src/activity-contribution*"
    ],
-   "evidence": null,
+   "evidence": {
+    "founderConfirmed": "2026-12-04",
+    "command": "npm.cmd run verify; node --test test/activity-contribution.test.mjs test/activity-api.test.mjs test/activity-scrum-draft.test.mjs; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "c0fe143 기준 승인 후 재검증. 본체 1022개 중 1010 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 11/11과 독립 리뷰에서 차단 문제 없음. 2026-12-04 창업자가 후보 2bd34cd의 develop push를 승인했다. actorRef 개인 연결 가능성과 동기 전체 조회 비용을 기록했고 행 수·응답 크기 상한은 후속 항목으로 남겼다.",
+    "date": "2026-12-04",
+    "commit": "ec3301f"
+   },
    "risk": [
     "privacy"
    ]

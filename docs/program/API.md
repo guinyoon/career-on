@@ -777,6 +777,14 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 비어 있는 DID만 채우고 기존 DID·선택 TODO·직접 입력을 보존한다. 초안 조회 뒤 채널 권한을 다시 검사한다. 모달을 여는 단계에서는 저장하거나 발송하지 않으며 기존 제출 처리에서만 반영한다. URL 안의 쉼표는 근거 URL의 일부로 보존한다.
 - 제브리스는 로그인 사용자·프로젝트 멤버십을 확인한 서버에서 opaque actorRef를 결정하고 서비스 토큰으로 이 경로를 읽어야 한다. 브라우저가 넘긴 actorRef를 그대로 사용하지 않는다. 제브리스 표시와 실환경 Discord 응답 시간은 A의 후속 검증이 남아 있다.
 
+**[구현 확인] F-2 기록 기반 actor 집계**
+
+- GET `/v1/projects/{projectId}/activity-contributions`는 activity:read와 기존 프로젝트 grant를 확인한다. 전용 활동 원장의 해당 작업공간·프로젝트 전체 기록을 스트리밍하며 계약·digest·현재 업무 소속을 검증한다. 기록의 충돌이나 업무 소속 오류가 있으면 전체 응답을 오류로 닫는다.
+- 응답은 `{schemaVersion,projectId,countBasis:"recorded_events",actors:[{actorRef,commitCount,designVersionCount}],totals:{commitCount,designVersionCount},generatedWithAi:false}`다. GitHub commit과 Figma design_version 기록 수를 actorRef 순으로 반환한다. 동일 자연 키의 중복·충돌은 기존 원장 수집 규칙을 따른다.
+- 인정된 해당 종류의 기록이 있는 actor를 표시한다. 팀 명단·이름 결합은 제브리스의 사용자·프로젝트 권한 경계에서 다룬다. actorRef는 개인과 연결될 수 있는 식별 정보다.
+- 처리 시간은 전체 기록 수, 메모리·응답 크기는 집계 actor 수에 비례한다. 동기 전체 이력 조회이며 행 수·응답 상한과 처리 시간은 별도 제한하지 않았다. 대규모 성능은 미측정이다.
+- 2026-12-04 창업자가 개인정보 risk 후보의 develop push를 승인했다. 행 수·응답 크기 상한과 초과 시 응답 계약은 후속 작업으로 남겼다. 운영 데이터·설정·배포는 별도 승인 대상이다.
+
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 
 프로젝트 업무 조회는 `CAREERON_V1_PROJECT_TASK_GRANTS`의 JSON 배열 `[{principalId, workspace, projectId}]`로 토큰 주체를 정확한 작업 공간과 프로젝트에 연결한다. 이 설정이 없거나 잘못되면 이 경로는 503이다. `team:read`가 없으면 403, 조회 허용이 없으면 404다. 한 페이지는 기본 50건, 최대 100건이다. `status`에는 `open`, `in_progress`, `blocked`, `in_review`, `rework`, `completed`, `cancelled`를 사용할 수 있다. `end`는 KST 마감 날짜이며 마감이 없으면 null이다. 응답에는 업무 본문과 검수 증거를 포함하지 않는다.

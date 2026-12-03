@@ -1,3 +1,4 @@
+import {activityContributionRoutes} from './activity-contribution.mjs';
 import {activityScrumDraftRoutes} from './activity-scrum-draft.mjs';
 import {V1Error} from './api-v1/errors.mjs';
 import {parsePrincipals} from './api-v1/principals.mjs';
@@ -67,7 +68,7 @@ export function activityRoutes({source, projectsDb, grants: grantsRaw, principal
     })};
   }
   const query = ['kind', 'since', 'cursor', 'limit'];
-  return [...activityScrumDraftRoutes({source,projectGrants:grants,actorGrants,authorizeProject:projectWorkspace,requireTask,clock}),{
+  return [...activityContributionRoutes({source,authorizeProject:projectWorkspace,requireTask}),...activityScrumDraftRoutes({source,projectGrants:grants,actorGrants,authorizeProject:projectWorkspace,requireTask,clock}),{
     method: 'POST', path: /^\/v1\/activity$/u, scope: 'activity:ingest', write: true,
     bodyLimit: 1024 * 1024, idempotencyInHandler: true,
     handler({principal, body, headers}) {

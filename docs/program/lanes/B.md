@@ -96,6 +96,20 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · F-2 · 창업자 승인 반영
+
+- 창업자가 2026-12-04에 후보 2bd34cd의 develop push를 승인했다. evidence.founderConfirmed를 2026-12-04로 기록하고 최신 승인 S0-19 c0fe143 위의 전체 검증을 통과했다.
+- 후속 항목으로 전체 이력 동기 조회의 행 수·응답 크기 상한과 초과 시 응답 계약을 정의한다. 합성 대용량으로 처리 시간·메모리·응답 크기를 측정해 적용 범위를 정한다. 현재 조회 방식의 상한은 아직 적용 전이다.
+
+- 계획은 읽기 전용 프로젝트·actor 기록 집계 → 100건 초과·자연 중복·권한·변조 회귀 → 전체 검증과 독립 리뷰 → 개인정보 risk 확인 후 통합 순서다.
+- 활동 전체를 스트리밍 검증해 GitHub commit과 Figma design_version 기록을 actorRef별로 집계한다. 기존 전용 원장·프로젝트 grant·scope를 재사용한다. 결과는 기록 수이며 AI 호출 0회다.
+- 위험 검토에서 actorRef의 개인 연결 가능성과 집계 가시성을 확인했다. 현재 프로젝트·업무 소속과 모든 저장 행의 계약·digest를 확인하며 오류 시 부분 집계를 반환하지 않는다. 반환값은 actorRef와 두 기록 수로 한정하고 캐시는 no-store다.
+- 처리 시간은 전체 이력 수, 메모리와 응답 규모는 actor 수에 따라 증가한다. 동기 전체 조회의 행 수·처리 시간·응답 상한은 없다. 대규모 처리 성능은 미측정이다.
+- 실패 회귀는 미구현 경로 404로 확인했다. 구현 후 합성 123건의 전체 집계, 중복·충돌 제외, 작업공간·scope·프로젝트 격리, 업무 이동과 기록 변조 차단을 포함해 `node --test test/activity-contribution.test.mjs test/activity-api.test.mjs test/activity-scrum-draft.test.mjs` 11/11 통과했다. 독립 리뷰에서 차단 결함 없음. 전체 검증은 아래 결과와 같다.
+- 복구는 이 기능을 비활성화한 뒤 코드 revert로 수행하며 활동 원장은 보존한다. 검증은 합성 데이터와 읽기 전용 SQL로 수행했다.
+- 최종 검증: `npm.cmd run verify` 종료 0, 본체 1022개 중 1010 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 11/11, 독립 리뷰에서 차단 결함 없음. `node scripts/check-feature-list.mjs`와 커밋 전체 `git diff --check`로 기록을 확인한다. 개인정보 risk develop push 승인을 받아 반영 절차를 진행한다.
+- 상대에게: 확인 뒤 GET /v1/projects/{id}/activity-contributions의 actors와 totals를 사용할 수 있다. API.md §2.2.8에 기록 수의 의미와 조회 범위를 남겼다. F-3 제브리스 화면은 A의 인계 항목을 참조한다.
+
 ### 2026-12-04 · S0-19 · 창업자 승인 반영
 
 - 창업자가 후보 f2c0c2f의 develop push를 승인했다. evidence.founderConfirmed는 2026-12-04로 기록했다. 최신 develop에 rebase했고 691c46c의 devlog 변경 뒤 전체 검증을 다시 통과했다.
