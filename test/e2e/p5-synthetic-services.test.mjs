@@ -11,15 +11,25 @@ import {OpportunityRevisionStore} from '../../src/opportunity-revision.mjs';
 import {makeServer} from '../../src/server.mjs';
 import {Store} from '../../src/store.mjs';
 import {WorkStore} from '../../src/work.mjs';
+import {publicNotices, publicReplayAt} from './p5-public-notices.mjs';
 
-const clock = () => Date.parse('2026-12-03T00:00:00Z');
 const fixture = name => JSON.parse(readFileSync(
   new URL('../../contracts/v1/fixtures/valid/' + name + '.json', import.meta.url), 'utf8'));
 const member = 'usr_example01';
 const otherMember = 'usr_other01';
 
-test('P5-A: scholarship and SW contest through preparation, comparison and decisions on isolated services', async t => {
-  const root = mkdtempSync(join(tmpdir(), 'p5-synthetic-'));
+const scholarshipFixture = fixture('opportunity/revision-1');
+test('P5-A: synthetic scholarship and SW contest', t => rehearse(t, '2026-12-03T00:00:00Z', [
+  scholarshipFixture,
+  {...scholarshipFixture, opportunityId: 'OPP-2', category: 'sw_contest', title: '합성 SW 대회'},
+]));
+test('P5-A: replay two public notices during their original application windows',
+  t => rehearse(t, publicReplayAt, publicNotices, {historical: true}));
+
+async function rehearse(t, replayAt, [scholarship, contest], {historical = false} = {}) {
+  let now = Date.parse(replayAt);
+  const clock = () => now;
+  const root = mkdtempSync(join(tmpdir(), 'p5-services-'));
   const enterpriseDir = join(root, 'enterprise');
   const prepDir = join(root, 'prep');
   mkdirSync(prepDir);
@@ -78,8 +88,6 @@ test('P5-A: scholarship and SW contest through preparation, comparison and decis
   const tasks = () => new WorkStore(store).listTasks(writer, project.id);
 
   await start();
-  const scholarship = fixture('opportunity/revision-1');
-  const contest = {...scholarship, opportunityId: 'OPP-2', category: 'sw_contest', title: '합성 SW 대회'};
   const db = new DatabaseSync(prepFile);
   try {
     const revisions = new OpportunityRevisionStore(db, 'synthetic', {clock});
@@ -93,7 +101,7 @@ test('P5-A: scholarship and SW contest through preparation, comparison and decis
     const path = '/v1/opportunities/' + opportunity.opportunityId;
     assert.equal((await call(path, 401, {access: null})).body.error.code, 'unauthorized');
     const {body: retrieved} = await call(path, 200);
-    assert.equal(retrieved.category, opportunity.category);
+    assert.deepEqual(retrieved, {...opportunity, updatedAt: new Date(clock()).toISOString()});
     const data = {...fixture('prep-request/draft-proposal'), opportunityId: retrieved.opportunityId,
       revision: retrieved.revision, requestId, minimalConditions: {}};
     const {body: receipt} = await call('/v1/prep-requests', 201, {data});
@@ -109,6 +117,7 @@ test('P5-A: scholarship and SW contest through preparation, comparison and decis
     assert.equal(a.role, b.role);
     assert.equal(a.currentApproach, b.currentApproach);
     assert.notDeepEqual(a.alternatives, b.alternatives);
+    assert.ok(a.evidence.some(fact => fact.evidenceRefs.includes(opportunity.deadlines[0].evidenceRefs[0])));
     await call(proposalPath(a.proposalId, otherMember), 404);
     return [a, b];
   }
@@ -154,4 +163,14 @@ test('P5-A: scholarship and SW contest through preparation, comparison and decis
     assert.deepEqual(replay.body.createdTaskIds, [created.id]);
   }
   assert.deepEqual(tasks().map(task => task.id), [created.id]);
-});
+
+  if (historical) {
+    now = Date.parse('2026-12-03T00:00:00Z');
+    for (const opportunity of [scholarship, contest]) {
+      const data = {...fixture('prep-request/draft-proposal'), opportunityId: opportunity.opportunityId,
+        requestId: 'PRQ-expired-' + opportunity.opportunityId, minimalConditions: {}};
+      assert.equal((await call('/v1/prep-requests', 422, {data})).body.error.code, 'rule_violation');
+    }
+    assert.equal(tasks().length, 1);
+  }
+}

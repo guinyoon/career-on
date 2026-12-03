@@ -1148,7 +1148,7 @@
     "date": "2026-12-03",
     "commit": "cf35a9c"
    },
-   "notes": "합성 HTTP·WorkStore 서비스 구간 검증 완료. Tomcat·Oracle 실화면, 공개 원문, X-1 합성 알림 연결은 남음."
+   "notes": "합성 및 공식 공고 2건을 접수 기간으로 재현한 HTTP·WorkStore 검수 완료. Tomcat·Oracle 실화면과 X-1 합성 알림 연결은 남음."
   },
   {
    "id": "X-1",
