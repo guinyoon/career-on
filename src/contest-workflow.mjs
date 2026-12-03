@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {DomainError,text,day} from './store.mjs';
 import {WorkStore} from './work.mjs';
+import {acceptedDevelopmentHandoff} from './development-workflow.mjs';
 import {captureLineageValid} from './research-lineage.mjs';
 import {officialResearchAccessComplete} from './official-source-access.mjs';
 const fail=(status,message)=>{throw new DomainError(status,message);};
@@ -12,13 +13,21 @@ const checkKeys=['officialRequirements','eligibility','aiRules','deadline','subm
 const outputKinds=['document','prototype','presentation','video','design','data'];
 const pDigest=(project,version,body)=>sha(JSON.stringify([project,version,body]));
 function normalize(input){
- if(!exact(input,['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes','productionPolicy'])||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
+ const keys=['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes','productionPolicy'];
+ const hasDevelopmentHandoff=input&&Object.hasOwn(input,'developmentHandoff');
+ if(hasDevelopmentHandoff)keys.push('developmentHandoff');
+ if(!exact(input,keys)||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
  if(typeof input.deadlineKst!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d\+09:00$/.test(input.deadlineKst))fail(400,'exact confirmed KST deadline required');
+ const handoff=input.developmentHandoff;
+ if(hasDevelopmentHandoff&&(!input.outputs.includes('prototype')||!exact(handoff,['projectId','digest'])||
+   !id(handoff.projectId)||typeof handoff.digest!=='string'||!(/^[0-9a-f]{64}$/u.test(handoff.digest)))) {
+  fail(400,'prototype handoff requires a development project and artifact digest');
+ }
  const policy=input.productionPolicy;
  if(!exact(policy,['aiUse','deferredOutputs','notes'])||!['application_allowed','application_allowed_with_limits','unknown','application_prohibited'].includes(policy.aiUse)||!Array.isArray(policy.deferredOutputs)||policy.deferredOutputs.length>6||new Set(policy.deferredOutputs).size!==policy.deferredOutputs.length||!policy.deferredOutputs.every(x=>outputKinds.includes(x)&&!input.outputs.includes(x)))fail(400,'explicit production restrictions required; application and deferred outputs must be disjoint');
  const date=input.deadlineKst.slice(0,10);day(date);
  if(!Number.isFinite(Date.parse(input.deadlineKst)))fail(400,'invalid deadline');
- return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')}};
+ return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')},...(hasDevelopmentHandoff?{developmentHandoff:{projectId:handoff.projectId,digest:handoff.digest}}:{})};
 }
 const productionAllowed=b=>['application_allowed','application_allowed_with_limits'].includes(b.productionPolicy?.aiUse);
 function sources(db,w,project,body,now){
@@ -72,11 +81,16 @@ function acceptedStage(db,w,project,version,taskId){
  const a=db.prepare("SELECT a.id AS artifact_id,a.run_id,a.generation,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
  return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS')?a:null;
 }
+function prototypeHandoff(db, workspace, {developmentHandoff}) {
+ return developmentHandoff&&acceptedDevelopmentHandoff(db,workspace,developmentHandoff.projectId,developmentHandoff.digest);
+}
 export function contestStageGate(db,w,taskId,now){
  const row=db.prepare('SELECT * FROM contest_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
  const b=currentBrief(db,w,row.project_id,row.project_version,now);
  if(!b||taskId!==stageId(row.project_id,row.project_version,row.stage))return false;
  const s=b.stages.find(x=>x.stage===row.stage);if(!s)return false;
+ const handoffReady=stage=>stage!=='output-prototype'||!b.body.developmentHandoff||Boolean(prototypeHandoff(db,w,b.body));
+ if(!handoffReady(row.stage))return false;
  const t=db.prepare('SELECT project_id,data FROM task WHERE workspace=? AND id=?').get(w,taskId);
  if(!t||t.project_id!==row.project_id)return false;
  const td=JSON.parse(t.data);if(td.roleSlot!==s.role||td.title!==s.title||td.acceptance!==s.acceptance||td.dueDay!==b.body.deadlineKst.slice(0,10))return false;
@@ -86,7 +100,7 @@ export function contestStageGate(db,w,taskId,now){
   const node=b.stages.find(x=>x.stage===stage),tid=stageId(row.project_id,row.project_version,stage);
   const binding=db.prepare('SELECT 1 FROM contest_stage WHERE workspace=? AND task_id=? AND project_id=? AND project_version=? AND stage=?').get(w,tid,row.project_id,row.project_version,stage);
    const a=acceptedStage(db,w,row.project_id,row.project_version,tid);
-  if(!node||!binding||!a)return false;
+  if(!node||!binding||!a||!handoffReady(stage))return false;
   if(stage==='research'&&!officialResearchAccessComplete(db,w,a.run_id,a.generation,tid,a.created_by,now,{historical:true}))return false;
   if(stage==='plan'){
    const r=db.prepare('SELECT * FROM contest_plan_release WHERE workspace=? AND project_id=? AND project_version=?').get(w,row.project_id,row.project_version);
@@ -106,7 +120,9 @@ export function contestStageContext(db,w,taskId,now){
   if(!a)fail(409,'predecessor no longer current');
   return {stage,taskId:id,artifactId:a.artifact_id,digest:a.digest,body:a.body};
  });
- return {kind:'contest',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:b.row.digest,brief:b.body,predecessors,officialFactsVerifiedBySystem:false};
+ const developmentHandoff=row.stage==='output-prototype'?prototypeHandoff(db,w,b.body):null;
+ return {kind:'contest',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:b.row.digest,brief:b.body,predecessors,
+  ...(developmentHandoff?{developmentHandoff}:{}),officialFactsVerifiedBySystem:false};
 }
 export class ContestWorkflow{
  constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;this.work=new WorkStore(store);}
@@ -116,6 +132,7 @@ export class ContestWorkflow{
    const row=this.db.prepare('SELECT * FROM project WHERE workspace=? AND id=?').get(p.workspace,project);
    if(!row)fail(404,'project not found');
    const pd=JSON.parse(row.data),now=this.clock();
+   if(b.developmentHandoff&&!prototypeHandoff(this.db,p.workspace,b))fail(409,'current accepted development handoff required');
    if(row.version!==b.projectVersion||pd.kind!=='contest'||pd.status!=='active'||pd.duplicateCandidate||Date.parse(b.deadlineKst)<=now)fail(409,'active current nonduplicate contest and future confirmed deadline required');
    if(!sources(this.db,p.workspace,project,b,now))fail(409,'current independently reviewed official source records required');
    if(this.db.prepare('SELECT 1 FROM contest_brief WHERE workspace=? AND project_id=? AND project_version=?').get(p.workspace,project,row.version))fail(409,'immutable contest brief');

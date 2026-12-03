@@ -51,6 +51,15 @@ export function developmentStageGate(db,w,id){
  function ready(k){if(seen.has(k))return true;const n=c.stages.find(x=>x.key===k);if(!n||!accepted(db,w,p,v,n)||!n.depends.every(ready))return false;seen.add(k);return true;}
  return s.depends.every(ready);
 }
+export function acceptedDevelopmentHandoff(db, workspace, projectId, expectedDigest){
+ const project=db.prepare('SELECT version FROM project WHERE workspace=? AND id=?').get(workspace,projectId);
+ const approved=project&&current(db,workspace,projectId,project.version);
+ const handoff=approved?.stages.find(stage=>stage.key==='handoff');
+ if(!handoff)return null;
+ const artifact=accepted(db,workspace,projectId,project.version,handoff);
+ if(!artifact||artifact.digest!==expectedDigest||!developmentStageGate(db,workspace,artifact.task_id))return null;
+ return {projectId,projectVersion:project.version,artifactId:artifact.id,digest:artifact.digest};
+}
 export function developmentStageContext(db,w,taskId){
  const row=db.prepare('SELECT * FROM development_stage WHERE workspace=? AND task_id=?').get(w,taskId);if(!row)return null;
  if(developmentStageGate(db,w,taskId)!==true)fail(409,'development stage context no longer current');
@@ -60,7 +69,9 @@ export function developmentStageContext(db,w,taskId){
   if(!a)fail(409,'predecessor no longer current');
   return {stage:key,taskId:a.task_id,artifactId:a.id,digest:a.digest,body:a.body};
  });
- return {kind:'development',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:c.digest,brief:c.b,predecessors,repositoryVerifiedBySystem:false};
+ return {kind:'development',projectId:row.project_id,projectVersion:row.project_version,stage:row.stage,briefDigest:c.digest,brief:c.b,predecessors,
+  ...(row.stage==='baseline'?{emptyRepositoryProcedure:'Stop if no baseline exists. An authorized operator creates and verifies the initial README, license and ignore-file commit in the approved repository. Record its full SHA in a new development brief and obtain independent approval before continuing.'}:{}),
+  repositoryVerifiedBySystem:false};
 }
 export class DevelopmentWorkflow{
  constructor(store,{clock=Date.now}={}){this.store=store;this.db=store.db;this.clock=clock;this.work=new WorkStore(store);}

@@ -1795,8 +1795,14 @@
    "notes": "기존 유형 5종을 유지하고 scholarship·practice를 추가했다. 각 단계가 독립 검수를 통과하기 전에는 후속 단계나 완료 전환을 차단한다. 제출과 자동 실행은 이 트랙에 연결하지 않는다."
   },
   {
-   "status": "todo",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+    "command": "node --test test/contest-workflow.test.mjs test/development-workflow.test.mjs; npm run verify",
+    "exit": 0,
+    "result": "집중 15/14/0/1. X-1 기준 재검증 본체 956/944/0/12, MCP 24/24, CLI 34/34. 동일 작업 공간 승인 인계 digest 검증 및 빈 저장소 초기 커밋 안내.",
+    "date": "2026-12-03",
+    "commit": "513fc54"
+   },
    "id": "P3-E",
    "phase": "P3",
    "repo": "career-on",
@@ -1813,7 +1819,7 @@
     "src/contest-workflow.mjs",
     "src/development-workflow.mjs"
    ],
-   "notes": "프로젝트 키트 조사 불일치 #2, #3"
+   "notes": "공모전 prototype 브리프의 선택적 developmentHandoff를 승인된 개발 handoff artifact와 연결했다. 빈 저장소 절차는 baseline의 읽기 전용 안내로 제공한다."
   },
   {
    "status": "todo",

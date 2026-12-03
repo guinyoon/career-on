@@ -12,7 +12,9 @@ import {WorkStore} from '../src/work.mjs';
 import {Ops} from '../src/ops.mjs';
 import {Quality} from '../src/quality.mjs';
 import {People} from '../src/people.mjs';
-import {DevelopmentWorkflow,developmentStageGate} from '../src/development-workflow.mjs';
+import {acceptedDevelopmentHandoff,DevelopmentWorkflow,developmentStageGate} from '../src/development-workflow.mjs';
+import {ContestWorkflow} from '../src/contest-workflow.mjs';
+import {Evidence} from '../src/evidence.mjs';
 import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
 function fixture(t){
  const root=mkdtempSync(join(tmpdir(),'development-flow-')),store=new Store(join(root,'db'),{initialize:true});
@@ -73,8 +75,35 @@ test('approved development scope creates selected engineering stages and indepen
   const refs=claim.stageContext.predecessors;assert.equal(refs.length,2);
   f.ops.stageHandoff(worker,claim.run.id,{generation:claim.run.generation,artifactId:refs[0].artifactId,digest:refs[0].digest});
   assert.throws(()=>f.ops.finish(worker,claim.run.id,{generation:claim.run.generation,outcome:'result',result:'Incomplete integration'}),/required predecessor handoffs/);
- });f.complete(s.audit);f.complete(s.handoff);
+ });f.complete(s.audit);const handoff=f.complete(s.handoff);
  const r=f.flow.list(f.owner,f.project.id);assert.equal(r.briefs[0].tasks.filter(x=>x.status==='completed').length,7);assert.equal(r.deploymentAuthorized,false);
+ const link={projectId:f.project.id,digest:handoff.digest};
+ assert.deepEqual(acceptedDevelopmentHandoff(f.store.db,'A',link.projectId,link.digest),
+  {...link,projectVersion:1,artifactId:handoff.id});
+ assert.equal(acceptedDevelopmentHandoff(f.store.db,'B',link.projectId,link.digest),null);
+ const contest=f.work.createProject(f.owner,{requestKey:'contest-handoff',project:{
+  title:'Synthetic handoff contest',kind:'contest',department:'D',sourceUrl:'https://example.invalid/contest',status:'active'
+ }});
+ const principal=(id,scopes)=>f.store.authenticate(f.store.provision({id,workspace:'A',scopes}));
+ const evidence=new Evidence(f.store),sourceActor=principal('handoff-source',['evidence:record']);
+ const source=evidence.record(sourceActor,{projectId:contest.id,sourceUrl:contest.sourceUrl,title:'Synthetic notice',
+  excerpt:'Synthetic source',observedAt:Date.now(),limitations:'Fixture only'});
+ evidence.review(principal('handoff-source-reviewer',['evidence:review']),source.id,{digest:source.digest,
+  checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic independent review'});
+ const contestFlow=new ContestWorkflow(f.store);
+ const brief={projectVersion:1,officialSourceIds:[source.id],
+  deadlineKst:new Date(Date.now()+10*86400000+32400000).toISOString().slice(0,16)+'+09:00',
+  eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted use',submissionFormat:'Synthetic format',
+  requirements:'Synthetic requirements',outputs:['prototype'],participationNotes:'Synthetic participation',
+  productionPolicy:{aiUse:'application_allowed',deferredOutputs:[],notes:'Fixture only'},developmentHandoff:link};
+ assert.throws(()=>contestFlow.propose(f.owner,contest.id,{...brief,outputs:['document']}),{status:400});
+ assert.throws(()=>contestFlow.propose(f.owner,contest.id,{...brief,developmentHandoff:{...link,digest:'0'.repeat(64)}}),{status:409});
+ const recorded=contestFlow.propose(f.owner,contest.id,brief);
+ assert.equal(recorded.approved,false);
+ const data=JSON.parse(f.store.db.prepare('SELECT body FROM contest_brief WHERE workspace=? AND project_id=?').get('A',contest.id).body);
+ assert.deepEqual(data.developmentHandoff,link);
+ f.store.revoke(f.approver.id);
+ assert.equal(acceptedDevelopmentHandoff(f.store.db,'A',link.projectId,link.digest),null);
 });
 test('revoked scope approval and stale project version block work without touching other repositories',t=>{
  const f=fixture(t),a=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input)));
@@ -89,6 +118,7 @@ test('development worker receives scoped repository assertions and accepted dire
  const baseline=f.complete(s.baseline,(worker,claim)=>{
   assert.equal(claim.stageContext.kind,'development');assert.deepEqual(claim.stageContext.brief.repositories,f.input.repositories);
   assert.equal(claim.stageContext.repositoryVerifiedBySystem,false);assert.deepEqual(claim.stageContext.predecessors,[]);
+  assert.match(claim.stageContext.emptyRepositoryProcedure,/initial README, license and ignore-file commit/);
  });
  f.complete(s.design,(worker,claim)=>{
   const ref=claim.stageContext.predecessors[0],args={generation:claim.run.generation,artifactId:ref.artifactId,digest:ref.digest};

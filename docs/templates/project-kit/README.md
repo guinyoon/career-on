@@ -123,7 +123,7 @@
 |---|---|---|---|
 | 1 | 장학금·실기 연습 유형의 단계 순서는 WorkStore가 검수 결과로 제어한다 (`src/work.mjs`) | 실기 연습 업무는 사람이 수행한다 | 제출·외부 발송은 별도 승인 |
 | 2 | 공모전 `output-prototype`(H-R002) 단일 단계와 개발 프로젝트 단계(`baseline`…`handoff`)를 잇는 필드가 없다 | 요구사항→ERD→API→테스트 추적이 두 원장에 나뉨 | output-prototype 산출물에 개발 프로젝트 ID·`handoff` digest 기재 |
-| 3 | 개발 브리프는 GitHub URL과 40자 `baseCommit`을 요구한다 | 해커톤 첫날(빈 저장소)에는 개발 프로젝트를 만들 수 없음 | 초기 커밋(README·LICENSE·.gitignore) 후 개발 브리프 제안 |
+| 3 | 개발 브리프는 GitHub URL과 40자 `baseCommit`을 요구한다 | 해커톤 첫날(빈 저장소)에는 개발 프로젝트를 만들 수 없음 | 빈 저장소에서 멈춤 → 권한 있는 담당자가 승인 범위 안에서 README·LICENSE·.gitignore 초기 커밋과 원격 저장소 소유권을 확인 → 전체 SHA를 개발 브리프에 기록 → 독립 승인 |
 | 4 | 공모전 단계 작업의 `dueDay`가 모두 공고 마감일로 설정된다 (`approve`에서 `b.deadlineKst.slice(0,10)`) | 마감 역산 내부 마일스톤이 작업 원장에 반영되지 않음 | 10-schedule-wbs.md의 내부 마감을 별도 관리 |
 | 5 | `schedule-analysis.mjs`는 작업 24개 이하, 분 단위, `calendarModeled:false`, `resourceCapacityModeled:false` | 휴일·수업·인원 제약 미반영 | WBS에 수동 달력 보정 열 추가 |
 | 6 | 공모전 브리프에 심사 기준 전용 필드가 없다 (`requirements` 자유 텍스트) | 13 자가 점검이 구조화된 근거를 받지 못함 | 13에서 공고 revision 조항을 직접 인용 |
