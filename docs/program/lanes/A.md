@@ -138,6 +138,13 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · P2-F2·P2-E 후속 · 제브리스 develop `1101bba`, `f34e234`
+
+- 창업자 확인(2026-12-03): 일정 제목 필터 `1101bba`와 구독 관리 검증 후보 `c00fe31`의 `develop` push. 두 변경을 한 번에 반영하면서 구독 관리 커밋은 `f34e234`가 됐다.
+- 통합 후보에서 `JEBRIS_REQUIRE_NODE=1` 및 구인윤 공유 계약으로 `bash tools/run-tests.sh --fetch-servlet-api` 종료 0. 76개 소스 컴파일, 테스트 클래스 34/34, 배포 가드 30/30. 브라우저·서버 구독과 일정 제목 필터는 합성 검증했다. `sql/05` 실행, 실제 푸시 발송과 AI Hub 실호출은 금지 상태다.
+- `git rev-parse --show-toplevel`로 확인한 실제 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\jebris-P2-F2`, `C:\Users\user\Documents\GUINYOON\.worktrees\jebris-P2-E`, `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-P2-approvals`다. 기준 worktree `jebris`와 `career-on-codex`는 원격 추적용이고, 작업·검증·커밋은 위 작업 폴더에서 했다.
+- 창업자 대기: P4-B Codex·Claude 자동 실행의 ADR-010 차단 해제 결정.
+
 ### 2026-12-03 · P2-F2 및 P2-E · 제브리스 develop `fed21eb`, `20c38c8`
 
 - 창업자 확인(2026-12-03): 과거 질문별 일정 필터와 PWA manifest·서비스 워커 첫 버전의 `develop` push. 제브리스 클래스 33/33, 배포 가드 30/30을 각 후보에서 확인했다.

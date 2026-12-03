@@ -1034,12 +1034,12 @@
    "evidence": {
     "command": "node src/test/js/inbox-push.cjs; bash tools/run-tests.sh --fetch-servlet-api",
     "exit": 0,
-    "result": "PWA manifest와 서비스 워커 합성 검증. 클래스 33/33, 배포 가드 30/30.",
+    "result": "클릭 구독·회원별 등록·갱신·폐기 합성 검증 및 독립 재검토 통과. 클래스 34/34, 배포 가드 30/30.",
     "date": "2026-12-03",
-    "commit": "jebris 20c38c8",
+    "commit": "jebris f34e234",
     "founderConfirmed": "2026-12-03"
    },
-   "notes": "창업자 확인은 PWA·서비스 워커 첫 통합에만 적용된다. 브라우저·서버 구독 관리는 합성 검증 중이며 실제 발송은 금지.",
+   "notes": "창업자는 합성 검증을 마친 구독 관리 코드의 develop push를 승인했다. sql/05 적용과 실제 발송은 금지 상태다.",
    "risk": [
     "external-effect",
     "privacy"
@@ -2157,9 +2157,9 @@
    "evidence": {
     "command": "bash tools/run-tests.sh --fetch-servlet-api",
     "exit": 0,
-    "result": "질문별 일정 분류와 후속 대화 문맥 보존. 클래스 33/33, 배포 가드 30/30. 독립 재검토 통과.",
+    "result": "현재 일정 제목의 과거 답변 대조, 회원 범위, 일반 맥락 보존을 합성 검증했다. 통합 클래스 34/34, 배포 가드 30/30. 독립 재검토 통과.",
     "date": "2026-12-03",
-    "commit": "jebris fed21eb",
+    "commit": "jebris 1101bba",
     "founderConfirmed": "2026-12-03"
    },
    "id": "P2-F2",
@@ -2177,7 +2177,7 @@
    "owns": [
     "jebris/src/main/java/jebris/service/PromptBuilder.java"
    ],
-   "notes": "창업자 확인은 질문별 필터 통합에만 적용된다. 현재 일정 제목의 과거 답변 대조는 별도 승인 대상이며 AI Hub 실호출은 보류.",
+   "notes": "창업자는 현재 일정 제목의 과거 답변 대조 후속 변경의 develop push를 승인했다. AI Hub 실호출 검증은 금지 상태다.",
    "risk": [
     "privacy",
     "ai-call"
