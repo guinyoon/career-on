@@ -142,9 +142,9 @@
 
 - 구인윤과 제브리스 기준 worktree에서 `git pull --rebase origin develop` 종료 0. 구인윤 D25 문서 7커밋을 `git push origin HEAD:develop`으로 올렸고 CI 성공을 확인했다. 제브리스 P4-C는 2026-12-03 승인 후 `44d1789`에서 `13422d2`로 push했다.
 - A.md §3.1 대상 로컬 브랜치 5개를 정리했다. squash 이전 이력과 조합 검증 이력은 각 저장소의 `refs/archive/d25/` 아래에 보존했다. P3-A 생성기와 테스트, 조합 브랜치의 준비 원장 격리 코드와 테스트는 P2-H 사본과 일치했다.
-- 구인윤 P2-H를 원격 `d5962a1` 위로 충돌 없이 rebase했다(`9957ff4`). `npm run verify` 종료 0, 기준선 `d5962a1` CI는 본체 921개 중 909 통과·0 실패·12 건너뜀. P2-H 후보 `9957ff4` 로컬 실행은 본체 933개 중 921 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. `git diff --check origin/develop...HEAD`, `node scripts/check-feature-list.mjs` 종료 0.
+- 구인윤 P2-H를 원격 `d5962a1` 위로 충돌 없이 rebase했다(`9957ff4`). `npm run verify` 종료 0, 로컬 기준선 `d6f1790`은 본체 921개 중 909 통과·0 실패·12 건너뜀. P2-H 후보 `9957ff4` 로컬 실행은 본체 933개 중 921 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. GitHub Linux CI는 기준선 `d5962a1`에서 921개 중 907 통과·0 실패·14 건너뜀, P2-H `2f9f7b9`에서 933개 중 919 통과·0 실패·14 건너뜀. 두 CI 모두 성공했다. `git diff --check origin/develop...HEAD`, `node scripts/check-feature-list.mjs` 종료 0.
 - 제브리스는 `JEBRIS_REQUIRE_NODE=1`과 구인윤 `contracts/v1` 경로로 `bash tools/run-tests.sh --fetch-servlet-api`를 실행했다. `13422d2`는 70 소스 컴파일·32/32 클래스·공유 fixture 18건·배포 가드 30/30, P2-H 클라이언트 `9a9ae7d`는 72 소스 컴파일·33/33 클래스·공유 fixture 18건·배포 가드 30/30. 둘 다 종료 0.
-- 창업자 확인(2026-12-03): 제브리스 P4-C(`risk:ai-call`)와 양쪽 P2-H(`risk:external-effect`)의 develop push. P2-H의 실제 WorkStore 업무 연결, 공고 공급, Tomcat 실연동은 남아 있다. 구인윤·제브리스 P3-C 미커밋 작업은 보존했다.
+- 창업자 확인(2026-12-03): 제브리스 P4-C(`risk:ai-call`)와 양쪽 P2-H(`risk:external-effect`)의 develop push. P2-H는 구인윤 `2f9f7b9`와 제브리스 `387b0e8`로 원격 반영됐고 양쪽 CI가 통과했다. P2-H의 실제 WorkStore 업무 연결, 공고 공급, Tomcat 실연동은 남아 있다. 구인윤·제브리스 P3-C 미커밋 작업은 보존했다.
 
 ### 2026-12-03 · PM 작성 · 시작 상태
 
