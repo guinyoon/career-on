@@ -42,10 +42,10 @@ function opportunitySource(items) {
     .sort((a, b) => b.revision - a.revision)[0] ?? null};
 }
 
-// Test-only write route standing in for POST /v1/prep-requests until the ledger exists.
+// Test-only write route for exercising generic router validation and replay.
 function prepRoute(calls) {
   return {
-    method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true,
+    method: 'POST', path: /^\/v1\/test-preparation$/u, scope: 'prep:write', write: true,
     handler: ({body, principal}) => {
       calls.push({principal: principal.id, body});
       if (!validateContract('prep-request', body)) throw new V1Error('invalid_field', 'prep request does not match the v1 contract');
@@ -178,7 +178,7 @@ test('scopes are enforced per principal with 403 scope_required', async t => {
   const calls = [];
   const writes = await v1Server(t, {principalsConfig: config, extraRoutes: [prepRoute(calls)]});
   const body = fixture('valid/prep-request', 'draft-proposal.json');
-  assertEnvelope(await call(writes.root, '/v1/prep-requests', {token: tokens.discord, method: 'POST', body, headers: {'Idempotency-Key': 'key-00000001'}}), 403, 'scope_required');
+  assertEnvelope(await call(writes.root, '/v1/test-preparation', {token: tokens.discord, method: 'POST', body, headers: {'Idempotency-Key': 'key-00000001'}}), 403, 'scope_required');
   assert.equal(calls.length, 0);
 });
 
@@ -258,7 +258,7 @@ test('writes need Idempotency-Key; same key and body replays, different body is 
   const calls = [];
   const {root, api} = await v1Server(t, {principalsConfig: config, extraRoutes: [prepRoute(calls)]});
   const body = fixture('valid/prep-request', 'draft-proposal.json');
-  const post = (payload, key, token = tokens.jebris) => call(root, '/v1/prep-requests', {
+  const post = (payload, key, token = tokens.jebris) => call(root, '/v1/test-preparation', {
     token, method: 'POST', body: payload, headers: key === undefined ? {} : {'Idempotency-Key': key},
   });
 
@@ -284,7 +284,7 @@ test('writes need Idempotency-Key; same key and body replays, different body is 
   // Keys are scoped per principal: another client's identical key is independent.
   const otherPrincipal = JSON.stringify([...JSON.parse(config), {id: 'plugin:collector', scopes: ['prep:write'], tokenSha256: hashToken(tokens.next + 'x')}]);
   const shared = await v1Server(t, {principalsConfig: otherPrincipal, extraRoutes: [prepRoute(calls)], idempotency: api.idempotency});
-  const plugin = await call(shared.root, '/v1/prep-requests', {token: tokens.next + 'x', method: 'POST', body, headers: {'Idempotency-Key': 'prep-key-0001'}});
+  const plugin = await call(shared.root, '/v1/test-preparation', {token: tokens.next + 'x', method: 'POST', body, headers: {'Idempotency-Key': 'prep-key-0001'}});
   assert.equal(plugin.status, 202);
   assert.equal(plugin.headers.get('idempotent-replayed'), null);
   assert.equal(calls.length, 2);
@@ -303,7 +303,7 @@ test('write bodies must be JSON objects with a supported schemaVersion', async t
   const calls = [];
   const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [prepRoute(calls)]});
   const body = fixture('valid/prep-request', 'draft-proposal.json');
-  const post = (payload, headers = {}) => call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'body-key-0001', ...headers}});
+  const post = (payload, headers = {}) => call(root, '/v1/test-preparation', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'body-key-0001', ...headers}});
   const {schemaVersion, ...unversioned} = body;
   assert.equal(schemaVersion, 1);
   assertEnvelope(await post(unversioned), 400, 'invalid_field');
@@ -324,7 +324,7 @@ test('Jebris users are identified only by opaque userRef; personal fields are re
   const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [prepRoute(calls)]});
   const body = fixture('valid/prep-request', 'draft-proposal.json');
   let n = 0;
-  const post = payload => call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'pii-key-' + String(++n).padStart(4, '0')}});
+  const post = payload => call(root, '/v1/test-preparation', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'pii-key-' + String(++n).padStart(4, '0')}});
 
   assert.equal((await post(body)).status, 202);
   const personal = [
@@ -436,9 +436,9 @@ test('the default server has /v1 auth disabled when the environment carries no p
 
 test('asynchronous handlers are refused so idempotent writes cannot interleave', async t => {
   const {tokens, config} = principals();
-  const asyncRoute = {method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true, handler: async () => ({status: 202, body: {}})};
+  const asyncRoute = {method: 'POST', path: /^\/v1\/test-preparation$/u, scope: 'prep:write', write: true, handler: async () => ({status: 202, body: {}})};
   const {root, api} = await v1Server(t, {principalsConfig: config, extraRoutes: [asyncRoute]});
-  const failed = await call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: fixture('valid/prep-request', 'draft-proposal.json'), headers: {'Idempotency-Key': 'async-key-01'}});
+  const failed = await call(root, '/v1/test-preparation', {token: tokens.jebris, method: 'POST', body: fixture('valid/prep-request', 'draft-proposal.json'), headers: {'Idempotency-Key': 'async-key-01'}});
   assertEnvelope(failed, 500, 'internal_error');
   assert.equal(api.idempotency.size, 0);
 });
@@ -483,7 +483,7 @@ test('Idempotency-Key replay is durable: a restart still replays, a changed body
   const body = fixture('valid/prep-request', 'draft-proposal.json');
   const first = await v1Server(t, {principalsConfig: config, clock, db: e.db, extraRoutes: [prepRoute(calls)]});
   assert.ok(first.api.idempotency instanceof SqliteIdempotencyStore);
-  const post = (root, payload) => call(root, '/v1/prep-requests', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'durable-key-01'}});
+  const post = (root, payload) => call(root, '/v1/test-preparation', {token: tokens.jebris, method: 'POST', body: payload, headers: {'Idempotency-Key': 'durable-key-01'}});
   const created = await post(first.root, body);
   assert.equal(created.status, 202);
   assert.equal(calls.length, 1);
@@ -650,7 +650,7 @@ test('a contract body key must equal the Idempotency-Key header', async t => {
   const seen = [];
   const decisionRoute = {method: 'POST', path: /^\/v1\/decisions$/u, scope: 'prep:write', write: true,
     handler: ({body}) => { seen.push(body.idempotencyKey); return {status: 201, body: {schemaVersion: 1}}; }};
-  const requestRoute = {method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true, idempotencyKeyField: 'requestId',
+  const requestRoute = {method: 'POST', path: /^\/v1\/test-preparation$/u, scope: 'prep:write', write: true, idempotencyKeyField: 'requestId',
     handler: ({body}) => { seen.push(body.requestId); return {status: 202, body: {schemaVersion: 1}}; }};
   const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [decisionRoute, requestRoute]});
   const decision = fixture('valid/decision', 'approve.json');
@@ -660,10 +660,10 @@ test('a contract body key must equal the Idempotency-Key header', async t => {
   assert.deepEqual(mismatch.json.error.details, {field: 'Idempotency-Key'});
   assert.equal((await post('/v1/decisions', decision, decision.idempotencyKey)).status, 201);
   const prep = fixture('valid/prep-request', 'draft-proposal.json');
-  assertEnvelope(await post('/v1/prep-requests', prep, 'prep-key-0001'), 400, 'invalid_field');
+  assertEnvelope(await post('/v1/test-preparation', prep, 'prep-key-0001'), 400, 'invalid_field');
   const {requestId, ...withoutKey} = prep;
-  assertEnvelope(await post('/v1/prep-requests', withoutKey, requestId), 400, 'invalid_field');
-  assert.equal((await post('/v1/prep-requests', prep, prep.requestId)).status, 202);
+  assertEnvelope(await post('/v1/test-preparation', withoutKey, requestId), 400, 'invalid_field');
+  assert.equal((await post('/v1/test-preparation', prep, prep.requestId)).status, 202);
   assert.deepEqual(seen, [decision.idempotencyKey, prep.requestId]);
 });
 

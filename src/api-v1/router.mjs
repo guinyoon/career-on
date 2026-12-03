@@ -20,6 +20,7 @@ import {AuthFailureLimiter, EXTENSION_MANIFESTS_ENV, PRINCIPALS_ENV, authenticat
 import {IdempotencyStore, SqliteIdempotencyStore, bodyDigest, readIdempotencyKey} from './idempotency.mjs';
 import {assertNoPersonalData} from './personal-data.mjs';
 import {defaultRoutes} from './routes.mjs';
+import {preparationRoutes} from './preparation.mjs';
 import {eventLogSource} from './events.mjs';
 
 export const ALLOWED_HOSTS_ENV = 'CAREERON_V1_ALLOWED_HOSTS';
@@ -141,6 +142,7 @@ export function createV1Api({
   clock = () => Date.now(),
   db = null,
   opportunities,
+  preparation,
   candidates,
   events = db ? eventLogSource(db, {clock}) : undefined,
   idempotency = {},
@@ -154,7 +156,7 @@ export function createV1Api({
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}), ...extraRoutes];
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}), ...preparationRoutes(preparation), ...extraRoutes];
 
   async function handle(req, res) {
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);
@@ -214,6 +216,8 @@ export function createV1Api({
       if (keyField !== null && body[keyField] !== key) {
         throw new V1Error('invalid_field', 'Idempotency-Key must equal ' + keyField, {details: {field: 'Idempotency-Key'}});
       }
+      // Some write handlers commit their workspace-bound replay record with the domain write.
+      if (route.idempotencyInHandler) return reply(run(route.handler, {...context, body}));
       const scopeKey = IdempotencyStore.scope(principal.id, req.method, url.pathname, key);
       const digest = bodyDigest(body);
       const stored = replay.lookup(scopeKey, digest);

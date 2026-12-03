@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,rmSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
@@ -34,6 +34,17 @@ test('fresh isolated V1 runtime, no provisioned identity or migration, local HTT
   const response=await fetch(base+'/api/company/readiness',{headers:{Authorization:'Bearer '+token}});
   assert.equal(response.status,200);const b=await response.json();assert.equal(b.v1.projectCount,0);assert.equal(b.productionReady,false);
  }finally{await new Promise(ok=>server.close(ok));store.close();}
+});
+test('isolated V1 staging ignores the normal server preparation database configuration',t=>{
+ const f=fixture(t),normal=join(f.parent,'normal-preparation');mkdirSync(normal);initializeV1Staging(f.root);
+ const child=spawnSync(process.execPath,['--input-type=module','-e',`
+   import {openV1Staging} from './src/v1-staging.mjs';
+   openV1Staging(process.argv[1]).store.close();
+ `,f.root],{
+  encoding:'utf8',timeout:10000,env:{...process.env,CAREERON_V1_PREPARATION_DIR:normal,CAREERON_V1_PREPARATION_WORKSPACE:'normal'}
+ });
+ assert.equal(child.status,0,child.stderr);
+ assert.equal(existsSync(join(normal,'preparation.sqlite')),false);
 });
 test('ordinary enterprise or unrelated folder never accepted as staging',t=>{
  const f=fixture(t),legacy=join(f.parent,'legacy');const store=new Store(legacy,{initialize:true});store.close();

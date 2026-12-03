@@ -91,7 +91,8 @@ export function openV1Staging(input,{watchWorkspace=null,watchMode='foreground'}
  // No public research traffic from this isolated rehearsal runtime.
  try{
   const watch=watchWorkspace===null?null:watchMode==='snapshot'?{snapshot:()=>readWatchSnapshot(p.root)}:new OptimizationWatch();
-  const server=makeServer(store,{inspectionRoot:p.packages,repositoryRoot:p.repositories,optimizationWatch:watch,optimizationWorkspace:watchWorkspace,researchFetcher:async()=>{throw Error('external research disabled in V1 staging');}});
+  // The normal preparation ledger is outside the staging data root.
+  const server=makeServer(store,{v1:{preparation:null},inspectionRoot:p.packages,repositoryRoot:p.repositories,optimizationWatch:watch,optimizationWorkspace:watchWorkspace,researchFetcher:async()=>{throw Error('external research disabled in V1 staging');}});
   if(watch&&watchMode==='foreground'){server.once('listening',()=>watch.start());server.once('close',()=>watch.stop());}
   return {store,server,watch};
  }catch(e){store.close();throw e;}

@@ -2118,11 +2118,12 @@
   {
    "status": "in_progress",
    "evidence": {
-    "command": "node --test test/api-v1-preparation.test.mjs; git diff --check ff4904b...HEAD",
+    "command": "npm run verify; git diff --check origin/develop...HEAD; node scripts/check-feature-list.mjs; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<career-on-codex>/contracts/v1 bash tools/run-tests.sh --fetch-servlet-api",
     "exit": 0,
-    "result": "6/6. 기본 서버 임시 DB 재시작, 명시적 설정, 저장·조회와 재전송, 작업 공간 및 타 DB 격리.",
-    "date": "2026-12-02",
-    "commit": "cd67599"
+    "result": "구인윤 기준선 921/909/0/12, P2-H 933/921/0/12, MCP 24/24, CLI 34/34. 제브리스 P2-H 72개 소스 컴파일, 클래스 33/33, 공유 fixture 18건, 배포 가드 30/30.",
+    "date": "2026-12-03",
+    "commit": "career-on 9957ff4, jebris 387b0e8",
+    "founderConfirmed": "2026-12-03"
    },
    "id": "P2-H",
    "phase": "P2",
@@ -2146,7 +2147,7 @@
    "risk": [
     "external-effect"
    ],
-   "notes": "구인윤 8378563·제브리스 9a9ae7d. 스테이징을 일반 준비 원장에서 분리했고 독립 재검토 완료. 준비·스테이징 11/11, 제브리스 클래스 33/33·전체 소스 72 컴파일·공유 fixture 18건. D20 통합 승인·WorkStore·공고 공급·Tomcat 실연동 대기."
+   "notes": "구인윤 8378563·제브리스 9a9ae7d. 스테이징을 일반 준비 원장에서 분리했고 독립 재검토 완료. 준비·스테이징 11/11, 제브리스 클래스 33/33·전체 소스 72 컴파일·공유 fixture 18건. 2026-12-03 양쪽 develop push 승인. WorkStore·공고 공급·Tomcat 실연동 대기."
   },
   {
    "status": "done",
@@ -2218,14 +2219,14 @@
     "REQ-CO-009",
     "REQ-NFR-012"
    ],
-   "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음 | 2026-12-02 착수: worktrees career-on-P4-C, jebris-P4-C (feat/P4-C-ai-usage) | 현행화: 구인윤 9e98f8d 사용량 코드·테스트 3개 미추적. 제브리스 44d1789는 변경 없음. 두 저장소의 기능 커밋 0개. | 2026-12-02 통합: 구인윤 4cb6488, 제브리스 ab5ecbc. 남음: v1-staging 원장 연결, P4-A가 aiUsageGate 호출, API.md 범위 표, 운영 토큰·CAREERON_V1_PRINCIPALS 범위 부여(승인), 401/403 배치 폐기 정책, 재시작 시 미전송 기록 유실",
+   "notes": "독립 리뷰 지적: REQ-CO-009 Must인데 작업 없음 | 2026-12-02 착수: worktrees career-on-P4-C, jebris-P4-C (feat/P4-C-ai-usage) | 현행화: 구인윤 9e98f8d 사용량 코드·테스트 3개 미추적. 제브리스 44d1789는 변경 없음. 두 저장소의 기능 커밋 0개. | 2026-12-02 통합: 구인윤 4cb6488, 제브리스 ab5ecbc. 제브리스 develop push 승인 및 반영: 2026-12-03, develop 13422d2. 남음: v1-staging 원장 연결, P4-A가 aiUsageGate 호출, API.md 범위 표, 운영 토큰·CAREERON_V1_PRINCIPALS 범위 부여(승인), 401/403 배치 폐기 정책, 재시작 시 미전송 기록 유실",
    "evidence": {
     "command": "npm run verify (career-on develop after squash); JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<career-on-codex>/contracts/v1 bash tools/run-tests.sh --fetch-servlet-api (jebris develop after squash)",
     "exit": 0,
     "result": "career-on 824/812/0/12; jebris test classes 32/0, deploy-guard 30/30",
     "date": "2026-12-02",
     "commit": "career-on 4cb6488, jebris ab5ecbc",
-    "founderConfirmed": "2026-12-02"
+    "founderConfirmed": "2026-12-03"
    },
    "risk": [
     "ai-call"
