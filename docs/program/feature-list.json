@@ -1019,7 +1019,7 @@
    "phase": "P2",
    "repo": "jebris",
    "priority": "P3",
-   "status": "todo",
+   "status": "in_progress",
    "title": "Web Push/PWA",
    "acceptance": [
     "사용자 동작으로만 권한 요청, 토큰 폐기·재발급·중복 전송 처리",
@@ -1031,7 +1031,15 @@
    "owns": [
     "jebris/src/main/webapp/sw.js"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "node src/test/js/inbox-push.cjs; bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "PWA manifest와 서비스 워커 합성 검증. 클래스 33/33, 배포 가드 30/30.",
+    "date": "2026-12-03",
+    "commit": "jebris 20c38c8",
+    "founderConfirmed": "2026-12-03"
+   },
+   "notes": "창업자 확인은 PWA·서비스 워커 첫 통합에만 적용된다. 브라우저·서버 구독 관리는 합성 검증 중이며 실제 발송은 금지.",
    "risk": [
     "external-effect",
     "privacy"
@@ -2145,8 +2153,15 @@
    "notes": "P0-04 에이전트 발견 [코드 확인, 런타임 미검증] | 2026-12-02 P1-C 이후 경로를 apps/discord로 변경. 행 번호는 재확인 필요 | 2026-12-02 5차 묶음 착수: worktree GUINYOON/.worktrees/career-on-P0-08 (fix/P0-08-09-discord-types-tokens)"
   },
   {
-   "status": "todo",
-   "evidence": null,
+   "status": "in_progress",
+   "evidence": {
+    "command": "bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "질문별 일정 분류와 후속 대화 문맥 보존. 클래스 33/33, 배포 가드 30/30. 독립 재검토 통과.",
+    "date": "2026-12-03",
+    "commit": "jebris fed21eb",
+    "founderConfirmed": "2026-12-03"
+   },
    "id": "P2-F2",
    "phase": "P2",
    "repo": "jebris",
@@ -2162,7 +2177,7 @@
    "owns": [
     "jebris/src/main/java/jebris/service/PromptBuilder.java"
    ],
-   "notes": "P2-F 잔여 위험",
+   "notes": "창업자 확인은 질문별 필터 통합에만 적용된다. 현재 일정 제목의 과거 답변 대조는 별도 승인 대상이며 AI Hub 실호출은 보류.",
    "risk": [
     "privacy",
     "ai-call"
