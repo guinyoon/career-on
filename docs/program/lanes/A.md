@@ -138,6 +138,19 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · P3-C WorkStore 연결 · 구인윤 develop `820f0c0`
+
+- 구인윤 `7d1c4b4`, 제브리스 `4113ed3`. SW 대회 승인당 기존 WorkStore 프로젝트에 업무 한 건을 만들고 실제 ID를 표시한다. 보완·거절·장학금 승인은 개발 업무를 만들지 않는다. 업무 생성 전에 대상 프로젝트를 원장에 고정한다. 업무 저장 후 준비 영수증이 누락되면 같은 WorkStore 결과를 복구하고, 아직 업무가 없는 상태에서 공고가 바뀌면 신규 생성을 차단한다.
+- `node --test test/api-v1-decisions.test.mjs` 종료 0, 9/9. `node --test test/api-v1-preparation.test.mjs` 종료 0, 6/6. 일반 서버 HTTP 경로에서 별도 합성 DB 2개로 업무 생성과 서버 재시작 뒤의 재전송을 검증했다. `npm run verify` 종료 0, 본체 942개 중 930 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34.
+- 제브리스 `node --check src/main/webapp/js/inbox.js`, `JEBRIS_REQUIRE_NODE=1` 및 공유 계약으로 `bash tools/run-tests.sh --fetch-servlet-api` 종료 0. 전체 72 소스 컴파일, 테스트 클래스 33/33, 공유 fixture 18건, 배포 가드 30/30.
+- 창업자 대기: Tomcat·Oracle 환경에서 제브리스 비교→승인 실화면 확인
+
+### 2026-12-03 · P3-C 승인 원장 검증 · 구인윤 develop `820f0c0`
+
+- 양쪽 P3-C 미커밋 작업을 각 작업 브랜치에 커밋하고 P2-H가 반영된 각 `origin/develop` 위로 충돌 없이 rebase했다.
+- 구인윤 `node --test test/api-v1-decisions.test.mjs test/api-v1-preparation.test.mjs test/proposal-drafts.test.mjs test/api-v1.test.mjs` 종료 0, 45/45. 제브리스는 결정 테스트 fixture의 URL에 기존 `/v1` 경로를 추가했다(`7ce07ef`). `JEBRIS_REQUIRE_NODE=1` 및 공유 계약 경로로 `bash tools/run-tests.sh --fetch-servlet-api` 재실행, 종료 0, 72 소스·33/33 클래스·공유 fixture 18건·배포 가드 30/30.
+- 준비 DB는 SW 대회 승인당 업무 생성 의도 한 건을 저장한다. WorkStore 작업 공간·프로젝트 매핑과 승인 의도를 실제 업무 한 건으로 넘기는 재시도 경계가 남아 있다. 공고 수집은 이 흐름의 범위에서 보류했다.
+
 ### 2026-12-03 · §3.1 정리 및 P2-H 검증 · 구인윤 develop `d5962a1`
 
 - 구인윤과 제브리스 기준 worktree에서 `git pull --rebase origin develop` 종료 0. 구인윤 D25 문서 7커밋을 `git push origin HEAD:develop`으로 올렸고 CI 성공을 확인했다. 제브리스 P4-C는 2026-12-03 승인 후 `44d1789`에서 `13422d2`로 push했다.

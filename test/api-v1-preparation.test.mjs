@@ -12,6 +12,7 @@ import {createPreparationLedger} from '../src/api-v1/preparation.mjs';
 import {V1_API_SCHEMA} from '../src/v1-api-schema.mjs';
 import {makeServer} from '../src/server.mjs';
 import {Store} from '../src/store.mjs';
+import {WorkStore} from '../src/work.mjs';
 import {OpportunityRevisionStore} from '../src/opportunity-revision.mjs';
 
 const fixture = name => JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/' + name + '.json', import.meta.url)));
@@ -146,17 +147,17 @@ test('default server activates preparation only with its dedicated workspace and
   const file = join(preparation, 'preparation.sqlite');
   const token = randomBytes(32).toString('base64url');
   const principalsConfig = JSON.stringify([{id: 'jebris', tokenSha256: hashToken(token),
-    scopes: ['prep:write', 'proposal:read', 'opportunity:read']}]);
+    scopes: ['prep:write', 'proposal:read', 'opportunity:read', 'decision:write']}]);
   let store = new Store(enterprise, {initialize: true});
   let server;
-  async function start(env) {
-    server = makeServer(store, {clock, v1: {env, principalsConfig}});
+  async function start(env, preparationWork) {
+    server = makeServer(store, {clock, v1: {env, principalsConfig}, preparationWork});
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const url = 'http://127.0.0.1:' + server.address().port;
     return (path, data) => fetch(url + path, {
       method: data ? 'POST' : 'GET',
       headers: {Authorization: 'Bearer ' + token,
-        ...(data ? {'Content-Type': 'application/json', 'Idempotency-Key': data.requestId} : {})},
+        ...(data ? {'Content-Type': 'application/json', 'Idempotency-Key': data.requestId ?? data.idempotencyKey} : {})},
       body: data && JSON.stringify(data),
     });
   }
@@ -192,7 +193,7 @@ test('default server activates preparation only with its dedicated workspace and
     try {
       new OpportunityRevisionStore(db, 'other', {clock}).ingest(fixture('opportunity/revision-1'));
       assert.equal((await call(path, request)).status, 404);
-      new OpportunityRevisionStore(db, 'synthetic', {clock}).ingest(fixture('opportunity/revision-1'));
+      new OpportunityRevisionStore(db, 'synthetic', {clock}).ingest({...fixture('opportunity/revision-1'), category: 'sw_contest'});
     } finally {
       db.close();
     }
@@ -207,6 +208,38 @@ test('default server activates preparation only with its dedicated workspace and
     assert.deepEqual(await (await call(path + '/' + first + ref)).json(), result);
     assert.equal((await call(path, request)).status, 200);
     assert.equal(store.db.prepare("SELECT name FROM sqlite_schema WHERE name='prep_request'").get(), undefined);
+    await stop();
+
+    const work = new WorkStore(store);
+    const writer = store.authenticate(store.provision({
+      id: 'synthetic-preparation-writer', workspace: 'synthetic', scopes: ['work:read', 'work:write'],
+    }));
+    const projectId = work.createProject(writer, {
+      requestKey: 'project-preparation', project: {title: '합성 SW', kind: 'development', department: 'A'},
+    }).id;
+    assert.throws(() => makeServer(store, {
+      clock, v1: {env: {}, principalsConfig}, preparationWork: {principal: writer, projectId},
+    }), /dedicated preparation source/u);
+    call = await start(env, {principal: writer, projectId});
+    const proposal = await (await call('/v1/proposals/' + result.proposalIds[0] + ref)).json();
+    const approval = {
+      schemaVersion: 1, proposalId: proposal.proposalId, version: proposal.version, digest: proposal.digest,
+      userRef: request.userRef, scope: 'development', decision: 'approve', idempotencyKey: 'DEC-server-path',
+    };
+    const approved = await call('/v1/decisions', approval);
+    assert.equal(approved.status, 201);
+    const resultBody = await approved.json();
+    assert.equal(resultBody.createdTaskIds.length, 1);
+    assert.deepEqual(work.listTasks(writer, projectId).map(task => task.id), resultBody.createdTaskIds);
+
+    await stop();
+    store.close();
+    store = new Store(enterprise);
+    call = await start(env, {principal: writer, projectId});
+    const replay = await call('/v1/decisions', approval);
+    assert.equal(replay.status, 200);
+    assert.deepEqual(await replay.json(), resultBody);
+    assert.equal(new WorkStore(store).listTasks(writer, projectId).length, 1);
   } finally {
     await stop();
     store.close();

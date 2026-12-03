@@ -482,7 +482,7 @@
 | 500 | `internal_error`, `contract_violation` | 서버 실패, 저장 데이터가 계약에 맞지 않아 반환을 차단함 |
 | 503 | `unavailable` | 의존 장애·유지보수. `Retry-After` 포함 |
 
-`version_conflict`, `stale_proposal`, `source_unavailable`는 후속 엔드포인트의 오류 코드 제안이다.
+`source_unavailable`는 후속 엔드포인트의 오류 코드 제안이다.
 
 ### 2.1.5 상관관계 ID
 - 요청 헤더 `X-Correlation-Id`(UUID, 선택). 없으면 서버가 생성. 모든 응답 헤더와 오류 본문에 `correlationId`. 감사 로그·outbox·하위 호출(AI 호출 포함)에 같은 값을 전달.
@@ -654,7 +654,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.6 기획안 (proposal)
 
-**GET `/v1/proposals/{proposalId}?userRef=…&version=`** — 제브리스 서비스 인증과 `proposal:read` 필요. 요청자 및 작업 공간이 일치할 때 읽을 수 있으며 `version`은 선택이다. 현재 로컬 구현은 원장에 저장한 v1 초안을 반환한다.
+**GET `/v1/proposals/{proposalId}?userRef=…&version=`** — 제브리스 서비스 인증과 `proposal:read` 필요. 요청자 및 작업 공간이 일치할 때 읽을 수 있으며 `version`은 선택이다. 버전을 생략하면 원장의 최신 기획안을 반환한다.
 ```json
 {
   "schemaVersion": 1,
@@ -677,7 +677,7 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.7 승인 (decision)
 
-**POST `/v1/decisions`** — scope `decision:write`.
+**POST `/v1/decisions`** — 제브리스 서비스 인증과 `decision:write` 필요. 요청과 같은 `Idempotency-Key` 헤더를 보낸다.
 ```json
 {
   "schemaVersion": 1,
@@ -689,9 +689,12 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
   "idempotencyKey": "DEC-usr_9c1f-PRP-…-v2"
 }
 ```
-- `decision` ∈ `approve|rework|reject|defer`. `digest`가 해당 version의 digest와 다르면 422 `stale_proposal`(현재 `quality.mjs:84` digest 확인 관행).
-- 201 `{"decisionId":"…","createdTaskIds":["TSK-…"]}`. 같은 `idempotencyKey` 재요청 → 200 같은 결과(**개발 업무는 1개만**), 같은 키·다른 내용 → 409.
-- 이미 다른 키로 같은 (proposalId, version)에 최종 결정이 있으면 409 `already_decided`.
+- 같은 준비 공간의 기획안 요청자만 결정할 수 있다. 다른 요청자는 403, 기획안 없음 또는 다른 공간은 404다.
+- 결정은 최신 기획안 버전·digest와 현재 유효한 공고 revision을 사용한다. 불일치는 각각 409 `version_conflict`, `stale_proposal`, `revision_conflict`다. 계약의 `scope`는 `development`만 허용한다.
+- 첫 기록은 201과 `{"schemaVersion":1,"decisionId":"DEC-…","createdTaskIds":[]}` 형식으로 반환한다. 같은 키·본문은 200과 `Idempotent-Replayed: true`를 반환한다. 아직 업무를 만들지 못한 결정은 재요청에서 작업 생성을 재시도할 수 있다. 같은 키로 유효한 다른 결정을 보내면 409 `idempotency_conflict`다. 해당 버전에 최종 결정이 있거나 같은 버전을 다시 보류하면 409 `already_decided`다. 첫 보류 이후 최종 결정을 기록할 수 있다.
+- SW 대회 승인은 먼저 준비 DB에 결정과 업무 생성 의도를 함께 기록한다. WorkStore 연결이 꺼져 있으면 `createdTaskIds: []`와 `pendingWorkIntentId`를 반환한다. 장학금 승인, 보완, 거절, 보류에는 개발 의도가 없다.
+- 운영자가 서버 코드에서 같은 작업 공간의 작성 주체와 기존 공모전·개발 프로젝트를 명시적으로 연결하면 `createdTaskIds`에 실제 WorkStore의 `TASK-…` 식별자 한 개가 들어간다. 생성 직전에 기획안과 공고의 현재 버전을 검사한다. 준비 DB는 첫 연결 대상을 고정하며, 기록 저장에 실패해도 WorkStore의 멱등 영수증으로 같은 업무를 돌려준다. 연결 대상이 바뀐 미완료 기록은 503으로 응답한다. 이 경로에는 업무 실행이나 외부 알림이 연결되어 있지 않다.
+- 보완 뒤에는 신뢰된 서버 코드가 변경된 기획안을 같은 ID의 다음 버전으로 저장할 수 있다. 기존 버전은 조회할 수 있으며 새 버전만 결정의 대상이 된다. 기획안 수정·발행 HTTP API는 없다.
 
 ### 2.2.8 활동 기록 (activity)
 

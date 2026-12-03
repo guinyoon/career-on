@@ -1,4 +1,5 @@
 import {draftOpportunityProposals} from '../proposal-drafts.mjs';
+import {createDecisionLedger} from '../decision-ledger.mjs';
 import {validateContract} from '../contract-validate.mjs';
 import {OpportunityRevisionStore} from '../opportunity-revision.mjs';
 import {DomainError} from '../store.mjs';
@@ -49,7 +50,7 @@ function readUserRef(query) {
   return ref;
 }
 
-export function createPreparationLedger(db, {workspace, clock = Date.now}) {
+export function createPreparationLedger(db, {workspace, clock = Date.now, preparationWork}) {
   if (typeof workspace !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/u.test(workspace)) {
     throw new TypeError('preparation workspace required');
   }
@@ -60,11 +61,7 @@ export function createPreparationLedger(db, {workspace, clock = Date.now}) {
   const ids = db.prepare('SELECT proposal_id FROM prep_proposal WHERE workspace=? AND request_id=? ORDER BY ordinal');
   const insert = db.prepare('INSERT INTO prep_request VALUES(?,?,?,?,?,?,?,?,?)');
   const insertProposal = db.prepare('INSERT INTO prep_proposal VALUES(?,?,?,?,?)');
-  const findProposal = db.prepare(`
-    SELECT p.document FROM prep_proposal p JOIN prep_request r
-      ON p.workspace=r.workspace AND p.request_id=r.request_id
-    WHERE p.workspace=? AND p.proposal_id=? AND r.user_ref=?
-  `);
+  const decisions = createDecisionLedger(db, {workspace, clock, opportunities, preparationWork});
 
   function result(requestId, row) {
     return {
@@ -129,22 +126,7 @@ export function createPreparationLedger(db, {workspace, clock = Date.now}) {
       if (!row || row.user_ref !== userRef) requestNotFound();
       return result(requestId, row);
     },
-    proposal(proposalId, userRef, version) {
-      const row = findProposal.get(workspace, proposalId, userRef);
-      if (!row) requestNotFound();
-      let proposal;
-      try { proposal = JSON.parse(row.document); }
-      catch { throw new V1Error('contract_violation', 'stored proposal fails its contract'); }
-      if (!validateContract('proposal', proposal) || proposal.proposalId !== proposalId) {
-        throw new V1Error('contract_violation', 'stored proposal fails its contract');
-      }
-      const {digest, ...unsigned} = proposal;
-      if (digest !== bodyDigest(unsigned)) {
-        throw new V1Error('contract_violation', 'stored proposal fails its digest check');
-      }
-      if (version !== null && proposal.version !== Number(version)) requestNotFound();
-      return proposal;
-    },
+    ...decisions,
   };
 }
 
@@ -155,6 +137,11 @@ export function preparationRoutes(ledger) {
     return ledger;
   }
   return [
+    {
+      method: 'POST', path: /^\/v1\/decisions$/u, scope: 'decision:write', write: true,
+      idempotencyKeyField: 'idempotencyKey', idempotencyInHandler: true,
+      handler: ({principal, body}) => authorized(principal).decide(body),
+    },
     {
       method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true,
       idempotencyKeyField: 'requestId', idempotencyInHandler: true,

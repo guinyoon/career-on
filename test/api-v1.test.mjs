@@ -648,17 +648,17 @@ test('ext: principals may hold only scopes their registered manifest declares', 
 test('a contract body key must equal the Idempotency-Key header', async t => {
   const {tokens, config} = principals();
   const seen = [];
-  const decisionRoute = {method: 'POST', path: /^\/v1\/decisions$/u, scope: 'prep:write', write: true,
+  const decisionRoute = {method: 'POST', path: /^\/v1\/test-decisions$/u, scope: 'prep:write', write: true,
     handler: ({body}) => { seen.push(body.idempotencyKey); return {status: 201, body: {schemaVersion: 1}}; }};
   const requestRoute = {method: 'POST', path: /^\/v1\/test-preparation$/u, scope: 'prep:write', write: true, idempotencyKeyField: 'requestId',
     handler: ({body}) => { seen.push(body.requestId); return {status: 202, body: {schemaVersion: 1}}; }};
   const {root} = await v1Server(t, {principalsConfig: config, extraRoutes: [decisionRoute, requestRoute]});
   const decision = fixture('valid/decision', 'approve.json');
   const post = (path, body, key) => call(root, path, {token: tokens.jebris, method: 'POST', body, headers: {'Idempotency-Key': key}});
-  const mismatch = await post('/v1/decisions', decision, 'another-key-01');
+  const mismatch = await post('/v1/test-decisions', decision, 'another-key-01');
   assertEnvelope(mismatch, 400, 'invalid_field');
   assert.deepEqual(mismatch.json.error.details, {field: 'Idempotency-Key'});
-  assert.equal((await post('/v1/decisions', decision, decision.idempotencyKey)).status, 201);
+  assert.equal((await post('/v1/test-decisions', decision, decision.idempotencyKey)).status, 201);
   const prep = fixture('valid/prep-request', 'draft-proposal.json');
   assertEnvelope(await post('/v1/test-preparation', prep, 'prep-key-0001'), 400, 'invalid_field');
   const {requestId, ...withoutKey} = prep;

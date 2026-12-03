@@ -11,7 +11,7 @@
 //          rule_violation           422  well-formed request that breaks a business rule
 //   P0-11  cursor_expired           409  event cursor older than retention or from another feed epoch
 // Listed in API.md but not used yet (added when a route needs them):
-// version_conflict, stale_proposal, source_unavailable.
+// source_unavailable.
 export const V1_SCHEMA_VERSION = 1;
 
 export const ERROR_CODES = Object.freeze({
@@ -26,6 +26,9 @@ export const ERROR_CODES = Object.freeze({
   method_not_allowed: 405,
   idempotency_conflict: 409,
   revision_conflict: 409,
+  version_conflict: 409,
+  stale_proposal: 409,
+  already_decided: 409,
   cursor_expired: 409,
   body_limit: 413,
   json_required: 415,

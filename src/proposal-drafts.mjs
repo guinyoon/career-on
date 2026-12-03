@@ -96,6 +96,13 @@ function applicationExpired(opportunity, now) {
     : fact.date < today);
 }
 
+export function isProposalOpportunityAvailable(opportunity, opportunityId, revision, now) {
+  return validateContract('opportunity', opportunity) && opportunity.opportunityId === opportunityId &&
+    opportunity.revision === revision && opportunity.state === 'open' &&
+    Boolean(opportunity.verifiedAt) && Date.parse(opportunity.verifiedAt) <= now &&
+    opportunity.sourceRefs.some(ref => ref.kind === 'official') && !applicationExpired(opportunity, now);
+}
+
 // The caller authorizes the request and supplies the workspace store and the request's
 // recorded draft timestamp, so regenerating the same draft does not change its digest.
 export function draftOpportunityProposals(request, opportunities, {createdAt} = {}) {
@@ -107,10 +114,7 @@ export function draftOpportunityProposals(request, opportunities, {createdAt} = 
   day(createdAt.slice(0, 10));
   const now = Date.parse(createdAt);
   const opportunity = opportunities.get(request.opportunityId);
-  if (!validateContract('opportunity', opportunity) || opportunity.opportunityId !== request.opportunityId ||
-      opportunity.revision !== request.revision || opportunity.state !== 'open' ||
-      !opportunity.verifiedAt || Date.parse(opportunity.verifiedAt) > now ||
-      !opportunity.sourceRefs.some(ref => ref.kind === 'official') || applicationExpired(opportunity, now)) {
+  if (!isProposalOpportunityAvailable(opportunity, request.opportunityId, request.revision, now)) {
     throw new DomainError(409, 'current verified opportunity required');
   }
   const track = tracks.get(opportunity.category);

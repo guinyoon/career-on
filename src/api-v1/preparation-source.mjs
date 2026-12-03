@@ -9,7 +9,7 @@ const APPLICATION_ID = 0x43525048;
 export const PREPARATION_DIR_ENV = 'CAREERON_V1_PREPARATION_DIR';
 export const PREPARATION_WORKSPACE_ENV = 'CAREERON_V1_PREPARATION_WORKSPACE';
 
-export function openPreparationSource(env, {clock = Date.now} = {}) {
+export function openPreparationSource(env, {clock = Date.now, preparationWork} = {}) {
   const directory = env[PREPARATION_DIR_ENV]?.trim();
   const workspace = env[PREPARATION_WORKSPACE_ENV]?.trim();
   if (!directory && !workspace) return null;
@@ -53,7 +53,7 @@ export function openPreparationSource(env, {clock = Date.now} = {}) {
   const db = new DatabaseSync(file);
   try {
     if (created) db.exec('PRAGMA application_id = ' + APPLICATION_ID);
-    const ledger = createPreparationLedger(db, {workspace, clock});
+    const ledger = createPreparationLedger(db, {workspace, clock, preparationWork});
     const revisions = new OpportunityRevisionStore(db, workspace, {clock});
     return {
       ledger,

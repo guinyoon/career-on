@@ -43,7 +43,8 @@ import { createV1Api,isV1Path } from './api-v1/router.mjs';
 import { candidateSourceFromEnv } from './api-v1/candidates.mjs';
 import { AiUsageLedger,aiUsageGate } from './ai-usage.mjs';
 import { IcsFeedStore,opportunityCalendarSourceFromEnv } from './notify/ics-feeds.mjs';
-import { openPreparationSource,PREPARATION_DIR_ENV } from './api-v1/preparation-source.mjs';
+import { openPreparationSource,PREPARATION_DIR_ENV,PREPARATION_WORKSPACE_ENV } from './api-v1/preparation-source.mjs';
+import { bindPreparationWork } from './preparation-work.mjs';
 const page=readFileSync(new URL('../web/index.html',import.meta.url));
 const script=readFileSync(new URL('../web/calendar.js',import.meta.url));
 const workScript=readFileSync(new URL('../web/work.js',import.meta.url));
@@ -72,7 +73,7 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null,preparationWork=null}={}){
   // /v1 is the external client API; it has its own principals and never reaches the /api token path.
   // The candidate ledger (P1-D2) answers 503 unless CAREERON_V1_CANDIDATE_WORKSPACE names its workspace.
   // db: durable Idempotency-Key replay and the event feed (schema V15, P0-12/P0-11).
@@ -84,7 +85,13 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
   if(v1.preparation===undefined&&v1.opportunities!==undefined&&v1Env[PREPARATION_DIR_ENV]?.trim()) {
     throw new Error('preparation and opportunity lookup must use the same opportunity source');
   }
-  const preparation=v1.preparation===undefined ? openPreparationSource(v1Env,{clock}) : null;
+  if(preparationWork&&(v1.preparation!==undefined||!v1Env[PREPARATION_DIR_ENV]?.trim())) {
+    throw new Error('preparation work requires the dedicated preparation source');
+  }
+  const boundPreparationWork=preparationWork
+    ? bindPreparationWork(store,work,v1Env[PREPARATION_WORKSPACE_ENV]?.trim(),preparationWork) : undefined;
+  const preparation=v1.preparation===undefined
+    ? openPreparationSource(v1Env,{clock,preparationWork:boundPreparationWork}) : null;
   let v1Api;
   try {
     v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1Env,{clock}),

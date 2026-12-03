@@ -1036,7 +1036,7 @@
    "phase": "P3",
    "repo": "all",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "승인 멱등과 버전 검증",
    "acceptance": [
     "A 보완·B 거절 → 개발 업무 0",
@@ -1051,8 +1051,14 @@
     "src/decision*",
     "jebris/src/main/java/jebris/extension/plan/"
    ],
-   "evidence": null,
-   "notes": "구인윤 P2-H 기반 격리 작업에서 기획안 결정 멱등·소유권·최신 버전 검증 구현 중. 제브리스 제출 화면과 WorkStore 연결 미완료."
+   "evidence": {
+    "command": "npm run verify; node --check src/main/webapp/js/inbox.js; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<career-on-codex>/contracts/v1 bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "구인윤 942/930/0/12, MCP 24/24, CLI 34/34. 보완·거절 0건, 새 버전 승인 1건, 권한·버전 차단, 재시작·동시 재전송·업무 저장 후 영수증 누락 복구. 제브리스 72 소스 컴파일, 33/33 클래스, 공유 fixture 18건, 배포 가드 30/30.",
+    "date": "2026-12-03",
+    "commit": "career-on 7d1c4b4, jebris 4113ed3"
+   },
+   "notes": "별도 준비 DB와 WorkStore 합성 검증 완료. 같은 작업 공간의 허가된 작성 주체와 기존 프로젝트를 서버에서 명시할 때만 연결한다. 합성 서비스 검증 범위를 develop에 통합. 제브리스 실화면은 P3-B에서 확인 대기. 운영 연결은 별도 승인 대상."
   },
   {
    "id": "P4-A",
