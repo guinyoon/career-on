@@ -1590,18 +1590,26 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "심사 기준 자가 점검",
    "acceptance": [
     "공고 심사표 항목별 점검 결과, 근거 인용"
    ],
    "depends_on": [
-    "P3-A"
+    "P3-A",
+    "F-10b"
    ],
    "owns": [
     "src/judging-self-check*"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify",
+    "exit": 0,
+    "result": "본체 967 통과, 실패 0, 건너뜀 12. MCP 24/24, CLI 34/34. 공모전 워크플로 독립 재검토 14 통과, 1 건너뜀.",
+    "date": "2026-12-03",
+    "commit": "career-on 06df2a9"
+   },
+   "notes": "공식 심사 기준의 순서·출처 리비전과 마감 전 승인 산출물 참조를 읽기 API에서 대조한다. 미확인 배점은 unknown으로 반환한다."
   },
   {
    "id": "F-11",
