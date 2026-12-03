@@ -23,13 +23,13 @@
 | 언어 | JavaScript ESM `.mjs` (package.json:5 `"type":"module"`) [확인] | TypeScript strict (tsconfig.json:7) [확인] | Java + JSP + 순수 브라우저 JS [확인] |
 | 프레임워크 | 없음. `node:http` (src/server.mjs:1) [확인] | discord.js `^14.26.2` (package.json:25) [확인] | Jakarta Servlet/JSP, web-app 6.0 (web.xml:2-5) [확인] |
 | 서버 | 자체 Node HTTP, loopback (architecture/README.md §6) [확인] | 봇 + 자체 웹훅 HTTP 서버 8787 (webhook-server.ts:1, Dockerfile:16,30) [확인] | Tomcat 10.1 (README.md:15,47) [확인] |
-| 데이터 | `node:sqlite` 단일 DB (src/store.mjs:1,121) [확인] | `data/*.json` 파일 (projects.ts:42 외) [확인] | Oracle 11g XE + ojdbc6 (start_jebris.bat:23,27) [확인] |
-| 외부 npm 의존성 | **0개** (package-lock.json의 packages 항목이 루트 1개뿐) [확인] | 10개 runtime + 3개 dev (package.json:20-36) [확인] | 없음 (Maven/Gradle 없음. `ojdbc6.jar`만 수동 복사) [확인] |
-| 테스트 | `node --test` + `scripts/verify-project.mjs` (package.json:10,15) [확인] | `node --import tsx --test` (package.json:13) [확인] | `main()` 기반 수동 테스트 1개 (OpportunityBriefTest.java:7) [확인] |
+| 데이터 | `node:sqlite` 업무 DB와 별도 준비 원장 (`src/store.mjs`, `src/api-v1/preparation-source.mjs`) | `data/*.json` 상태와 GitHub 전달 SQLite, 암호화된 OAuth 파일 (`erd/iseol.md`) | Oracle 11g XE + ojdbc6 (start_jebris.bat:23,27) [확인] |
+| 외부 npm 의존성 | 코어 런타임 **0개**. 루트 lockfile은 Discord 워크스페이스의 패키지도 기록한다. | 7개 runtime + 3개 dev (`apps/discord/package.json`) | 없음 (Maven/Gradle 없음. `ojdbc6.jar`만 수동 복사) [확인] |
+| 테스트 | `node --test` + `scripts/verify-project.mjs` (package.json:10,15) [확인] | `node --import tsx --test` (package.json:13) [확인] | `tools/run-tests.sh --fetch-servlet-api` 전체 컴파일·클래스·공유 계약·배포 가드 |
 | 빌드 | 없음 (JS 그대로 실행) | `tsc` (package.json:10) [확인] | bat/sh 안의 `javac` 직접 호출 [확인] |
 | 배포 | 로컬 Windows, PowerShell 래퍼 + Windows 예약 작업 (package.json:19-31, ADR-007) [확인] | Docker Compose 또는 pm2 (docker-compose.yml, ecosystem.config.cjs) [확인] | `deploy_server.bat` → SSH+tar → 학교 서버 `server_deploy.sh` [확인] |
-| CI | `.github/workflows/ci.yml` (S0-08, 2026-12-01 추가; GitHub 실행은 push 전 미실행) | 같음 | 같음 |
-| 비밀값 | DPAPI(CurrentUser) + Windows Credential Manager (v1-founder-portal.ps1:45,54; src/windows-credential-vault.mjs) [확인] | `.env` + `data/google-oauth.json` (config.ts:20,28-41) [확인] | `config.properties` + 환경변수 우선, 서버는 `/etc/jebris/*.env` (AppConfig.java:32; README.md:53) [확인] |
+| CI | `.github/workflows/ci.yml` 코어·워크스페이스 검증 | 구인윤 CI에서 Discord 타입·테스트 | 제브리스 포크의 CI에서 Java·배포 가드 검증 |
+| 비밀값 | DPAPI(CurrentUser) + Windows Credential Manager (v1-founder-portal.ps1:45,54; src/windows-credential-vault.mjs) [확인] | Discord 설정은 환경 변수, Google 토큰은 `data/google-oauth.enc` (`services/calendar/google-token-store.ts`) | `config.properties` + 환경변수 우선, 서버는 `/etc/jebris/*.env` (AppConfig.java:32; README.md:53) [확인] |
 
 ---
 
@@ -140,7 +140,7 @@
 - **재검토 조건**: 계약 원본은 **JSON Schema**(§7.4)로 둔다. `apps/discord`의 zod 스키마는 JSON Schema와 같은 fixture로 테스트하거나 JSON Schema에서 생성 [제안].
 
 ### 3.5 Google Calendar: googleapis
-- **현황**: `googleapis ^176.0.0` [확인: package.json:26]. OAuth refresh token을 `data/google-oauth.json`에 평문 JSON으로 저장 [확인: google-oauth.ts:23,37; config.ts:20].
+- **현황**: `googleapis ^176.0.0` [확인: package.json:26]. OAuth refresh token은 `google-oauth.enc`에 암호화한다. `google-oauth.json`은 일회성 이전 입력이다 (`google-token-store.ts`).
 - **고려한 대안**: Calendar REST를 `fetch`로 직접 호출, ICS 구독(읽기 전용).
 - **선택 이유**: 원래 선택 이유 기록 없음. 유지할 이유: OAuth 갱신 흐름을 공식 SDK가 처리한다.
 - **트레이드오프·리스크**: googleapis는 패키지가 크다 [미확인: 설치 크기]. refresh token이 볼륨 안 평문 파일이다.
@@ -199,7 +199,8 @@
 - **재검토 조건**: 학교 서버 스택이 바뀌거나, Servlet 직접 구현이 확장 라우터·인증 토큰 처리에서 결함 원인이 반복될 때.
 
 ### 4.2 DB: Oracle 11g XE + ojdbc6
-- **현황**: `ORACLE_HOME=...\11.2.0\server` [확인: start_jebris.bat:23], `ojdbc6.jar`를 Oracle 설치 폴더에서 복사 [확인: :27,35], 서버는 Docker의 `oracle-xe`(11) [확인: README.md:47]. 스키마 3테이블 MEMBER/SCHEDULE/CHAT_LOG, 시퀀스 3개 [확인: sql/02_schema.sql:15-55]. `02_schema.sql`은 재실행 시 테이블을 DROP한다 [확인: :7-12].
+- 현재 소스 DDL은 기본 3개와 알림·관심·브리핑 6개를 포함한다 (sql/02_schema.sql, sql/03_notification_inbox.sql, sql/04_interest_briefing.sql).
+- **현황**: `ORACLE_HOME=...\11.2.0\server` [확인: start_jebris.bat:23], `ojdbc6.jar`를 Oracle 설치 폴더에서 복사 [확인: :27,35], 서버는 Docker의 `oracle-xe`(11) [확인: README.md:47]. 기본 MEMBER/SCHEDULE/CHAT_LOG와 기본 시퀀스 3개 [확인: sql/02_schema.sql:15-55]. `02_schema.sql`은 재실행 시 테이블을 DROP한다 [확인: :7-12].
 - **선택 이유**: 원래 선택 이유 기록 없음 (README 문구로 보아 수업 요구사항일 가능성 [미확인]).
 - **트레이드오프·리스크**: 11g는 오래된 릴리스다 [미확인: 벤더 지원 종료 일자]. `ojdbc6`는 Java 6 대상 드라이버명이다 → Java 17에서 동작은 확인됐으나 [기록: 웹앱 실행 기록은 README 기준] 최신 드라이버 대비 보안 패치 여부 [미확인]. 드라이버가 Git에 없고 로컬 설치에 의존해 CI 재현이 어렵다 (HANDOVER.md(program) B6). 스키마 마이그레이션 도구 없이 DROP/CREATE 스크립트뿐이라 운영 데이터 보존 변경이 어렵다.
 - **재검토 조건**: (1) 서버 Oracle 버전 변경 시 드라이버를 같은 메이저의 `ojdbc8/11`로 [제안], (2) 개인 데이터 테이블이 늘어날 때 버전 번호가 붙은 증분 SQL(`sql/03_*.sql`, 되돌리기 스크립트 포함)로 전환 [제안]. DB 엔진 교체는 통합 범위 밖.
@@ -221,10 +222,10 @@
 - **재검토 조건**: 공개 배포(HTTPS 도메인) 시점에 MediaPipe 파일을 자체 호스팅할지 결정 [제안].
 
 ### 4.6 빌드·배포: bat + `javac` 직접 + SSH/tar
-- **현황**: 로컬은 `start_jebris.bat`이 `javac`→`robocopy`로 Tomcat에 배포 [확인: start_jebris.bat:84-99]. JDK를 `%USERPROFILE%\.jdks\ms-17.0.16`, `corretto-21.0.10`, `openjdk-24.0.2` 순으로 찾는다 [확인: :43-45]. 서버 배포는 `tar | ssh`로 업로드 후 `server_deploy.sh`를 sudo로 실행 [확인: deploy_server.bat:23,30], **커밋되지 않은 수정도 올라간다** [확인: README.md:50, deploy_server.bat:6 주석]. 서버 스크립트는 `config.properties`의 키·DB 비밀번호를 비우고 환경변수로 주입 [확인: server_deploy.sh:19-21].
+- **현황**: 로컬은 `start_jebris.bat`이 `javac`→`robocopy`로 Tomcat에 배포 [확인: start_jebris.bat:84-99]. JDK를 `%USERPROFILE%\.jdks\ms-17.0.16`, `corretto-21.0.10`, `openjdk-24.0.2` 순으로 찾는다 [확인: :43-45]. 서버 배포는 `tar | ssh`로 업로드 후 `server_deploy.sh`를 sudo로 실행 [확인: deploy_server.bat:23,30], 업로드 전에 `tools/deploy-guard.sh`가 깨끗한 트리와 승인된 upstream 기준을 검사한다. 서버 스크립트는 `config.properties`의 키·DB 비밀번호를 비우고 환경변수로 주입 [확인: server_deploy.sh:19-21].
 - **선택 이유**: 원래 선택 이유 기록 없음. README에 "이클립스 없이 원클릭" 목적이 적혀 있다 [확인: README.md:17-19].
-- **트레이드오프·리스크**: 재현 가능한 빌드가 아니다(로컬 JDK 경로·Oracle 설치에 의존). 미커밋 코드 배포는 "운영에 무엇이 떠 있는지" 추적을 막는다. 자동 테스트가 배포 경로에 없다.
-- **재검토 조건**: §8.1 [제안] 참조. 최소한 배포 전 `git status` 깨끗함 + 테스트 통과 확인 단계 추가 [제안]. 운영 배포는 매번 창업자 승인 [확인: HANDOVER.md(program) §6].
+- **트레이드오프·리스크**: 재현 가능한 빌드가 아니다(로컬 JDK 경로·Oracle 설치에 의존). 배포 가드와 CI는 구분된다. 운영 Tomcat·Oracle 실환경 검수는 별도다.
+- **재검토 조건**: §8.1 [제안] 참조. 배포 가드와 별도로 테스트 결과를 확인한다. 운영 배포는 매번 창업자 승인 [확인: HANDOVER.md(program) §6].
 
 ### 4.7 설정·비밀: `config.properties` + 환경변수 우선
 - **현황**: 같은 이름의 환경변수가 있으면 우선 (예: `JEB_APIKEY`) [확인: config.properties.example:4, AppConfig.java:32]. 예시 파일에 DB 비밀번호 기본값 `jebris/jebris` [확인: config.properties.example:10-11]. `config.properties`, `local.bat`, `*.jar`는 `.gitignore` [확인].
@@ -342,7 +343,7 @@
 |---|---|---|
 | 백엔드 (Windows 로컬) | DPAPI + Credential Manager [확인] | 유지 |
 | 백엔드 (Linux 서버로 이전 시) | 해당 없음 | root 전용 `*.env` + systemd, 제브리스와 같은 방식 |
-| `apps/discord` | `.env`, `data/google-oauth.json` 평문 [확인] | `.env` 유지, Google refresh token은 백엔드로 이동 |
+| `apps/discord` | 환경 변수와 암호화한 `data/google-oauth.enc` | `.env` 유지, Google refresh token은 백엔드로 이동 |
 | 제브리스 | `config.properties` / `/etc/jebris/*.env` [확인] | 유지, 확장 토큰 추가 |
 | 공통 금지 | Git, 모델 프롬프트에 비밀값 금지 [확인: AGENTS.md, ARCHITECTURE.md §8] | 유지 |
 

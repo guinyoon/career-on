@@ -1,6 +1,6 @@
 # 제브리스(jebris) ERD
 
-상태: 2026-12-01 작성. 1장은 `jebris/sql/02_schema.sql`을 그대로 옮긴 **현재 스키마 [관찰]**, 2장은 통합 목표를 위한 **[제안]** 이다(승인 전, 구현 없음).
+1장은 `jebris/sql/02_schema.sql`, `03_notification_inbox.sql`, `04_interest_briefing.sql`에 정의된 스키마다. 2장은 초기 통합 설계이며, 제안과 현재 DDL이 다른 경우 1장을 따른다.
 
 DB: Oracle 11g XE 호환(`sql/02_schema.sql:2`). 키는 시퀀스로 채번하고(identity 열 없음), 스크립트는 다시 실행하면 기존 테이블을 지우고 새로 만든다(`sql/02_schema.sql:6-12`). 계정 생성은 `sql/01_create_user.sql`.
 
@@ -37,6 +37,19 @@ erDiagram
     TIMESTAMP created_at
   }
 ```
+
+### 알림함·관심·브리핑 스키마
+
+아래 회원 FK는 모두 `MEMBER(member_id)` 삭제 시 함께 삭제된다. 공고 ID는 백엔드 문서 참조다.
+
+| 테이블 | 기본 키·참조 | 역할·제약 | DDL |
+|---|---|---|---|
+| `NOTIFICATION` | `notification_id`, 회원 FK | `(member_id, notice_key)` 유일, 공고 리비전·알림 종류·생성/읽음 시각 | `sql/03_notification_inbox.sql:17` |
+| `NOTIFICATION_OPPORTUNITY` | `(member_id, opportunity_id)`, 회원 FK | 마지막 리비전·상태·마감 JSON, 마지막 공개 리비전을 함께 보관 | `sql/03_notification_inbox.sql:40` |
+| `INTEREST_OPPORTUNITY` | `(member_id, opportunity_id)`, 회원 FK | 추적·저장·지원·숨김 플래그 | `sql/04_interest_briefing.sql:15` |
+| `INTEREST_SETTING` | `member_id`, 회원 FK | 추천·브리핑·방해 금지·음성 설정, 시각은 서울 기준 자정부터의 분 | `sql/04_interest_briefing.sql:31` |
+| `BRIEFING_RUN` | `(member_id, briefing_date)`, 회원 FK | 회원별 서울 날짜당 브리핑 한 번 | `sql/04_interest_briefing.sql:52` |
+| `NOTIFICATION_DELIVERY` | `(member_id, notification_id)`, 회원 FK와 `NOTIFICATION` FK | 즉시·브리핑·알림함 중 하나, 브리핑 모드에만 날짜 필요 | `sql/04_interest_briefing.sql:64` |
 
 ### 1.1 시퀀스
 
@@ -236,7 +249,7 @@ erDiagram
 | `PREP_REQUEST` | 준비 요청 송신 기록과 상태 추적 | PK `request_id`(멱등 키 재사용), INDEX `(member_id, created_at)` | `POST /v1/prep-requests` |
 | `USER_DECISION` | 기획안 승인·재작업·거절·보류 클릭 원장 | UNIQUE `idempotency_key`, UNIQUE `(member_id, proposal_id, proposal_version)` — 같은 version에 한 번만 | `POST /v1/decisions` |
 | `DEADLINE_REMINDER` | revision 기준 마감 알림 예약. revision이 오르면 이전 예약은 `superseded`, 새 revision으로 다시 계산 | UNIQUE `(member_id, deadline_id, opportunity_revision, offset_code)`, INDEX `(state, remind_at)` (발송 스캔) | opportunity `deadlines[]`, `OpportunityBrief.Kind.DEADLINE_APPROACHING` |
-| `NOTIFICATION` | 개인 알림함 | UNIQUE `dedupe_key`, INDEX `(member_id, read_at, created_at)` | 이벤트 피드 `eventId`, `OpportunityBrief.Notice.key` |
+| `NOTIFICATION` 초기안 | 개인 알림함 | 현재 구현의 유일 키는 `(member_id, notice_key)` | §1의 DDL 참조 |
 | `EXTENSION` | `jebris/extensions/<id>.json` manifest 적재 결과 | PK `extension_id`, `manifest_digest`로 변경 감지 | ARCHITECTURE §6 manifest |
 | `MEMBER_EXTENSION` | 회원별 확장 사용·동의(권한이 바뀐 manifest는 재동의) | PK `(member_id, extension_id)` | manifest `permissions` |
 | `EVENT_CURSOR` | 백엔드 이벤트 피드 이어 읽기 위치 | PK `consumer` | `GET /v1/events?after=` |

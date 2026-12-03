@@ -1,10 +1,10 @@
 # 서비스 워크플로우 (FLOWS)
 
-상태: 2026-12-01 작성 · 단계 S0 (개발 전 세팅). 이 문서는 서비스가 **어떤 순서로 판단하고 무엇을 기록하는지**를 정한다.
+이 문서는 서비스 판단·기록 순서를 정리한다. 아래 현재 경로와 2026-12-01 기준 관찰, 목표를 구분한다.
 화면 배치는 [SCREENS.md](SCREENS.md), 실행 단위와 계약 필드는 [ARCHITECTURE.md](ARCHITECTURE.md) §2~§3, 수락 기준은 `GUINYOON/ROADMAP.md`가 원본이다.
 
 표기:
-- **[현재 확인]** 코드에서 실제로 확인한 동작. 파일 경로와 줄 번호를 붙인다 (2026-12-01 로컬 스냅샷 기준).
+- **[2026-12-01 관찰]** 코드에서 실제로 확인한 동작. 파일 경로와 줄 번호를 붙인다 (2026-12-01 로컬 스냅샷 기준).
 - **[목표]** 아직 구현되지 않은 설계. ARCHITECTURE·ROADMAP·HANDOVER에 근거한다.
 - **[제안]** 이 문서에서 처음 제시하며 창업자 승인 전인 세부안.
 
@@ -12,19 +12,25 @@
 
 ---
 
+## 현재 구현 (2026-12-03 코드 기준)
+
+- 공고 revision과 후보 수집 상태는 `src/opportunity-revision.mjs`, `src/api-v1/candidates.mjs`가 다룬다. 제브리스는 여러 단계의 마감과 당일 경과를 구분한다.
+- 준비 → 비교 → 승인 → WorkStore → X-1은 P5-A에서 합성·공식 공고 재현으로 검수했다. 재시작과 재전송에도 업무·알림이 중복되지 않는다. Discord 실제 전송은 운영 설정과 별도 승인이 필요하다.
+- 규칙 처리와 AI 경로는 `src/model-routing.mjs`로 분리한다. AI Hub 어댑터의 재시도·캐시·차단은 `src/ai-hub.mjs`에서 확인했다. 공급자 활성화·운영 호출은 별도다.
+
 ## 0. 흐름 목록
 
 | # | 흐름 | 상태 | 관련 단계 |
 |---|---|---|---|
 | 1 | 공고 발견부터 결과 안내까지 (end-to-end) | [목표] (부분 구현 지점 표시) | P1~P5 |
-| 2 | 수집 실패·부분 성공 처리 | 이설 부분 [현재 확인] / 원장 연결 [목표] | P1 |
-| 3 | 마감 변경 알림 (A→B→A, NEEDS_REVIEW→OPEN, 취소) | 판단 로직 [현재 확인] / 결함 수정 [목표] | P2 |
-| 4 | 멱등 재전송과 충돌(409) | 수정 완료 [현재 확인] (P1-A `546983a`) | P1-A |
-| 5 | 제브리스 대화 처리 | 현재 [현재 확인] / 확장 라우터 [목표] | P2, ADR-013 |
+| 2 | 수집 실패·부분 성공 처리 | 이설 부분 [2026-12-01 관찰] / 원장 연결 [목표] | P1 |
+| 3 | 마감 변경 알림 (A→B→A, NEEDS_REVIEW→OPEN, 취소) | 판단 로직 [2026-12-01 관찰] / 결함 수정 [목표] | P2 |
+| 4 | 멱등 재전송과 충돌(409) | 수정 완료 [2026-12-01 관찰] (P1-A `546983a`) | P1-A |
+| 5 | 제브리스 대화 처리 | 현재 [2026-12-01 관찰] / 확장 라우터 [목표] | P2, ADR-013 |
 | 6 | "최근 PR 요약해줘" 통합 질의 + 캐시 | [목표] | F(통합 질의), X |
-| 7 | Discord 명령·버튼 → 백엔드 → 웹훅 + outbox | 봇 단독 [현재 확인] / 백엔드 연결 [목표] | X, P0 |
-| 8 | 승인·중복 클릭·버전 불일치 | 버전 충돌 기반 [현재 확인] / 승인 원장 [목표] | P3 |
-| 9 | AI 호출 정책 결정 | 수동 라우팅 표 [현재 확인] / 런타임 게이트 [목표] | P4, ADR-014 |
+| 7 | Discord 명령·버튼 → 백엔드 → 웹훅 + outbox | 봇 단독 [2026-12-01 관찰] / 백엔드 연결 [목표] | X, P0 |
+| 8 | 승인·중복 클릭·버전 불일치 | 버전 충돌 기반 [2026-12-01 관찰] / 승인 원장 [목표] | P3 |
+| 9 | AI 호출 정책 결정 | 수동 라우팅 표 [2026-12-01 관찰] / 런타임 게이트 [목표] | P4, ADR-014 |
 | 10 | 장애 복구 | [목표] | P5 |
 
 ---
@@ -73,12 +79,12 @@ sequenceDiagram
 
 | 단계 | 규칙 | 현재 구현 |
 |---|---|---|
-| 수집 | 실패를 "새 공고 없음"으로 바꾸지 않는다 | [현재 확인] `iseol/src/services/contests.ts:539-553` `failedSources`·`partialSources` 구분 |
-| 후보·중복 | 제목·도메인만 같으면 병합하지 않는다. 그룹은 후보일 뿐 | [현재 확인] `iseol/src/services/opportunity-candidates.ts` (listingId, possibleDuplicates) |
-| 원장 접수 | 같은 batchId + 같은 digest = 멱등, 다른 digest = 409 | [현재 확인] 수정 완료 P1-A (§4) |
-| 공식 원문 | 같은 기관의 다른 공고끼리 비교하지 않는다 | [현재 확인] 수정 완료: P1-B(sourceId+문서 URL로 비교), P1-B2(URL별 스냅샷 파일 분리) |
-| 원문 검증 결과 | `officialFactsVerified:false`, `reviewRequired:true`로 시작 | [현재 확인] 같은 파일 함수 반환부 (289행 이후) |
-| 추천·변경 판단 | 신규 매칭, 마감 변경, 확인 필요, 취소, 임박 | [현재 확인] `jebris/src/main/java/jebris/service/OpportunityBrief.java:25-58` (§3) |
+| 수집 | 실패를 "새 공고 없음"으로 바꾸지 않는다 | [2026-12-01 관찰] `iseol/src/services/contests.ts:539-553` `failedSources`·`partialSources` 구분 |
+| 후보·중복 | 제목·도메인만 같으면 병합하지 않는다. 그룹은 후보일 뿐 | [2026-12-01 관찰] `iseol/src/services/opportunity-candidates.ts` (listingId, possibleDuplicates) |
+| 원장 접수 | 같은 batchId + 같은 digest = 멱등, 다른 digest = 409 | [2026-12-01 관찰] 수정 완료 P1-A (§4) |
+| 공식 원문 | 같은 기관의 다른 공고끼리 비교하지 않는다 | [2026-12-01 관찰] 수정 완료: P1-B(sourceId+문서 URL로 비교), P1-B2(URL별 스냅샷 파일 분리) |
+| 원문 검증 결과 | `officialFactsVerified:false`, `reviewRequired:true`로 시작 | [2026-12-01 관찰] 같은 파일 함수 반환부 (289행 이후) |
+| 추천·변경 판단 | 신규 매칭, 마감 변경, 확인 필요, 취소, 임박 | [2026-12-01 관찰] `jebris/src/main/java/jebris/service/OpportunityBrief.java:25-58` (§3) |
 | 준비 요청 이후 | 기획 → 체험 → 승인 → 개발 1회 → 검수 | [목표] (P3, P4) |
 | 장학금 | 서류·추천·일정 준비가 중심. SW 개발 업무를 만들지 않는다 | [목표] (ROADMAP P3-4) |
 
@@ -99,7 +105,7 @@ flowchart TD
 
 ## 2. 수집 실패·부분 성공 처리
 
-### 2.1 현재 [현재 확인]
+### 2.1 현재 [2026-12-01 관찰]
 
 `iseol/src/services/contests.ts`:
 - 상세 조회 실패 시 목록 정보만으로 최소 후보를 만들고 `detailStatus: "unavailable"`로 표시한다 (500행 부근).
@@ -141,7 +147,7 @@ flowchart TD
 
 ## 3. 마감 변경 알림
 
-### 3.1 현재 판단 로직 [현재 확인]
+### 3.1 현재 판단 로직 [2026-12-01 관찰]
 
 `jebris/src/main/java/jebris/service/OpportunityBrief.java`:
 
@@ -211,7 +217,7 @@ A→B→A 시나리오의 기대 결과 (ROADMAP P2 수락 기준 "알림 2회/�
 
 ## 4. 멱등 재전송과 충돌 (409)
 
-### 4.1 현재 [현재 확인] — P1-A(`546983a`, 2026-12-01) 이후
+### 4.1 현재 [2026-12-01 관찰] — P1-A(`546983a`, 2026-12-01) 이후
 
 - `importIntake`는 batch payload의 정규 JSON SHA-256을 `intake_receipt_digest`(스키마 v13)에 저장한다. 같은 batchId + 같은 digest는 `alreadyImported`, 다른 digest는 `DomainError(409)`이고 데이터는 바뀌지 않는다. digest가 없는 구 receipt도 409로 거절한다. 운영 데이터 v12→v13 이전은 P1-A2다.
 
@@ -258,7 +264,7 @@ sequenceDiagram
 
 ## 5. 제브리스 대화 처리
 
-### 5.1 현재 흐름 [현재 확인]
+### 5.1 현재 흐름 [2026-12-01 관찰]
 
 요청 경로: `jebris/src/main/webapp/js/jarvis.js:222-277` `send()` → `POST /api/chat` (`ChatApiServlet.java:20`) → `AssistantService.handle` (`AssistantService.java:43-130`).
 
@@ -399,7 +405,7 @@ sequenceDiagram
 
 ## 7. Discord 봇 명령·버튼 → 백엔드 → 웹훅 + outbox
 
-### 7.1 현재 [현재 확인]
+### 7.1 현재 [2026-12-01 관찰]
 
 - 명령 등록: `iseol/src/register-commands.ts:11-18` (`project`, `contest`(v2), `github`, `scrum`, `voice`, `music`).
 - 분기: `iseol/src/index.ts:174-184` (슬래시 명령), `188-266` (버튼·모달 customId 접두사: `project_task:`, `project_hub:`, `project_connect:`, `project_admin:`, `project_settings:`, `project_scrum:`, `project_github:`, `project_join:`, `calendar:`, `contest_vote:`).
@@ -451,7 +457,7 @@ sequenceDiagram
 
 ## 8. 승인·중복 클릭·버전 불일치
 
-### 8.1 현재 기반 [현재 확인]
+### 8.1 승인·결정 구현 [현재 확인]
 
 - 구인윤 업무 원장은 낙관적 동시성 제어를 쓴다: `expectedVersion`이 현재 version과 다르면 `conflict('version conflict')` (`career-on/src/work.mjs:89, 123, 134`), 검수 결정도 `expectedVersion`을 받는다 (148행).
 - 사람 검수 화면은 `career-on/web/reviewer.html` (독립 검수·최종 승인).
@@ -500,7 +506,7 @@ ROADMAP P3 수락 시나리오:
 
 ## 9. AI 호출 정책 결정 흐름
 
-### 9.1 현재 [현재 확인]
+### 9.1 현재 [2026-12-01 관찰]
 
 - 구인윤 연구 도구 `career-on/research/ceo-desk/usage-routing.mjs:8-10`: 작업 종류별로 `local_engine`(모델 0회, 자동), `chatgpt_interactive`(수동), `codex`(실행 승인 필요)로 나눈다. 제품 런타임 게이트가 아니라 수동 운영 분류표다.
 - `career-on/src/model-routing.mjs:2` `GPT_FIRST_POLICY`(`directApiEnabled:false`), `routeModel()` (10행). flash-next 제품 라우팅은 없다.
@@ -583,8 +589,8 @@ flowchart LR
     B --> E[로컬 모델 대체는 평가 통과 기능만]
 ```
 
-- 현재 제브리스는 TTS 실패 시 텍스트 답변을 유지하고 `ttsError`만 알린다 [현재 확인] (`AssistantService.java:121-128`, `jarvis.js:263-266`).
-- 현재 제브리스는 LLM 실패 시 502와 오류 문구를 돌려주고 UI는 "오류" 상태 후 2.5초 뒤 대기로 돌아간다 [현재 확인] (`ChatApiServlet.java:41`, `jarvis.js:248-254`).
+- 현재 제브리스는 TTS 실패 시 텍스트 답변을 유지하고 `ttsError`만 알린다 [2026-12-01 관찰] (`AssistantService.java:121-128`, `jarvis.js:263-266`).
+- 현재 제브리스는 LLM 실패 시 502와 오류 문구를 돌려주고 UI는 "오류" 상태 후 2.5초 뒤 대기로 돌아간다 [2026-12-01 관찰] (`ChatApiServlet.java:41`, `jarvis.js:248-254`).
 
 ### 10.4 unknown external outcome (결과를 모르는 외부 효과)
 

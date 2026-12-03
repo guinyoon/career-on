@@ -49,7 +49,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "프로그램 핸드북: README, HANDOVER, ARCHITECTURE, WORKFLOW",
    "acceptance": [
     "docs/program/ 4개 문서 존재",
@@ -63,14 +63,20 @@
     "docs/program/ARCHITECTURE.md",
     "docs/program/WORKFLOW.md"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node scripts/check-feature-list.mjs; git diff --check; 파일·메서드·참조 ID 대조",
+    "exit": 0,
+    "result": "핸드북 4개 파일과 HANDOVER D1~D13, 막힘을 소스 및 독립 Codex 세션과 대조했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   }
   },
   {
    "id": "S0-03",
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "요구사항 명세서와 용어집",
    "acceptance": [
     "REQUIREMENTS.md: 요구사항 하나당 한 행, MoSCoW, 테스트 가능한 수락 기준, 출처, 현재 상태(근거 파일)",
@@ -82,14 +88,20 @@
     "docs/program/REQUIREMENTS.md",
     "docs/program/GLOSSARY.md"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node scripts/check-feature-list.mjs; git diff --check; 파일·메서드·참조 ID 대조",
+    "exit": 0,
+    "result": "ARCHITECTURE §4–5 행과 F 기능을 기존 REQ에 연결했다. 요구사항 표·용어집과 참조 ID를 대조했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   }
   },
   {
    "id": "S0-04",
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "워크플로우(흐름도)와 화면 설계",
    "acceptance": [
     "FLOWS.md: 현재(코드 인용)와 목표 흐름이 구분됨, 실패·복구 흐름 포함",
@@ -100,14 +112,20 @@
     "docs/program/FLOWS.md",
     "docs/program/SCREENS.md"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node scripts/check-feature-list.mjs; git diff --check; 파일·메서드·참조 ID 대조",
+    "exit": 0,
+    "result": "구인윤 HTML 9개, 제브리스 JSP 진입점·뷰·공통 파일 13개, 통합 Discord 명령 4개를 대조했다. 이전 흐름을 역사 기록으로 구분하고 현재와 실패·복구 흐름을 정리했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   }
   },
   {
    "id": "S0-05",
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "API 명세와 ERD",
    "acceptance": [
     "구인윤 ERD 자동 생성 스크립트와 결과",
@@ -121,7 +139,13 @@
     "scripts/generate-erd.mjs"
    ],
    "notes": "career-on ERD 생성 완료: node scripts/generate-erd.mjs → 105 tables, 114 foreign keys (2026-12-01)",
-   "evidence": null
+   "evidence": {
+    "command": "node scripts/generate-erd.mjs; git diff --exit-code -- docs/program/erd/career-on.md; node scripts/check-feature-list.mjs",
+    "exit": 0,
+    "result": "구인윤 ERD 111개 테이블·116개 외래키 재생성 일치. 제브리스 14개 Servlet·25개 메서드/경로와 Oracle 9개 테이블, 통합 이설 HTTP 엔드포인트와 저장 상태를 대조했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   }
   },
   {
    "id": "S0-06",
@@ -262,7 +286,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P0",
-   "status": "in_progress",
+   "status": "done",
    "title": "기술 스택 결정 기록",
    "acceptance": [
     "사용 중인 모든 기술에 대해 문제·대안·이유·트레이드오프·재검토 조건",
@@ -272,7 +296,13 @@
    "owns": [
     "docs/program/TECH-STACK.md"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "node scripts/check-feature-list.mjs; git diff --check; 파일·메서드·참조 ID 대조",
+    "exit": 0,
+    "result": "코어·Discord·제브리스의 런타임, 저장소, 테스트·CI, 배포 가드 및 OAuth 암호화 근거를 대조했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   },
    "notes": "TECH-STACK.md 작성됨(에이전트). 독립 리뷰 대기"
   },
   {
@@ -280,7 +310,7 @@
    "phase": "S0",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "구인윤 공모전 프로젝트 키트 템플릿",
    "acceptance": [
     "트랙별(SW, 아이디어, 디자인, 장학금, 실기) 산출물 순서",
@@ -290,7 +320,13 @@
    "owns": [
     "docs/templates/project-kit/"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "node scripts/check-feature-list.mjs; git diff --check; 파일·메서드·참조 ID 대조",
+    "exit": 0,
+    "result": "키트 파일 17개, 사용된 역할 코드 56개, 대회·개발 단계와 장학금·연습 게이트를 대조했다.",
+    "date": "2026-12-03",
+    "commit": "career-on 61e2b0e, jebris d31d052"
+   },
    "notes": "프로젝트 키트 17개 파일 작성(에이전트), 역할 ID·링크 자체 검사 통과 보고. 독립 리뷰 대기"
   },
   {

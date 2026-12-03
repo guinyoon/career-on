@@ -32,13 +32,13 @@
 | 대화 기록 | `jebris/WEB-INF/views/history.jsp` | `/history` (`HistoryServlet.java:17`) | 전체 삭제(확인 대화상자) (28-30행), 질문·답변 검색 (39-41행), 건별 삭제 (57-60행) |
 | 내 정보 | `jebris/WEB-INF/views/mypage.jsp` | `/mypage` (`MyPageServlet.java:17`) | 프로필(이름, 음성 선택) (28-51행), 비밀번호 변경 (57-75행), 회원 탈퇴(확인) (81-84행) |
 | 오류 | `jebris/WEB-INF/views/error.jsp` | `web.xml:42-49` error-page | 404면 "찾는 페이지가 없어요", 그 외 "문제가 생겼어요" (20행) |
-| 알림함·기획안 비교 | `jebris/WEB-INF/views/inbox.jsp`, `jebris/js/inbox.js` | `/inbox` (`InboxServlet.java:23`) | 알림에서 준비 요청, 기획안 비교·체험, 명시적 확인 뒤 승인·보완·거절·보류. 실화면 검수 대기 |
+| 알림함·기획안 비교 | `jebris/WEB-INF/views/inbox.jsp`, `jebris/js/inbox.js` | `/inbox` (`InboxServlet.java:23`) | 알림에서 준비 요청, 기획안 비교·체험, 명시적 확인 뒤 승인·보완·거절·보류. 준비 일정·서류 패널은 현재 리비전만 읽는다. 실화면 검수 대기 |
 | 아침 브리핑 | `jebris/WEB-INF/views/briefing.jsp` | `/briefing` (`BriefingServlet.java:29`) | 일정·공고 브리핑, 선택 음성 재생 |
 | 공통 머리 | `jebris/WEB-INF/views/common/head.jspf` | 포함 파일 | 메타, CSS, `common.js` |
-| 공통 상단바 | `jebris/WEB-INF/views/common/nav.jspf` | 포함 파일 | 브랜드, 메뉴 4개(메인·일정·대화 기록·내 정보), 사용자 이름, 로그아웃 폼(`/logout`) |
+| 공통 상단바 | `jebris/WEB-INF/views/common/nav.jspf` | 포함 파일 | 브랜드, 메뉴 6개(메인·일정·브리핑·알림함·대화 기록·내 정보), 사용자 이름, 로그아웃 폼(`/logout`) |
 | 공통 메시지 | `jebris/WEB-INF/views/common/flash.jspf` | 포함 파일 | 서버 flash 메시지를 토스트로 표시 |
 
-JSON API (화면이 부르는 것): `/api/chat` (`ChatApiServlet.java:20`), `/api/today` (`TodayApiServlet.java:23`, 오늘부터 7일 일정).
+JSON API (화면이 부르는 것): `/api/chat` (`ChatApiServlet.java:20`), `/api/today` (`TodayApiServlet.java:23`, 오늘부터 7일 일정). 알림함·준비·브리핑 경로는 [API §1.4.2](API.md#142-엔드포인트-14개-servlet-getpost-25개와-jsp-진입점)를 참조한다.
 
 ### A1.2 메인 화면 배치 (`main.jsp`)
 
@@ -99,7 +99,9 @@ JSON API (화면이 부르는 것): `/api/chat` (`ChatApiServlet.java:20`), `/ap
 
 ## A3. 이설 Discord UI
 
-### A3.1 슬래시 명령 (등록: `iseol/register-commands.ts:11-18`)
+### A3.1 슬래시 명령
+
+통합본은 `/project`, `/contest`, `/github`, `/scrum`을 등록한다 (`apps/discord/src/register-commands.ts:9–14`). 아래는 보존용 이설의 기존 UI와 통합 방향 기록이다.
 
 | 명령 | 파일 | 하위 명령 | 통합 후 |
 |---|---|---|---|
@@ -251,7 +253,7 @@ JSON API (화면이 부르는 것): `/api/chat` (`ChatApiServlet.java:20`), `/ap
 │                       [보완 요청] [거절] [보류]  [이 안으로 승인 ▶]   │
 └───────────────────────────────────────────────────────────────────┘
 ```
-- **데이터 출처**: proposal 계약 (`proposalId, version, opportunityRevision`, 역할·목표·제약, 대안 2~3개, 2~3단계 체험, 근거/가정 구분, 비용·부담, 범위, 완료 기준, AI 규정). 체험 연출에 `holo.js` 재사용 [제안], A/B 전환에 `gestures.js` 이벤트 재사용 (현재 `GESTURE_ACTIONS`에 A/B 넘기기는 없다, `jarvis.js:365`).
+- **데이터 출처**: proposal 계약 (`proposalId, version, opportunityRevision`, 역할·목표·제약, 대안 2~3개, 2~3단계 체험, 근거/가정 구분, 비용·부담, 범위, 완료 기준, AI 규정). 체험 연출에 `holo.js` 재사용 [제안], 현재 `comparison-input.js`와 `inbox.js`는 제스처와 음성으로 단계 이동을 구현한다. 실제 카메라·마이크와 Tomcat 검수는 남아 있다.
 - **상태**: 빈(기획 중) "구인윤 팀이 기획안을 만들고 있어요 · 조사 단계" 진행 표시 · 로딩 · 오류 · 부분(대안 1개만 준비됨) 시 비교 버튼 비활성 · 공고 revision이 바뀌면 상단 경고 "공고가 바뀌어 기획안 재확인이 필요해요" 와 승인 버튼 비활성.
 - **접근성**: 제스처 없이 모든 조작 가능(←/→ 단계, 1/2/3 키로 안 선택 [제안]). 표는 스크린리더용 `<table>` 구조, 각 열 제목. 음성 "A안 다음 단계".
 - **관련 영역**: P3-1, P3-2, ARCHITECTURE §4.3(제스처·홀로그램 역할).

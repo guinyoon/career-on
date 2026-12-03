@@ -354,9 +354,9 @@
 | CSRF | 토큰 검증 코드 없음 [관찰: `Web.java`에 csrf/token 문자열 없음]. 폼 POST는 세션 쿠키만으로 처리됨 → 위험 항목 | `util/Web.java` 전체 |
 | 요청 형식 | 폼 파라미터(`req.getParameter`). JSON 본문 아님 | `Web.java:48-58` |
 | JSON 응답 | `Web.json(resp,status,body)` | `Web.java:41` |
-| Rate limit · 멱등키 · 버전 | 없음 | — |
+| 요청 보호 | 로그인 시도 제한, `X-Request-Id` 대화 멱등, 준비 공고 리비전 검증 | `LoginAttemptLimiter`, `ChatApiServlet`, `PreparationClient` |
 
-### 1.4.2 엔드포인트 (Servlet과 JSP 진입점) [관찰]
+### 1.4.2 엔드포인트 (14개 Servlet, GET/POST 25개와 JSP 진입점) [관찰]
 
 | # | 메서드 · 경로 | 인증 | 요청 | 응답 · 오류 | 근거 |
 |---|---|---|---|---|---|
@@ -375,10 +375,16 @@
 | 13 | GET `/main` | 세션 | — | JSP `main`, 최근 대화 10건 | `controller/MainServlet.java:16-34` |
 | 14 | GET `/mypage` | 세션 | — | JSP `mypage` | `controller/MyPageServlet.java:23-26` |
 | 15 | POST `/mypage` | 세션 | `action=profile`(`memberName`,`voice`) / `password`(`currentPassword`,`newPassword`,`newPasswordConfirm`) / `withdraw`(`password`) | flash + 리다이렉트. 탈퇴 시 MEMBER DELETE(CASCADE) | `MyPageServlet.java:28-82` |
-| 16 | GET `/inbox` | 세션 | — | 알림함 JSP | `controller/InboxServlet.java:23` |
-| 17 | GET/POST `/api/inbox` | 세션, POST CSRF | 알림함 조회 또는 회원 알림 상태 변경 | 회원 범위 알림 데이터 | `controller/InboxApiServlet.java:24` |
-| 18 | GET/POST `/api/preparation` | 세션, POST CSRF | 준비 상태·비교 조회 또는 공고 준비·버전 지정 결정 | 준비 응답·기획안 비교·업무 ID | `controller/PreparationApiServlet.java:17`, `extension/PreparationClient.java` |
-| 19 | `/briefing`, `/api/briefing` | 세션 | 브리핑 화면·자료 및 선택 음성 | JSP 또는 브리핑 응답 | `controller/BriefingServlet.java:29`, `controller/BriefingApiServlet.java:32` |
+| 16 | GET `/inbox` | 세션 | 목록 필터 | 알림함 JSP, 백그라운드 동기화 요청 | `controller/InboxServlet.java:29` |
+| 17 | POST `/inbox` | 세션·CSRF | 읽음 또는 모두 읽음 폼 | 처리 뒤 알림함으로 이동 | `controller/InboxServlet.java:58` |
+| 18 | GET `/api/inbox` | 세션 | 목록 또는 읽지 않은 수 | 회원 범위 알림 데이터 | `controller/InboxApiServlet.java:30` |
+| 19 | POST `/api/inbox` | 세션·CSRF | 알림 읽음·모두 읽음 | 갱신된 읽지 않은 수 | `controller/InboxApiServlet.java:56` |
+| 20 | GET `/api/preparation` | 세션 | 상태, 보존 요청, 버전 지정 비교·서류·마감·일정 조회 | 회원 연결 확인, 오래된 공고는 409 | `controller/PreparationApiServlet.java:28`, `extension/PreparationClient.java` |
+| 21 | POST `/api/preparation` | 세션·CSRF | 공고 준비 또는 digest·버전 지정 결정 | 준비 결과·결정·업무 ID | `controller/PreparationApiServlet.java:23` |
+| 22 | GET `/briefing` | 세션 | — | 브리핑 JSP | `controller/BriefingServlet.java:39` |
+| 23 | POST `/briefing` | 세션·CSRF | 설정 폼 | 설정 저장 후 이동 | `controller/BriefingServlet.java:61` |
+| 24 | GET `/api/briefing` | 세션 | — | 브리핑 JSON | `controller/BriefingApiServlet.java:41` |
+| 25 | POST `/api/briefing` | 세션·CSRF | 선택 음성 | 음성 결과 | `controller/BriefingApiServlet.java:59` |
 | — | `/` → `index.jsp` (welcome file) | 없음 | — | [미확인: 내용] | `web.xml:9-11`, `src/main/webapp/index.jsp` |
 
 ### 1.4.3 제브리스 → AI Hub 아웃바운드 [관찰]
@@ -393,22 +399,22 @@
 | 오류 매핑 | 비200 → `JebException(status, 안내문)`: 401 키 오류, 403 권한, 429 사용량, 502/503 서버 바쁨. 타임아웃 504, 연결 실패 0 | `JebService.java:84-118` |
 | 재시도 · 캐시 | 없음 [관찰] | — |
 
-## 1.5 이설 — TypeScript Discord 봇 (`iseol-bot`)
+## 1.5 이설 — 통합 TypeScript Discord 봇 (`apps/discord`)
 
 ### 1.5.1 HTTP 리스너 [관찰]
 
-포트: `WEBHOOK_PORT` → `PORT` → 8787. 바인딩 주소 지정 없음(모든 인터페이스) — `src/services/webhook-server.ts:333,381`.
+현재 HTTP 라우트는 `apps/discord/src/services/webhook-server.ts:400–478`에서 분기한다. 리스너는 선택 기능을 설정한 경우에 시작한다.
 
-| # | 메서드 · 경로 | 인증 | 요청 | 응답 | 근거 |
-|---|---|---|---|---|---|
-| 1 | GET `/healthz` | 없음 | — | 200 `{"ok":true,"service":"iseol"}`, `cache-control: no-store` | `webhook-server.ts:23-25,336-343` |
-| 2 | GET `<GOOGLE_REDIRECT_URI의 path>` (기본 `/google/oauth/callback`) — Google 설정이 있을 때만 | OAuth `state`(메모리 세션, 1회 소비) | query `state`, `code`, `error` | HTML. 200 연결 완료 / 400 취소·만료 / 404 프로젝트 없음 / 503 설정 없음 / 500 실패. 성공 시 refresh token을 `data/google-oauth.json`에 저장하고, 프로젝트 캘린더가 없으면 생성 | `webhook-server.ts:266-321,328-331,345-348`, `calendar/google-oauth.ts:20,111-118` |
-| 3 | POST `/github/events` — `GITHUB_WEBHOOK_SECRET` 설정 시에만 | `X-Hub-Signature-256` HMAC-SHA256 timing-safe 검증 | GitHub webhook JSON, 최대 2 MiB, `X-GitHub-Event` | 202 `accepted`(서명·JSON 확인 후 즉시), 401 `invalid signature`, 400 `invalid json`, 413. 처리: `pull_request`(opened/reopened/synchronize) → Gemini 코드리뷰 후 PR 리뷰 작성 + Discord 로그, `milestone` → Google Calendar 동기화. **`X-GitHub-Delivery` 중복 제거 없음**, 리뷰는 `review-state.json`의 (repo, PR, headSha)로 중복 방지 | `webhook-server.ts:217-259,350-378`, `github-webhook.ts:3-12`, `review/review-state.ts:21-31` |
-| — | 그 외 | — | — | 404 `not found` | `webhook-server.ts:350-353` |
+| 메서드 · 경로 | 인증·조건 | 응답·처리 |
+|---|---|---|
+| GET `/healthz` | 리스너가 시작된 경우 | 연동 상태 JSON, `Cache-Control: no-store` |
+| GET `/google/oauth/callback` 또는 설정된 콜백 경로 | Google 기능과 일회용 OAuth state | 연결 결과. 토큰은 암호화한 `google-oauth.enc`에 보관 |
+| POST `/github/events` | GitHub 기능, HMAC 서명, 이벤트와 delivery 헤더 | 최대 2 MiB. 신규 또는 동일 전달 202, 충돌 409, 서명 오류 401, 잘못된 JSON/헤더 400, 초과 413, 저장소 오류 503 |
+| 그 외 | — | 404 |
 
 ### 1.5.2 Discord 명령 표면 [관찰]
 
-전역 slash command 6개 등록: `contest`(v2), `github`, `music`, `project`, `scrum`, `voice` — `src/register-commands.ts:1-25`. (`commands/contest.ts`의 구버전 `contest`는 등록 목록에 없음.) 하위 명령·버튼·모달은 이 문서 범위 밖이며 통합 후 Discord 봇이 2부 API의 클라이언트가 된다.
+통합본 전역 등록은 `project`, `contest`(v2), `github`, `scrum` 4개다. 등록 구현은 `apps/discord/src/register-commands.ts:1–16`에 있다. 독립 보존본의 음악·음성 명령은 이 목록에 없다.
 
 ### 1.5.3 아웃바운드 통합 [관찰]
 
@@ -423,7 +429,7 @@
 | Notion REST | `GET https://api.notion.com/v1/pages/{id}`, `Notion-Version: 2026-03-11`, Bearer | 5분 폴링 → `last_edited_time` 변경 알림 | `notion.ts:2,69-72`, `webhook-server.ts:159-179` |
 | Gemini (`@google/genai`) | `models.generateContent`, 기본 모델 `gemini-3.7-flash` | PR 코드리뷰 | `review/gemini-review-provider.ts:35,52-53` |
 | 공모전 출처 | wevity, thinkcontest, contestkorea, detizen 등 HTML 수집 | 1시간 폴링 | `contests.ts:50-88`, `contest-feed.ts:25,805` |
-| 취업 공고 | 비활성(빈 함수) | — | `job-feed.ts:3-5` |
+| 취업 공고 | 검증된 입력의 오프라인 분류 | 현장실습·인턴·대외활동 분류 | `apps/discord/src/services/job-feed.ts` |
 
 ---
 
@@ -835,7 +841,9 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.12 상태
 
-**GET `/v1/health`** — 인증 없음, `{status:"ok"|"degraded", schemaVersion:1, components:{db:"ok", collector:"partial", outbox:"ok"}}`. 내부 세부(경로·버전 문자열)는 넣지 않는다.
+**GET `/v1/health`** — 구현된 공개 응답은 `{schemaVersion:1,status,components:{auth}}`이다. DB·수집·outbox 상태는 목표이며 현재 응답에 포함되지 않는다.
+
+**GET `/v1/principal`** — 인증된 서비스 주체 자신의 `id`, `kind`, `scopes`를 반환한다 (`src/api-v1/routes.mjs`).
 
 ## 2.3 현재 → 목표 매핑 요약 [제안]
 

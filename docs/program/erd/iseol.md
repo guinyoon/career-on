@@ -1,20 +1,20 @@
 # 이설(iseol-bot) 저장 상태 ERD
 
-상태: 2026-12-01 작성. 이설에는 SQL DB가 없다. 상태는 작업 디렉터리 `data/` 아래 JSON 파일(Git 제외, `.gitignore`의 `data/`)과 프로세스 메모리에 있다. 1장은 코드에서 확인한 **현재 상태 [관찰]**, 2장은 통합 후 위치 **[제안]** 이다.
+§1의 JSON·음성 저장은 보존용 이설의 역사적 관찰이다. 통합 `apps/discord`에는 아래 GitHub 전달 SQLite와 암호화한 OAuth 파일도 있다. §2는 원장 이전 제안이다.
 
 - 경로 규칙: 모든 파일은 `resolve(process.cwd(), "data", <파일>)`. 근거는 각 행에 적는다(저장소 `iseol-bot` 기준).
 - 쓰기 방식: 대부분 파일 전체를 읽고 → 고친 배열/객체를 → 통째로 `writeFile`. `review-state`, `calendar-state`, `github-automation-polling`만 `.tmp`에 쓴 뒤 `rename`(원자적 교체). 잠금·트랜잭션은 없다 [관찰].
 - 이 작업 사본의 `data/` 디렉터리는 비어 있다 [관찰] — 실제 운영 파일 내용은 확인하지 않았다(개인 데이터 비반입 원칙). 아래 형태는 TypeScript 타입 기준이다.
 - `google-oauth.json`에는 비밀값(refresh token)이 들어간다. 이 문서에는 형태만 적는다.
 
-2026-12-02 P1-C 로컬 통합 후보에는 아래 저장 상태가 추가된다. 이설 단독 운영 기준과 비교하기 위해 기존 관찰을 함께 둔다.
+통합 `apps/discord` 기준은 아래 저장 상태를 포함한다. 이설 단독 운영 기준과 비교하기 위해 기존 관찰을 함께 둔다.
 
 | 로컬 통합 파일 | 내용 |
 |---|---|
 | `data/github-deliveries.sqlite` | `github_delivery` 테이블의 `id`(PK), `digest`, `seen_at`, `outcome`(pending/completed/unknown). 완료 건은 30일 보존한다. |
 | `data/google-oauth.enc` | 버전, nonce, 인증 태그, 암호화한 refresh token. 키는 별도 운영 비밀 저장소에서 환경 변수로 주입한다. |
 
-## 1. 현재 상태 [관찰]
+## 1. 보존용 이설의 상태 [역사 기록]
 
 ### 1.1 엔티티 그림
 
@@ -262,7 +262,7 @@ erDiagram
 - **동시 쓰기**: 폴링(60초·5분·1시간)과 명령 처리가 같은 파일을 읽고-고치고-쓰기 한다. 잠금이 없어 마지막 쓰기가 앞선 변경을 덮을 수 있다(특히 `projects.json` — 설정, Figma/Notion 커서, 허브 메시지 ID가 모두 이 파일).
 - **중복 원장**: 공모전 정보가 `contest-votes.json` 카드 스냅샷과 Discord 메시지에 복제된다. 마감 변경을 revision으로 추적하지 않는다(`deadlineLastRenderedDate`만 보관).
 - **키 혼재**: 일일 스크럼 알림 키가 `guildId:channelId`와 `projectId` 두 형식으로 읽힌다(`src/services/daily-scrum.ts:141,179-180`).
-- **비밀값 파일**: refresh token이 평문 JSON(`data/google-oauth.json`)이다.
+- **비밀값 파일**: 이 기록의 평문 JSON은 통합본에서 일회성 이전 입력이다. 통합본은 `google-oauth.enc`를 사용한다.
 
 ## 2. 통합 후 위치 [제안]
 
