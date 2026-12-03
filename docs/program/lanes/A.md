@@ -138,6 +138,20 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · A 레인 통합 worktree 정리
+
+- 창업자 지시에 따라 A 소유 12개 worktree를 정리했다. 각 HEAD가 해당 저장소 `origin/develop`의 조상인지 `git merge-base --is-ancestor`로 확인하고, `git status --porcelain=v1 --untracked-files=all`이 비었을 때만 일반 `git worktree remove`를 실행했다. 제브리스의 ignored `build/`에는 생성된 class·테스트 JAR만 있었다. 강제 제거·reset·clean은 사용하지 않았다.
+- 구인윤 제거 7개: `career-on-F-10`, `career-on-F-12-events`, `career-on-P1-H`, `career-on-P2-approvals`, `career-on-P4-B`, `career-on-S0-doc-audit`, `career-on-X-6`.
+- 제브리스 제거 5개: `jebris-F-15`, `jebris-F-8`, `jebris-P2-E`, `jebris-P2-F2`, `jebris-preparation-details`. 제브리스는 기준 `jebris` worktree만 남았다.
+- 제거 전 각 브랜치 HEAD를 **각 저장소 로컬** `refs/archive/codex-A/2026-12-04/<기존 브랜치명>`에 보존하고 SHA 일치를 확인한 뒤 브랜치를 `git branch -d`로 삭제했다. 부착 worktree가 없는 통합 브랜치 `feat/P4-B-disabled-adapters`와 제브리스 `feat/P2-F2-history-minimization`도 같은 방식으로 보존·삭제했다. 합계 구인윤 8개·제브리스 6개 브랜치다. refs/archive는 원격에 push하지 않았다.
+- 구인윤 보존 SHA: `feat/F-10-judging-self-check=e13e2be`, `feat/F-12-collection-failure-events=c4dd542`, `feat/P1-H-official-attachments=81606cf`, `docs/P2-push-approvals=3dbbc07`, `docs/F-15-F-8-candidates=2e567b3`, `docs/S0-reference-audit=dcec1ca`, `feat/X-6-vscode-status=53a86ff`, `feat/P4-B-disabled-adapters=c300b47`.
+- 제브리스 보존 SHA: `feat/F-15-poster-candidates=5ecc766`, `feat/F-8-neis-calendar=3a36527`, `feat/P2-E-web-push=f34e234`, `feat/P2-F2-schedule-title-history=1101bba`, `feat/F-7-F-9-inbox-preparation=d31d052`, `feat/P2-F2-history-minimization=fed21eb`. 복원하려면 해당 저장소에서 `git branch <새-브랜치명> refs/archive/codex-A/2026-12-04/<기존-브랜치명>`을 사용한다.
+- `.worktrees`의 로그는 이번 세션에서 직접 만든 사실이 확인되는 `go-live-jebris-review.log`, `go-live-v16-rehearsal.log`, `go-live-verify.log` 3개만 삭제했다. 나머지 41개는 작성 세션을 확정하지 못해 보존했다. 이름이나 기능 ID만으로 소유를 추정하지 않았다.
+- B의 worktree·브랜치, 기준 develop·main, 기존 archive는 보존했다. 제브리스 `feat/P3-B-proposal-comparison`은 HEAD가 원격 develop의 조상이 아니어서 삭제하지 않았다. 이는 현재 코드의 P3-B 기능 미통합 판정이 아니라 해당 옛 브랜치의 삭제 근거 부족이다.
+- 이번 기록용 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-A-cleanup`이다. 문서 통합 후 이 브랜치도 동일한 archive 규칙으로 보존하고 worktree를 제거한다. 운영 DB·SQL·배포·외부 발송·실호출은 수행하지 않았다.
+- 검증: 14개 archive의 commit 존재·develop 포함·기존 브랜치 부재를 재확인했다. 독립 검토에서 archive 이름·SHA, 제거된 12개 폴더, 남은 B 작업·로그 41개와 문서 일치를 확인했다. `npm run verify` 종료 0, 본체 996개 중 984 통과·실패 0·건너뜀 12, MCP 24/24, CLI 34/34. `node scripts/check-feature-list.mjs`, `git diff --check` 종료 0.
+- F-1은 원격 develop `604a7bb`에서 아직 todo다. 상대에게: F-1이 원격 develop에 들어오면 F-14를 진행한다. 기존 실환경·활성화 승인 대기는 유지한다.
+
 ### 2026-12-04 · 운영 반영 준비 · GO-LIVE
 
 - `docs/program/GO-LIVE.md`에 V16 → sql/05·06 → 배포·운영 명령 등록 → Tomcat·Oracle 실화면 → NEIS 키·실호출·브라우저 구독·푸시·웹훅·AI Hub의 승인 단계, 실제 명령 템플릿, 확인 결과와 복구 범위를 정리했다. 운영 단계는 전부 승인 대기이며 이번 작업은 문서와 합성 검증이다.
