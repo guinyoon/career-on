@@ -1,3 +1,4 @@
+import {COLLECTION_EVENT_SCHEMA} from '../src/collection-event-schema.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {once} from 'node:events';
@@ -20,7 +21,7 @@ const clock = () => Date.parse(failedAt);
 function setup(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  db.exec(CANDIDATE_LEDGER_SCHEMA);
+  db.exec(CANDIDATE_LEDGER_SCHEMA); db.exec(COLLECTION_EVENT_SCHEMA);
   const ledger = workspace => new CandidateLedger(db, workspace, {clock});
   return {db, ledger};
 }

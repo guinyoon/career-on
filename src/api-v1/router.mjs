@@ -23,6 +23,7 @@ import {defaultRoutes} from './routes.mjs';
 import {projectTaskRoutes} from './project-tasks.mjs';
 import {preparationRoutes} from './preparation.mjs';
 import {eventLogSource} from './events.mjs';
+import {collectionFailureEventSource} from '../events/collection-failures.mjs';
 
 export const ALLOWED_HOSTS_ENV = 'CAREERON_V1_ALLOWED_HOSTS';
 export const TRUSTED_PROXIES_ENV = 'CAREERON_V1_TRUSTED_PROXIES';
@@ -151,6 +152,7 @@ export function createV1Api({
   aiUsage = null,
   calendar = {},
   projectTaskGrants = env.CAREERON_V1_PROJECT_TASK_GRANTS,
+  collectionEventBindings = env.CAREERON_V1_COLLECTION_EVENT_BINDINGS,
   extraRoutes = [],
 } = {}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
@@ -158,7 +160,8 @@ export function createV1Api({
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
-  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, aiUsage, calendar}),
+  const collectionEvents = db ? collectionFailureEventSource(db, collectionEventBindings, {clock}) : null;
+  const routes = [...defaultRoutes({authState: () => auth.state, opportunities, candidates, events, collectionEvents, aiUsage, calendar}),
     ...preparationRoutes(preparation), ...projectTaskRoutes({db, projectTaskGrants, principals: auth.principals}), ...extraRoutes];
 
   async function handle(req, res) {

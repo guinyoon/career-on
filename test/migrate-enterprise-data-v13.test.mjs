@@ -35,6 +35,7 @@ function fixture(t,schemaVersion){
  store.close();
  const raw=new DatabaseSync(db);
  try{
+  raw.exec('DROP TABLE collection_event; DROP TABLE collection_failure_receipt; DROP TABLE collection_event_feed; PRAGMA user_version=15');
   if(schemaVersion<=14)raw.exec('DROP TABLE v1_idempotency; DROP TABLE v1_event; DROP TABLE v1_event_feed; PRAGMA user_version=14');
   if(schemaVersion<=13)raw.exec('DROP TABLE candidate_observation; DROP TABLE candidate_batch_receipt; PRAGMA user_version=13');
   if(schemaVersion===12)raw.exec('DROP TABLE intake_receipt_digest; PRAGMA user_version=12');
@@ -52,7 +53,7 @@ test('V13 script refuses every mode on V15 code with exit 1, no change and no ba
     const r=run(f.dir,mode);
     assert.equal(r.code,1,r.stdout+r.stderr);
     assert.equal(r.json.status,'refused');assert.equal(r.json.changed,false);
-    assert.match(r.json.reason,/only targets schema V13; code is at V15/);
+    assert.match(r.json.reason,/only targets schema V13; code is at V16/);
    }
    assert.equal(sha(f.db),hash);
    assert.deepEqual(readdirSync(join(f.root,'backups')),[]);

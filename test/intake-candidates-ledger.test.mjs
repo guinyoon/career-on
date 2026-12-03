@@ -1,3 +1,4 @@
+import {COLLECTION_EVENT_SCHEMA} from '../src/collection-event-schema.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,7 +24,7 @@ const clock = () => Date.parse('2026-12-02T03:00:00Z');
 function memoryDb(t) {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  db.exec(CANDIDATE_LEDGER_SCHEMA);
+  db.exec(CANDIDATE_LEDGER_SCHEMA); db.exec(COLLECTION_EVENT_SCHEMA);
   return db;
 }
 function memoryLedger(t, workspace = 'synthetic') {
@@ -380,7 +381,7 @@ test('CLI stores the ledger in the Enterprise database (covered by snapshots), n
   assert.equal(existsSync(join(root, CANDIDATE_LEDGER_FILE)), false);
   const db = new DatabaseSync(join(root, 'enterprise.sqlite'), { readOnly: true });
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 15);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 16);
     assert.deepEqual({ ...db.prepare('SELECT workspace, batch_id, candidate_count FROM candidate_batch_receipt').get() },
       { workspace: 'W', batch_id: fixture('valid', 'batch').batchId, candidate_count: 1 });
   } finally {

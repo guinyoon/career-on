@@ -63,16 +63,19 @@ function readTypes(query) {
   return types;
 }
 
-export function eventRoutes({events = unavailableEventSource} = {}) {
+export function eventRoutes({events = unavailableEventSource, collectionEvents = null} = {}) {
   return [{
     method: 'GET', path: /^\/v1\/events$/u, scope: 'event:read', query: ['cursor', 'after', 'limit', 'types'],
-    handler: ({query}) => {
+    handler: ({query, principal}) => {
       if (query.has('cursor') && query.has('after')) {
         throw new V1Error('invalid_field', 'use cursor or after, not both', {details: {field: 'after'}});
       }
       const raw = query.has('cursor') ? query.get('cursor') : query.has('after') ? query.get('after') : null;
       const limit = readLimit(query), types = readTypes(query);
-      const log = logOf(events);
+      const collection = types?.includes('collection.failed');
+      if (collection && types.length !== 1) throw new V1Error('invalid_field', 'collection.failed uses its workspace feed only');
+      const scoped = collection ? collectionEvents?.forPrincipal(principal) : null;
+      const log = logOf(collection ? scoped : events);
       const {epoch} = log.state();
       let after = null;
       if (raw !== null) {

@@ -35,7 +35,8 @@
         "team.task_changed",
         "team.scrum_submitted",
         "team.vote_finalized",
-        "activity.recorded"
+        "activity.recorded",
+        "collection.failed"
       ]
     },
     "subjectRef": {
@@ -193,6 +194,37 @@
               "const": "activity"
             }
           }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "collection.failed"
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "collection_run"
+            }
+          },
+          "not": {
+            "required": [
+              "revision"
+            ]
+          }
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            }
+          },
+          "required": [
+            "schemaVersion"
+          ],
+          "additionalProperties": false
         }
       }
     }

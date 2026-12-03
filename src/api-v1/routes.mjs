@@ -22,7 +22,7 @@ function positiveInteger(raw, field) {
   return Number(raw);
 }
 
-export function defaultRoutes({authState, opportunities = emptyOpportunitySource, candidates = unavailableCandidateSource, events = unavailableEventSource, aiUsage = null, calendar = {}}) {
+export function defaultRoutes({authState, opportunities = emptyOpportunitySource, candidates = unavailableCandidateSource, events = unavailableEventSource, collectionEvents = null, aiUsage = null, calendar = {}}) {
   return [
     // X-2 ICS feed (src/notify/ics-feeds.mjs); `calendar.feeds` (IcsFeedStore) unset -> 503.
     ...calendarFeedRoutes(calendar),
@@ -31,7 +31,7 @@ export function defaultRoutes({authState, opportunities = emptyOpportunitySource
     // P1-D2 candidate ledger (src/api-v1/candidates.mjs); 503 until a ledger source is configured.
     ...candidateRoutes({candidates}),
     // P0-11 event feed (src/api-v1/events.mjs); 503 until an event source (schema V15 database) is configured.
-    ...eventRoutes({events}),
+    ...eventRoutes({events, collectionEvents}),
     ...preparationPlanRoutes(opportunities, opportunityId),
     ...preparationChecklistRoutes(opportunities, opportunityId),
     {

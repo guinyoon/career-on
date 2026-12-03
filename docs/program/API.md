@@ -625,6 +625,12 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 ### 2.2.3 이벤트 피드
 
+수집 실패는 `GET /v1/events?types=collection.failed`의 작업공간 전용 스트림에서 읽는다. `event:read` 토큰 주체와 `CAREERON_V1_COLLECTION_EVENT_BINDINGS=[{principalId,workspace}]`가 모두 필요하다. 설정 누락·잘못된 설정·미허용 주체는 503이며 다른 작업공간의 커서는 409다. 이 스트림은 다른 type과 혼합할 수 없고, 기본 공용 피드의 커서와 별도로 저장한다.
+
+`collection.failed`는 `{schemaVersion:1,eventId,sequence,occurredAt,type:"collection.failed",subjectRef:{kind:"collection_run",id},payload:{schemaVersion:1}}`이다. 순번은 작업공간별로 증가하고, 실행 관측 시각은 UTC ISO 8601로 정규화한다. 출처·배치 ID·URL·오류 원문을 담지 않는다. 실패 접수 트랜잭션이 `(workspace,producer,observedMs)` 영수증과 이벤트를 함께 저장하므로 보존 삭제 뒤의 늦은 실패 배치도 다시 발행하지 않는다.
+
+이 저장소는 Enterprise schema V16이 필요하다. 기존 DB는 서버가 자동 변경하지 않으며, 운영자는 별도 승인 후 `scripts/migrate-enterprise-data-v16.mjs --plan`과 `--apply`로 검토·백업·검증을 수행한다. 이번 구현 검증은 임시 합성 DB만 사용한다.
+
 **[구현 확인] GET `/v1/events?cursor=<cursor>&limit=&types=`** — `event:read` 스코프. 기존 `after` 별칭도 받는다. `cursor`와 `after`를 동시에 보내면 400이다. `limit`은 1–100이며 기본 50이다.
 ```json
 {

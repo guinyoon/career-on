@@ -10,7 +10,7 @@ const opportunityIdPattern = '^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$';
 const EVENT_TYPES = Object.freeze([
   'opportunity.created', 'opportunity.revised', 'opportunity.state_changed', 'prep.task_state_changed',
   'proposal.published', 'decision.recorded', 'team.task_changed', 'team.scrum_submitted',
-  'team.vote_finalized', 'activity.recorded',
+  'team.vote_finalized', 'activity.recorded', 'collection.failed',
 ]);
 const cursorSchema = {type: 'string', minLength: 1, maxLength: 2048, pattern: '^[A-Za-z0-9_=-]+$', description: 'Opaque cursor from a previous page (nextCursor).'};
 const limitSchema = {type: 'integer', minimum: 1, maximum: 100, description: 'Page size, 1-100 (server default 50).'};

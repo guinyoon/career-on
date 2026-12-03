@@ -19,7 +19,7 @@ const cursorShape = /^[A-Za-z0-9_=-]{1,2048}$/u;
 export const EVENT_TYPES = Object.freeze([
   'opportunity.created', 'opportunity.revised', 'opportunity.state_changed', 'prep.task_state_changed',
   'proposal.published', 'decision.recorded', 'team.task_changed', 'team.scrum_submitted',
-  'team.vote_finalized', 'activity.recorded',
+  'team.vote_finalized', 'activity.recorded', 'collection.failed',
 ]);
 const DEFAULT_MAX_PAGES = 50;
 const MAX_PAGES_LIMIT = 1000;

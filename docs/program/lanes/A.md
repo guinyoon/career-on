@@ -138,6 +138,16 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · F-12 수집 실패 이벤트 · 구인윤 통합 후보
+
+- 실패 후보 배치가 저장되는 트랜잭션에서 collection.failed와 영수증을 함께 기록한다. workspace·producer·observedMs 유일 키의 영수증은 이벤트 보존 삭제 뒤에도 유지된다. 이벤트에는 불투명 ID·해당 작업공간 순번·UTC 관측 시각·빈 최소 payload만 담는다.
+- 일반 이벤트 피드에는 실패 이벤트를 기록하지 않는다. `/v1/events?types=collection.failed`는 `event:read`와 `CAREERON_V1_COLLECTION_EVENT_BINDINGS=[{principalId,workspace}]`가 적용된 별도 작업공간 스트림이다. 기존 일반 피드 커서와 혼합하지 않는다.
+- 상대에게: B는 `src/events/collection-failures.mjs`의 `CollectionFailureLog(db, workspace)`를 F-12 전용 outbox에 넘길 수 있다. 작업공간마다 outbox DB·커서를 별도로 둔다. `WebhookOutbox`의 기본 설정은 실패를 대기열에 넣고 실제 발송은 차단한다. 실제 실패 배치를 HTTP로 접수한 뒤 같은 이벤트를 조회하는 연결, 원자적 롤백·재접수·재시작·보존 삭제 후 중복 방지를 합성 검증했다.
+- 상대에게: Enterprise V16의 3개 테이블이 필요하다. 운영 마이그레이션은 별도 승인 후 `scripts/migrate-enterprise-data-v16.mjs`로 수행한다. 이 작업에서는 임시 합성 DB만 사용했다. 기존 V15 배치의 과거 실패는 자동으로 소급 발행하지 않는다.
+- 독립 검토에서 페이지 조회 중 새 기록이 생길 때의 상한 순번 문제를 수정했다. 현재 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-F-12-events`다.
+- B의 `6b48d74` 위에서 `npm run verify` 종료 0. 본체 993개 중 981 통과, 실패 0, 건너뜀 12. MCP 24/24, CLI 34/34. 별도 이벤트·복구·명시적 마이그레이션 대상 검사 36/36도 통과했다. ERD는 114개 테이블·117개 외래키로 재생성했다.
+- §3.6 다음 F-14는 B의 F-1이 아직 develop에서 todo이므로 대기한다. F-8·F-15·P4-B 등의 실환경 확인·실호출·활성화 금지는 유지한다.
+
 ### 2026-12-03 · F-15·F-8 develop push 승인
 
 - 창업자 확인(2026-12-03): F-15 `5ecc766`과 F-8 검증 후보 `26823cc`의 develop push. 통합 rebase 후 F-8은 `3a36527`이다. README와 테스트 진입점의 양쪽 변경을 보존했다.

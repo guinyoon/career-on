@@ -1,3 +1,4 @@
+import {COLLECTION_EVENT_SCHEMA} from '../src/collection-event-schema.mjs';
 // P1-E: per-source collection status derived from the candidate ledger read model. Synthetic data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ const RUN3 = '2026-12-03T00:00:00.000Z';
 const P = Object.fromEntries(DEFAULT_EXPECTED_SOURCES.map(p => [p.slice('iseol.collector.'.length), p]));
 
 // Since P1-D2 the ledger tables are Enterprise schema V14; a scratch database gets exactly that schema.
-const ledgerDb = () => { const db = new DatabaseSync(':memory:'); db.exec(CANDIDATE_LEDGER_SCHEMA); return db; };
+const ledgerDb = () => { const db = new DatabaseSync(':memory:'); db.exec(CANDIDATE_LEDGER_SCHEMA); db.exec(COLLECTION_EVENT_SCHEMA); return db; };
 function memoryLedger(t) {
   const db = ledgerDb();
   t.after(() => db.close());

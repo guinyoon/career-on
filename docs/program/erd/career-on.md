@@ -1,6 +1,6 @@
 # 구인윤(career-on) ERD — 자동 생성
 
-생성: `node scripts/generate-erd.mjs` · 테이블 111개 · 외래키 116개
+생성: `node scripts/generate-erd.mjs` · 테이블 114개 · 외래키 117개
 실제 스키마(`src/*-schema.mjs`, `store.mjs`)로 임시 DB를 만들어 읽은 결과다. 손으로 고치지 말고 스크립트를 다시 실행한다.
 
 대부분의 테이블은 `workspace` 열로 격리되고, JSON `data` 열에 도메인 값을 담는다. 외래키가 선언되지 않은 논리 관계(예: id 참조)는 아래 그림에 나타나지 않는다.
@@ -26,6 +26,7 @@ erDiagram
   market_signal ||--o{ business_signal_source : "workspace+signal_id"
   calendar ||--o{ calendar_history : "event_id"
   candidate_batch_receipt ||--o{ candidate_observation : "workspace+batch_id"
+  collection_event_feed ||--o{ collection_event : "workspace"
   project ||--o{ company_channel : "workspace+project_id"
   principal ||--o{ company_channel_member : "principal_id"
   company_channel ||--o{ company_channel_member : "workspace+channel_id"
@@ -349,6 +350,33 @@ erDiagram
 | producer | TEXT |  | Y |
 | observed_ms | INTEGER |  | Y |
 | candidate | TEXT |  | Y |
+
+### collection_event
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| sequence | INTEGER | 2 | Y |
+| recorded_ms | INTEGER |  | Y |
+| event | TEXT |  | Y |
+
+### collection_event_feed
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 |  |
+| epoch | TEXT |  | Y |
+| last_issued | INTEGER |  | Y |
+| purged_through | INTEGER |  | Y |
+
+### collection_failure_receipt
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| producer | TEXT | 2 | Y |
+| observed_ms | INTEGER | 3 | Y |
+| event_id | TEXT |  | Y |
 
 ### company_channel
 

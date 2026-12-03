@@ -25,6 +25,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { DomainError, Store } from '../store.mjs';
 import { validateContract } from '../contract-validate.mjs';
 import { groupDuplicateCandidates } from './dedup.mjs';
+import {CollectionFailureLog} from '../events/collection-failures.mjs';
 import { CANDIDATE_LEDGER_SCHEMA, CANDIDATE_LEDGER_TABLES } from '../candidate-ledger-schema.mjs';
 
 /** Name of the P1-D standalone ledger file inside an Enterprise data root (legacy, import source only). */
@@ -133,6 +134,9 @@ export class CandidateLedger {
       const insert = this.#db.prepare('INSERT INTO candidate_observation VALUES(?,?,?,?,?,?)');
       for (const candidate of batch.candidates) {
         insert.run(this.#workspace, batch.batchId, candidate.listingId, batch.producer, observedMs, JSON.stringify(candidate));
+      }
+      if (batch.sourceHealth === 'failed') {
+        new CollectionFailureLog(this.#db, this.#workspace, {clock: this.#clock}).recordFailure(batch.producer, observedMs);
       }
       return {
         status: 'created', alreadyImported: false, batchId: batch.batchId, digest,

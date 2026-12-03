@@ -84,6 +84,11 @@ export async function restoreIsolated(snapshot,target,{clock=Date.now}={}){
     // Schema V15 event feed: a restored copy must never continue cursors issued by the original database
     // (its sequence counter is behind), so it gets a new epoch and old cursors answer 409 cursor_expired.
     let eventFeed=null;
+    if(tables.has('collection_event_feed')){
+     for(const row of db.prepare('SELECT workspace FROM collection_event_feed').all()){
+      db.prepare('UPDATE collection_event_feed SET epoch=? WHERE workspace=?').run(randomBytes(8).toString('hex'),row.workspace);
+     }
+    }
     if(tables.has('v1_event_feed')){
      const epoch=randomBytes(8).toString('hex');
      const rotated=db.prepare('UPDATE v1_event_feed SET epoch=? WHERE id=1').run(epoch).changes;

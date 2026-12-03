@@ -36,6 +36,7 @@ function fixture(t,schemaVersion){
  store.close();
  const raw=new DatabaseSync(db);
  try{
+  raw.exec('DROP TABLE collection_event; DROP TABLE collection_failure_receipt; DROP TABLE collection_event_feed; PRAGMA user_version=15');
   if(schemaVersion<=14)raw.exec('DROP TABLE v1_idempotency; DROP TABLE v1_event; DROP TABLE v1_event_feed; PRAGMA user_version=14');
   if(schemaVersion<=13)raw.exec('DROP TABLE candidate_observation; DROP TABLE candidate_batch_receipt; PRAGMA user_version=13');
   if(schemaVersion===12)raw.exec('DROP TABLE intake_receipt_digest; PRAGMA user_version=12');
@@ -54,7 +55,7 @@ test('V14 script refuses every mode on V15 code with exit 1, no change and no ba
     assert.equal(r.code,1,r.stdout+r.stderr);
     assert.equal(r.json.status,'refused');assert.equal(r.json.changed,false);
     // Without a legacy ledger file --import-ledger stops even earlier; either way nothing runs.
-    assert.match(r.json.reason,mode==='--import-ledger'?/only targets schema V14; code is at V15|no legacy ledger file/:/only targets schema V14; code is at V15/);
+    assert.match(r.json.reason,mode==='--import-ledger'?/only targets schema V14; code is at V16|no legacy ledger file/:/only targets schema V14; code is at V16/);
    }
    assert.equal(sha(f.db),hash);
    assert.deepEqual(readdirSync(join(f.root,'backups')),[]);
