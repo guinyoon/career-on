@@ -7,6 +7,10 @@ const notFound=()=>{throw new DomainError(404,'not found');};
 // v2.10/v3.1 approved role-slot design; these are positions, not active employees.
 const roleCapacity={A:2,B:8,C:15,D:14,E:14,F:17,G:20,H:18,I:6,J:8,K:12,L:8,M:8,N:13};
 const departments=Object.keys(roleCapacity);
+const preparationTracks = new Map([
+  ['scholarship', ['eligibility', 'documents', 'recommendation_and_essay', 'submission_readiness']],
+  ['practice', ['practice_plan', 'practice_attempt', 'practice_review']],
+]);
 const projectStates=['intake','active','on_hold','completed','cancelled'];
 const terminal=['completed','cancelled'];
 const taskStates=['open','in_progress','blocked','in_review','rework','completed','cancelled'];
@@ -22,7 +26,7 @@ const canonicalJson=v=>Array.isArray(v)?'['+v.map(x=>x===undefined?'null':canoni
 
 export function projectData(input){
  fields(input,['title','kind','department','sourceUrl','notes','duplicateCandidate','status']);
- const kind=choice(input.kind,['development','contest','business','research','internal'],'kind');
+ const kind=choice(input.kind,['development','contest','business','research','internal',...preparationTracks.keys()],'kind');
  const sourceUrl=url(input.sourceUrl);
  if(kind==='contest'&&!sourceUrl)bad('contest source URL required');
  const duplicateCandidate=input.duplicateCandidate==null||input.duplicateCandidate===''?null:key(input.duplicateCandidate);
@@ -84,6 +88,14 @@ export class WorkStore {
   if(!['intake','active','on_hold'].includes(data.status))bad('invalid initial project status');
   return this.idempotent(p,'project.create',input.requestKey,data,()=>this.insertProject(p,'PRJ-'+randomUUID(),data));
  }
+ preparationGates(p, projectId, kind){
+  const gates=preparationTracks.get(kind);
+  if(!gates)return null;
+  const tasks=this.db.prepare('SELECT data,status FROM task WHERE workspace=? AND project_id=?').all(p.workspace,projectId)
+    .map(row=>({gate:JSON.parse(row.data).preparationGate,status:row.status}));
+  const next=gates.find(gate=>!tasks.some(task=>task.gate===gate&&task.status==='completed'));
+  return {next, active:tasks.some(task=>task.gate===next&&task.status!=='cancelled')};
+ }
  updateProject(p,id,v,input){
   p=this.require(p,'work:write');version(v);const data=projectData(input);
   return this.transaction(()=>{
@@ -93,6 +105,7 @@ export class WorkStore {
    if(data.kind!==previous.kind||data.sourceUrl!==previous.sourceUrl)bad('kind and source are immutable');
    if(data.duplicateCandidate){if(data.duplicateCandidate===id)bad('self duplicate');this.row(p,'project',data.duplicateCandidate);}
    if(previous.duplicateCandidate&&!data.duplicateCandidate&&(!data.notes||data.notes===previous.notes))bad('duplicate resolution evidence required in notes');
+   if(data.status==='completed'&&this.preparationGates(p,id,data.kind)?.next)conflict('preparation gates remain');
    if(terminal.includes(data.status)&&this.db.prepare("SELECT 1 FROM task WHERE workspace=? AND project_id=? AND status NOT IN ('completed','cancelled') LIMIT 1").get(p.workspace,id))conflict('open tasks remain');
    const at=now();this.db.prepare('UPDATE project SET version=?,data=?,updated_at=? WHERE workspace=? AND id=?').run(v+1,JSON.stringify(data),at,p.workspace,id);
    this.record(p,'project',id,v+1,data,'project.updated',at);
@@ -109,7 +122,10 @@ export class WorkStore {
   p=this.require(p,'work:write');fields(input,['requestKey','task']);const data=taskData(input.task);
   return this.idempotent(p,'task.create',input.requestKey,{projectId,data},()=>{
    const project=asObject(this.row(p,'project',projectId));if(terminal.includes(project.status))conflict('terminal project');
-   return this.insertTask(p,'TASK-'+randomUUID(),projectId,data);
+   const preparation=this.preparationGates(p,projectId,project.kind);
+   if(preparation&&(!preparation.next||preparation.active))conflict('next preparation gate is unavailable');
+   const planned=preparation?{...data,preparationGate:preparation.next}:data;
+   return this.insertTask(p,'TASK-'+randomUUID(),projectId,planned);
   });
  }
  saveTask(p,old,data,topic){
@@ -124,8 +140,9 @@ export class WorkStore {
    const old=this.row(p,'task',id),data=JSON.parse(old.data);
    if(old.version!==v)conflict('version conflict');
    if(terminal.includes(data.status)||data.status==='in_review')conflict('task not editable');
-   const {status,blockReason,submittedBy,evidence,review}=data;
-   return this.saveTask(p,old,{...editable,status,blockReason,submittedBy,evidence,review},'task.updated');
+   const {status,blockReason,submittedBy,evidence,review,preparationGate}=data;
+   const planned=preparationGate?{...editable,preparationGate}:editable;
+   return this.saveTask(p,old,{...planned,status,blockReason,submittedBy,evidence,review},'task.updated');
   });
  }
  transition(p,id,input){

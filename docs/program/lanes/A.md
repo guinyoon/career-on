@@ -138,6 +138,11 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · P3-D 장학금·실기 연습 · 구인윤 develop `da8c83f`
+
+- WorkStore에 장학금·실기 연습 유형을 추가했다. 장학금은 자격·서류·추천/자기소개서·제출 준비 검수, 실기는 계획·연습·회고 순서다. 앞 단계 독립 검수 전에는 후속 업무 등록을 막고, 두 트랙을 실행 큐에 넣을 수 없게 했다.
+- `node --test test/work.test.mjs test/e2e/p5-synthetic-services.test.mjs` 종료 0, 14/14. `npm run verify` 종료 0, 본체 945개 중 933 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34.
+
 ### 2026-12-03 · P5-A 공개 원문 서비스 검수 · 구인윤 develop `ab870e0`
 
 - [수원시장학재단 고등학생 장학생 선발](https://suwon4u.or.kr/?p=14&page=1&reqIdx=202608260849367889&viewMode=view), [KOSA 고등학생 AI·SW 개발 공모전](https://www.sw.or.kr/site/sw/ex/board/View.do?bcIdx=66137&cbIdx=292&searchExt1=)의 공식 게시글을 2026-12-03 확인했다.

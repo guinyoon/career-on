@@ -2,6 +2,7 @@
 const by=id=>document.getElementById(id);
 const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e;};
 const states={intake:'접수',active:'진행',on_hold:'보류',completed:'완료',cancelled:'취소',open:'대기',in_progress:'진행 중',blocked:'차단',in_review:'검수 대기',rework:'보완'};
+const preparationGates={eligibility:'자격 대조',documents:'서류 목록',recommendation_and_essay:'추천서·자기소개서',submission_readiness:'제출 준비 검수',practice_plan:'연습 계획',practice_attempt:'실기 연습',practice_review:'채점·회고'};
 const actions={open:[['in_progress','시작'],['blocked','보류'],['cancelled','취소']],in_progress:[['in_review','검수 요청'],['blocked','보류'],['cancelled','취소']],blocked:[['open','재개 대기'],['cancelled','취소']],rework:[['in_progress','보완 시작'],['blocked','보류'],['cancelled','취소']]};
 const departments={A:'대표이사실',B:'경영전략·운영',C:'세계전략연구',D:'공모전',E:'트렌드',F:'일반사업',G:'크리에이티브',H:'기술개발',I:'재무회계',J:'독립 감사',K:'영업·홍보',L:'정보자산',M:'인사·플랫폼',N:'정보보호'};
 export function initWork(getToken,refreshCalendar){
@@ -41,6 +42,7 @@ export function initWork(getToken,refreshCalendar){
  function taskCard(t){
   const card=el('article',null,'event');card.append(el('strong',t.title),el('p',t.id+' · '+states[t.status]+' · v'+t.version));
   card.append(el('p','책임 부서: '+departments[t.department]+' / '+(t.roleSlot?'직무 후보 '+t.roleSlot:'직무 미지정')+' · 내부 마감: '+(t.dueDay??'미정')));
+  if(t.preparationGate)card.append(el('p',preparationGates[t.preparationGate]));
   if(t.description)card.append(el('p',t.description));card.append(el('p','완료 기준: '+t.acceptance));
   if(t.blockReason)card.append(el('p','차단/취소 사유: '+t.blockReason));
   if(t.evidence)card.append(el('p','제출 증빙: '+t.evidence));if(t.review)card.append(el('p','검수: '+t.review.decision+' / '+t.review.reason));
@@ -55,7 +57,7 @@ export function initWork(getToken,refreshCalendar){
    const reason=window.prompt('독립 검수 근거를 입력하세요');if(!reason)return;
    await api('/api/tasks/'+t.id+'/review','POST',{expectedVersion:t.version,decision,reason});await loadTasks();await refreshCalendar();
   }));
-  if(['open','in_progress','rework'].includes(t.status))card.append(btn('실행 큐 등록',async()=>{await api('/api/runs','POST',{taskId:t.id,expectedVersion:t.version,priority:50});msg('실행 요청 등록 · 모델 연결 전 대기');await refreshCalendar();}));
+  if(!t.preparationGate&&['open','in_progress','rework'].includes(t.status))card.append(btn('실행 큐 등록',async()=>{await api('/api/runs','POST',{taskId:t.id,expectedVersion:t.version,priority:50});msg('실행 요청 등록 · 모델 연결 전 대기');await refreshCalendar();}));
   card.append(btn('변경 이력',()=>history('tasks',t.id)));return card;
  }
  async function history(type,id){

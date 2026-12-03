@@ -83,6 +83,7 @@ export class Ops {
    const task=this.db.prepare('SELECT t.*,p.data AS project_data FROM task t JOIN project p ON p.workspace=t.workspace AND p.id=t.project_id WHERE t.workspace=? AND t.id=?').get(p.workspace,tid);
    if(!task)nf();if(task.version!==v)conflict('task version conflict');
    if(!['open','in_progress','rework'].includes(task.status))conflict('task not executable');
+   if(JSON.parse(task.data).preparationGate)conflict('preparation gates require manual work');
    const project=JSON.parse(task.project_data);
    if(['completed','cancelled'].includes(project.status)||project.status==='on_hold'&&tid!=='INTAKE-'+task.project_id+'-VERIFY')conflict('project blocked');
    const old=this.db.prepare('SELECT * FROM run WHERE workspace=? AND task_id=? AND task_version=?').get(p.workspace,tid,v);if(old)return old;

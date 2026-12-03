@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.mjs';
 import { WorkStore } from '../src/work.mjs';
+import { Ops } from '../src/ops.mjs';
 import { INITIAL_INTAKE } from '../src/intake.mjs';
 import { makeServer } from '../src/server.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -193,4 +194,38 @@ test('HTTP project/task API and scoped task projections',async t=>{
  const update=await call(a,'/api/tasks/'+taskRecord.id,'PUT',{expectedVersion:1,task:{...task,dueDay:'2027-01-01'}});
  assert.equal(update.status,200);assert.deepEqual((await (await call(a,month)).json()).events,[]);
  assert.equal((await call(a,'/api/projects','POST',{requestKey:'invalid',project:{...project,workspace:'B'}})).status,400);
+});
+
+test('scholarship and practice tasks advance through independently reviewed manual gates', t=>{
+ const {store,work,a,r,b}=fixture(t);
+ const ops=new Ops(store);
+ const tracks=[
+  ['scholarship',['eligibility','documents','recommendation_and_essay','submission_readiness']],
+  ['practice',['practice_plan','practice_attempt','practice_review']],
+ ];
+ for(const [kind,gates] of tracks){
+  const input={...project,kind,status:'active',sourceUrl:null};
+  const created=work.createProject(a.p,{requestKey:'track-'+kind,project:input});
+  assert.equal(created.kind,kind);
+  assert.throws(()=>work.updateProject(a.p,created.id,1,{...input,status:'completed'}),/preparation gates remain/);
+  assert.throws(()=>work.createTask(b.p,created.id,{requestKey:'cross-workspace',task}),{status:404});
+  for(const gate of gates){
+   const params={requestKey:'step-'+gate,task};
+   let saved=work.createTask(a.p,created.id,params);
+   assert.equal(saved.preparationGate,gate);
+   assert.equal(work.createTask(a.p,created.id,params).id,saved.id);
+   assert.throws(()=>work.createTask(a.p,created.id,{requestKey:'other-'+gate,task}),/next preparation gate is unavailable/);
+   assert.throws(()=>ops.enqueue(a.p,{taskId:saved.id,expectedVersion:saved.version}),/manual work/);
+   saved=work.updateTask(a.p,saved.id,saved.version,task);
+   assert.equal(saved.preparationGate,gate);
+   saved=work.transition(a.p,saved.id,{expectedVersion:saved.version,status:'in_progress'});
+   saved=work.transition(a.p,saved.id,{expectedVersion:saved.version,status:'in_review',evidence:'Synthetic gate evidence'});
+   assert.throws(()=>work.review(a.p,saved.id,{expectedVersion:saved.version,decision:'pass',reason:'Synthetic review'}),{status:403});
+   work.review(r.p,saved.id,{expectedVersion:saved.version,decision:'pass',reason:'Synthetic independent review'});
+  }
+  assert.equal(work.listTasks(a.p,created.id).length,gates.length);
+  assert.equal(ops.listRuns(a.p).length,0);
+  assert.throws(()=>work.createTask(a.p,created.id,{requestKey:'extra-'+kind,task}),/next preparation gate is unavailable/);
+  assert.equal(work.updateProject(a.p,created.id,1,{...input,status:'completed'}).status,'completed');
+ }
 });
