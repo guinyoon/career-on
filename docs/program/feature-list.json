@@ -1494,13 +1494,13 @@
     "src/prep-plan*"
    ],
    "evidence": {
-    "command": "npm run verify; node --test test/prep-plan.test.mjs test/schedule-analysis.test.mjs",
+    "command": "npm run verify, npm run typecheck:discord, npm run test:discord, node --import tsx --test apps/discord/tests/preparation-preview.test.ts",
     "exit": 0,
-    "result": "본체 963개 중 951 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 9/9. 임시 원장·인증 API에서 JSON/Discord/ICS 출력 일치.",
+    "result": "본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 명령·클라이언트 집중 4/4, 이설 208/208, 이설 타입검사 종료 0. 실제 Discord 발송 및 명령 재등록 없음.",
     "date": "2026-12-03",
-    "commit": "be1d471"
+    "commit": "c901483"
    },
-   "notes": "현재 리비전과 확정 마감에서 역산하는 읽기 전용 API 연결. 제브리스 화면과 이설 명령에서 API를 호출하는 연결은 남아 있다. 실제 Discord 발송 금지."
+   "notes": "이설의 /contest prep-plan을 읽기 전용 루프백 API에 연결했다. 본인만 결과를 보고 수정된 공고는 최신 리비전으로 다시 입력한다. 제브리스 화면 연결은 남아 있다."
   },
   {
    "id": "F-8",

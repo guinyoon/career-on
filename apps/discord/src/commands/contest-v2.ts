@@ -11,6 +11,7 @@ import {
 } from "../services/contest-feed.js";
 import { repostAllContests } from "../services/contest-repost-all.js";
 import { resolveContestDeadline } from "../services/contest-time.js";
+import { fetchPreparationPreview } from "../services/preparation-preview.js";
 import {
   listContestVotesByUser,
   type ContestVote,
@@ -41,6 +42,14 @@ export const contestCommandV2 = new SlashCommandBuilder()
       .setName("all")
       .setDescription("현재 진행 중인 공모전을 전부 다시 게시")
       .setRequired(true)))
+  .addSubcommand((subcommand) => subcommand
+    .setName("prep-plan")
+    .setDescription("확정 마감에서 역산한 준비 일정을 나에게만 보여줍니다.")
+    .addStringOption((option) => option.setName("opportunity").setDescription("공고 ID").setRequired(true).setMaxLength(160))
+    .addIntegerOption((option) => option.setName("revision").setDescription("현재 공고 리비전").setRequired(true).setMinValue(1))
+    .addStringOption((option) => option.setName("deadline").setDescription("확정 마감 ID").setRequired(true).setMaxLength(160))
+    .addStringOption((option) => option.setName("stages").setDescription("예: research:45;draft:90:research (단계:분:선행단계)").setRequired(true).setMaxLength(6000))
+    .addIntegerOption((option) => option.setName("buffer").setDescription("마감 전에 남길 여유 시간(분)").setMinValue(0)))
   .addSubcommand((subcommand) => subcommand
     .setName("my-votes")
     .setDescription("내가 투표한 공모전 목록을 확인합니다."));
@@ -102,8 +111,29 @@ function myVotesEmbeds(votes: ContestVote[]): EmbedBuilder[] {
     .setDescription(description));
 }
 
-export async function handleContestCommandV2(interaction: ChatInputCommandInteraction): Promise<void> {
+export async function handleContestCommandV2(
+  interaction: ChatInputCommandInteraction,
+  loadPreparationPreview = fetchPreparationPreview,
+): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
+
+  if (subcommand === "prep-plan") {
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const reply = await loadPreparationPreview({
+        opportunityId: interaction.options.getString("opportunity", true),
+        revision: interaction.options.getInteger("revision", true),
+        deadlineId: interaction.options.getString("deadline", true),
+        stages: interaction.options.getString("stages", true),
+        bufferMinutes: interaction.options.getInteger("buffer") ?? 0,
+      });
+      await interaction.editReply(reply);
+    } catch (error) {
+      const content = error instanceof Error ? error.message : "준비 일정을 불러올 수 없어요.";
+      await interaction.editReply({ content, allowedMentions: { parse: [] } });
+    }
+    return;
+  }
 
   if (subcommand === "my-votes") {
     if (!interaction.inGuild() || !interaction.guild) {

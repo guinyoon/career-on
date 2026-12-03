@@ -569,6 +569,12 @@ Discord:
 
 워크스페이스에서 `npm run --silent job:feed -- <candidate-ledger-export.json>`을 실행하면 최근 후보를 분류한 JSON을 확인할 수 있습니다. 입력은 공고 원장 전체 export입니다. 제목 규칙으로 현장실습·인턴·대외활동을 판별하고 수집이 끝나지 않은 출처는 `incompleteSources`에 표시합니다. 최신 수집 시각 또는 파일 생성 시각이 3시간보다 오래되면 갱신이 필요합니다. 출력은 로컬 파일로 확인할 수 있습니다.
 
+## 공모전 준비 일정 미리보기
+
+`/contest prep-plan`으로 준비 일정을 본인에게만 표시합니다. 공고 ID, 현재 리비전, 확정 마감 ID를 지정하고, 준비 단계를 `research:45;draft:90:research;submit:15:draft`처럼 입력합니다. 첫 번째 값은 단계 ID, 두 번째는 예상 분, 세 번째는 쉼표로 구분한 선행 단계입니다. `buffer`는 마감 전에 남길 분입니다.
+
+기존 루프백 공고 원장 HTTP 설정(`CONTEST_LEDGER_API_URL`, `CONTEST_LEDGER_API_TOKEN`의 `opportunity:read` 권한)을 사용합니다. 미리보기는 공고 원장이나 캘린더를 수정하지 않습니다.
+
 ## 개발 검증
 
 ```bash

@@ -96,13 +96,19 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
-### 2026-12-03 · P1-J · 1b9100b 검증
+### 2026-12-03 · F-7 · c901483 검증
+
+- 이설 준비 일정 미리보기. 이설의 /contest prep-plan을 읽기 전용 루프백 API에 연결했다. 본인만 결과를 보고 수정된 공고는 최신 리비전으로 다시 입력한다. 제브리스 화면 연결은 남아 있다.
+- npm run verify, npm run typecheck:discord, npm run test:discord, node --import tsx --test apps/discord/tests/preparation-preview.test.ts 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 명령·클라이언트 집중 4/4, 이설 208/208, 이설 타입검사 종료 0. 실제 Discord 발송 및 명령 재등록 없음.
+- 상대에게: 제브리스 화면에서는 기존 일정 API의 기본 JSON을 사용한다.
+
+### 2026-12-03 · P1-J · develop 61e2b0e
 
 - 현장실습·인턴·대외활동 피드. 후보 원장 export를 제목 규칙으로 분류하는 오프라인 명령을 연결했다. 외부 API나 AI 호출 없이 목록과 수집 상태를 확인한다.
 - npm run verify, npm run typecheck:discord, npm run test:discord, node --import tsx --test apps/discord/tests/job-feed.test.ts 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 피드 5/5, 이설 204/204, 이설 타입검사 종료 0. Discord 토큰 없이 검증했다.
 - 상대에게: 이설 워크스페이스의 job:feed에서 원장 export를 읽을 수 있다.
 
-### 2026-12-03 · F-10b · bd9dde9 검증
+### 2026-12-03 · F-10b · develop 3125310
 
 - 공모전 심사 기준. 공식 근거 리비전과 배점을 브리프에 연결했다. 미확인은 unknown이다. 기존 개발 인계와 두 선택 필드의 동시 사용을 검증했다.
 - npm run verify 및 node --test test/contest-workflow.test.mjs test/development-workflow.test.mjs 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 공모전·개발 워크플로 17개 중 16 통과·0 실패·1 건너뜀.
