@@ -1585,8 +1585,15 @@
    "owns": [
     "jebris/src/main/java/jebris/extension/calendar/"
    ],
-   "notes": "B5: API 키 승인",
-   "evidence": null,
+   "notes": "합성 응답으로 연동 구현 및 develop push 승인. 키 미설정 시 비활성, 회원 opt-in 때만 학교 저장. sql/06 실행과 NEIS·AI Hub 실호출은 금지. 실환경 검증 전까지 in_progress 유지.",
+   "evidence": {
+    "command": "JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "개별 후보 클래스 35/35, 배포 가드 30/30. NEIS·학교 저장·브라우저 재확인은 합성 검증.",
+    "date": "2026-12-03",
+    "commit": "jebris 3a36527 (승인 후보 26823cc)",
+    "founderConfirmed": "2026-12-03"
+   },
    "risk": [
     "external-effect"
    ]
@@ -1752,7 +1759,15 @@
    "owns": [
     "jebris/src/main/webapp/js/vision.js"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "합성 감지기·후보 접수 및 클래스 35/35, 배포 가드 30/30. 사진은 기기에서 처리하고 URL만 전송.",
+    "date": "2026-12-03",
+    "commit": "jebris 5ecc766",
+    "founderConfirmed": "2026-12-03"
+   },
+   "notes": "규칙 기반 QR·인쇄 URL 후보 접수 push 승인. AI 인식 비활성, 실기기 감지기 검증은 미완으로 in_progress 유지.",
    "risk": [
     "privacy",
     "ai-call"
