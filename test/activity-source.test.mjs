@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, linkSync, symlinkSync, rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {openActivitySource} from '../src/activity-source.mjs';
+
+test('activity source accepts only its dedicated marked database and closes before reopen', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'careeron-activity-source-'));
+  t.after(() => rmSync(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 100}));
+  assert.equal(openActivitySource({}), null);
+  assert.equal(openActivitySource({CAREERON_V1_ACTIVITY_DIR: 'relative'}), null);
+  const foreign = join(directory, 'foreign');
+  mkdirSync(foreign);
+  const foreignDb = join(foreign, 'activity.sqlite');
+  writeFileSync(foreignDb, '');
+  assert.equal(openActivitySource({CAREERON_V1_ACTIVITY_DIR: foreign}), null);
+  assert.equal(readFileSync(foreignDb).length, 0);
+  const real = join(directory, 'real');
+  mkdirSync(real);
+  const source = openActivitySource({CAREERON_V1_ACTIVITY_DIR: real});
+  assert.ok(source);
+  source.close();
+  source.close();
+  const reopened = openActivitySource({CAREERON_V1_ACTIVITY_DIR: real});
+  assert.ok(reopened);
+  reopened.close();
+  const alias = join(directory, 'alias');
+  symlinkSync(real, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.equal(openActivitySource({CAREERON_V1_ACTIVITY_DIR: alias}), null);
+  linkSync(join(real, 'activity.sqlite'), join(directory, 'database-hardlink'));
+  assert.equal(openActivitySource({CAREERON_V1_ACTIVITY_DIR: real}), null);
+});
+test('activity source rejects linked sidecars before opening the marked file', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'careeron-activity-sidecar-'));
+  t.after(() => rmSync(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 100}));
+  const source = openActivitySource({CAREERON_V1_ACTIVITY_DIR: directory});
+  assert.ok(source);
+  source.close();
+  const target = join(directory, 'synthetic-target');
+  writeFileSync(target, 'synthetic');
+  linkSync(target, join(directory, 'activity.sqlite-wal'));
+  assert.equal(openActivitySource({CAREERON_V1_ACTIVITY_DIR: directory}), null);
+  assert.equal(readFileSync(target, 'utf8'), 'synthetic');
+});

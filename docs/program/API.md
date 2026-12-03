@@ -759,6 +759,15 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 202 `{"accepted":n,"duplicates":m,"rejected":[]}`.
 - **GET `/v1/projects/{projectId}/activity?kind=&since=&cursor=`** — scope `activity:read`.
 
+**[구현 확인] F-1 활동 원장과 포트폴리오**
+
+- `CAREERON_V1_ACTIVITY_DIR`에 미리 만든 절대 경로의 전용 실제 디렉터리를 지정한다. `activity.sqlite`는 전용 application ID와 버전으로 구분하며 디렉터리 링크·DB/sidecar 하드링크·미표식 기존 DB는 거부한다. 설정이 없거나 잘못되면 관련 API는 503이다. 최초 파일 생성·스키마·표식 초기화 중 프로세스가 중단되면 미표식 파일을 자동으로 덮어쓰지 않고 503으로 닫는다. 운영자는 파일을 보존한 채 격리 경로를 점검하고 새 전용 디렉터리에서 재초기화한다. 운영 디렉터리 설정과 실제 데이터 연결은 별도 승인 대상이다.
+- `CAREERON_V1_ACTIVITY_PROJECT_GRANTS`는 `[{"principalId":"jebris","workspace":"fixture","projectId":"PRJ-1"}]` 형태다. 같은 주체·프로젝트의 중복 설정은 거부한다. 토큰 scope와 현재 Enterprise 프로젝트·업무 소속을 확인한다. 타 작업공간·미허용 프로젝트·다른 프로젝트의 업무는 404다.
+- POST는 `Idempotency-Key`가 필수이며 최대 1 MiB, 계약상 최대 500건이다. 배치 전체의 계약·권한을 저장 전에 확인한다. 요청 영수증과 활동 저장은 같은 전용 DB 트랜잭션이다. 같은 요청은 최초 응답과 `Idempotent-Replayed: true`를 재생하고, 같은 키의 다른 본문은 409다. 영수증 보존은 기존 정책대로 30일이다.
+- 활동의 자연 키는 `(workspace,projectId,activityId)`다. 같은 키·같은 정규화 digest는 duplicates, 다른 내용은 `rejected:[{index,code:"idempotency_conflict"}]`로 집계한다. 성공 응답은 202 `{schemaVersion,accepted,duplicates,rejected}`다. 외부 공급자 호출은 수행하지 않는다.
+- GET 활동 조회의 `kind`, `since`(포함 ISO 시각), `cursor`, `limit`(기본 50·최대 100)을 지원한다. 응답은 `{schemaVersion,projectId,items,nextCursor}`이며 items는 계약 필드와 `digest`, `stage`를 담는다. 실제 시각과 activityId 순으로 정렬하고 커서는 작업공간·프로젝트·필터에 묶는다. 현재 같은 프로젝트 버전의 contest_stage로 확인된 단계만 표시하고 나머지는 unknown이다. Date.parse로 표현할 수 없는 윤초 시각은 400이다.
+- GET `/v1/projects/{projectId}/portfolio`는 같은 activity:read 권한·조회 조건으로 `{schemaVersion,projectId,sentences,nextCursor,generatedWithAi:false}`를 반환한다. 각 문장은 기록된 출처·종류·시각만 서술하고 `citations:[{activityId,url}]`, `aiAssisted`, `stage`를 보존한다. 현재 페이지의 근거만 사용하며 모델 호출은 0회다. 클라이언트는 다음 커서로 이어 읽는다.
+
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 
 프로젝트 업무 조회는 `CAREERON_V1_PROJECT_TASK_GRANTS`의 JSON 배열 `[{principalId, workspace, projectId}]`로 토큰 주체를 정확한 작업 공간과 프로젝트에 연결한다. 이 설정이 없거나 잘못되면 이 경로는 503이다. `team:read`가 없으면 403, 조회 허용이 없으면 404다. 한 페이지는 기본 50건, 최대 100건이다. `status`에는 `open`, `in_progress`, `blocked`, `in_review`, `rework`, `completed`, `cancelled`를 사용할 수 있다. `end`는 KST 마감 날짜이며 마감이 없으면 null이다. 응답에는 업무 본문과 검수 증거를 포함하지 않는다.

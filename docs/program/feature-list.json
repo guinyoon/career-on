@@ -1423,7 +1423,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "활동 기록 원장 (GitHub·Figma) + 포트폴리오",
    "acceptance": [
     "activity 계약으로 기록",
@@ -1437,7 +1437,13 @@
     "src/activity*",
     "src/portfolio*"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm.cmd run verify; node --test test/activity.test.mjs test/activity-api.test.mjs test/activity-source.test.mjs; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "본체 1006개 중 994 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 활동 집중 10/10. 정상 HTTP 수집·재시작·500건 상한·권한·자연 키 충돌·원자적 영수증·근거 인용·링크 경로 차단 검증. 독립 리뷰와 보완 재검토에서 차단 문제 없음. 실제 GitHub/Figma 수집기와 제브리스 화면은 후속 작업.",
+    "date": "2026-12-04",
+    "commit": "c7b1015"
+   }
   },
   {
    "id": "F-2",

@@ -1,3 +1,5 @@
+import {openActivitySource} from './activity-source.mjs';
+import {activityRoutes} from './activity-routes.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -99,12 +101,21 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
     clock,preparationWork:boundPreparationWork,decisionEvents:discordWebhook?.includeDecisions?discordEvents:undefined,
   }) : null;
   let v1Api;
+  let activitySource;
   try {
+    activitySource=openActivitySource(v1Env,{clock:v1.clock??clock});
+    const activity=activityRoutes({
+      source:activitySource,projectsDb:store.db,
+      grants:v1Env.CAREERON_V1_ACTIVITY_PROJECT_GRANTS,
+      principalsConfig:v1.principalsConfig===undefined?v1Env.CAREERON_V1_PRINCIPALS:v1.principalsConfig,
+      extensionManifests:v1.extensionManifests===undefined?v1Env.CAREERON_V1_EXTENSION_MANIFESTS:v1.extensionManifests,
+    });
     v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1Env,{clock}),
-      aiUsage,...v1, opportunities:v1.opportunities??preparation?.opportunities,
+      aiUsage,...v1, extraRoutes:[...(v1.extraRoutes??[]),...activity], opportunities:v1.opportunities??preparation?.opportunities,
       preparation:v1.preparation??preparation?.ledger,
       ...(discordWebhook ? {events:discordEvents} : {})});
   } catch(error) {
+    activitySource?.close();
     preparation?.close();
     throw error;
   }
@@ -399,9 +410,16 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
   });
   server.aiUsage=aiUsageGate(aiUsage);
   if(preparation)server.once('close',preparation.close);
+  if(activitySource){server.once('close',activitySource.close);server.on('error',()=>{if(!server.listening)activitySource.close();});}
   if(discordWebhook){
-    server.discordWebhook=attachDiscordWebhookWorker(server,{...discordWebhook,clock,
-      log:()=>discordEvents?.log()});
+    try {
+      server.discordWebhook=attachDiscordWebhookWorker(server,{...discordWebhook,clock,
+        log:()=>discordEvents?.log()});
+    } catch(error) {
+      activitySource?.close();
+      preparation?.close();
+      throw error;
+    }
   }
   return server;
 }
