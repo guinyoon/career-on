@@ -24,7 +24,7 @@ function fixture(t){
  const workspaceFolder=join(inspectionRoot,createHash('sha256').update('A').digest('hex'));mkdirSync(workspaceFolder);
  const work=new WorkStore(store),evidence=new Evidence(store,{clock}),flow=new ContestWorkflow(store,{clock}),ops=new Ops(store,{clock}),quality=new Quality(store,{clock,inspectionRoot});
  const project=work.createProject(owner,{requestKey:'p',project:{title:'Synthetic contest',kind:'contest',department:'D',sourceUrl:'https://example.invalid/contest',status:'active'}});
- const source=evidence.record(sourceActor,{projectId:project.id,sourceUrl:'https://example.invalid/official',title:'Synthetic official notice',excerpt:'Synthetic fixture only',observedAt:now,limitations:'Not an actual contest'});
+ const source=evidence.record(sourceActor,{projectId:project.id,sourceUrl:'https://example.invalid/official',title:'Synthetic official notice',excerpt:'Synthetic fixture only. Synthetic feasibility: 30 points. Synthetic originality: no score published.',observedAt:now,limitations:'Not an actual contest'});
  const input={projectVersion:1,officialSourceIds:[source.id],deadlineKst:new Date(now+86400000*10+32400000).toISOString().slice(0,16)+'+09:00',eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted AI use',submissionFormat:'Synthetic PDF and video',requirements:'Synthetic requirements',outputs:['document','prototype','video'],participationNotes:'Synthetic finals and travel; no actual booking',productionPolicy:{aiUse:'application_allowed',deferredOutputs:[],notes:'Synthetic permission for these application deliverables only'}};
  const checks={officialRequirements:'PASS',eligibility:'PASS',aiRules:'PASS',deadline:'PASS',submissionFormat:'PASS'};
  const passSource=()=>evidence.review(sourceReviewer,source.id,{digest:source.digest,checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic review'});
@@ -69,6 +69,10 @@ test('contest workflow generates only selected deliverables and requires source 
  assert.throws(()=>f.flow.propose(f.other,f.project.id,f.input),{status:404});
  const b=f.flow.propose(f.owner,f.project.id,f.input);
  const approved=f.approve(b),stages=Object.fromEntries(approved.tasks.map(x=>[x.stage,x]));
+ const stored=f.store.db.prepare('SELECT body,digest FROM contest_brief WHERE workspace=? AND project_id=?').get('A',f.project.id);
+ assert.equal(Object.hasOwn(JSON.parse(stored.body),'judgingCriteria'),false);
+ assert.equal(stored.digest,b.digest);
+ assert.equal(JSON.stringify(f.flow.list(f.owner,f.project.id).briefs[0].body),stored.body);
  assert.equal(approved.tasks.length,7);assert.equal(approved.submissionAuthorized,false);
  assert.equal(f.work.listTasks(f.owner,f.project.id).length,7);
  assert.equal(contestStageGate(f.store.db,'A',stages.research.id,f.clock()),true);
@@ -86,6 +90,38 @@ test('contest workflow generates only selected deliverables and requires source 
  assert.equal(f.flow.list(f.owner,f.project.id).submissionAuthorized,false);
  assert.equal(f.flow.list(f.owner,f.project.id).briefs[0].tasks.filter(t=>t.status==='completed').length,7);
 });
+test('judging criteria keep published scoring, its evidence revision, and explicit unknowns',t=>{
+ const f=fixture(t);
+ f.passSource();
+ const sourceRevision={sourceId:f.source.id,digest:f.source.digest};
+ const judgingCriteria=[
+  {criterion:'Synthetic feasibility',scoring:'30 points',sourceRevision},
+  {criterion:'Synthetic originality',scoring:'unknown',sourceRevision},
+  {criterion:'Synthetic audience fit',scoring:'unknown',sourceRevision:null}
+ ];
+ const proposal=f.flow.propose(f.owner,f.project.id,{...f.input,judgingCriteria});
+ const approved=f.approve(proposal);
+ const saved=f.flow.list(f.owner,f.project.id).briefs[0];
+ assert.equal(saved.current,true);
+ assert.deepEqual(saved.body.judgingCriteria,judgingCriteria);
+ f.complete(approved.tasks.find(task=>task.stage==='research'),(_worker,claim)=>{
+  assert.deepEqual(claim.stageContext.brief.judgingCriteria,judgingCriteria);
+  assert.equal(claim.stageContext.sourceExcerptAccessRequiresGrant,true);
+  assert.equal(JSON.stringify(claim.stageContext).includes('Synthetic fixture only'),false);
+ });
+});
+
+test('published scoring requires a citation to an exact reviewed evidence revision on the brief',t=>{
+ const f=fixture(t);
+ f.passSource();
+ const criterion={criterion:'Synthetic feasibility',scoring:'30 points'};
+ const propose=sourceRevision=>f.flow.propose(f.owner,f.project.id,{...f.input,judgingCriteria:[{...criterion,sourceRevision}]});
+ assert.throws(()=>propose(null),{status:400});
+ assert.throws(()=>propose({sourceId:f.source.id,digest:'0'.repeat(64)}),{status:409});
+ assert.throws(()=>propose({sourceId:'synthetic-unlisted-source',digest:f.source.digest}),{status:409});
+ assert.deepEqual(f.flow.list(f.owner,f.project.id).briefs,[]);
+});
+
 test('source quarantine and deadline expire generated task authorization without modifying legacy projects',t=>{
  const f=fixture(t);f.passSource();const b=f.flow.propose(f.owner,f.project.id,f.input),a=f.approve(b),research=a.tasks.find(x=>x.stage==='research');
  f.evidence.quarantine(f.sourceReviewer,f.source.id,{reason:'Synthetic official correction'});
@@ -131,7 +167,9 @@ test('contest claim includes approved requirements and exact direct stage handof
 
 test('V1 worker transport collects actual scoped official evidence and predecessor across loopback API',async t=>{
  const {makeServer}=await import('../src/server.mjs'),{WorkerClient}=await import('../src/worker-client.mjs');
- const f=fixture(t);f.passSource();const a=f.approve(f.flow.propose(f.owner,f.project.id,f.input)),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
+ const f=fixture(t);f.passSource();
+ const judgingCriteria=[{criterion:'Synthetic feasibility',scoring:'30 points',sourceRevision:{sourceId:f.source.id,digest:f.source.digest}}];
+ const a=f.approve(f.flow.propose(f.owner,f.project.id,{...f.input,judgingCriteria})),s=Object.fromEntries(a.tasks.map(x=>[x.stage,x]));
  const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>server.close(ok)));
  const origin='http://127.0.0.1:'+server.address().port;
  const client=(stage)=>{
@@ -146,6 +184,7 @@ test('V1 worker transport collects actual scoped official evidence and predecess
  let called=0;
  assert.equal((await research.client.runV1Once(packet=>{
   called++;assert.equal(packet.stage,'research');assert.equal(packet.professionalContract.id,s.research.role);
+  assert.deepEqual(packet.brief.judgingCriteria,judgingCriteria);
   assert.equal(packet.sources.length,1);assert.equal(packet.sources[0].digest,f.source.digest);assert.deepEqual(packet.missingOfficialSourceIds,[]);
   assert.equal(packet.sources[0].verifiedClaim,false);assert.equal(Object.isFrozen(packet.sources[0]),true);
   assert.equal(JSON.stringify(packet).includes(research.client.token),false);

@@ -91,17 +91,19 @@ test('approved development scope creates selected engineering stages and indepen
  evidence.review(principal('handoff-source-reviewer',['evidence:review']),source.id,{digest:source.digest,
   checks:{provenance:'PASS',usageRights:'PASS',privacy:'PASS'},reason:'Synthetic independent review'});
  const contestFlow=new ContestWorkflow(f.store);
+ const judgingCriteria=[{criterion:'Synthetic criterion',scoring:'unknown',sourceRevision:{sourceId:source.id,digest:source.digest}}];
  const brief={projectVersion:1,officialSourceIds:[source.id],
   deadlineKst:new Date(Date.now()+10*86400000+32400000).toISOString().slice(0,16)+'+09:00',
   eligibility:'Synthetic eligibility',aiRules:'Synthetic permitted use',submissionFormat:'Synthetic format',
   requirements:'Synthetic requirements',outputs:['prototype'],participationNotes:'Synthetic participation',
-  productionPolicy:{aiUse:'application_allowed',deferredOutputs:[],notes:'Fixture only'},developmentHandoff:link};
+  productionPolicy:{aiUse:'application_allowed',deferredOutputs:[],notes:'Fixture only'},developmentHandoff:link,judgingCriteria};
  assert.throws(()=>contestFlow.propose(f.owner,contest.id,{...brief,outputs:['document']}),{status:400});
  assert.throws(()=>contestFlow.propose(f.owner,contest.id,{...brief,developmentHandoff:{...link,digest:'0'.repeat(64)}}),{status:409});
  const recorded=contestFlow.propose(f.owner,contest.id,brief);
  assert.equal(recorded.approved,false);
  const data=JSON.parse(f.store.db.prepare('SELECT body FROM contest_brief WHERE workspace=? AND project_id=?').get('A',contest.id).body);
  assert.deepEqual(data.developmentHandoff,link);
+ assert.deepEqual(data.judgingCriteria,judgingCriteria);
  f.store.revoke(f.approver.id);
  assert.equal(acceptedDevelopmentHandoff(f.store.db,'A',link.projectId,link.digest),null);
 });

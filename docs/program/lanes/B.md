@@ -96,6 +96,12 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · F-10b · bd9dde9 검증
+
+- 공모전 심사 기준. 공식 근거 리비전과 배점을 브리프에 연결했다. 미확인은 unknown이다. 기존 개발 인계와 두 선택 필드의 동시 사용을 검증했다.
+- npm run verify 및 node --test test/contest-workflow.test.mjs test/development-workflow.test.mjs 종료 0. 본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 공모전·개발 워크플로 17개 중 16 통과·0 실패·1 건너뜀.
+- 상대에게: F-10에서 브리프와 작업 단계 문맥의 judgingCriteria를 사용한다.
+
 ### 2026-12-03 · P1-F · 8d2cb9f 검증
 
 - 후보 원장 전체 조회의 `possibleDuplicates`에 검토용 그룹을 표시한다. URL의 경로·쿼리·fragment를 유지하고, 주최기관 URL 단서는 직접 확인된 후보가 있을 때 그룹을 보강한다.

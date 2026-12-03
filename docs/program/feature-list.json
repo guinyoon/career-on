@@ -1861,8 +1861,14 @@
    "notes": "[확인] src/schedule-analysis.mjs:5 tasks 1~24 제한"
   },
   {
-   "status": "in_progress",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+    "command": "npm run verify 및 node --test test/contest-workflow.test.mjs test/development-workflow.test.mjs",
+    "exit": 0,
+    "result": "본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 공모전·개발 워크플로 17개 중 16 통과·0 실패·1 건너뜀.",
+    "date": "2026-12-03",
+    "commit": "bd9dde9"
+   },
    "id": "F-10b",
    "phase": "F",
    "repo": "career-on",
@@ -1879,7 +1885,7 @@
     "src/contest-workflow-schema.mjs",
     "src/contest-workflow.mjs"
    ],
-   "notes": "공모전 brief에 심사 항목·배점·출처 revision을 구조화하는 격리 작업 진행 중."
+   "notes": "공식 근거 리비전과 배점을 브리프에 연결했다. 미확인은 unknown이다. 기존 개발 인계와 두 선택 필드의 동시 사용을 검증했다."
   },
   {
    "status": "todo",

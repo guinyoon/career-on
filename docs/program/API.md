@@ -142,7 +142,7 @@
 | 68 | POST `/api/development-workflow/{projectId}` (201, 제안) | `server.mjs:200` | `workflow:configure` (`:68`) | `normalize(input)` 형식 [미확인: 필드, `development-workflow.mjs:67-68`] |
 | 69 | POST `/api/development-workflow/{projectId}/approve` (201) | `server.mjs:200` | `development:approve`+`work:write` (`:80`) | `{projectVersion,digest,reason,checks:{ownership,scope,baseline,isolation}}` (`:81`) |
 | 70 | GET `/api/contest-workflow/{projectId}` | `server.mjs:201-202` | `work:read` (`contest-workflow.mjs:166`) | — |
-| 71 | POST `/api/contest-workflow/{projectId}` (201, 제안) | `server.mjs:203` | `workflow:configure` (`:114`) | `{projectVersion,officialSourceIds,deadlineKst,eligibility,aiRules,submissionFormat,requirements,outputs,participationNotes,productionPolicy}` (`:15`) |
+| 71 | POST `/api/contest-workflow/{projectId}` (201, 제안) | `server.mjs:203` | `workflow:configure` (`:114`) | `{projectVersion,officialSourceIds,deadlineKst,eligibility,aiRules,submissionFormat,requirements,outputs,participationNotes,productionPolicy,judgingCriteria?}` (`:15`) |
 | 72 | POST `/api/contest-workflow/{projectId}/approve` (201) | `server.mjs:203` | `workflow:approve`+`work:write` (`:128`) | `{projectVersion,digest,checks,reason}` (`:129`) |
 | 73 | POST `/api/contest-workflow/{projectId}/release-plan` (201) | `server.mjs:203` | `contest:release-plan` (`:152`) | `{projectVersion,artifactId,digest,reason}` (`:153`) |
 | 74 | GET `/api/reconciliation` | `server.mjs:204` | `work:read` (`reconciliation.mjs:65`) | — |
@@ -156,6 +156,8 @@
 | 82 | POST `/api/consultations/{id}/approve` | `server.mjs:212-213` | `workflow:approve` (`:40`) | `{digest}` |
 | 83 | POST `/api/runs/{runId}/stage-handoff` | `server.mjs:214-215` | worker (`ops.mjs:167`) | `{generation,artifactId,digest}` |
 | 84 | POST `/api/runs/{runId}/consultations` | `server.mjs:216-217` | worker (`consultation.mjs:54`) | `{generation}` |
+
+공모전 브리프의 선택 필드 `judgingCriteria`은 최대 50개 항목의 배열이다. 각 항목은 `criterion`, `scoring`, `sourceRevision`을 갖는다. 확인된 배점은 승인된 원문 근거의 `{sourceId,digest}`를 요구한다. 배점이 미확인이면 `unknown`을 쓰고 근거가 없으면 `sourceRevision: null`을 쓴다. 근거 리비전이 브리프와 일치하지 않으면 409로 거부한다. 브리프 조회와 작업 단계 문맥에서 같은 배열을 읽을 수 있다.
 
 #### (6) 직무 실습 · 전문성 · 아카데미 · 재검증
 

@@ -12,10 +12,30 @@ const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
 const checkKeys=['officialRequirements','eligibility','aiRules','deadline','submissionFormat'];
 const outputKinds=['document','prototype','presentation','video','design','data'];
 const pDigest=(project,version,body)=>sha(JSON.stringify([project,version,body]));
+const briefKeys=['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes','productionPolicy'];
+
+function normalizeJudgingCriteria(criteria){
+ if(!Array.isArray(criteria)||criteria.length>50)fail(400,'invalid judging criteria');
+ return Array.from(criteria,entry=>{
+  if(!exact(entry,['criterion','scoring','sourceRevision']))fail(400,'invalid judging criterion');
+  const criterion=text(entry.criterion,200,'judging criterion');
+  const scoring=text(entry.scoring,100,'judging scoring');
+  const revision=entry.sourceRevision;
+  if(revision===null){
+   if(scoring!=='unknown')fail(400,'judging scoring requires a source revision');
+   return {criterion,scoring,sourceRevision:null};
+  }
+  if(!exact(revision,['sourceId','digest'])||!id(revision.sourceId)||typeof revision.digest!=='string'||!/^[a-f0-9]{64}$/.test(revision.digest))fail(400,'invalid judging source revision');
+  return {criterion,scoring,sourceRevision:{sourceId:revision.sourceId,digest:revision.digest}};
+ });
+}
+
 function normalize(input){
- const keys=['projectVersion','officialSourceIds','deadlineKst','eligibility','aiRules','submissionFormat','requirements','outputs','participationNotes','productionPolicy'];
+ const keys=[...briefKeys];
  const hasDevelopmentHandoff=input&&Object.hasOwn(input,'developmentHandoff');
  if(hasDevelopmentHandoff)keys.push('developmentHandoff');
+ const hasJudgingCriteria=input!=null&&Object.hasOwn(input,'judgingCriteria');
+ if(hasJudgingCriteria)keys.push('judgingCriteria');
  if(!exact(input,keys)||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
  if(typeof input.deadlineKst!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d\+09:00$/.test(input.deadlineKst))fail(400,'exact confirmed KST deadline required');
  const handoff=input.developmentHandoff;
@@ -27,7 +47,10 @@ function normalize(input){
  if(!exact(policy,['aiUse','deferredOutputs','notes'])||!['application_allowed','application_allowed_with_limits','unknown','application_prohibited'].includes(policy.aiUse)||!Array.isArray(policy.deferredOutputs)||policy.deferredOutputs.length>6||new Set(policy.deferredOutputs).size!==policy.deferredOutputs.length||!policy.deferredOutputs.every(x=>outputKinds.includes(x)&&!input.outputs.includes(x)))fail(400,'explicit production restrictions required; application and deferred outputs must be disjoint');
  const date=input.deadlineKst.slice(0,10);day(date);
  if(!Number.isFinite(Date.parse(input.deadlineKst)))fail(400,'invalid deadline');
- return {projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')},...(hasDevelopmentHandoff?{developmentHandoff:{projectId:handoff.projectId,digest:handoff.digest}}:{})};
+ const body={projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')},...(hasDevelopmentHandoff?{developmentHandoff:{projectId:handoff.projectId,digest:handoff.digest}}:{})};
+ // Omitted criteria preserve the approval digest for existing briefs.
+ if(hasJudgingCriteria)body.judgingCriteria=normalizeJudgingCriteria(input.judgingCriteria);
+ return body;
 }
 const productionAllowed=b=>['application_allowed','application_allowed_with_limits'].includes(b.productionPolicy?.aiUse);
 function sources(db,w,project,body,now){
@@ -36,6 +59,9 @@ function sources(db,w,project,body,now){
   const s=db.prepare("SELECT s.*,r.actor AS reviewer,r.decision,r.checks,r.at AS reviewed_at FROM evidence_source s JOIN evidence_review r ON r.workspace=s.workspace AND r.source_id=s.id LEFT JOIN evidence_quarantine q ON q.workspace=s.workspace AND q.source_id=s.id WHERE s.workspace=? AND s.project_id=? AND s.id=? AND q.source_id IS NULL").get(w,project,id);
   if(!s||s.decision!=='PASS'||s.actor===s.reviewer||![s.actor,s.reviewer].every(x=>active(db,w,x))||s.observed_at>now||s.reviewed_at>now||sha(JSON.stringify([s.project_id,s.source_url,s.title,s.excerpt,s.observed_at,s.limitations]))!==s.digest||!['provenance','usageRights','privacy'].every(k=>JSON.parse(s.checks)[k]==='PASS')||!captureLineageValid(db,w,s,now))return null;
   result.push(s);
+ }
+ for(const {sourceRevision} of body.judgingCriteria??[]){
+  if(sourceRevision&&!result.some(s=>s.id===sourceRevision.sourceId&&s.digest===sourceRevision.digest))return null;
  }
  return result;
 }
