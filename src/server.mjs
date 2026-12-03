@@ -107,6 +107,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
     const activity=activityRoutes({
       source:activitySource,projectsDb:store.db,
       grants:v1Env.CAREERON_V1_ACTIVITY_PROJECT_GRANTS,
+      actorGrants:v1Env.CAREERON_V1_ACTIVITY_SCRUM_ACTOR_GRANTS,clock:v1.clock??clock,
       principalsConfig:v1.principalsConfig===undefined?v1Env.CAREERON_V1_PRINCIPALS:v1.principalsConfig,
       extensionManifests:v1.extensionManifests===undefined?v1Env.CAREERON_V1_EXTENSION_MANIFESTS:v1.extensionManifests,
     });

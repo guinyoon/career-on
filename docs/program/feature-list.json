@@ -1471,7 +1471,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "스크럼 자동 초안",
    "acceptance": [
     "전날 activity로 초안, Discord·제브리스 표시, AI 0회"
@@ -1480,9 +1480,16 @@
     "F-1"
    ],
    "owns": [
-    "apps/discord/src/services/daily-scrum*.ts"
+    "apps/discord/src/services/daily-scrum*.ts",
+    "src/activity-scrum-draft.mjs"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm.cmd run verify; npm.cmd run typecheck:discord; npm.cmd run test:discord; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "본체 1008개 중 996 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, Discord 293/293, 타입 검사 0. 모달·전송 집중 24/24 및 초안·기존 활동 API 9/9. 독립 리뷰에서 차단 문제 없음. 제브리스 표시와 실환경 Discord 전체 응답 시간은 미검증.",
+    "date": "2026-12-04",
+    "commit": "92c0fe8"
+   }
   },
   {
    "id": "F-4",

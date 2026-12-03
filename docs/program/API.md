@@ -768,6 +768,15 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - GET 활동 조회의 `kind`, `since`(포함 ISO 시각), `cursor`, `limit`(기본 50·최대 100)을 지원한다. 응답은 `{schemaVersion,projectId,items,nextCursor}`이며 items는 계약 필드와 `digest`, `stage`를 담는다. 실제 시각과 activityId 순으로 정렬하고 커서는 작업공간·프로젝트·필터에 묶는다. 현재 같은 프로젝트 버전의 contest_stage로 확인된 단계만 표시하고 나머지는 unknown이다. Date.parse로 표현할 수 없는 윤초 시각은 400이다.
 - GET `/v1/projects/{projectId}/portfolio`는 같은 activity:read 권한·조회 조건으로 `{schemaVersion,projectId,sentences,nextCursor,generatedWithAi:false}`를 반환한다. 각 문장은 기록된 출처·종류·시각만 서술하고 `citations:[{activityId,url}]`, `aiAssisted`, `stage`를 보존한다. 현재 페이지의 근거만 사용하며 모델 호출은 0회다. 클라이언트는 다음 커서로 이어 읽는다.
 
+**[구현 확인] F-3 전날 활동 스크럼 초안**
+
+- GET `/v1/projects/{projectId}/scrum-draft?actorRef=&date=YYYY-MM-DD`는 activity:read, 현재 프로젝트 grant 및 추가 actor grant를 모두 확인한다. `CAREERON_V1_ACTIVITY_SCRUM_ACTOR_GRANTS`는 `[{principalId,workspace,projectId,actorRef}]` 배열이며 기존 프로젝트 grant와 같은 작업공간이어야 한다. 중복·잘못된 설정은 이 경로를 503으로 닫고 기존 활동 API는 유지한다.
+- date는 서버의 현재 KST 날짜다. 전날 00시 이상·현재 날짜 00시 미만의 해당 actor commit·pr·design_version 기록만 실제 시각·activityId 순서로 읽는다. 응답은 `{schemaVersion,projectId,actorRef,date,sourceDate,did:[{text,citations:[{activityId,url}]}],generatedWithAi:false,truncated}`다. 최대 20건이며 다음 기록이 있으면 truncated=true다. 현재 업무 소속과 저장된 digest도 재검사한다.
+- Discord는 별도 `SCRUM_ACTIVITY_API_URL`(loopback HTTP), `SCRUM_ACTIVITY_API_TOKEN`, `SCRUM_ACTIVITY_BINDINGS`를 명시적으로 설정해야 한다. 마지막 값은 `[{guildId,localProjectId,userId,backendProjectId,actorRef}]`다. Discord 사용자 ID는 백엔드에 보내지 않는다. 매핑 부재·중복·잘못된 값이면 네트워크 조회 없이 수동 입력을 유지한다.
+- 조회·응답 읽기 제한은 400ms, 응답은 64KiB다. 엄격한 Zod 검증 뒤 완전한 근거 URL 줄만 900자 이내로 채운다. 다른 actor·프로젝트·날짜 응답과 개인 식별값·임의 생성 문장은 거부한다. 조회 실패는 기존 수동 모달로 돌아간다. 채널 권한 재조회 시간까지 포함한 전체 Discord 모달 3초 응답은 측정하지 않았다.
+- 비어 있는 DID만 채우고 기존 DID·선택 TODO·직접 입력을 보존한다. 초안 조회 뒤 채널 권한을 다시 검사한다. 모달을 여는 단계에서는 저장하거나 발송하지 않으며 기존 제출 처리에서만 반영한다. URL 안의 쉼표는 근거 URL의 일부로 보존한다.
+- 제브리스는 로그인 사용자·프로젝트 멤버십을 확인한 서버에서 opaque actorRef를 결정하고 서비스 토큰으로 이 경로를 읽어야 한다. 브라우저가 넘긴 actorRef를 그대로 사용하지 않는다. 제브리스 표시와 실환경 Discord 응답 시간은 A의 후속 검증이 남아 있다.
+
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 
 프로젝트 업무 조회는 `CAREERON_V1_PROJECT_TASK_GRANTS`의 JSON 배열 `[{principalId, workspace, projectId}]`로 토큰 주체를 정확한 작업 공간과 프로젝트에 연결한다. 이 설정이 없거나 잘못되면 이 경로는 503이다. `team:read`가 없으면 403, 조회 허용이 없으면 404다. 한 페이지는 기본 50건, 최대 100건이다. `status`에는 `open`, `in_progress`, `blocked`, `in_review`, `rework`, `completed`, `cancelled`를 사용할 수 있다. `end`는 KST 마감 날짜이며 마감이 없으면 null이다. 응답에는 업무 본문과 검수 증거를 포함하지 않는다.

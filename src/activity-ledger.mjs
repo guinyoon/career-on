@@ -44,6 +44,20 @@ function readCursor(value, scope) {
     invalid('invalid activity cursor');
   }
 }
+export function readActivityRecord(row) {
+  try {
+    const item = JSON.parse(row.body);
+    validateActivityBody({schemaVersion: 1, items: [item]});
+    if (item.projectId !== row.project_id || item.activityId !== row.activity_id || item.kind !== row.kind
+        || activityInstant(item.occurredAt) !== row.occurred_ms || bodyDigest(item) !== row.digest) {
+      throw new Error('activity integrity mismatch');
+    }
+    return {...item, digest: row.digest};
+  } catch {
+    throw new V1Error('contract_violation', 'stored activity is invalid');
+  }
+}
+
 export function createActivityLedger(db, {clock = Date.now} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS activity (
@@ -98,19 +112,7 @@ export function createActivityLedger(db, {clock = Date.now} = {}) {
     }
     return {schemaVersion: 1, accepted, duplicates, rejected};
   }
-  function readRecord(row) {
-    try {
-      const item = JSON.parse(row.body);
-      validateActivityBody({schemaVersion: 1, items: [item]});
-      if (item.projectId !== row.project_id || item.activityId !== row.activity_id || item.kind !== row.kind
-          || activityInstant(item.occurredAt) !== row.occurred_ms || bodyDigest(item) !== row.digest) {
-        throw new Error('activity integrity mismatch');
-      }
-      return {...item, digest: row.digest};
-    } catch {
-      throw new V1Error('contract_violation', 'stored activity is invalid');
-    }
-  }
+
   return {
     db,
     ingest({workspace, projectId, items}) {
@@ -151,7 +153,7 @@ export function createActivityLedger(db, {clock = Date.now} = {}) {
       const rows = selectPage.all(workspace, projectId, kind, kind, sinceMs,
         cursor.instant, cursor.instant, cursor.id, limit + 1);
       const page = rows.slice(0, limit);
-      return {schemaVersion: 1, projectId, items: page.map(readRecord),
+      return {schemaVersion: 1, projectId, items: page.map(readActivityRecord),
         nextCursor: rows.length > limit ? cursorFor(scope, page.at(-1)) : null};
     },
   };

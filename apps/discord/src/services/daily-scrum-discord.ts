@@ -1,3 +1,4 @@
+import {fetchDailyScrumDraft, type DailyScrumDraftOptions} from "./daily-scrum-draft.js";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -279,14 +280,35 @@ type ScrumWriter = ButtonInteraction | ChatInputCommandInteraction;
 async function showScrumWriteModal(
   interaction: ScrumWriter,
   project: StoredProject,
-  defaults: { todo: string; did: string },
+  defaults: {todo: string; did: string},
+  draftOptions: DailyScrumDraftOptions = {},
 ): Promise<void> {
+  let did = defaults.did;
+  let didLabel = "오늘 DID (선택)";
+  if (!did.trim()) {
+    const guildId = interaction.guildId;
+    if (!interaction.guild || !guildId || guildId !== project.guildId) {
+      await interaction.reply({content: SCRUM_CHANNEL_INACCESSIBLE, ephemeral: true});
+      return;
+    }
+    const draft = await fetchDailyScrumDraft({
+      guildId, localProjectId: project.id, userId: interaction.user.id, existingDid: did,
+    }, draftOptions);
+    did = draft.did;
+    if (did.trim()) {
+      if (!await canViewScrumChannel(interaction.guild, project, interaction.user)) {
+        await interaction.reply({content: SCRUM_CHANNEL_INACCESSIBLE, ephemeral: true});
+        return;
+      }
+      didLabel = draft.truncated ? "오늘 DID (활동 초안 일부)" : "오늘 DID (활동 초안)";
+    }
+  }
   const modal = new ModalBuilder()
     .setCustomId("project_scrum_write_modal:" + project.id)
     .setTitle("오늘 데일리 스크럼");
   modal.addComponents(
     scrumInput("todo", "오늘 TODO", "줄바꿈 또는 쉼표로 여러 개 입력", defaults.todo, true),
-    scrumInput("did", "오늘 DID (선택)", "완료한 일", defaults.did, false),
+    scrumInput("did", didLabel, "완료한 일", did, false),
   );
   await interaction.showModal(modal);
 }
@@ -294,7 +316,7 @@ async function showScrumWriteModal(
 export async function startScrumWriteFlow(
   interaction: ScrumWriter,
   project: StoredProject,
-  options: { requireYesterday?: boolean } = {},
+  options: { requireYesterday?: boolean; draft?: DailyScrumDraftOptions } = {},
 ): Promise<void> {
   if (!interaction.guild || !await canViewScrumChannel(interaction.guild, project, interaction.user)) {
     await interaction.reply({ content: SCRUM_CHANNEL_INACCESSIBLE, ephemeral: true });
@@ -313,7 +335,7 @@ export async function startScrumWriteFlow(
     return;
   }
   const today = await getDailyScrumRecord(project.id, interaction.user.id, seoulDateKey(now));
-  await showScrumWriteModal(interaction, project, scrumWriteDefaults(today, null, false));
+  await showScrumWriteModal(interaction, project, scrumWriteDefaults(today, null, false), options.draft);
 }
 
 async function resolveScrumPicker(
@@ -346,7 +368,7 @@ export async function handleProjectScrumSelect(interaction: StringSelectMenuInte
   return true;
 }
 
-export async function handleProjectScrumButton(interaction: ButtonInteraction): Promise<boolean> {
+export async function handleProjectScrumButton(interaction: ButtonInteraction, draftOptions: DailyScrumDraftOptions = {}): Promise<boolean> {
   const next = parseScrumNextId(interaction.customId);
   if (next) {
     const picker = await resolveScrumPicker(interaction, next);
@@ -355,7 +377,7 @@ export async function handleProjectScrumButton(interaction: ButtonInteraction): 
       return true;
     }
     const today = await getDailyScrumRecord(picker.project.id, interaction.user.id, seoulDateKey(picker.now));
-    await showScrumWriteModal(interaction, picker.project, scrumDefaultsFromSelection(picker.items, next.selected, today));
+    await showScrumWriteModal(interaction, picker.project, scrumDefaultsFromSelection(picker.items, next.selected, today), draftOptions);
     return true;
   }
   const parsed = parseProjectScrumId(interaction.customId);
@@ -390,7 +412,7 @@ export async function handleProjectScrumButton(interaction: ButtonInteraction): 
     return true;
   }
 
-  await startScrumWriteFlow(interaction, project, { requireYesterday: parsed.action === "carry" });
+  await startScrumWriteFlow(interaction, project, { requireYesterday: parsed.action === "carry", draft: draftOptions });
   return true;
 }
 

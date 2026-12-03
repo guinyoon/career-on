@@ -594,3 +594,14 @@ git diff --check
 ## 구인윤 워크스페이스
 
 이 앱은 구인윤 저장소의 npm workspace `apps/discord`입니다. 출처 커밋과 통합 후 변경, GitHub·Google SDK 배치 결정은 [`ORIGIN.md`](ORIGIN.md)에 있습니다. 저장소 루트에서 `npm run typecheck:discord`, `npm run test:discord`로 검증합니다.
+
+## 활동 기반 스크럼 초안
+
+F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID에만 넣는다. 사용자가 확인하고 제출하면 기존 저장·표시 절차로 반영한다.
+
+- `SCRUM_ACTIVITY_API_URL`은 loopback HTTP 원장 주소다.
+- `SCRUM_ACTIVITY_API_TOKEN`은 activity:read 전용 토큰이다.
+- `SCRUM_ACTIVITY_BINDINGS`는 합성 예시로 `[{"guildId":"fixture-guild","localProjectId":"fixture-project","userId":"fixture-user","backendProjectId":"PRJ-1","actorRef":"opaque:fixture"}]` 형태다.
+- 백엔드에는 대응하는 프로젝트 grant와 `CAREERON_V1_ACTIVITY_SCRUM_ACTOR_GRANTS`가 필요하다. 실제 사용자 매핑과 운영 principal 설정은 별도 승인 뒤 비밀·설정 관리 경로에 둔다.
+
+잘못된 매핑·권한 없음·응답 오류·조회 시간 초과는 수동 작성으로 돌아간다. 조회와 본문 읽기는 400ms·64KiB, 표시 초안은 근거 URL을 자르지 않는 900자 이내다. 초안 일부만 표시하면 DID 라벨에 일부임을 표시한다. 채널 권한 재조회를 포함한 실제 Discord 전체 응답 시간은 별도 검증이 필요하다.

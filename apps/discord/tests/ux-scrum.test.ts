@@ -317,3 +317,85 @@ test("project autocomplete omits categories the caller cannot view", async () =>
   await command.handleScrumAutocomplete(interaction as unknown as Parameters<typeof command.handleScrumAutocomplete>[0]);
   assert.deepEqual(choices, [{ name: project.name, value: project.categoryId }]);
 });
+
+function syntheticDraftOptions(userId: string, fetchImpl: typeof fetch) {
+  return {
+    clock: () => Date.now(),
+    fetchImpl,
+    env: {
+      SCRUM_ACTIVITY_API_URL: "http://127.0.0.1:5186",
+      SCRUM_ACTIVITY_API_TOKEN: "S".repeat(40),
+      SCRUM_ACTIVITY_BINDINGS: JSON.stringify([{guildId:"guild1",localProjectId:project.id,userId,backendProjectId:"PRJ-1",actorRef:"opaque:actor-a"}]),
+    },
+  };
+}
+const draftBody = () => ({
+  schemaVersion:1,projectId:"PRJ-1",actorRef:"opaque:actor-a",date:today,sourceDate:yesterday,
+  generatedWithAi:false,truncated:false,
+  did:[{text:"GitHub pr 기록",citations:[{activityId:"draft-pr-1",url:"https://example.invalid/pr/1"}]}],
+});
+test("activity draft fills the fresh modal without sending or saving", async () => {
+  const sent: any[] = [];
+  const {interaction,calls}=fakeCommand({},null,sent);
+  interaction.user={id:"draft-user-1"};
+  const before=readFileSync(join(workDir,"data","daily-scrum.json"),"utf8");
+  const fetchImpl:typeof fetch=async()=>new Response(JSON.stringify(draftBody()));
+  await scrumDiscord.startScrumWriteFlow(interaction,project,{draft:syntheticDraftOptions("draft-user-1",fetchImpl)});
+  assert.equal(calls[0]?.method,"showModal");
+  assert.equal(modalValues(calls[0]?.payload).did,"GitHub pr 기록 · https://example.invalid/pr/1");
+  assert.equal(sent.length,0);
+  assert.equal(readFileSync(join(workDir,"data","daily-scrum.json"),"utf8"),before);
+});
+test("picker next uses draft only when DID has no chosen or existing text", async () => {
+  const userId="draft-picker-user";
+  await scrum.saveDailyScrumRecord({guildId:"guild1",projectId:project.id,userId,date:yesterday,todo:"manual task",did:"",channelId:"scrum1",messageId:"fixture",updatedAt:new Date().toISOString()});
+  let count=0;
+  const fetchImpl:typeof fetch=async()=>{count++;return new Response(JSON.stringify(draftBody()));};
+  const options=syntheticDraftOptions(userId,fetchImpl);
+  const next=fakeComponent(scrumDiscord.buildScrumNextId(project.id,yesterday,[]));
+  next.interaction.user={id:userId};
+  await scrumDiscord.handleProjectScrumButton(next.interaction,options);
+  assert.equal(modalValues(next.calls[0]?.payload).todo,"manual task");
+  assert.match(modalValues(next.calls[0]?.payload).did ?? "",/https:\/\/example.invalid\/pr\/1/);
+  assert.equal(count,1);
+  const selected=fakeComponent(scrumDiscord.buildScrumNextId(project.id,yesterday,[0]));
+  selected.interaction.user={id:userId};
+  await scrumDiscord.handleProjectScrumButton(selected.interaction,options);
+  assert.equal(modalValues(selected.calls[0]?.payload).did,"manual task");
+  assert.equal(count,1);
+});
+test("citation URL commas remain inside a single scrum item",()=>{
+  const cited="GitHub pr 기록 · https://example.invalid/pr/1?parts=a,b";
+  assert.deepEqual(scrum.splitScrumItems(cited+"\nmanual task, second task"),[cited,"manual task","second task"]);
+});
+
+test("activity permission revoked during fetch prevents modal delivery",async()=>{
+  const sent:any[]=[];
+  const {interaction,calls}=fakeCommand({},null,sent);
+  interaction.user={id:"draft-revoked-user"};
+  const before=readFileSync(join(workDir,"data","daily-scrum.json"),"utf8");
+  const fetchImpl:typeof fetch=async()=>{
+    const hidden=fakeTextChannel({id:"scrum1",name:scrum.DAILY_SCRUM_CHANNEL_NAME,parentId:"category1",visible:false,sent});
+    interaction.guild.channels.fetch=async()=>new Collection([["scrum1",hidden]]);
+    return new Response(JSON.stringify(draftBody()));
+  };
+  await scrumDiscord.startScrumWriteFlow(interaction,project,{draft:syntheticDraftOptions("draft-revoked-user",fetchImpl)});
+  assert.equal(calls[0]?.method,"reply");
+  assert.match(calls[0]?.payload.content,/접근할 수 없습니다/);
+  assert.equal(calls.some(call=>call.method==="showModal"),false);
+  assert.equal(sent.length,0);
+  assert.equal(readFileSync(join(workDir,"data","daily-scrum.json"),"utf8"),before);
+});
+test("draft failure preserves manual picker TODO and opens the existing modal",async()=>{
+  const userId="draft-failed-user";
+  await scrum.saveDailyScrumRecord({guildId:"guild1",projectId:project.id,userId,date:yesterday,todo:"manual fallback task",did:"",channelId:"scrum1",messageId:"fixture",updatedAt:new Date().toISOString()});
+  const before=readFileSync(join(workDir,"data","daily-scrum.json"),"utf8");
+  const fetchImpl:typeof fetch=async()=>{throw Error("synthetic unavailable");};
+  const next=fakeComponent(scrumDiscord.buildScrumNextId(project.id,yesterday,[]));
+  next.interaction.user={id:userId};
+  await scrumDiscord.handleProjectScrumButton(next.interaction,syntheticDraftOptions(userId,fetchImpl));
+  assert.equal(next.calls[0]?.method,"showModal");
+  assert.equal(modalValues(next.calls[0]?.payload).todo,"manual fallback task");
+  assert.equal(modalValues(next.calls[0]?.payload).did,undefined);
+  assert.equal(readFileSync(join(workDir,"data","daily-scrum.json"),"utf8"),before);
+});

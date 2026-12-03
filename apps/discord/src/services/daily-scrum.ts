@@ -78,9 +78,18 @@ async function updateData<T>(updater: (data: DailyScrumData) => T | Promise<T>):
 }
 
 export function splitScrumItems(value: string): string[] {
-  return value.trim().split(/[,\n]/)
-    .map((item) => item.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "").trim())
-    .filter(Boolean);
+  const items = [""];
+  // Citation URL commas belong to the URL. Other commas and newlines delimit items.
+  for (const part of value.trim().split(/(https?:\/\/[^\s]+)/iu)) {
+    if (/^https?:\/\//iu.test(part)) {
+      items[items.length - 1] = items[items.length - 1]! + part;
+      continue;
+    }
+    const [first = "", ...remaining] = part.split(/[,\n]/u);
+    items[items.length - 1] = items[items.length - 1]! + first;
+    items.push(...remaining);
+  }
+  return items.map(item => item.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "").trim()).filter(Boolean);
 }
 
 export function formatScrumItems(value: string): string {

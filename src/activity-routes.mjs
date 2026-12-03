@@ -1,3 +1,4 @@
+import {activityScrumDraftRoutes} from './activity-scrum-draft.mjs';
 import {V1Error} from './api-v1/errors.mjs';
 import {parsePrincipals} from './api-v1/principals.mjs';
 import {validateActivityBody} from './activity-ledger.mjs';
@@ -29,7 +30,7 @@ function parseGrants(raw, principalsConfig, extensionManifests) {
 }
 function missing() { throw new V1Error('not_found', 'project or task not found'); }
 
-export function activityRoutes({source, projectsDb, grants: grantsRaw, principalsConfig, extensionManifests}) {
+export function activityRoutes({source, projectsDb, grants: grantsRaw, principalsConfig, extensionManifests, actorGrants, clock = Date.now}) {
   const grants = parseGrants(grantsRaw, principalsConfig, extensionManifests);
   function requireSource() {
     if (!source || !projectsDb || !grants) throw new V1Error('unavailable', 'activity source is not configured');
@@ -66,7 +67,7 @@ export function activityRoutes({source, projectsDb, grants: grantsRaw, principal
     })};
   }
   const query = ['kind', 'since', 'cursor', 'limit'];
-  return [{
+  return [...activityScrumDraftRoutes({source,projectGrants:grants,actorGrants,authorizeProject:projectWorkspace,requireTask,clock}),{
     method: 'POST', path: /^\/v1\/activity$/u, scope: 'activity:ingest', write: true,
     bodyLimit: 1024 * 1024, idempotencyInHandler: true,
     handler({principal, body, headers}) {
