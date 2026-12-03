@@ -138,6 +138,16 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · 운영 반영 준비 · GO-LIVE
+
+- `docs/program/GO-LIVE.md`에 V16 → sql/05·06 → 배포·운영 명령 등록 → Tomcat·Oracle 실화면 → NEIS 키·실호출·브라우저 구독·푸시·웹훅·AI Hub의 승인 단계, 실제 명령 템플릿, 확인 결과와 복구 범위를 정리했다. 운영 단계는 전부 승인 대기이며 이번 작업은 문서와 합성 검증이다.
+- V16 스크립트는 F-12 `c4dd542`에 이미 포함되어 있어 그 구현으로 재리허설했다. `node --test test/migrate-enterprise-data-v16.test.mjs test/schema-migration.test.mjs test/collection-failure-events.test.mjs` 종료 0, 44/44. 기존 행 보존·백업·재실행·거부·롤백과 격리 복구를 확인했다. 운영 DB는 열거나 이전하지 않았다.
+- 제브리스 sql/05·06의 키·제약·회원 범위와 DAO·Servlet을 정적으로 대조했다. Oracle DDL은 암묵적으로 커밋하므로 기능 비활성·앱 복구와 데이터 보존을 기본 복구로 적었다. Oracle SQL 실행·실제 잠금·제약 검증은 미확인이다. 기본 bash는 WSL 디스크 경로 오류로 시작에 실패하여 Git Bash를 명시했다. `JEBRIS_REQUIRE_NODE=1`, 공유 `contracts/v1` 경로로 `C:/Program Files/Git/bin/bash.exe tools/run-tests.sh --fetch-servlet-api` 종료 0, 전체 83 소스·클래스 36/36·배포 가드 30/30.
+- `npm run verify` 종료 0. 본체 996개 중 984 통과·실패 0·건너뜀 12, MCP 24/24, CLI 34/34. `node scripts/check-feature-list.mjs`, `git diff --check` 종료 0. 독립 문서 검토에서 DB 절대 경로 확인·plan/apply 분리, 업로드 JDBC·배포 가드, 준비 runner 미확정, 봇 시작 부수효과와 개별 활성화 승인을 보강했다.
+- 현재 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-GO-LIVE`이며 제브리스 합성 검사는 `.worktrees\jebris-F-8`에서 수행했다. sql/05·06 실행, 운영 DB·배포·register:prod·NEIS·AI Hub 실호출·실제 푸시/웹훅 발송은 수행하지 않았다. 기존 `founderConfirmed=2026-12-03` 승인 날짜는 유지했다.
+- 창업자 대기: Tomcat·Oracle 환경에서 제브리스 비교→승인 실화면 확인
+- 상대에게: GO-LIVE §3·5에 준비 업무 생성용 운영 runner, F-12 작업공간별 outbox와 실제 worker 시작 명령의 미확정을 적었다. 기본 `node src/server.mjs`에는 `preparationWork`와 웹훅 전송 함수가 없으므로 단순 시작으로 운영 연결 완료 처리하지 않는다. F-1은 원격 develop `b98939e`에서 아직 todo여서 F-14는 들어오면 진행한다.
+
 ### 2026-12-03 · F-12 수집 실패 이벤트 · 구인윤 통합 후보
 
 - 실패 후보 배치가 저장되는 트랜잭션에서 collection.failed와 영수증을 함께 기록한다. workspace·producer·observedMs 유일 키의 영수증은 이벤트 보존 삭제 뒤에도 유지된다. 이벤트에는 불투명 ID·해당 작업공간 순번·UTC 관측 시각·빈 최소 payload만 담는다.
