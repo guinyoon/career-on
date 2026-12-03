@@ -109,8 +109,8 @@ function assertSchemaVersion(body) {
   }
 }
 
-// Handlers are synchronous so the idempotency check and the stored result
-// cannot interleave with another request carrying the same key.
+// Write handlers are synchronous so idempotency check/result cannot interleave.
+// Only opt-in read-only body handlers may await, after their own SQLite reads finish.
 function run(handler, context) {
   const result = handler(context);
   if (typeof result?.then === 'function') throw new Error('v1 handlers must be synchronous');
@@ -216,7 +216,8 @@ export function createV1Api({
       assertNoPersonalData(body, {exemptPaths: route.exemptPaths ?? [], location: 'body'});
       assertSchemaVersion(body);
       // Read-only POST extensions parse the bounded JSON body without durable write/replay receipts.
-      if (!route.write && route.readBody) return reply(run(route.handler, {...context, body}));
+      if (!route.write && route.readBody) return reply(route.asyncRead
+        ? await route.handler({...context,body}) : run(route.handler, {...context, body}));
       const key = readIdempotencyKey(req.headers['idempotency-key']);
       // API.md §2.1.6: a contract's own key (route.idempotencyKeyField, or any body `idempotencyKey`)
       // takes precedence and the header must carry the same value.

@@ -3,6 +3,7 @@ import {USER_REF, assertNoPersonalData} from '../api-v1/personal-data.mjs';
 import {parsePrincipals, requireScope} from '../api-v1/principals.mjs';
 import {projectTaskRoutes} from '../api-v1/project-tasks.mjs';
 import {bodyDigest} from '../api-v1/idempotency.mjs';
+import {publicDevlogRoute} from './devlog-public.mjs';
 
 export const DEVLOG_INTENTS = Object.freeze(['devlog.pr_summary', 'devlog.team_activity',
   'devlog.progress', 'devlog.design_changes', 'devlog.remaining', 'devlog.ci_status']);
@@ -83,7 +84,7 @@ function mondayKst(now) {
  * Production defaults use only F-1 metadata and deterministic Korean templates, with zero AI calls.
  */
 export function devlogRoutes({activity, db, activityDb = null, env, principalsConfig, extensionManifests, clock = Date.now,
-  readPullRequest = null, summarize = null}) {
+  readPullRequest = null, summarize = null, github = null}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
   const links = bindings(env.CAREERON_V1_DEVLOG_BINDINGS, auth.principals);
   const grantList = key => { try { const list = JSON.parse(env[key]); return Array.isArray(list) ? list : []; } catch { return []; } };
@@ -95,7 +96,7 @@ export function devlogRoutes({activity, db, activityDb = null, env, principalsCo
   const taskRead = projectTaskRoutes({db, projectTaskGrants: env.CAREERON_V1_PROJECT_TASK_GRANTS,
     principals: auth.principals})[0].handler;
   const cache = new Map(), designSeen = new Map();
-  return [{method: 'POST', path: /^\/v1\/ext\/devlog$/u, scope: 'activity:read', readBody: true,
+  const route = {method: 'POST', path: /^\/v1\/ext\/devlog$/u, scope: 'activity:read', readBody: true,
     handler({principal, body}) {
       request(body);
       if (!links || !activityRead) unavailable();
@@ -180,6 +181,7 @@ export function devlogRoutes({activity, db, activityDb = null, env, principalsCo
           data.facts.firstCheck = !prior;
         }
         data.records = selected.map(item => ({activityId: item.activityId, actorRef: item.actorRef,
+          source: item.source, repo: item.repo ?? null,
           occurredAt: item.occurredAt, kind: item.kind, url: item.url, stage: item.stage,
           digest: item.digest, aiAssisted: item.aiAssisted}));
         data.facts.count = selected.length;
@@ -226,5 +228,6 @@ export function devlogRoutes({activity, db, activityDb = null, env, principalsCo
       // Update the view marker only after a valid complete response, per linked user/project.
       if (designUpdate) boundedSet(designSeen, ...designUpdate);
       return result;
-    }}];
+    }};
+  return [github ? publicDevlogRoute(route,github,{clock}) : route];
 }

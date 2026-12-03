@@ -840,15 +840,26 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - `POST /v1/ext/devlog`, scope `activity:read`. `devlog.progress`·`devlog.remaining`은 `team:read`도 필요하다. 요청은 `schemaVersion:1`, `intent`, `userRef`, `slots`, `locale:"ko-KR"`, `outputs:["voice","card"]`만 허용한다. slots는 빈 객체 또는 `{projectId:"PRJ-1"}`다. PR 번호·원 발화·개인 일정·이름은 받지 않는다. JSON 읽기 전용 POST이며 Idempotency-Key나 영속 쓰기 영수증 없이 매번 권한·최신 사실을 확인한다. 기존 write API의 멱등 규칙은 유지한다.
 - `CAREERON_V1_DEVLOG_BINDINGS`는 `[{"principalId":"ext:devlog","userRef":"usr_fixture-user","workspace":"A","projectIds":["PRJ-1"]}]` 형식이다. 사용자 연결과 F-1 `CAREERON_V1_ACTIVITY_PROJECT_GRANTS`의 workspace가 일치해야 한다. 업무 질의는 `CAREERON_V1_PROJECT_TASK_GRANTS`까지 같은 workspace인지 확인한다. 운영 principal·사용자 연결 설정은 별도 승인 대상이다.
 - 프로젝트가 여러 개면 권한을 재확인한 ID 최대 3개와 `needsProject:true`, `moreProjects`를 반환한다. 제브리스에서 `PRJ-1 공모전 어디까지 됐어?`처럼 명시하면 ID만 slots로 보낸다. 이름에서 프로젝트를 추측하지 않는다.
-- `devlog.pr_summary`: 최근 7일 기록된 PR URL을 중복 제거한다. PR 작성자·상태·head SHA는 F-1에 없어 unknown/null이다. 활동 actorRef를 PR 작성자로 추정하지 않는다. 실제 GitHub 조회는 연결하지 않았다.
+- `devlog.pr_summary`: 최근 7일 기록된 PR URL을 중복 제거한다. 기본 모드에서 PR 작성자·상태·head SHA는 F-1에 없어 unknown/null이다. 활동 actorRef를 PR 작성자로 추정하지 않는다. 아래 공개 GitHub 조회를 명시적으로 켜면 실제 최소 필드를 조회한다.
 - `devlog.team_activity`: KST 월요일 00시부터 현재까지의 활동 수다. `devlog.progress`: 완료 수와 현재 프로젝트 버전의 단계별 완료 수다. 단계 바인딩이 없으면 unknown이다.
 - `devlog.remaining`: 오늘 이후 가장 가까운 업무 마감일까지의 미완료 목록과 기한 초과·마감 미확인·전체 미완료 수를 구분한다. 가장 가까운 마감이 없으면 전체 미완료를 보여준다. completed/cancelled는 제외한다.
 - `devlog.design_changes`: 마지막 성공 조회 뒤 보지 않은 디자인 버전 digest를 반환한다. 늦게 접수된 과거 버전도 포함한다. 사용자·workspace·프로젝트별 최대 128개 연결 범위의 메모리 상태이며 재시작·퇴거 후 첫 확인임을 밝힌다. 영구 읽음 이력이 아니다.
-- `devlog.ci_status`: 최근 7일 CI 기록과 근거 링크다. 성공·실패·실패 단계·로그는 확인하지 못했다고 답하며 원인을 만들지 않는다.
+- `devlog.ci_status`: 최근 7일 CI 기록과 근거 링크다. 기본 모드에서는 상태 미확인이다. 공개 GitHub 모드는 실행 상태를 조회하지만 실패 단계·로그는 읽지 않으며 원인을 만들지 않는다.
 - 응답은 `{schemaVersion:1,intent,speech,data,generatedWithAi:false}`다. data에 사실 수치와 activityId/url/digest·stage·aiAssisted가 있다. 연결 설정·workspace 불일치·원장 장애는 실패하고 정상 확인한 0건과 구별한다. 범위 밖 사용자·프로젝트는 404, scope 부족은 403, 설정 오류는 503이다.
 - 같은 읽기 트랜잭션에서 페이지를 모으며 질의 관련 기록/업무 최대 1,000건, 응답 60 KiB, 음성 1,300자다. 넘으면 불완전한 전체 수치를 답하지 않고 실패한다. 활동은 kind/since를 먼저 필터하며 업무 조회는 무관한 활동 전체를 읽지 않는다.
-- 기본 실행은 규칙 템플릿·AI 0회다. 동기 주입 포트로만 가짜 PR 사실·요약기를 검증했고 실서비스에는 연결하지 않는다. 가짜 요약은 검증 문장의 순서 변경만 허용하며 숫자·작성자·상태 변조·누락·예외는 템플릿으로 돌아간다. head SHA·상태·원장 digest·intent·principal/userRef/workspace/project·규칙 버전으로 128개 한도 메모리 캐시를 구성한다. 적중해도 권한·사실을 재조회한다. 실제 PR/CI 원천 연동·AI Hub·Tomcat 검증 미완으로 F-14는 in_progress다.
+- 기본 실행은 규칙 템플릿·AI 0회다. 동기 주입 포트로 가짜 PR 사실·요약기를 검증했고 모델 포트는 실서비스에 연결하지 않는다. 가짜 요약은 검증 문장의 순서 변경만 허용하며 숫자·작성자·상태 변조·누락·예외는 템플릿으로 돌아간다. head SHA·상태·원장 digest·intent·principal/userRef/workspace/project·규칙 버전으로 128개 한도 메모리 캐시를 구성한다. 실제 공개 PR/CI 읽기는 아래 후속에서 검증했다. AI Hub·Tomcat 검증은 미완으로 F-14는 in_progress다.
 - 제브리스의 활성 devlog manifest는 여섯 의도와 어순이 바뀐 팀 활동 질의를 로컬 규칙으로 선택한다. 성공·장애 모두 개인 대화·일정 조회·LLM·TTS로 넘기지 않는다. 운영 활성화·사용자 연결 파일·토큰·배포는 별도 승인이다. 복구는 manifest/연결 비활성화와 이전 호환 앱 배포이며 F-1 원장·업무 DB는 보존한다.
+
+**F-14 공개 GitHub 읽기 후속 (2026-12-04 창업자 허용)**
+
+- `CAREERON_V1_DEVLOG_GITHUB_PUBLIC=true`일 때만 공개 읽기 어댑터를 연결한다. 기본 비활성이다. 운영 설정 변경·배포는 수행하지 않았다. GET만 생성하고 Authorization/Cookie·토큰 env·GitHub 인증 CLI를 사용하지 않는다. `api.github.com` 고정, 리다이렉트 거부, 1 MiB 응답 상한으로 검사한다. [GitHub 공개 PR API](https://docs.github.com/en/rest/pulls/pulls), [commit status](https://docs.github.com/en/rest/commits/statuses), [checks](https://docs.github.com/en/rest/checks/runs), [workflow run](https://docs.github.com/en/rest/actions/workflow-runs)만 사용한다.
+- F-1 권한을 확인하고 GitHub source/repo와 근거 URL을 대조한 뒤 `/repos/{owner}/{repo}`에서 `private:false`, `visibility:public`, full_name 일치를 확인한다. canonical HTTPS `github.com/{owner}/{repo}/pull/{number}` 또는 `/actions/runs/{number}`만 받는다. 네트워크가 끝난 뒤 사용자·프로젝트 권한과 현재 activity digest를 다시 확인해 맞는 기록에만 결과를 붙인다. DB 읽기 트랜잭션 안에서 await하지 않는다.
+- PR 작성자 로그인 참조·open/closed/merged·head SHA만 추출한다. 이 head SHA의 combined commit status와 check-runs를 읽으며 SHA 불일치·일부 페이지·검사 없음은 성공으로 추정하지 않는다. CI 조회만 실패하면 이미 확인한 PR 사실은 보존하고 CI를 미확인으로 표시한다. Actions 실행은 status/conclusion/head SHA만 추출한다. PR 본문·프로필·코드·로그·코멘트·머지 API는 사용하지 않는다.
+- 프로세스 공유 예산은 모든 GET 합계 시간당 60회다. 같은 자원의 동시 요청을 합치고 조회당 12 GET·2.3초, 요청당 최대 1.5초로 제한한다. 공유 요청을 기다리는 호출자도 자기 마감 시각을 지킨다. [공식 rate-limit 규칙](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api)에 따라 403/429·remaining=0에서 Retry-After/reset 이후까지 요청을 중지하고 반복 제한에는 지수 대기를 적용한다. 자동 재시도·상한을 넘는 토큰 전환은 없다. 여러 프로세스/IP 공유 한도는 GitHub 응답 헤더로도 제한하며 재시작 후 로컬 계수는 초기화된다.
+- 최소 필드 메모리 캐시는 256 자원, 신선도 30초다. 한도·조회 예산 대기 때만 최대 10분의 과거 공개 확인 캐시를 표시할 수 있다. 그보다 오래되거나 캐시가 없으면 대기로 답한다. 현재 공개 여부를 재검증한 것처럼 말하지 않는다. repo 확인의 404/비공개는 해당 repo 캐시를 폐기하며 개별 CI 자원 404는 그 자원만 폐기한다. 일반 네트워크 장애는 과거 성공으로 감추지 않는다.
+- data.records[].github에 lookup·headSha·state/authorRef 또는 status/conclusion·asOf·cacheStatus·retryAt를 반환한다. CI에는 자체 asOf가 있어 PR의 새 확인 시각을 CI 캐시에 붙이지 않는다. data.github는 대기·확인 실패·과거 캐시 수와 retryAt를 제공한다. 음성은 세부 내용 최대 3건을 안내하고 추가 조회 건수·대기·캐시 사용을 명시한다. AI는 계속 0회다.
+- 실제 토큰 없는 읽기 검증: octocat/Hello-World PR 11849의 open/head SHA와 CI 검사 없음(unknown), 반복 조회 추가 GET 0회. 공개 guinyoon/career-on 실행 47224449386의 completed/success·SHA 691c46c를 확인했다. 합계 GET 7회, 쓰기·AI 호출 0회였다. 실제 한도 소진은 유발하지 않고 429·한도·캐시·재확인·부분 실패를 합성 검증했다.
+- 복구는 공개 조회 플래그를 끄고 호환 앱으로 돌아가는 방식이다. 기존 활동 원장·업무 데이터는 바꾸지 않는다. AI Hub·NEIS·실제 발송·운영 배포 승인은 여전히 별개다.
 
 ### 2.2.11 ICS 피드
 

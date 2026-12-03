@@ -1761,10 +1761,11 @@
     "src/ext/devlog*"
    ],
     "evidence": {
-      "command": "node --test test/devlog.test.mjs test/devlog-api.test.mjs; npm run verify; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<contracts/v1> bash tools/run-tests.sh --fetch-servlet-api; node scripts/check-feature-list.mjs; git diff --check",
+      "command": "node --test test/devlog-github.test.mjs test/devlog.test.mjs test/devlog-api.test.mjs; npm run verify; node scripts/check-feature-list.mjs; git diff --check",
       "exit": 0,
-      "result": "통합 질의 6종과 최소 슬롯 라우팅. 집중 합성 12/12, 제브리스 84 소스·37/37 클래스·배포 가드 30/30. 서로 다른 workspace 권한 차단, KST 주간·단계별 진행·마감 기준 남은 업무·디자인 첫 확인/늦은 기록·원장 장애·1001건 무관 이력·읽기 snapshot·가짜 head SHA 캐시·요약 변조 폐기 검증. 실제 PR 작성자/상태/head SHA와 CI 실패 세부 연동·Tomcat·AI Hub 검증은 미완이며 기본 AI 0회.",
-      "date": "2026-12-04"
+      "result": "공개 GitHub GET 전용 후속. 실제 공개 PR 11849(open/head 051acf026f1b20724b7aef364a9d572b1b528b54), CI 47224449386(completed/success/head 691c46c), 캐시 반복 추가 요청 0회 확인. 실제 GET 합계7·인증/쓰기/AI0. 합성 23/23으로 60/h·429/reset·과거 캐시·private/404·head별 CI·부분 실패·caller deadline·권한 재검증을 검증. 운영 활성화·Tomcat·AI Hub 검증 미완, in_progress 유지.",
+      "date": "2026-12-04",
+      "founderConfirmed": "2026-12-04"
     }
   },
   {

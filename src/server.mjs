@@ -1,6 +1,7 @@
 import {openActivitySource} from './activity-source.mjs';
 import {activityRoutes} from './activity-routes.mjs';
 import {devlogRoutes} from './ext/devlog.mjs';
+import {configuredPublicGitHub} from './ext/devlog-github.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -115,6 +116,7 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
     v1Api=createV1Api({clock,db:store.db,candidates:candidateSourceFromEnv(store.db,v1Env,{clock}),
       aiUsage,...v1, extraRoutes:[...(v1.extraRoutes??[]),...activity,
         ...devlogRoutes({activity,db:store.db,activityDb:activitySource?.ledger.db,env:v1Env,clock:v1.clock??clock,
+          github:configuredPublicGitHub(v1Env),
           principalsConfig:v1.principalsConfig===undefined?v1Env.CAREERON_V1_PRINCIPALS:v1.principalsConfig,
           extensionManifests:v1.extensionManifests===undefined?v1Env.CAREERON_V1_EXTENSION_MANIFESTS:v1.extensionManifests})], opportunities:v1.opportunities??preparation?.opportunities,
       preparation:v1.preparation??preparation?.ledger,

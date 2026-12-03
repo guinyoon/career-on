@@ -138,6 +138,18 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · F-14 · 토큰 없는 공개 GitHub 읽기
+
+- 창업자 허용(2026-12-04)은 공개 저장소 PR·head SHA·CI 상태 GET만이다. `evidence.founderConfirmed=2026-12-04`로 기록한다. 쓰기·코멘트·머지·토큰 사용은 금지이며 AI Hub·NEIS·실제 발송·운영 DB·배포 금지도 유지한다.
+- 공개 읽기 어댑터는 고정 api.github.com에 GET만 생성한다. env의 GitHub 토큰·인증 CLI를 사용하지 않고 Authorization/Cookie·리다이렉트·외부 응답 URL을 따라가지 않는다. F-1 source/repo/URL과 사용자/workspace 권한을 확인하고 비동기 조회 뒤 다시 권한·digest를 확인한다. DB 읽기 트랜잭션 밖에서 네트워크를 기다린다. 기존 write API의 동기 멱등 규칙은 유지한다.
+- 프로세스 공유 60 GET/시간, 조회당 12 GET·2.3초, 요청당 1.5초 상한이다. GitHub remaining/reset·Retry-After·403/429를 따라 멈추고 반복 제한에는 지수 대기를 적용한다. 같은 요청을 합치되 각 호출자의 시간 상한을 지킨다. 256개 최소 필드 캐시의 신선도는 30초이고 한도·조회 예산 대기 때만 최대 10분의 이전 공개 확인 결과를 시각과 함께 표시한다. 캐시가 없거나 오래됐으면 대기한다. repo 비공개/404는 해당 repo 캐시를 폐기한다.
+- PR 작성자·open/closed/merged·head SHA와 그 SHA의 commit status/check-runs, CI 실행 status/conclusion/head SHA만 추출한다. CI만 실패해도 PR 사실은 유지하고 CI를 미확인으로 분리한다. 검사 없음·일부 페이지는 성공으로 추측하지 않는다. PR/CI 시각을 따로 표시하고 음성 세부 안내는 앞 3건임을 밝힌다. 실제 요약 모델은 연결하지 않았다.
+- 실제 읽기 검증은 `node --use-system-ca --input-type=module`에서 `createPublicGitHubReader().read(url, {deadline: Date.now()+8000, requests:{left:6}})`와 같은 공개 읽기 경로를 사용했다. 공개 PR 목록 GET 1회 뒤 octocat/Hello-World PR 11849의 open, head `051acf026f1b20724b7aef364a9d572b1b528b54`를 확인했다(어댑터 GET 4회). CI 검사 없음은 unknown으로 표시했고 반복 조회는 추가 GET 0회였다. 공개 guinyoon/career-on 실행 47224449386은 GET 2회로 completed/success, head `691c46c95f1e501ccaeefcc2dc69066006d8da3b`를 확인했다. 실제 합계 GET 7회, 인증·쓰기·AI 호출 0회다. 한도 소진은 실제로 유발하지 않았다.
+- 합성 집중 검사는 `node --test test/devlog-github.test.mjs test/devlog.test.mjs test/devlog-api.test.mjs` 23/23이다. 독립 검토에서 CI 부분 실패 시 PR 보존·공유 요청의 호출자 시간 상한·CI 캐시 시각 혼동을 보강했고 재검토를 통과했다. 60/h·캐시·403/429·공개 여부/404·head별 CI·권한/출처 불일치·인증된 읽기 전용 HTTP·개인정보 차단을 검사했다.
+- B의 `a9cfddd` 위로 rebase한 최종 `npm run verify` 종료 0. 본체 1,033개 중 1,021 통과·실패 0·건너뜀 12, MCP 24/24, CLI 34/34. 제브리스 README도 조건부 공개 읽기로 맞췄고 Git Bash 전체 검사 종료 0, 84 소스·37/37 클래스·배포 가드 30/30이다. `node scripts/check-feature-list.mjs`, 양쪽 `git diff --check`와 최종 독립 검토를 통과했다.
+- `CAREERON_V1_DEVLOG_GITHUB_PUBLIC=true`일 때만 연결하며 기본 비활성이다. 로컬 허용 읽기 검증 외에 운영 설정·활성화·배포는 실행하지 않았다. Tomcat·Oracle 실화면·AI Hub 검증 미완으로 F-14는 in_progress다. 복구는 플래그를 끄고 호환 앱으로 돌아가는 방식이며 기존 데이터는 보존한다.
+- 작업 폴더는 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-F-14-github`와 `.worktrees\jebris-F-14-github`다. 통합 후 archive를 보존하고 정리한다. 상대에게: F-14 실제 공개 읽기의 조건·한도·응답·복구는 API.md §2.2.10과 GO-LIVE §5에 기록했다. §3.6의 F-8 실호출·sql/06 대기와 기존 Tomcat·Oracle 실화면 대기는 유지한다.
+
 ### 2026-12-04 · F-14 · F-1 연결 및 합성 검증
 
 - B의 F-1 `a343af1`과 F-3 `13cda81`을 받은 별도 worktree에서 진행했다. 제브리스 devlog의 최근 PR·이번 주 팀 활동·공모전 진행·디자인 변경·남은 업무·CI 기록 6종을 `POST /v1/ext/devlog`에 연결했다. 회원 이름·개인 일정·대화·원 발화 없이 로컬 의도와 명시적 프로젝트 ID만 보낸다. 여러 프로젝트는 후보 ID를 되묻는다.
