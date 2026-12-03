@@ -19,7 +19,7 @@ import { startContestAudienceFeedPolling } from "./services/contest-audience-fee
 import { startContestFeedPolling } from "./services/contest-feed.js";
 import { ensureContestPrepAnnouncementChannels } from "./services/contest-prep-announcement.js";
 import { startDailyScrumReminderScheduler } from "./services/daily-scrum.js";
-import { handleProjectScrumButton, handleProjectScrumModal } from "./services/daily-scrum-discord.js";
+import { handleProjectScrumButton, handleProjectScrumModal, handleProjectScrumSelect } from "./services/daily-scrum-discord.js";
 import { resetGuildState } from "./services/guild-reset.js";
 import {
   handleGitHubConnectModal,
@@ -38,7 +38,7 @@ import {
   handleProjectSettingsButton,
   handleProjectSettingsModal,
 } from "./services/project-experience/project-settings.js";
-import { handleProjectTaskButton, handleProjectTaskModal } from "./services/project-task-discord.js";
+import { handleProjectTaskButton, handleProjectTaskModal, handleProjectTaskSelect } from "./services/project-task-discord.js";
 import { startWebhookServer } from "./services/webhook-server.js";
 
 const client = new Client({
@@ -161,6 +161,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (await handleProjectSettingsButton(interaction)) return;
     }
 
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("project_scrum_done:")) {
+      if (await handleProjectScrumSelect(interaction)) return;
+    }
+
     if (interaction.isButton() && interaction.customId.startsWith("project_scrum:")) {
       if (await handleProjectScrumButton(interaction)) return;
     }
@@ -175,7 +179,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     if (
       interaction.isButton()
-      && (interaction.customId.startsWith("calendar:") || interaction.customId.startsWith("calendar_delete_"))
+      && (
+        interaction.customId.startsWith("calendar:")
+        || interaction.customId.startsWith("calendar_delete_")
+        || interaction.customId.startsWith("calendar_fix:")
+        || interaction.customId.startsWith("calendar_retry:")
+      )
     ) {
       if (await handleCalendarButton(interaction)) return;
     }
@@ -185,9 +194,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
       && (
         interaction.customId.startsWith("calendar_event:")
         || interaction.customId.startsWith("calendar_issue_repo:")
+        || interaction.customId.startsWith("calendar_time:")
       )
     ) {
       if (await handleCalendarSelect(interaction)) return;
+    }
+
+    if (interaction.isStringSelectMenu() && interaction.customId.startsWith("project_task_time:")) {
+      if (await handleProjectTaskSelect(interaction)) return;
     }
 
     if (interaction.isButton() && interaction.customId.startsWith("contest_vote:")) {

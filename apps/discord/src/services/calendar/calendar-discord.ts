@@ -17,8 +17,21 @@ import { config } from "../../config.js";
 import { findProject } from "../projects.js";
 import { GitHubWebhookService } from "../github.js";
 import { GitHubScheduleSyncService } from "../github-schedule-sync.js";
+import {
+  DEFAULT_EVENT_MINUTES,
+  formatDuration,
+  formatKstRange,
+  isPastStart,
+  kstInputText,
+  parseTimeChoiceValue,
+  rememberableEventMinutes,
+  timeInputHint,
+  timePickerMenu,
+  timeQuickChoices,
+} from "../../ux/time-picker.js";
+import { uxPreferences } from "../../ux/preferences.js";
 import { CalendarStateStore } from "./calendar-state.js";
-import { GoogleCalendarService } from "./google-calendar.js";
+import { GoogleCalendarService, type CalendarEventInput, type CalendarEventPatch, type CalendarEventRef } from "./google-calendar.js";
 
 export type CalendarAction = "add" | "view" | "update" | "delete" | "issue";
 export type CalendarEventSelectAction = "update" | "delete";
@@ -41,6 +54,8 @@ type CalendarSelectionSession = {
   eventId: string;
   action: CalendarEventSelectAction;
   expiresAt: number;
+  /** X-10: current values of the selected event, used to prefill the update modal after a quick pick. */
+  defaults?: { title: string; start: string; end: string };
 };
 
 const CALENDAR_SELECTION_TTL_MS = 10 * 60 * 1000;
@@ -155,13 +170,14 @@ export function resolveCalendarRange(
   startText: string,
   endText: string,
   now = new Date(),
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
 ): { start: string; end: string } {
   const start = parseKstDateTime(startText, now);
   const endInput = endText.trim();
   let end: string;
 
   if (!endInput) {
-    end = formatKstInstant(new Date(new Date(start).getTime() + 60 * 60 * 1000));
+    end = formatKstInstant(new Date(new Date(start).getTime() + defaultMinutes * 60 * 1000));
   } else if (/^\d{1,2}:\d{2}$/.test(endInput)) {
     const startDate = start.slice(0, 10);
     end = parseKstDateTime(`${startDate} ${endInput}`, now);
@@ -287,73 +303,327 @@ export function calendarPanel(projectId: string, calendarUrl?: string) {
   };
 }
 
-function calendarService(): GoogleCalendarService {
+/** Calendar operations the Discord flows use. `GoogleCalendarService` satisfies it; tests inject a stub. */
+export type CalendarPort = {
+  createEvent(calendarId: string, input: CalendarEventInput): Promise<CalendarEventRef>;
+  updateEvent(calendarId: string, eventId: string, input: CalendarEventPatch): Promise<CalendarEventRef>;
+  deleteEvent(calendarId: string, eventId: string): Promise<void>;
+  getEvent(calendarId: string, eventId: string): Promise<CalendarEventOptionSource>;
+  listEvents(calendarId: string): Promise<CalendarEventOptionSource[]>;
+};
+
+function defaultCalendarService(): CalendarPort {
   return new GoogleCalendarService(config.googleClientId, config.googleClientSecret, config.googleRefreshToken, config.googleRedirectUri);
 }
 
-function textInput(
+let calendarFactory: () => CalendarPort = defaultCalendarService;
+
+/** Test seam (no network in tests). Call without an argument to restore the Google client. */
+export function setCalendarServiceFactoryForTests(factory?: () => CalendarPort): void {
+  calendarFactory = factory ?? defaultCalendarService;
+}
+
+function calendarService(): CalendarPort {
+  return calendarFactory();
+}
+
+// ---------------------------------------------------------------------------------------------
+// X-10: short-lived sessions for "시간 수정" (fix after write) and "다시 입력" (retry after a parse error).
+// In memory on purpose: they only bridge a few clicks. After a restart the buttons answer "만료".
+
+const CALENDAR_UX_TTL_MS = 30 * 60 * 1000;
+
+class TtlSessions<T extends object> {
+  private readonly items = new Map<string, T & { expiresAt: number }>();
+
+  constructor(private readonly ttlMs: number) {}
+
+  create(value: T, now = Date.now()): string {
+    this.sweep(now);
+    const token = randomUUID().replaceAll("-", "").slice(0, 24);
+    this.items.set(token, { ...value, expiresAt: now + this.ttlMs });
+    return token;
+  }
+
+  get(token: string, now = Date.now()): T | null {
+    this.sweep(now);
+    const item = this.items.get(token);
+    if (!item) return null;
+    const { expiresAt: _expiresAt, ...value } = item;
+    return value as unknown as T;
+  }
+
+  replace(token: string, value: T, now = Date.now()): void {
+    this.items.set(token, { ...value, expiresAt: now + this.ttlMs });
+  }
+
+  private sweep(now: number): void {
+    for (const [token, item] of this.items) {
+      if (item.expiresAt <= now) this.items.delete(token);
+    }
+  }
+}
+
+type CalendarFixSession = {
+  projectId: string;
+  eventId: string;
+  summary: string;
+  start: string;
+  end: string;
+};
+
+type CalendarRetryFlow = "add" | "issue" | "update" | "fix";
+
+type CalendarRetrySession = {
+  flow: CalendarRetryFlow;
+  projectId: string;
+  side?: "frontend" | "backend";
+  /** Selection token (update) or fix token (fix). */
+  refToken?: string;
+  values: { title?: string; body?: string; start: string; end: string };
+};
+
+const calendarFixSessions = new TtlSessions<CalendarFixSession>(CALENDAR_UX_TTL_MS);
+const calendarRetrySessions = new TtlSessions<CalendarRetrySession>(CALENDAR_UX_TTL_MS);
+
+export function createCalendarFixSession(session: CalendarFixSession, now = Date.now()): string {
+  return calendarFixSessions.create(session, now);
+}
+
+export function getCalendarFixSession(token: string, now = Date.now()): CalendarFixSession | null {
+  return calendarFixSessions.get(token, now);
+}
+
+export function createCalendarRetrySession(session: CalendarRetrySession, now = Date.now()): string {
+  return calendarRetrySessions.create(session, now);
+}
+
+export function getCalendarRetrySession(token: string, now = Date.now()): CalendarRetrySession | null {
+  return calendarRetrySessions.get(token, now);
+}
+
+function setCalendarSelectionDefaults(token: string, defaults: { title: string; start: string; end: string }): void {
+  const session = calendarSelectionSessions.get(token);
+  if (session) session.defaults = defaults;
+}
+
+export type CalendarTimeFlow = "add" | "issue_frontend" | "issue_backend" | "update";
+
+export function parseCalendarTimeSelectId(customId: string): { flow: CalendarTimeFlow; id: string } | null {
+  const match = /^calendar_time:(add|issue_frontend|issue_backend|update):([A-Za-z0-9_-]+)$/.exec(customId);
+  return match ? { flow: match[1] as CalendarTimeFlow, id: match[2]! } : null;
+}
+
+export function parseCalendarFixId(customId: string): string | null {
+  return /^calendar_fix:([A-Za-z0-9]+)$/.exec(customId)?.[1] ?? null;
+}
+
+export function parseCalendarRetryId(customId: string): string | null {
+  return /^calendar_retry:([A-Za-z0-9]+)$/.exec(customId)?.[1] ?? null;
+}
+
+type ResolvedRange = { ok: true; range: { start: string; end: string } } | { ok: false; reason: string };
+
+function tryResolveRange(startText: string, endText: string, now: Date, defaultMinutes: number): ResolvedRange {
+  try {
+    return { ok: true, range: resolveCalendarRange(startText, endText, now, defaultMinutes) };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : "알 수 없는 형식입니다." };
+  }
+}
+
+async function rememberedEventPreference(guildId: string | null, userId: string) {
+  const preference = await uxPreferences().get(guildId, userId);
+  return {
+    minutes: preference?.eventMinutes ?? DEFAULT_EVENT_MINUTES,
+    timeKind: preference?.timeChoice?.event,
+    issueSide: preference?.issueSide,
+  };
+}
+
+/** Learn the default event length only from an end time the user actually typed. */
+async function rememberTypedLength(guildId: string | null, userId: string, endText: string, range: { start: string; end: string }) {
+  if (!endText.trim()) return;
+  const minutes = rememberableEventMinutes(range.start, range.end);
+  if (minutes !== null) await uxPreferences().remember(guildId, userId, { eventMinutes: minutes });
+}
+
+
+
+/** Success reply: what was written, how the time was read, and a one-click "시간 수정". */
+export function calendarResultMessage(
+  headline: string,
+  range: { start: string; end: string },
+  fixToken: string | null,
+  now = new Date(),
+) {
+  const content = [
+    headline,
+    `📅 ${formatKstRange(range.start, range.end)}로 등록했어요.`,
+    isPastStart(range.start, now) ? "⚠️ 이미 지난 시간이에요. 맞는지 확인해주세요." : "",
+    fixToken ? "시간이 다르게 들어갔다면 **시간 수정**을 눌러 바로 고칠 수 있어요." : "",
+  ].filter(Boolean).join("\n");
+  const components = fixToken
+    ? [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`calendar_fix:${fixToken}`).setLabel("시간 수정").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
+    )]
+    : [];
+  return { content, components };
+}
+
+/** Parse-error reply: example-rich hint plus "다시 입력" that reopens the modal with what was typed. */
+export function calendarRetryMessage(
+  input: { start?: string; end?: string },
+  reason: string,
+  retryToken: string,
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+) {
+  return {
+    content: timeInputHint(input, reason, defaultMinutes),
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`calendar_retry:${retryToken}`).setLabel("다시 입력").setEmoji("✏️").setStyle(ButtonStyle.Primary),
+    )],
+  };
+}
+
+export function calendarTimePickerPayload(
+  flow: CalendarTimeFlow,
+  id: string,
+  now: Date,
+  rememberedKind?: string | null,
+  intro = "언제 시작하나요? 고르면 제목만 적으면 돼요. 다른 시간은 **직접 입력**을 골라주세요.",
+) {
+  const menu = timePickerMenu(`calendar_time:${flow}:${id}`, timeQuickChoices(now, rememberedKind), "시작 시간 선택");
+  return {
+    content: intro,
+    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
+  };
+}
+
+function endPlaceholder(defaultMinutes: number): string {
+  return `비우면 시작 + ${formatDuration(defaultMinutes)} · 예: 16:30`;
+}
+
+function prefilledTextInput(
   id: string,
   label: string,
   placeholder: string,
-  style = TextInputStyle.Short,
+  value: string,
   required = true,
+  style = TextInputStyle.Short,
 ) {
-  return new ActionRowBuilder<TextInputBuilder>().addComponents(
-    new TextInputBuilder()
-      .setCustomId(id)
-      .setLabel(label)
-      .setPlaceholder(placeholder)
-      .setRequired(required)
-      .setStyle(style),
-  );
-}
-
-function prefilledTextInput(id: string, label: string, placeholder: string, value: string, required = true) {
   const input = new TextInputBuilder()
     .setCustomId(id)
     .setLabel(label)
     .setPlaceholder(placeholder)
     .setRequired(required)
-    .setStyle(TextInputStyle.Short);
+    .setStyle(style);
   if (value) input.setValue(value.slice(0, 4000));
   return new ActionRowBuilder<TextInputBuilder>().addComponents(input);
 }
 
-export function calendarIssueRepositorySelect(projectId: string): ActionRowBuilder<StringSelectMenuBuilder> {
+export function calendarIssueRepositorySelect(
+  projectId: string,
+  rememberedSide?: "frontend" | "backend",
+): ActionRowBuilder<StringSelectMenuBuilder> {
+  const sides = [
+    new StringSelectMenuOptionBuilder().setLabel("Frontend").setValue("frontend").setDescription("Frontend 저장소에 Issue 생성"),
+    new StringSelectMenuOptionBuilder().setLabel("Backend").setValue("backend").setDescription("Backend 저장소에 Issue 생성"),
+  ];
+  if (rememberedSide === "backend") sides.reverse();
+  if (rememberedSide) sides[0]!.setLabel(`⭐ ${rememberedSide === "frontend" ? "Frontend" : "Backend"}`);
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`calendar_issue_repo:${projectId}`)
-    .setPlaceholder("Issue를 만들 저장소 선택")
+    .setPlaceholder(rememberedSide
+      ? `Issue를 만들 저장소 선택 · 최근: ${rememberedSide === "frontend" ? "Frontend" : "Backend"}`
+      : "Issue를 만들 저장소 선택")
     .setMinValues(1)
     .setMaxValues(1)
-    .addOptions(
-      new StringSelectMenuOptionBuilder().setLabel("Frontend").setValue("frontend").setDescription("Frontend 저장소에 Issue 생성"),
-      new StringSelectMenuOptionBuilder().setLabel("Backend").setValue("backend").setDescription("Backend 저장소에 Issue 생성"),
-    );
+    .addOptions(...sides);
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
 }
 
-export function calendarIssueModal(projectId: string, side: "frontend" | "backend"): ModalBuilder {
+export function calendarIssueModal(
+  projectId: string,
+  side: "frontend" | "backend",
+  values: { title?: string; body?: string; start?: string; end?: string } = {},
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+): ModalBuilder {
   const modal = new ModalBuilder()
     .setCustomId(`calendar_issue_modal:${projectId}:${side}`)
     .setTitle(`${side === "frontend" ? "Frontend" : "Backend"} Issue + 일정`);
   modal.addComponents(
-    textInput("title", "Issue 제목", "예: 로그인 API 구현"),
-    textInput("body", "Issue 내용", "완료 조건/작업 내용", TextInputStyle.Paragraph),
-    textInput("start", "시작", "내일 14:00"),
-    textInput("end", "종료 (선택)", "비우면 시작 + 1시간", TextInputStyle.Short, false),
+    prefilledTextInput("title", "Issue 제목", "예: 로그인 API 구현", values.title ?? ""),
+    prefilledTextInput("body", "Issue 내용", "완료 조건/작업 내용", values.body ?? "", true, TextInputStyle.Paragraph),
+    prefilledTextInput("start", "시작", "예: 내일 14:00 · 12/5 09:30", values.start ?? ""),
+    prefilledTextInput("end", "종료 (선택)", endPlaceholder(defaultMinutes), values.end ?? "", false),
   );
   return modal;
 }
 
-async function showAddEventModal(interaction: ButtonInteraction) {
-  const parsed = parseCalendarCustomId(interaction.customId)!;
-  const modal = new ModalBuilder().setCustomId(`calendar_add_modal:${parsed.projectId}`).setTitle("일정 추가");
-  modal.addComponents(
-    textInput("title", "일정 제목", "예: 로그인 API 완료"),
-    textInput("start", "시작", "내일 14:00"),
-    textInput("end", "종료 (선택)", "비우면 시작 + 1시간", TextInputStyle.Short, false),
-  );
-  await interaction.showModal(modal);
+export function calendarAddModal(
+  projectId: string,
+  values: { title?: string; start?: string; end?: string } = {},
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId(`calendar_add_modal:${projectId}`)
+    .setTitle("일정 추가")
+    .addComponents(
+      prefilledTextInput("title", "일정 제목", "예: 로그인 API 완료", values.title ?? ""),
+      prefilledTextInput("start", "시작", "예: 내일 14:00 · 12/5 09:30", values.start ?? ""),
+      prefilledTextInput("end", "종료 (선택)", endPlaceholder(defaultMinutes), values.end ?? "", false),
+    );
+}
+
+export function calendarUpdateModal(
+  selectionToken: string,
+  values: { title: string; start: string; end: string },
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId(`calendar_update_selected_modal:${selectionToken}`)
+    .setTitle("일정 수정")
+    .addComponents(
+      prefilledTextInput("title", "일정 제목", "예: 로그인 API 완료", values.title),
+      prefilledTextInput("start", "시작", "예: 내일 14:00 · 12/5 09:30", values.start),
+      prefilledTextInput("end", "종료 (선택)", endPlaceholder(defaultMinutes), values.end, false),
+    );
+}
+
+export function calendarFixModal(
+  fixToken: string,
+  values: { start: string; end: string },
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId(`calendar_fix_modal:${fixToken}`)
+    .setTitle("시간 수정")
+    .addComponents(
+      prefilledTextInput("start", "시작", "예: 내일 14:00 · 12/5 09:30", values.start),
+      prefilledTextInput("end", "종료 (선택)", endPlaceholder(defaultMinutes), values.end, false),
+    );
+}
+
+/** Start/end text for the update modal after a quick pick: new start, original length kept. */
+export function quickPickUpdateValues(
+  defaults: { title: string; start: string; end: string },
+  pickedStart: string,
+  defaultMinutes = DEFAULT_EVENT_MINUTES,
+): { title: string; start: string; end: string } {
+  let minutes = defaultMinutes;
+  try {
+    const previous = resolveCalendarRange(defaults.start, defaults.end);
+    minutes = Math.round((new Date(previous.end).getTime() - new Date(previous.start).getTime()) / 60_000);
+  } catch {
+    // keep the default length
+  }
+  const start = parseKstDateTime(pickedStart);
+  return {
+    title: defaults.title,
+    start: pickedStart,
+    end: kstInputText(new Date(new Date(start).getTime() + minutes * 60_000).toISOString()),
+  };
 }
 
 async function showEventSelect(interaction: ButtonInteraction, projectId: string, calendarId: string, action: CalendarEventSelectAction) {
@@ -414,9 +684,68 @@ async function handleDeleteDecision(interaction: ButtonInteraction, decision: "c
   return true;
 }
 
+const EXPIRED_FIX_TEXT = "수정할 수 있는 시간이 지났어요. 일정 패널의 **일정 수정**을 이용해주세요.";
+const EXPIRED_RETRY_TEXT = "입력 시간이 지났어요. 일정 패널에서 다시 시작해주세요.";
+
+async function handleFixButton(interaction: ButtonInteraction, token: string): Promise<boolean> {
+  const session = getCalendarFixSession(token);
+  const project = session ? await findProject(session.projectId) : null;
+  if (!session || !project || project.guildId !== interaction.guildId || !project.calendarId) {
+    await interaction.reply({ content: EXPIRED_FIX_TEXT, ephemeral: true });
+    return true;
+  }
+  const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+  await interaction.showModal(calendarFixModal(
+    token,
+    { start: kstInputText(session.start), end: kstInputText(session.end) },
+    preference.minutes,
+  ));
+  return true;
+}
+
+async function handleRetryButton(interaction: ButtonInteraction, token: string): Promise<boolean> {
+  const session = getCalendarRetrySession(token);
+  const project = session ? await findProject(session.projectId) : null;
+  if (!session || !project || project.guildId !== interaction.guildId || !project.calendarId) {
+    await interaction.reply({ content: EXPIRED_RETRY_TEXT, ephemeral: true });
+    return true;
+  }
+  const { minutes } = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+  const values = session.values;
+
+  if (session.flow === "add") {
+    await interaction.showModal(calendarAddModal(project.id, values, minutes));
+    return true;
+  }
+  if (session.flow === "issue" && session.side) {
+    await interaction.showModal(calendarIssueModal(project.id, session.side, values, minutes));
+    return true;
+  }
+  if (session.flow === "update" && session.refToken && getCalendarSelectionSession(session.refToken)) {
+    await interaction.showModal(calendarUpdateModal(
+      session.refToken,
+      { title: values.title ?? "", start: values.start, end: values.end },
+      minutes,
+    ));
+    return true;
+  }
+  if (session.flow === "fix" && session.refToken && getCalendarFixSession(session.refToken)) {
+    await interaction.showModal(calendarFixModal(session.refToken, { start: values.start, end: values.end }, minutes));
+    return true;
+  }
+  await interaction.reply({ content: EXPIRED_RETRY_TEXT, ephemeral: true });
+  return true;
+}
+
 export async function handleCalendarButton(interaction: ButtonInteraction): Promise<boolean> {
   const deleteDecision = parseCalendarDeleteDecisionId(interaction.customId);
   if (deleteDecision) return handleDeleteDecision(interaction, deleteDecision.decision, deleteDecision.token);
+
+  const fixToken = parseCalendarFixId(interaction.customId);
+  if (fixToken) return handleFixButton(interaction, fixToken);
+
+  const retryToken = parseCalendarRetryId(interaction.customId);
+  if (retryToken) return handleRetryButton(interaction, retryToken);
 
   const parsed = parseCalendarCustomId(interaction.customId);
   if (!parsed) return false;
@@ -425,36 +754,29 @@ export async function handleCalendarButton(interaction: ButtonInteraction): Prom
     await interaction.reply({ content: "프로젝트 정보를 찾을 수 없습니다.", ephemeral: true });
     return true;
   }
+  if (!project.calendarId) {
+    await interaction.reply({ content: "Google Calendar OAuth 설정이 필요합니다.", ephemeral: true });
+    return true;
+  }
   if (parsed.action === "add") {
-    if (!project.calendarId) {
-      await interaction.reply({ content: "Google Calendar OAuth 설정이 필요합니다.", ephemeral: true });
-      return true;
-    }
-    await showAddEventModal(interaction);
-    return true;
-  }
-  if (parsed.action === "update" || parsed.action === "delete") {
-    if (!project.calendarId) {
-      await interaction.reply({ content: "Google Calendar OAuth 설정이 필요합니다.", ephemeral: true });
-      return true;
-    }
-    await showEventSelect(interaction, project.id, project.calendarId, parsed.action);
-    return true;
-  }
-  if (parsed.action === "issue") {
-    if (!project.calendarId) {
-      await interaction.reply({ content: "Google Calendar OAuth 설정이 필요합니다.", ephemeral: true });
-      return true;
-    }
+    const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
     await interaction.reply({
-      content: "GitHub Issue를 생성할 저장소를 선택해주세요.",
-      components: [calendarIssueRepositorySelect(project.id)],
+      ...calendarTimePickerPayload("add", project.id, new Date(), preference.timeKind),
       ephemeral: true,
     });
     return true;
   }
-  if (!project.calendarId) {
-    await interaction.reply({ content: "Google Calendar OAuth 설정이 필요합니다.", ephemeral: true });
+  if (parsed.action === "update" || parsed.action === "delete") {
+    await showEventSelect(interaction, project.id, project.calendarId, parsed.action);
+    return true;
+  }
+  if (parsed.action === "issue") {
+    const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+    await interaction.reply({
+      content: "GitHub Issue를 생성할 저장소를 선택해주세요.",
+      components: [calendarIssueRepositorySelect(project.id, preference.issueSide)],
+      ephemeral: true,
+    });
     return true;
   }
   await interaction.deferReply({ ephemeral: true });
@@ -464,7 +786,54 @@ export async function handleCalendarButton(interaction: ButtonInteraction): Prom
   return true;
 }
 
+async function handleTimeSelect(
+  interaction: StringSelectMenuInteraction,
+  flow: CalendarTimeFlow,
+  id: string,
+): Promise<boolean> {
+  const choice = parseTimeChoiceValue(interaction.values[0] ?? "");
+  if (!choice) {
+    await interaction.reply({ content: "선택을 읽지 못했어요. 다시 골라주세요.", ephemeral: true });
+    return true;
+  }
+  const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+  const start = choice.kind === "custom" ? "" : choice.input;
+
+  if (flow === "update") {
+    const session = getCalendarSelectionSession(id);
+    const project = session ? await findProject(session.projectId) : null;
+    if (!session || session.action !== "update" || !session.defaults || !project || project.guildId !== interaction.guildId) {
+      await interaction.reply({ content: "선택 시간이 만료되었습니다. 다시 일정을 선택해주세요.", ephemeral: true });
+      return true;
+    }
+    const values = choice.kind === "custom"
+      ? session.defaults
+      : quickPickUpdateValues(session.defaults, start, preference.minutes);
+    await interaction.showModal(calendarUpdateModal(id, values, preference.minutes));
+  } else {
+    const project = await findProject(id);
+    if (!project || project.guildId !== interaction.guildId || !project.calendarId) {
+      await interaction.reply({ content: "프로젝트 Calendar 연결 정보를 찾을 수 없습니다.", ephemeral: true });
+      return true;
+    }
+    if (flow === "add") {
+      await interaction.showModal(calendarAddModal(project.id, { start }, preference.minutes));
+    } else {
+      const side = flow === "issue_frontend" ? "frontend" : "backend";
+      await interaction.showModal(calendarIssueModal(project.id, side, { start }, preference.minutes));
+    }
+  }
+
+  await uxPreferences().remember(interaction.guildId, interaction.user.id, {
+    timeChoice: { scope: "event", kind: choice.kind },
+  });
+  return true;
+}
+
 export async function handleCalendarSelect(interaction: StringSelectMenuInteraction): Promise<boolean> {
+  const timeSelect = parseCalendarTimeSelectId(interaction.customId);
+  if (timeSelect) return handleTimeSelect(interaction, timeSelect.flow, timeSelect.id);
+
   const issueProjectId = parseCalendarIssueRepositorySelectId(interaction.customId);
   if (issueProjectId) {
     const project = await findProject(issueProjectId);
@@ -473,7 +842,15 @@ export async function handleCalendarSelect(interaction: StringSelectMenuInteract
       return true;
     }
     const side = parseRepositorySide(interaction.values[0] ?? "");
-    await interaction.showModal(calendarIssueModal(project.id, side));
+    const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+    await interaction.update(calendarTimePickerPayload(
+      side === "frontend" ? "issue_frontend" : "issue_backend",
+      project.id,
+      new Date(),
+      preference.timeKind,
+      `**${side === "frontend" ? "Frontend" : "Backend"}** 저장소에 Issue를 만들어요. 일정 시작 시간을 골라주세요.`,
+    ));
+    await uxPreferences().remember(interaction.guildId, interaction.user.id, { issueSide: side });
     return true;
   }
 
@@ -492,21 +869,30 @@ export async function handleCalendarSelect(interaction: StringSelectMenuInteract
     return true;
   }
 
-  const event = await calendarService().getEvent(project.calendarId, session.eventId);
   if (parsed.action === "update") {
+    await interaction.deferReply({ ephemeral: true });
+    const event = await calendarService().getEvent(project.calendarId, session.eventId);
     const defaults = calendarEventEditDefaults(event);
-    const modal = new ModalBuilder()
-      .setCustomId(`calendar_update_selected_modal:${token}`)
-      .setTitle("일정 수정");
-    modal.addComponents(
-      prefilledTextInput("title", "일정 제목", "예: 로그인 API 완료", defaults.title),
-      prefilledTextInput("start", "시작", "내일 14:00", defaults.start),
-      prefilledTextInput("end", "종료 (선택)", "비우면 시작 + 1시간", defaults.end, false),
-    );
-    await interaction.showModal(modal);
+    setCalendarSelectionDefaults(token, defaults);
+    const preference = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+    let current = "";
+    try {
+      const range = resolveCalendarRange(defaults.start, defaults.end);
+      current = ` · 지금 ${formatKstRange(range.start, range.end)}`;
+    } catch {
+      // all-day or missing times: show the title only
+    }
+    await interaction.editReply(calendarTimePickerPayload(
+      "update",
+      token,
+      new Date(),
+      preference.timeKind,
+      `**${defaults.title}**${current}\n새 시작 시간을 고르세요. 길이는 그대로 유지돼요. 제목·시간을 직접 고치려면 **직접 입력**.`,
+    ));
     return true;
   }
 
+  const event = await calendarService().getEvent(project.calendarId, session.eventId);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`calendar_delete_confirm:${token}`)
@@ -525,7 +911,51 @@ export async function handleCalendarSelect(interaction: StringSelectMenuInteract
   return true;
 }
 
+async function replyRetry(
+  interaction: ModalSubmitInteraction,
+  session: CalendarRetrySession,
+  reason: string,
+  defaultMinutes: number,
+): Promise<true> {
+  const token = createCalendarRetrySession(session);
+  await interaction.reply({
+    ...calendarRetryMessage({ start: session.values.start, end: session.values.end }, reason, token, defaultMinutes),
+    ephemeral: true,
+  });
+  return true;
+}
+
+async function handleFixModal(interaction: ModalSubmitInteraction, token: string): Promise<boolean> {
+  const session = getCalendarFixSession(token);
+  const project = session ? await findProject(session.projectId) : null;
+  if (!session || !project || project.guildId !== interaction.guildId || !project.calendarId) {
+    await interaction.reply({ content: EXPIRED_FIX_TEXT, ephemeral: true });
+    return true;
+  }
+  const now = new Date();
+  const { minutes } = await rememberedEventPreference(interaction.guildId, interaction.user.id);
+  const startText = interaction.fields.getTextInputValue("start");
+  const endText = interaction.fields.getTextInputValue("end");
+  const resolved = tryResolveRange(startText, endText, now, minutes);
+  if (!resolved.ok) {
+    return replyRetry(interaction, { flow: "fix", projectId: project.id, refToken: token, values: { start: startText, end: endText } }, resolved.reason, minutes);
+  }
+
+  await interaction.deferReply({ ephemeral: true });
+  await calendarService().updateEvent(project.calendarId, session.eventId, {
+    start: resolved.range.start,
+    end: resolved.range.end,
+  });
+  calendarFixSessions.replace(token, { ...session, ...resolved.range });
+  await interaction.editReply(calendarResultMessage(`✅ **${session.summary}** 시간 수정 완료`, resolved.range, token, now));
+  return true;
+}
+
 export async function handleCalendarModal(interaction: ModalSubmitInteraction): Promise<boolean> {
+  const fix = /^calendar_fix_modal:([A-Za-z0-9]+)$/.exec(interaction.customId);
+  if (fix) return handleFixModal(interaction, fix[1]!);
+
+  const now = new Date();
   const selectedUpdate = /^calendar_update_selected_modal:([A-Za-z0-9]+)$/.exec(interaction.customId);
   if (selectedUpdate) {
     const token = selectedUpdate[1]!;
@@ -540,20 +970,36 @@ export async function handleCalendarModal(interaction: ModalSubmitInteraction): 
       return true;
     }
 
-    await interaction.deferReply({ ephemeral: true });
+    const { minutes } = await rememberedEventPreference(interaction.guildId, interaction.user.id);
     const title = interaction.fields.getTextInputValue("title").trim();
-    const range = resolveCalendarRange(
-      interaction.fields.getTextInputValue("start"),
-      interaction.fields.getTextInputValue("end"),
-    );
+    const startText = interaction.fields.getTextInputValue("start");
+    const endText = interaction.fields.getTextInputValue("end");
+    const resolved = tryResolveRange(startText, endText, now, minutes);
+    if (!resolved.ok) {
+      return replyRetry(interaction, {
+        flow: "update",
+        projectId: project.id,
+        refToken: token,
+        values: { title, start: startText, end: endText },
+      }, resolved.reason, minutes);
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+    const metadata = { iseolProjectId: project.id, source: "discord" };
     await calendarService().updateEvent(project.calendarId, session.eventId, {
       summary: title,
-      start: range.start,
-      end: range.end,
-      metadata: { iseolProjectId: project.id, source: "discord" },
+      start: resolved.range.start,
+      end: resolved.range.end,
+      metadata,
     });
     removeCalendarSelectionSession(token);
-    await interaction.editReply(`✅ **${title}** 일정 수정 완료`);
+    const fixToken = createCalendarFixSession({
+      projectId: project.id,
+      eventId: session.eventId,
+      summary: title,
+      ...resolved.range,
+    });
+    await interaction.editReply(calendarResultMessage(`✅ **${title}** 일정 수정 완료`, resolved.range, fixToken, now));
     return true;
   }
 
@@ -567,22 +1013,43 @@ export async function handleCalendarModal(interaction: ModalSubmitInteraction): 
 
     const side = parseRepositorySide(issue[2]!);
     const repository = project[side];
+    const { minutes } = await rememberedEventPreference(interaction.guildId, interaction.user.id);
     const title = interaction.fields.getTextInputValue("title").trim();
     const body = interaction.fields.getTextInputValue("body").trim();
-    const range = resolveCalendarRange(
-      interaction.fields.getTextInputValue("start"),
-      interaction.fields.getTextInputValue("end"),
-    );
+    const startText = interaction.fields.getTextInputValue("start");
+    const endText = interaction.fields.getTextInputValue("end");
+    const resolved = tryResolveRange(startText, endText, now, minutes);
+    if (!resolved.ok) {
+      return replyRetry(interaction, {
+        flow: "issue",
+        projectId: project.id,
+        side,
+        values: { title, body, start: startText, end: endText },
+      }, resolved.reason, minutes);
+    }
     await interaction.deferReply({ ephemeral: true });
     const github = new GitHubWebhookService(config.githubToken);
+    const repositoryName = `${repository.owner}/${repository.repo}`;
     const linked = await new GitHubScheduleSyncService(calendarService(), new CalendarStateStore()).createLinkedIssue(
       project.id,
       project.calendarId,
-      `${repository.owner}/${repository.repo}`,
-      { title, body, start: range.start, end: range.end },
+      repositoryName,
+      { title, body, start: resolved.range.start, end: resolved.range.end },
       { createIssue: (_repository, issueTitle, issueBody) => github.createIssue(repository, issueTitle, issueBody) },
     );
-    await interaction.editReply(`✅ GitHub Issue #${linked.issueNumber} + Google Calendar 일정 생성 완료\n${linked.issueUrl}`);
+    const fixToken = createCalendarFixSession({
+      projectId: project.id,
+      eventId: linked.eventId,
+      summary: `[Issue #${linked.issueNumber}] ${title}`,
+      ...resolved.range,
+    });
+    await rememberTypedLength(interaction.guildId, interaction.user.id, endText, resolved.range);
+    await interaction.editReply(calendarResultMessage(
+      `✅ GitHub Issue #${linked.issueNumber} + Google Calendar 일정 생성 완료\n${linked.issueUrl}`,
+      resolved.range,
+      fixToken,
+      now,
+    ));
     return true;
   }
 
@@ -594,18 +1061,33 @@ export async function handleCalendarModal(interaction: ModalSubmitInteraction): 
     return true;
   }
 
+  const { minutes } = await rememberedEventPreference(interaction.guildId, interaction.user.id);
   const title = interaction.fields.getTextInputValue("title").trim();
-  const range = resolveCalendarRange(
-    interaction.fields.getTextInputValue("start"),
-    interaction.fields.getTextInputValue("end"),
-  );
+  const startText = interaction.fields.getTextInputValue("start");
+  const endText = interaction.fields.getTextInputValue("end");
+  const resolved = tryResolveRange(startText, endText, now, minutes);
+  if (!resolved.ok) {
+    return replyRetry(interaction, {
+      flow: "add",
+      projectId: project.id,
+      values: { title, start: startText, end: endText },
+    }, resolved.reason, minutes);
+  }
   await interaction.deferReply({ ephemeral: true });
-  await calendarService().createEvent(project.calendarId, {
+  const metadata = { iseolProjectId: project.id, source: "discord" };
+  const created = await calendarService().createEvent(project.calendarId, {
     summary: title,
-    start: range.start,
-    end: range.end,
-    metadata: { iseolProjectId: project.id, source: "discord" },
+    start: resolved.range.start,
+    end: resolved.range.end,
+    metadata,
   });
-  await interaction.editReply(`✅ **${title}** 일정 추가 완료`);
+  const fixToken = createCalendarFixSession({
+    projectId: project.id,
+    eventId: created.id,
+    summary: title,
+    ...resolved.range,
+  });
+  await rememberTypedLength(interaction.guildId, interaction.user.id, endText, resolved.range);
+  await interaction.editReply(calendarResultMessage(`✅ **${title}** 일정 추가 완료`, resolved.range, fixToken, now));
   return true;
 }

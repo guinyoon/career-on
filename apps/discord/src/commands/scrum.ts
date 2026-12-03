@@ -2,10 +2,8 @@ import {
   AutocompleteInteraction,
   ChannelType,
   ChatInputCommandInteraction,
-  EmbedBuilder,
   PermissionFlagsBits,
   SlashCommandBuilder,
-  TextChannel,
 } from "discord.js";
 import {
   clearDailyScrumProject,
@@ -13,10 +11,11 @@ import {
   findDailyScrumChannel,
   getDailyScrumRecord,
   previousSeoulDateKey,
-  saveDailyScrumRecord,
+  findProjectForChannel,
+  splitScrumItems,
 } from "../services/daily-scrum.js";
 import { listProjects, type StoredProject } from "../services/projects.js";
-import { seoulDateKey } from "../services/contest-time.js";
+import { canViewScrumChannel, startScrumWriteFlow, writeScrumRecord } from "../services/daily-scrum-discord.js";
 
 export const scrumCommand = new SlashCommandBuilder()
   .setName("scrum")
@@ -29,7 +28,7 @@ export const scrumCommand = new SlashCommandBuilder()
         option
           .setName("project")
           .setDescription("데일리 스크럼 채널을 만들 프로젝트")
-          .setRequired(true)
+          .setRequired(false)
           .setAutocomplete(true),
       ),
   )
@@ -40,8 +39,8 @@ export const scrumCommand = new SlashCommandBuilder()
       .addStringOption((option) =>
         option
           .setName("todo")
-          .setDescription("오늘 할 일 (쉼표로 여러 개 구분)")
-          .setRequired(true)
+          .setDescription("오늘 할 일 (선택, 줄바꿈 또는 쉼표로 구분)")
+          .setRequired(false)
           .setMinLength(1)
           .setMaxLength(1000),
       )
@@ -52,6 +51,13 @@ export const scrumCommand = new SlashCommandBuilder()
           .setRequired(false)
           .setAutocomplete(true)
           .setMaxLength(1000),
+      )
+      .addStringOption((option) =>
+        option
+          .setName("project")
+          .setDescription("기록할 프로젝트 (프로젝트 채널에서 생략 가능)")
+          .setRequired(false)
+          .setAutocomplete(true),
       ),
   )
   .addSubcommand((subcommand) =>
@@ -62,53 +68,53 @@ export const scrumCommand = new SlashCommandBuilder()
         option
           .setName("project")
           .setDescription("데일리 스크럼 채널을 삭제할 프로젝트")
-          .setRequired(true)
+          .setRequired(false)
           .setAutocomplete(true),
       ),
   );
 
-function splitScrumItems(value: string): string[] {
-  return value
-    .split(/[,\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+type ScrumProjectResult =
+  | { project: StoredProject; source: "option" | "channel" }
+  | { project: null; reason: "unknown-option" | "not-in-project" };
+
+export function resolveScrumProject(
+  projects: StoredProject[],
+  guildId: string,
+  target: string | null,
+  channel: unknown,
+): ScrumProjectResult {
+  const option = target?.trim();
+  if (option) {
+    const normalized = option.toLowerCase();
+    const project = projects.find((item) => item.guildId === guildId && (
+      item.categoryId === option || item.id === option || item.name.trim().toLowerCase() === normalized
+    ));
+    return project ? { project, source: "option" } : { project: null, reason: "unknown-option" };
+  }
+  const project = findProjectForChannel(projects, guildId, channel);
+  return project ? { project, source: "channel" } : { project: null, reason: "not-in-project" };
 }
 
-function formatScrumItems(value: string): string {
-  const items = splitScrumItems(value);
-  if (items.length === 0) return value.trim();
-  return items.map((item, index) => `${index + 1}. ${item}`).join("\n");
+export function scrumProjectMissingText(reason: "unknown-option" | "not-in-project"): string {
+  return reason === "unknown-option"
+    ? "❌ 지정한 프로젝트를 찾을 수 없습니다."
+    : "❌ 프로젝트 카테고리 안에서 실행하거나 `project` 옵션으로 지정해주세요.";
 }
 
 async function listGuildProjects(guildId: string): Promise<StoredProject[]> {
   return (await listProjects()).filter((project) => project.guildId === guildId);
 }
 
-async function resolveCurrentProject(
+async function resolveInteractionProject(
   interaction: ChatInputCommandInteraction | AutocompleteInteraction,
-): Promise<StoredProject | null> {
-  if (!interaction.guild || !(interaction.channel instanceof TextChannel)) return null;
-
-  const parentId = interaction.channel.parentId;
-  if (!parentId) return null;
-
-  const projects = await listGuildProjects(interaction.guild.id);
-  return projects.find((project) => project.categoryId === parentId) ?? null;
-}
-
-async function resolveSelectedProject(
-  interaction: ChatInputCommandInteraction,
-): Promise<StoredProject | null> {
-  if (!interaction.guildId) return null;
-
-  const target = interaction.options.getString("project", true).trim();
-  const normalized = target.toLowerCase();
-  const projects = await listGuildProjects(interaction.guildId);
-  return projects.find((project) =>
-    project.categoryId === target
-    || project.id === target
-    || project.name.trim().toLowerCase() === normalized,
-  ) ?? null;
+): Promise<ScrumProjectResult> {
+  if (!interaction.guildId) return { project: null, reason: "not-in-project" };
+  return resolveScrumProject(
+    await listGuildProjects(interaction.guildId),
+    interaction.guildId,
+    interaction.options.getString("project"),
+    interaction.channel,
+  );
 }
 
 async function respondProjectChoices(interaction: AutocompleteInteraction): Promise<void> {
@@ -120,7 +126,12 @@ async function respondProjectChoices(interaction: AutocompleteInteraction): Prom
   const query = String(interaction.options.getFocused() ?? "").trim().toLowerCase();
   const projects = await listGuildProjects(interaction.guildId);
   const choices = projects
-    .filter((project) => !query || project.name.toLowerCase().includes(query))
+    .filter((project) => {
+      const category = interaction.guild?.channels.cache.get(project.categoryId);
+      return category?.type === ChannelType.GuildCategory
+        && (category.permissionsFor(interaction.user)?.has(PermissionFlagsBits.ViewChannel) ?? false)
+        && (!query || project.name.toLowerCase().includes(query));
+    })
     .slice(0, 25)
     .map((project) => ({
       name: project.name.slice(0, 100),
@@ -142,7 +153,7 @@ export async function handleScrumAutocomplete(interaction: AutocompleteInteracti
   }
 
   const focused = interaction.options.getFocused(true);
-  if ((subcommand === "create" || subcommand === "delete") && focused.name === "project") {
+  if (focused.name === "project") {
     await respondProjectChoices(interaction);
     return;
   }
@@ -152,8 +163,8 @@ export async function handleScrumAutocomplete(interaction: AutocompleteInteracti
     return;
   }
 
-  const project = await resolveCurrentProject(interaction);
-  if (!project) {
+  const { project } = await resolveInteractionProject(interaction);
+  if (!project || !await canViewScrumChannel(interaction.guild, project, interaction.user)) {
     await interaction.respond([]);
     return;
   }
@@ -209,12 +220,13 @@ async function handleCreateScrumChannel(interaction: ChatInputCommandInteraction
   }
 
   await interaction.deferReply({ ephemeral: true });
-  const project = await resolveSelectedProject(interaction);
-  if (!project) {
-    await interaction.editReply("❌ 이설로 생성한 프로젝트를 찾을 수 없습니다.");
+  const result = await resolveInteractionProject(interaction);
+  if (!result.project) {
+    await interaction.editReply(scrumProjectMissingText(result.reason));
     return;
   }
 
+  const { project } = result;
   const existing = await findDailyScrumChannel(interaction.guild, project);
   if (existing) {
     await interaction.editReply(`ℹ️ **${project.name}** 프로젝트에는 이미 데일리 스크럼 채널이 있습니다.\n<#${existing.id}>`);
@@ -248,8 +260,8 @@ async function handleCreateScrumChannel(interaction: ChatInputCommandInteraction
     await channel.send({
       content:
         "📋 **데일리 스크럼 채널입니다.**\n" +
-        "`/scrum write todo:...`로 오늘 할 일을 기록하세요.\n" +
-        "TODO/DID는 쉼표(`,`)로 여러 항목을 구분할 수 있습니다.\n" +
+        "`/scrum write`로 전날 완료한 일과 오늘 할 일을 기록하세요.\n" +
+        "TODO/DID는 줄바꿈이나 쉼표(`,`)로 구분할 수 있습니다.\n" +
         "DID는 선택값이며 입력할 때 전날 TODO를 자동완성으로 선택할 수 있습니다.\n" +
         "매일 오전 8시(한국시간)에 @everyone 작성 알림이 전송됩니다.",
       allowedMentions: { parse: [] },
@@ -271,12 +283,13 @@ async function handleDeleteScrumChannel(interaction: ChatInputCommandInteraction
   }
 
   await interaction.deferReply({ ephemeral: true });
-  const project = await resolveSelectedProject(interaction);
-  if (!project) {
-    await interaction.editReply("❌ 이설로 생성한 프로젝트를 찾을 수 없습니다.");
+  const result = await resolveInteractionProject(interaction);
+  if (!result.project) {
+    await interaction.editReply(scrumProjectMissingText(result.reason));
     return;
   }
 
+  const { project } = result;
   const channel = await findDailyScrumChannel(interaction.guild, project);
   if (!channel) {
     await interaction.editReply(`ℹ️ **${project.name}** 프로젝트에는 데일리 스크럼 채널이 없습니다.`);
@@ -296,84 +309,22 @@ async function handleDeleteScrumChannel(interaction: ChatInputCommandInteraction
 }
 
 async function handleWriteScrum(interaction: ChatInputCommandInteraction): Promise<void> {
-  if (!interaction.guild) return;
-
-  await interaction.deferReply({ ephemeral: true });
-
-  const project = await resolveCurrentProject(interaction);
-  if (!project) {
-    await interaction.editReply("❌ 이설로 생성한 프로젝트 카테고리 안에서 사용해주세요.");
+  const result = await resolveInteractionProject(interaction);
+  if (!result.project) {
+    await interaction.reply({ content: scrumProjectMissingText(result.reason), ephemeral: true });
     return;
   }
-
-  const scrumChannel = await findDailyScrumChannel(interaction.guild, project);
-  if (!scrumChannel) {
-    await interaction.editReply("❌ 이 프로젝트에는 데일리 스크럼 채널이 없습니다. 채널 관리 권한이 있는 사용자가 `/scrum create`로 먼저 생성해주세요.");
-    return;
-  }
-
-  const now = new Date();
-  const today = seoulDateKey(now);
-  const todo = interaction.options.getString("todo", true).trim();
+  const todo = interaction.options.getString("todo")?.trim();
   const did = interaction.options.getString("did")?.trim() ?? "";
-  const existing = await getDailyScrumRecord(project.id, interaction.user.id, today);
-
-  const embed = new EmbedBuilder()
-    .setAuthor({
-      name: interaction.user.globalName ?? interaction.user.username,
-      iconURL: interaction.user.displayAvatarURL(),
-    })
-    .setTitle(`📋 ${today} 데일리 스크럼`)
-    .setFooter({ text: project.name })
-    .setTimestamp(now);
-
-  if (did) {
-    embed.addFields({
-      name: "✅ DID",
-      value: formatScrumItems(did).slice(0, 1024),
-    });
+  if (did && !todo) {
+    await interaction.reply({ content: "DID를 명령에 직접 입력하려면 TODO도 입력해주세요. 선택 화면에서 작성하려면 두 옵션을 비워주세요.", ephemeral: true });
+    return;
   }
-
-  embed.addFields({
-    name: "🎯 TODO",
-    value: formatScrumItems(todo).slice(0, 1024),
-  });
-
-  let messageId = existing?.messageId ?? "";
-  let channelId = existing?.channelId ?? scrumChannel.id;
-  let updatedExisting = false;
-
-  if (existing?.messageId && existing.channelId === scrumChannel.id) {
-    const previousMessage = await scrumChannel.messages.fetch(existing.messageId).catch(() => null);
-    if (previousMessage) {
-      await previousMessage.edit({ embeds: [embed] });
-      messageId = previousMessage.id;
-      channelId = scrumChannel.id;
-      updatedExisting = true;
-    }
+  if (todo) {
+    await writeScrumRecord(interaction, result.project, todo, did);
+    return;
   }
-
-  if (!updatedExisting) {
-    const message = await scrumChannel.send({ embeds: [embed] });
-    messageId = message.id;
-    channelId = scrumChannel.id;
-  }
-
-  await saveDailyScrumRecord({
-    guildId: interaction.guild.id,
-    projectId: project.id,
-    userId: interaction.user.id,
-    date: today,
-    todo,
-    did,
-    channelId,
-    messageId,
-    updatedAt: now.toISOString(),
-  });
-
-  await interaction.editReply(
-    `${updatedExisting ? "✅ 오늘 스크럼을 수정했습니다." : "✅ 오늘 스크럼을 기록했습니다."}\n<#${scrumChannel.id}>`,
-  );
+  await startScrumWriteFlow(interaction, result.project);
 }
 
 export async function handleScrumCommand(interaction: ChatInputCommandInteraction): Promise<void> {

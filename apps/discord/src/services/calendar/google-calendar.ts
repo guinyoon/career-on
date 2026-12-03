@@ -8,6 +8,8 @@ export type CalendarEventInput = {
   metadata?: Record<string, string>;
 };
 
+export type CalendarEventPatch = Pick<CalendarEventInput, "start" | "end"> & Partial<CalendarEventInput>;
+
 export type CalendarEventRef = { id: string; htmlLink: string };
 
 export class GoogleCalendarService {
@@ -45,7 +47,7 @@ export class GoogleCalendarService {
     return data;
   }
 
-  async updateEvent(calendarId: string, eventId: string, input: CalendarEventInput): Promise<CalendarEventRef> {
+  async updateEvent(calendarId: string, eventId: string, input: CalendarEventPatch): Promise<CalendarEventRef> {
     const { data } = await this.calendar.events.patch({ calendarId, eventId, requestBody: this.eventBody(input) });
     if (!data.id) throw new Error("Google Calendar 일정 수정 결과에 event id가 없습니다.");
     return { id: data.id, htmlLink: data.htmlLink ?? "" };
@@ -60,7 +62,7 @@ export class GoogleCalendarService {
     return data.items ?? [];
   }
 
-  private eventBody(input: CalendarEventInput): calendar_v3.Schema$Event {
+  private eventBody(input: CalendarEventPatch): calendar_v3.Schema$Event {
     return {
       summary: input.summary,
       description: input.description,

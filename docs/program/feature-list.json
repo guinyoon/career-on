@@ -2633,7 +2633,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "Discord 봇 입력 줄이기 B: 날짜·시간 빠른 선택, 스크럼 작성, 작업·일정 입력",
    "acceptance": [
     "일정·작업 등록에서 날짜를 빠른 선택(오늘 저녁, 내일 오전, 이번 주 금요일 등) 메뉴로 고를 수 있고, 글자 입력도 계속 지원",
@@ -2654,17 +2654,18 @@
     "apps/discord/tests/ux-time*",
     "apps/discord/tests/ux-scrum*"
    ],
-   "notes": "창업자 요청(2026-12-02): '사용자가 일일이 값 넣지 않게'. 기존 기능·customId 호환 유지, 슬래시 명령 정의가 바뀌면 운영 반영에 명령 재등록(register:prod, 창업자 승인) 필요 | 2026-12-02 독립 리뷰 지적 보완. D20 로컬 통합 승인 대기. 다른 Discord 브랜치와 합칠 때 package.json의 테스트 목록을 합칠 것.",
+   "notes": "2026-12-03 창업자가 develop push를 승인했다. 날짜·시간 빠른 선택과 스크럼 변경을 검증했다. 운영 명령 재등록과 실제 발송은 금지다.",
    "risk": [
     "external-effect",
     "security"
    ],
    "evidence": {
-    "command": "npm run typecheck:discord; npm run test:discord; git diff --check develop...HEAD",
+    "command": "npm run typecheck:discord, npm run test:discord, npm run verify",
     "exit": 0,
-    "result": "타입 검사와 diff 검사 통과, Discord 237/237. 일정 제목·메타데이터 보존, 선호값과 스크럼 접근 권한 회귀 포함.",
-    "date": "2026-12-02",
-    "commit": "1822398"
+    "result": "본체 977개 중 965 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, 이설 246/246, 타입 검사 종료 0. 날짜·스크럼 집중 38/38. F-7과 P1-J를 함께 검증했다.",
+    "date": "2026-12-03",
+    "commit": "de4aa0b",
+    "founderConfirmed": "2026-12-03"
    }
   },
   {

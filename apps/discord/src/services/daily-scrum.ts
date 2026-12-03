@@ -77,6 +77,35 @@ async function updateData<T>(updater: (data: DailyScrumData) => T | Promise<T>):
   return result;
 }
 
+export function splitScrumItems(value: string): string[] {
+  return value.trim().split(/[,\n]/)
+    .map((item) => item.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean);
+}
+
+export function formatScrumItems(value: string): string {
+  const items = splitScrumItems(value);
+  if (items.length === 0) return value.trim();
+  return items.map((item, index) => (index + 1) + ". " + item).join("\n");
+}
+
+type ScrumChannelContext = {
+  parentId?: string | null;
+  parent?: { parentId?: string | null } | null;
+  isThread?(): boolean;
+};
+
+export function findProjectForChannel(
+  projects: StoredProject[],
+  guildId: string,
+  channel: unknown,
+): StoredProject | null {
+  if (!channel || typeof channel !== "object") return null;
+  const context = channel as ScrumChannelContext;
+  const categoryId = context.isThread?.() ? context.parent?.parentId : context.parentId;
+  return projects.find((project) => project.guildId === guildId && project.categoryId === categoryId) ?? null;
+}
+
 export function previousSeoulDateKey(date = new Date()): string {
   return seoulDateKey(new Date(date.getTime() - DAY_MS));
 }

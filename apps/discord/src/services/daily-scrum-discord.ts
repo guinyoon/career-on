@@ -3,20 +3,26 @@ import {
   ButtonBuilder,
   ButtonInteraction,
   ButtonStyle,
+  ChatInputCommandInteraction,
   EmbedBuilder,
   Guild,
   ModalBuilder,
   ModalSubmitInteraction,
+  PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  StringSelectMenuInteraction,
   TextChannel,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
 import {
   findDailyScrumChannel,
+  formatScrumItems,
   getDailyScrumRecord,
   listDailyScrumRecords,
   previousSeoulDateKey,
   saveDailyScrumRecord,
+  splitScrumItems,
   type DailyScrumRecord,
 } from "./daily-scrum.js";
 import { findProject, type StoredProject } from "./projects.js";
@@ -49,19 +55,6 @@ export function scrumWriteDefaults(
       ? (yesterdayRecord?.todo.trim() || todayRecord?.did || "")
       : (todayRecord?.did ?? ""),
   };
-}
-
-function splitScrumItems(value: string): string[] {
-  return value
-    .split(/[,\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function formatScrumItems(value: string): string {
-  const items = splitScrumItems(value);
-  if (items.length === 0) return value.trim();
-  return items.map((item, index) => `${index + 1}. ${item}`).join("\n");
 }
 
 function compactScrumItems(value: string): string {
@@ -176,6 +169,17 @@ async function resolveScrumChannel(guild: Guild, project: StoredProject): Promis
   return findDailyScrumChannel(guild, project);
 }
 
+const SCRUM_CHANNEL_INACCESSIBLE = "이 프로젝트의 스크럼 채널에 접근할 수 없습니다.";
+
+export async function canViewScrumChannel(
+  guild: Guild,
+  project: StoredProject,
+  user: ButtonInteraction["user"],
+): Promise<boolean> {
+  const channel = await resolveScrumChannel(guild, project).catch(() => null);
+  return channel?.permissionsFor(user)?.has(PermissionFlagsBits.ViewChannel) ?? false;
+}
+
 function scrumInput(
   id: string,
   label: string,
@@ -193,39 +197,167 @@ function scrumInput(
   return new ActionRowBuilder<TextInputBuilder>().addComponents(input);
 }
 
+const MAX_SCRUM_CHOICES = 25;
+const EXPIRED_SCRUM_PICKER = "이 선택 메뉴가 만료됐어요. 다시 스크럼 작성을 시작해주세요.";
+
+function parseScrumPickerDate(compact: string): string {
+  return compact.slice(0, 4) + "-" + compact.slice(4, 6) + "-" + compact.slice(6);
+}
+
+export function buildScrumNextId(projectId: string, yesterdayKey: string, selected: number[]): string {
+  const mask = selected.reduce((bits, index) => bits | (1 << index), 0);
+  return "project_scrum:next:" + projectId + ":" + yesterdayKey.replaceAll("-", "") + ":" + mask.toString(36);
+}
+
+export function parseScrumNextId(customId: string) {
+  const match = /^project_scrum:next:([A-Za-z0-9_-]+):(\d{8}):([0-9a-z]{1,5})$/.exec(customId);
+  if (!match) return null;
+  const mask = Number.parseInt(match[3]!, 36);
+  if (mask >= 2 ** MAX_SCRUM_CHOICES) return null;
+  const selected = Array.from({ length: MAX_SCRUM_CHOICES }, (_, index) => index)
+    .filter((index) => (mask & (1 << index)) !== 0);
+  return { projectId: match[1]!, yesterdayKey: parseScrumPickerDate(match[2]!), selected };
+}
+
+export function parseScrumDoneSelectId(customId: string) {
+  const match = /^project_scrum_done:([A-Za-z0-9_-]+):(\d{8})$/.exec(customId);
+  return match ? { projectId: match[1]!, yesterdayKey: parseScrumPickerDate(match[2]!) } : null;
+}
+
+export function scrumDonePickerPayload(projectId: string, yesterdayKey: string, items: string[], selected: number[]) {
+  const choices = items.slice(0, MAX_SCRUM_CHOICES);
+  const selectedChoices = choices.map((_, index) => index).filter((index) => selected.includes(index));
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("project_scrum_done:" + projectId + ":" + yesterdayKey.replaceAll("-", ""))
+    .setPlaceholder("전날 완료한 TODO를 골라주세요")
+    .setMinValues(0)
+    .setMaxValues(choices.length)
+    .addOptions(choices.map((item, index) => ({
+      label: item.slice(0, 100),
+      value: String(index),
+      default: selectedChoices.includes(index),
+    })));
+  const next = new ButtonBuilder()
+    .setCustomId(buildScrumNextId(projectId, yesterdayKey, selectedChoices))
+    .setLabel("다음 (완료 " + selectedChoices.length + "개)")
+    .setStyle(ButtonStyle.Primary);
+  return {
+    content: items.length > MAX_SCRUM_CHOICES
+      ? "처음 25개를 선택할 수 있어요. 나머지는 다음 화면에서 직접 수정할 수 있어요."
+      : "전날 완료한 일을 선택한 뒤 다음을 눌러주세요.",
+    components: [
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
+      new ActionRowBuilder<ButtonBuilder>().addComponents(next),
+    ],
+  };
+}
+
+export function scrumDefaultsFromSelection(
+  items: string[],
+  selected: number[],
+  today: Pick<DailyScrumRecord, "todo" | "did"> | null,
+) {
+  const did = splitScrumItems(today?.did ?? "");
+  const seen = new Set(did.map((item) => item.toLowerCase()));
+  const remaining = items.filter((item, index) => {
+    if (!selected.includes(index)) return true;
+    const key = item.toLowerCase();
+    if (!seen.has(key)) {
+      did.push(item);
+      seen.add(key);
+    }
+    return false;
+  });
+  return {
+    todo: (today?.todo.trim() ? splitScrumItems(today.todo) : remaining).join("\n"),
+    did: did.join("\n"),
+  };
+}
+
+type ScrumWriter = ButtonInteraction | ChatInputCommandInteraction;
+
 async function showScrumWriteModal(
-  interaction: ButtonInteraction,
+  interaction: ScrumWriter,
   project: StoredProject,
-  carryYesterday: boolean,
+  defaults: { todo: string; did: string },
 ): Promise<void> {
-  const now = new Date();
-  const today = seoulDateKey(now);
-  const yesterday = previousSeoulDateKey(now);
-  const [todayRecord, yesterdayRecord] = await Promise.all([
-    getDailyScrumRecord(project.id, interaction.user.id, today),
-    getDailyScrumRecord(project.id, interaction.user.id, yesterday),
-  ]);
-
-  if (carryYesterday && !yesterdayRecord?.todo.trim()) {
-    await interaction.reply({
-      content: "전날 완료 처리할 TODO가 없습니다.",
-      ephemeral: true,
-    });
-    return;
-  }
-
-  const defaults = scrumWriteDefaults(todayRecord, yesterdayRecord, carryYesterday);
   const modal = new ModalBuilder()
-    .setCustomId(`project_scrum_write_modal:${project.id}`)
-    .setTitle(carryYesterday ? "전날 TODO 완료 처리" : "오늘 데일리 스크럼");
+    .setCustomId("project_scrum_write_modal:" + project.id)
+    .setTitle("오늘 데일리 스크럼");
   modal.addComponents(
-    scrumInput("todo", "오늘 TODO", "쉼표 또는 줄바꿈으로 여러 개 입력", defaults.todo, true),
+    scrumInput("todo", "오늘 TODO", "줄바꿈 또는 쉼표로 여러 개 입력", defaults.todo, true),
     scrumInput("did", "오늘 DID (선택)", "완료한 일", defaults.did, false),
   );
   await interaction.showModal(modal);
 }
 
+export async function startScrumWriteFlow(
+  interaction: ScrumWriter,
+  project: StoredProject,
+  options: { requireYesterday?: boolean } = {},
+): Promise<void> {
+  if (!interaction.guild || !await canViewScrumChannel(interaction.guild, project, interaction.user)) {
+    await interaction.reply({ content: SCRUM_CHANNEL_INACCESSIBLE, ephemeral: true });
+    return;
+  }
+  const now = new Date();
+  const yesterday = previousSeoulDateKey(now);
+  const record = await getDailyScrumRecord(project.id, interaction.user.id, yesterday);
+  const items = splitScrumItems(record?.todo ?? "");
+  if (items.length) {
+    await interaction.reply({ ...scrumDonePickerPayload(project.id, yesterday, items, []), ephemeral: true });
+    return;
+  }
+  if (options.requireYesterday) {
+    await interaction.reply({ content: "전날 완료 처리할 TODO가 없습니다.", ephemeral: true });
+    return;
+  }
+  const today = await getDailyScrumRecord(project.id, interaction.user.id, seoulDateKey(now));
+  await showScrumWriteModal(interaction, project, scrumWriteDefaults(today, null, false));
+}
+
+async function resolveScrumPicker(
+  interaction: ButtonInteraction | StringSelectMenuInteraction,
+  parsed: { projectId: string; yesterdayKey: string },
+) {
+  const now = new Date();
+  if (parsed.yesterdayKey !== previousSeoulDateKey(now)) return null;
+  const project = await findProject(parsed.projectId);
+  if (!project || project.guildId !== interaction.guildId || !interaction.guild
+    || !await canViewScrumChannel(interaction.guild, project, interaction.user)) return null;
+  const record = await getDailyScrumRecord(project.id, interaction.user.id, parsed.yesterdayKey);
+  const items = splitScrumItems(record?.todo ?? "");
+  return items.length ? { project, items, now } : null;
+}
+
+export async function handleProjectScrumSelect(interaction: StringSelectMenuInteraction): Promise<boolean> {
+  const parsed = parseScrumDoneSelectId(interaction.customId);
+  if (!parsed) return false;
+  const picker = await resolveScrumPicker(interaction, parsed);
+  if (!picker) {
+    await interaction.reply({ content: EXPIRED_SCRUM_PICKER, ephemeral: true });
+    return true;
+  }
+
+  const selected = interaction.values
+    .filter((value) => /^\d{1,2}$/.test(value))
+    .map(Number);
+  await interaction.update(scrumDonePickerPayload(picker.project.id, parsed.yesterdayKey, picker.items, selected));
+  return true;
+}
+
 export async function handleProjectScrumButton(interaction: ButtonInteraction): Promise<boolean> {
+  const next = parseScrumNextId(interaction.customId);
+  if (next) {
+    const picker = await resolveScrumPicker(interaction, next);
+    if (!picker) {
+      await interaction.reply({ content: EXPIRED_SCRUM_PICKER, ephemeral: true });
+      return true;
+    }
+    const today = await getDailyScrumRecord(picker.project.id, interaction.user.id, seoulDateKey(picker.now));
+    await showScrumWriteModal(interaction, picker.project, scrumDefaultsFromSelection(picker.items, next.selected, today));
+    return true;
+  }
   const parsed = parseProjectScrumId(interaction.customId);
   if (!parsed) return false;
 
@@ -244,6 +376,11 @@ export async function handleProjectScrumButton(interaction: ButtonInteraction): 
     return true;
   }
 
+  if (!scrumChannel.permissionsFor(interaction.user)?.has(PermissionFlagsBits.ViewChannel)) {
+    await interaction.reply({ content: SCRUM_CHANNEL_INACCESSIBLE, ephemeral: true });
+    return true;
+  }
+
   if (parsed.action === "recent") {
     const records = await listDailyScrumRecords(project.id, interaction.user.id, 5);
     await interaction.reply({
@@ -253,7 +390,7 @@ export async function handleProjectScrumButton(interaction: ButtonInteraction): 
     return true;
   }
 
-  await showScrumWriteModal(interaction, project, parsed.action === "carry");
+  await startScrumWriteFlow(interaction, project, { requireYesterday: parsed.action === "carry" });
   return true;
 }
 
@@ -269,21 +406,33 @@ export async function handleProjectScrumModal(interaction: ModalSubmitInteractio
 
   const todo = interaction.fields.getTextInputValue("todo").trim();
   const did = interaction.fields.getTextInputValue("did").trim();
-  if (!todo) {
-    await interaction.reply({ content: "오늘 TODO를 한 개 이상 입력해주세요.", ephemeral: true });
-    return true;
+  await writeScrumRecord(interaction, project, todo, did);
+  return true;
+}
+
+export async function writeScrumRecord(
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+  project: StoredProject,
+  todo: string,
+  did: string,
+): Promise<void> {
+  if (!interaction.guild || project.guildId !== interaction.guildId) return;
+  await interaction.deferReply({ ephemeral: true });
+  if (!splitScrumItems(todo).length) {
+    await interaction.editReply("오늘 TODO를 한 개 이상 입력해주세요.");
+    return;
   }
 
   const scrumChannel = await resolveScrumChannel(interaction.guild, project);
   if (!scrumChannel) {
-    await interaction.reply({
-      content: "스크럼 채널을 찾을 수 없습니다. 관리자에게 자동 복구를 요청해주세요.",
-      ephemeral: true,
-    });
-    return true;
+    await interaction.editReply("스크럼 채널을 찾을 수 없습니다. 관리자에게 자동 복구를 요청해주세요.");
+    return;
+  }
+  if (!scrumChannel.permissionsFor(interaction.user)?.has(PermissionFlagsBits.ViewChannel)) {
+    await interaction.editReply(SCRUM_CHANNEL_INACCESSIBLE);
+    return;
   }
 
-  await interaction.deferReply({ ephemeral: true });
   const now = new Date();
   const today = seoulDateKey(now);
   const existing = await getDailyScrumRecord(project.id, interaction.user.id, today);
@@ -309,7 +458,6 @@ export async function handleProjectScrumModal(interaction: ModalSubmitInteractio
   });
 
   let messageId = existing?.messageId ?? "";
-  let channelId = scrumChannel.id;
   let updatedExisting = false;
 
   if (existing?.messageId && existing.channelId === scrumChannel.id) {
@@ -324,7 +472,6 @@ export async function handleProjectScrumModal(interaction: ModalSubmitInteractio
   if (!updatedExisting) {
     const message = await scrumChannel.send({ embeds: [embed] });
     messageId = message.id;
-    channelId = scrumChannel.id;
   }
 
   await saveDailyScrumRecord({
@@ -334,7 +481,7 @@ export async function handleProjectScrumModal(interaction: ModalSubmitInteractio
     date: today,
     todo,
     did,
-    channelId,
+    channelId: scrumChannel.id,
     messageId,
     updatedAt: now.toISOString(),
   });
@@ -344,5 +491,4 @@ export async function handleProjectScrumModal(interaction: ModalSubmitInteractio
       ? `✅ 오늘 스크럼을 수정했습니다.\n<#${scrumChannel.id}>`
       : `✅ 오늘 스크럼을 기록했습니다.\n<#${scrumChannel.id}>`,
   );
-  return true;
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -8,11 +9,22 @@ import {
   ModalBuilder,
   ModalSubmitInteraction,
   PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  StringSelectMenuInteraction,
   TextChannel,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
 import { config } from "../config.js";
+import { uxPreferences } from "../ux/preferences.js";
+import {
+  formatKstDateTime,
+  isPastStart,
+  parseTimeChoiceValue,
+  timeInputHint,
+  timePickerMenu,
+  timeQuickChoices,
+} from "../ux/time-picker.js";
 import { resolveCalendarRange } from "./calendar/calendar-discord.js";
 import { GoogleCalendarService } from "./calendar/google-calendar.js";
 import { GitHubWebhookService, type RepositoryRef } from "./github.js";
@@ -27,7 +39,7 @@ import {
 } from "./project-task.js";
 import { findProject, type StoredProject } from "./projects.js";
 
-export type ProjectTaskAction = "create" | "my" | "complete" | "edit" | "more";
+export type ProjectTaskAction = "create" | "my" | "complete" | "edit" | "more" | "retry";
 
 export type ProjectTaskCreatePlan = {
   repositorySide: "frontend";
@@ -58,7 +70,7 @@ export function buildProjectTaskId(action: ProjectTaskAction, id: string): strin
 }
 
 export function parseProjectTaskId(customId: string): { action: ProjectTaskAction; id: string } | null {
-  const match = /^project_task:(create|my|complete|edit|more):([A-Za-z0-9_-]+)$/.exec(customId);
+  const match = /^project_task:(create|my|complete|edit|more|retry):([A-Za-z0-9_-]+)$/.exec(customId);
   return match ? { action: match[1] as ProjectTaskAction, id: match[2]! } : null;
 }
 
@@ -149,26 +161,166 @@ function textInput(
   return new ActionRowBuilder<TextInputBuilder>().addComponents(input);
 }
 
-export function taskCreateModal(projectId: string): ModalBuilder {
+const DUE_PLACEHOLDER = "예: 내일 18:00 · 12/5 09:30 · 2026-12-05 18:00";
+
+export function taskCreateModal(
+  projectId: string,
+  values: { title?: string; start?: string; body?: string } = {},
+): ModalBuilder {
   return new ModalBuilder()
     .setCustomId(`project_task_create_modal:${projectId}`)
     .setTitle("작업 만들기")
     .addComponents(
-      textInput("title", "작업", "예: 로그인 API 연동", true),
-      textInput("start", "마감", "내일 18:00", true),
-      textInput("body", "설명 (선택)", "완료 조건이나 참고 내용을 적어주세요.", false, TextInputStyle.Paragraph),
+      textInput("title", "작업", "예: 로그인 API 연동", true, TextInputStyle.Short, values.title),
+      textInput("start", "마감", DUE_PLACEHOLDER, true, TextInputStyle.Short, values.start),
+      textInput("body", "설명 (선택)", "완료 조건이나 참고 내용을 적어주세요.", false, TextInputStyle.Paragraph, values.body),
     );
 }
 
-export function taskEditModal(task: StoredProjectTask): ModalBuilder {
+export function taskEditModal(
+  task: StoredProjectTask,
+  values?: { title: string; start: string; body: string },
+): ModalBuilder {
   return new ModalBuilder()
     .setCustomId(`project_task_edit_modal:${task.id}`)
     .setTitle("작업 수정")
     .addComponents(
-      textInput("title", "작업", "예: 로그인 API 연동", true, TextInputStyle.Short, task.title),
-      textInput("start", "마감", "내일 18:00", true, TextInputStyle.Short, formatKstInput(task.start)),
-      textInput("body", "설명 (선택)", "완료 조건이나 참고 내용을 적어주세요.", false, TextInputStyle.Paragraph, task.body),
+      textInput("title", "작업", "예: 로그인 API 연동", true, TextInputStyle.Short, values?.title ?? task.title),
+      textInput("start", "마감", DUE_PLACEHOLDER, true, TextInputStyle.Short, values?.start ?? formatKstInput(task.start)),
+      textInput("body", "설명 (선택)", "완료 조건이나 참고 내용을 적어주세요.", false, TextInputStyle.Paragraph, values?.body ?? task.body),
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// X-10: deadline quick pick, parse-error retry and "수정" right after writing.
+
+export function parseProjectTaskTimeSelectId(customId: string): string | null {
+  return /^project_task_time:([A-Za-z0-9_-]+)$/.exec(customId)?.[1] ?? null;
+}
+
+export function taskTimePickerPayload(projectId: string, now: Date, rememberedKind?: string | null) {
+  const menu = timePickerMenu(`project_task_time:${projectId}`, timeQuickChoices(now, rememberedKind), "마감 선택");
+  return {
+    content: "마감을 골라주세요. 고르면 작업 이름만 적으면 돼요. 다른 날짜는 **직접 입력**을 골라주세요.",
+    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
+  };
+}
+
+type TaskRetrySession = {
+  flow: "create" | "edit";
+  /** Project id for create, task id for edit. */
+  targetId: string;
+  values: { title: string; start: string; body: string };
+  expiresAt: number;
+};
+
+const TASK_RETRY_TTL_MS = 30 * 60 * 1000;
+const taskRetrySessions = new Map<string, TaskRetrySession>();
+
+export function createTaskRetrySession(session: Omit<TaskRetrySession, "expiresAt">, now = Date.now()): string {
+  for (const [token, item] of taskRetrySessions) {
+    if (item.expiresAt <= now) taskRetrySessions.delete(token);
+  }
+  const token = randomUUID().replaceAll("-", "").slice(0, 24);
+  taskRetrySessions.set(token, { ...session, expiresAt: now + TASK_RETRY_TTL_MS });
+  return token;
+}
+
+export function getTaskRetrySession(token: string, now = Date.now()): Omit<TaskRetrySession, "expiresAt"> | null {
+  const session = taskRetrySessions.get(token);
+  if (!session || session.expiresAt <= now) {
+    taskRetrySessions.delete(token);
+    return null;
+  }
+  const { expiresAt: _expiresAt, ...rest } = session;
+  return rest;
+}
+
+/** Parse-error reply: example-rich hint and a button that reopens the modal with what was typed. */
+export function taskRetryMessage(startText: string, reason: string, retryToken: string) {
+  return {
+    content: timeInputHint({ start: startText }, reason, undefined, false),
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(buildProjectTaskId("retry", retryToken))
+        .setLabel("다시 입력")
+        .setEmoji("✏️")
+        .setStyle(ButtonStyle.Primary),
+    )],
+  };
+}
+
+/** Success reply: what was written, how the deadline was read, and "수정" (the existing edit modal). */
+export function taskResultMessage(headline: string, task: Pick<StoredProjectTask, "id" | "start">, now = new Date()) {
+  const content = [
+    headline,
+    `📅 마감 ${formatKstDateTime(task.start)}로 등록했어요.`,
+    isPastStart(task.start, now) ? "⚠️ 이미 지난 시간이에요. 맞는지 확인해주세요." : "",
+    "다르게 들어갔다면 **수정**을 눌러 바로 고칠 수 있어요.",
+  ].filter(Boolean).join("\n");
+  return {
+    content,
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(buildProjectTaskId("edit", task.id))
+        .setLabel("수정")
+        .setEmoji("✏️")
+        .setStyle(ButtonStyle.Secondary),
+    )],
+  };
+}
+
+function parseFailure(error: unknown): string {
+  return error instanceof Error ? error.message : "알 수 없는 형식입니다.";
+}
+
+export async function handleProjectTaskSelect(interaction: StringSelectMenuInteraction): Promise<boolean> {
+  const projectId = parseProjectTaskTimeSelectId(interaction.customId);
+  if (!projectId) return false;
+
+  const project = await findProject(projectId);
+  if (!project || project.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "프로젝트 정보를 찾을 수 없습니다.", ephemeral: true });
+    return true;
+  }
+  const choice = parseTimeChoiceValue(interaction.values[0] ?? "");
+  if (!choice) {
+    await interaction.reply({ content: "선택을 읽지 못했어요. 다시 골라주세요.", ephemeral: true });
+    return true;
+  }
+  await interaction.showModal(taskCreateModal(project.id, { start: choice.kind === "custom" ? "" : choice.input }));
+  await uxPreferences().remember(interaction.guildId, interaction.user.id, {
+    timeChoice: { scope: "task", kind: choice.kind },
+  });
+  return true;
+}
+
+async function handleTaskRetryButton(interaction: ButtonInteraction, token: string): Promise<boolean> {
+  const session = getTaskRetrySession(token);
+  if (!session) {
+    await interaction.reply({ content: "입력 시간이 지났어요. 프로젝트 허브에서 다시 시작해주세요.", ephemeral: true });
+    return true;
+  }
+  if (session.flow === "create") {
+    const project = await findProject(session.targetId);
+    if (!project || project.guildId !== interaction.guildId) {
+      await interaction.reply({ content: "프로젝트 정보를 찾을 수 없습니다.", ephemeral: true });
+      return true;
+    }
+    await interaction.showModal(taskCreateModal(project.id, session.values));
+    return true;
+  }
+  const task = await findProjectTask(session.targetId);
+  if (!task || task.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "작업 정보를 찾을 수 없습니다.", ephemeral: true });
+    return true;
+  }
+  if (!interactionCanManageTask(interaction, task)) {
+    await interaction.reply({ content: "이 작업은 작성자 또는 프로젝트 관리자만 변경할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  await interaction.showModal(taskEditModal(task, session.values));
+  return true;
 }
 
 export function taskCardPayload(task: StoredProjectTask) {
@@ -320,6 +472,7 @@ function interactionCanManageTask(
 export async function handleProjectTaskButton(interaction: ButtonInteraction): Promise<boolean> {
   const parsed = parseProjectTaskId(interaction.customId);
   if (!parsed) return false;
+  if (parsed.action === "retry") return handleTaskRetryButton(interaction, parsed.id);
 
   if (parsed.action === "create") {
     const project = await findProject(parsed.id);
@@ -327,7 +480,11 @@ export async function handleProjectTaskButton(interaction: ButtonInteraction): P
       await interaction.reply({ content: "프로젝트 정보를 찾을 수 없습니다.", ephemeral: true });
       return true;
     }
-    await interaction.showModal(taskCreateModal(project.id));
+    const preference = await uxPreferences().get(interaction.guildId, interaction.user.id);
+    await interaction.reply({
+      ...taskTimePickerPayload(project.id, new Date(), preference?.timeChoice?.task),
+      ephemeral: true,
+    });
     return true;
   }
 
@@ -385,12 +542,20 @@ async function handleTaskEditModal(interaction: ModalSubmitInteraction, taskId: 
     return true;
   }
 
-  const plan = projectTaskEditPlan(
-    task,
-    interaction.fields.getTextInputValue("title"),
-    interaction.fields.getTextInputValue("body"),
-    interaction.fields.getTextInputValue("start"),
-  );
+  const now = new Date();
+  const typed = {
+    title: interaction.fields.getTextInputValue("title"),
+    body: interaction.fields.getTextInputValue("body"),
+    start: interaction.fields.getTextInputValue("start"),
+  };
+  let plan: ProjectTaskEditPlan;
+  try {
+    plan = projectTaskEditPlan(task, typed.title, typed.body, typed.start, now);
+  } catch (error) {
+    const token = createTaskRetrySession({ flow: "edit", targetId: task.id, values: typed });
+    await interaction.reply({ ...taskRetryMessage(typed.start, parseFailure(error), token), ephemeral: true });
+    return true;
+  }
   if (!plan.title) {
     await interaction.reply({ content: "작업 제목을 입력해주세요.", ephemeral: true });
     return true;
@@ -425,7 +590,11 @@ async function handleTaskEditModal(interaction: ModalSubmitInteraction, taskId: 
 
   const updated = await updateProjectTask(task.id, plan) ?? { ...task, ...plan };
   await refreshStoredTaskCard(interaction.guild, updated);
-  await interaction.editReply(`✅ **${updated.title}** 수정 완료${calendarWarning ? "\n⚠️ Calendar 반영 확인 필요" : ""}`);
+  await interaction.editReply(taskResultMessage(
+    `✅ **${updated.title}** 수정 완료${calendarWarning ? "\n⚠️ Calendar 반영 확인 필요" : ""}`,
+    updated,
+    now,
+  ));
   return true;
 }
 
@@ -450,6 +619,15 @@ export async function handleProjectTaskModal(interaction: ModalSubmitInteraction
     return true;
   }
 
+  const now = new Date();
+  try {
+    // Parse before any lookup so a typo comes back with the typed values intact.
+    resolveCalendarRange(startText, "", now);
+  } catch (error) {
+    const token = createTaskRetrySession({ flow: "create", targetId: project.id, values: { title, start: startText, body } });
+    await interaction.reply({ ...taskRetryMessage(startText, parseFailure(error), token), ephemeral: true });
+    return true;
+  }
   const linkedAccount = interaction.guildId
     ? await findGitHubAccount(interaction.guildId, interaction.user.id)
     : null;
@@ -460,6 +638,7 @@ export async function handleProjectTaskModal(interaction: ModalSubmitInteraction
     title,
     body,
     startText,
+    now,
   );
 
   await interaction.deferReply({ ephemeral: true });
@@ -532,6 +711,10 @@ export async function handleProjectTaskModal(interaction: ModalSubmitInteraction
     cardWarning ? "일정 채널 자동 복구 필요" : "",
   ].filter(Boolean);
   const warningText = warnings.length ? `\n⚠️ ${warnings.join(" · ")}` : "";
-  await interaction.editReply(`✅ **${stored.title}** 작업 생성 완료 · GitHub #${stored.issueNumber}${warningText}\n${stored.issueUrl}`);
+  await interaction.editReply(taskResultMessage(
+    `✅ **${stored.title}** 작업 생성 완료 · GitHub #${stored.issueNumber}${warningText}\n${stored.issueUrl}`,
+    stored,
+    now,
+  ));
   return true;
 }

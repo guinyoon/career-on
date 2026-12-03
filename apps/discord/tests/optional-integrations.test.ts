@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test, { after } from "node:test";
+import test from "node:test";
 import type { Client } from "discord.js";
 import type { StoredProject } from "../src/services/projects.js";
 
 // P0-09: Figma·Notion 토큰이 없는 설치에서도 프로젝트 정리와 연동 감시가 동작해야 한다.
-// 실제 토큰·네트워크 없이 돈다. 저장소(data/)와 .env는 임시 폴더를 보도록 import 전에 cwd를 옮긴다.
-const workDir = mkdtempSync(join(tmpdir(), "iseol-optional-integrations-"));
-const originalCwd = process.cwd();
-process.chdir(workDir);
-process.env.DOTENV_CONFIG_PATH = join(workDir, "missing.env");
+// 조회와 연결은 테스트 대역을 사용하고 실제 .env를 읽지 않는다.
+process.env.DOTENV_CONFIG_PATH = join(tmpdir(), "iseol-optional-integrations-" + randomUUID() + ".env");
 for (const name of ["FIGMA_TOKEN", "NOTION_TOKEN", "DISCORD_TOKEN", "DISCORD_CLIENT_ID", "GITHUB_TOKEN"]) {
   delete process.env[name];
 }
@@ -19,11 +16,6 @@ for (const name of ["FIGMA_TOKEN", "NOTION_TOKEN", "DISCORD_TOKEN", "DISCORD_CLI
 const { createConfig } = await import("../src/config.js");
 const { cleanupProjectWebhooks, FIGMA_CLEANUP_SKIPPED_MESSAGE } = await import("../src/commands/project.js");
 const { pollAllProjects, skippedPollingIntegrations } = await import("../src/services/webhook-server.js");
-
-after(() => {
-  process.chdir(originalCwd);
-  rmSync(workDir, { recursive: true, force: true });
-});
 
 const FAKE = "fake-test-value";
 const noStoredToken = { readStoredGoogleRefreshToken: () => "" };
