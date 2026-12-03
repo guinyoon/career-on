@@ -16,3 +16,12 @@ test('cycles, duplicate/missing predecessors, invalid durations and excessive in
  const r=analyzeSchedule({tasks:[{id:'A',durationMinutes:5,predecessors:[]},{id:'B',durationMinutes:5,predecessors:[]}]});
  assert.deepEqual(r.criticalTasks,['A','B']);assert.equal(r.estimatedDurationMinutes,5);
 });
+
+
+test('the full bounded plan retains every stage and explicitly excludes calendars and resource capacity',()=>{
+ const tasks=Array.from({length:24},(_,i)=>({id:'T'+i,durationMinutes:60,predecessors:i?['T'+(i-1)]:[]}));
+ const result=analyzeSchedule({tasks});
+ assert.equal(result.tasks.length,24);assert.equal(result.estimatedDurationMinutes,1440);
+ assert.equal(result.oneCriticalPath.length,24);
+ assert.equal(result.calendarModeled,false);assert.equal(result.resourceCapacityModeled,false);assert.equal(result.actualDurationVerified,false);
+});

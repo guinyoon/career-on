@@ -1943,8 +1943,14 @@
    "notes": "공모전 prototype 브리프의 선택적 developmentHandoff를 승인된 개발 handoff artifact와 연결했다. 빈 저장소 절차는 baseline의 읽기 전용 안내로 제공한다."
   },
   {
-   "status": "todo",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+     "command": "npm run verify; node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs test/prep-plan.test.mjs test/work.test.mjs; git diff --check; node scripts/check-feature-list.mjs",
+     "exit": 0,
+     "result": "최종 재실행: 본체 996개 중 984 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 40개 중 39 통과·0 실패·1 건너뜀. 앞선 전체 실행의 포털 시작 1 실패는 단독 2/2 및 전체 재실행에서 재현되지 않음(원인 미확인). 독립 리뷰 및 조율자 집중 재검증 완료.",
+     "date": "2026-12-03",
+     "commit": "b1f0784"
+   },
    "id": "F-7b",
    "phase": "F",
    "repo": "career-on",
@@ -1961,7 +1967,7 @@
     "src/schedule-analysis.mjs",
     "src/contest-workflow.mjs"
    ],
-   "notes": "[확인] src/schedule-analysis.mjs:5 tasks 1~24 제한"
+   "notes": "승인 브리프 stageDueDays로 내부 날짜를 고정하며 기존 digest·공식 마감 기본값을 유지한다. 공모전 최대 10단계로 24개 상한 유지, 큰 작업의 의존 관계 보존 하위 계획 분할 근거와 달력·자원 미반영 결정을 B.md §8에 기록했다."
   },
   {
    "status": "done",

@@ -96,6 +96,16 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-03 · F-7b · develop c4dd542 · 검증 후보 b1f0784
+
+- 계획: [x] 기준선 검증; [x] 실패 회귀 확인; [x] 불변 브리프·업무·실행 검증 연결; [x] 기존 digest·달력·전체 단계 실행 확인; [x] 전체 검증 및 독립 리뷰; [x] Task F-7b 단일 커밋. push는 하지 않는다.
+- 결정: 선택 필드 `stageDueDays`로 생성 단계별 내부 날짜를 승인 브리프에 고정한다. F-7 역산값 등을 검토해 입력한다. 생략하면 기존 본문·digest와 공식 마감일 기본값을 유지한다. 모든 날짜는 유효한 달력 날짜이자 공식 KST 마감일 이하이며, 기본값을 포함한 선행 날짜는 후행 날짜 이하여야 한다. 내부 목표일은 실행 만료 시각이 아니며 공식 마감·독립 검수는 유지한다.
+- 24개 상한 유지 근거: 공모전 생성 단계는 최대 10개(조사·기획·산출물 6개·감사·패키지)라 하나의 분석과 기존 Discord 25개 필드 안에 들어간다. 더 큰 작업은 24개 이하 하위 계획과 요약 DAG를 별도 검토한다. 요약 기간은 하위 임계경로를 포함하고, 하위 계획을 가로지르는 모든 의존 관계를 요약 DAG에 보존하며 순환을 거부해야 한다. 숨은 의존 관계가 있으면 단순 독립 분할하거나 잘라내지 않고 계획 미확인 상태로 남긴다. 자동 분할기는 추가하지 않는다.
+- 달력·자원 결정: 기존 업무 달력은 내부 목표일을, 승인 브리프 투영은 정확한 공식 마감 시각을 각각 보여준다. 일정 분석은 연속 경과시간·제한 없는 병렬 자원 추정이다(`calendarModeled:false`, `resourceCapacityModeled:false`, `actualDurationVerified:false`). 휴일·근무시간·실제 직원 배정·자동 재계획은 반영하지 않는다.
+- 실패·롤백: 알 수 없는 단계, 잘못된 날짜, 공식 마감 초과와 역전 의존 날짜는 저장 전에 거부한다. 승인 후 변경하려면 새 프로젝트 버전과 재승인이 필요하다. 기존 코드는 새 필드를 읽지 못하므로 롤백 전 해당 브리프를 종료하거나 후속 버전으로 교체해야 한다. 스키마·실제 데이터·외부 호출·배포 변경 없음.
+- 검증: 기준선 `npm run verify` 종료 0(989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34). 수정 전 `node --test --test-name-pattern='milestone' test/contest-workflow.test.mjs`의 두 회귀가 `invalid contest brief`로 실패했다. 구현 후 `node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs test/prep-plan.test.mjs test/work.test.mjs` 종료 0(40개 중 39 통과·0 실패·선택 렌더 1 건너뜀). 독립 리뷰에서 실행 차단 결함 없음, 직접 호출의 Date 맵은 실패 회귀 후 일반 객체만 허용하도록 보강했다. 조율자 독립 재실행 `node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs` 종료 0(20개 중 19 통과·0 실패·1 건너뜀). rebase 후 첫 `npm run verify`는 996개 중 983 통과·1 실패·12 건너뜀: `V1 founder portal starts with separated command principals and serves the persistent calendar`에서 `founder portal exited before readiness`. 같은 후보에서 `node --test test/v1-founder-portal.startup.test.mjs`는 2/2 통과. 원인은 미확인이며 관련 코드는 변경하지 않았다. 최종 `npm run verify` 재실행 종료 0(996개 중 984 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34). `git diff --check` 및 `node scripts/check-feature-list.mjs` 종료 0. 원격 c4dd542에 충돌 없이 rebase했고, 이후 제품 코드 변경은 없다.
+- 상대에게: `stageDueDays` 필드와 기본값·의존 순서 규칙은 API.md의 F-7b 설명에서 확인할 수 있다.
+
 ### 2026-12-03 · F-12 후속 · 상태 조회 후보 본문 생략
 
 - 계획 및 결정: 기존 export 기본 동작을 유지하고, 관리자 상태판만 `includeCandidates: false`로 후보 본문 로딩·JSON 파싱·중복 그룹 계산을 생략한다. 출처별 후보 수와 시각은 기존 집계를 재사용한다. 최초 관측 메타데이터 집계는 계속 수행하며 실행 시간 개선 폭은 미측정이다.

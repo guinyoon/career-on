@@ -35,6 +35,8 @@ function normalize(input){
  const keys=[...briefKeys];
  const hasDevelopmentHandoff=input&&Object.hasOwn(input,'developmentHandoff');
  if(hasDevelopmentHandoff)keys.push('developmentHandoff');
+ const hasStageDueDays=input!=null&&Object.hasOwn(input,'stageDueDays');
+ if(hasStageDueDays)keys.push('stageDueDays');
  const hasJudgingCriteria=input!=null&&Object.hasOwn(input,'judgingCriteria');
  if(hasJudgingCriteria)keys.push('judgingCriteria');
  if(!exact(input,keys)||!Number.isSafeInteger(input.projectVersion)||input.projectVersion<1||!Array.isArray(input.officialSourceIds)||input.officialSourceIds.length<1||input.officialSourceIds.length>5||new Set(input.officialSourceIds).size!==input.officialSourceIds.length||!input.officialSourceIds.every(id)||!Array.isArray(input.outputs)||!input.outputs.length||input.outputs.length>6||new Set(input.outputs).size!==input.outputs.length||!input.outputs.every(x=>outputKinds.includes(x)))fail(400,'invalid contest brief');
@@ -51,6 +53,8 @@ function normalize(input){
  const body={projectVersion:input.projectVersion,officialSourceIds:[...input.officialSourceIds].sort(),deadlineKst:input.deadlineKst,eligibility:text(input.eligibility,1000,'eligibility'),aiRules:text(input.aiRules,1000,'AI rules'),submissionFormat:text(input.submissionFormat,2000,'submission format'),requirements:text(input.requirements,2000,'requirements'),outputs:[...input.outputs].sort(),participationNotes:text(input.participationNotes,2000,'participation / finals / travel notes'),productionPolicy:{aiUse:policy.aiUse,deferredOutputs:[...policy.deferredOutputs].sort(),notes:text(policy.notes,2000,'production restriction notes')},...(hasDevelopmentHandoff?{developmentHandoff:{projectId:handoff.projectId,digest:handoff.digest}}:{})};
  // Omitted criteria preserve the approval digest for existing briefs.
  if(hasJudgingCriteria)body.judgingCriteria=normalizeJudgingCriteria(input.judgingCriteria);
+ // Optional internal milestones are approved as part of the immutable brief.
+ if(hasStageDueDays)body.stageDueDays=normalizeStageDueDays(input.stageDueDays,body);
  return body;
 }
 const productionAllowed=b=>['application_allowed','application_allowed_with_limits'].includes(b.productionPolicy?.aiUse);
@@ -76,6 +80,22 @@ export function contestStages(outputs){
  list.push({stage:'audit',role:'J-R005',title:'독립 사실·논리·산출물 검수',acceptance:'공식 요건 전수 대조, 오류·반례·제약·저작권 및 테스트 증거. 실제 제출 승인 아님.',depends:outputs.map(x=>'output-'+x).sort()});
  list.push({stage:'package',role:'D-R012',title:'원본 양식·렌더·제출 패키지 최종 검수',acceptance:'실제 파일 목록, 원본 서식, 페이지·용량·재생/열기 확인, 미확인 개인정보·서명·필수 첨부 요청. 제출은 별도 창립자 승인 필요.',depends:['audit']});
  return list;
+}
+const stageDueDay=(brief,stage)=>brief.stageDueDays?.[stage]??brief.deadlineKst.slice(0,10);
+function normalizeStageDueDays(value,brief){
+ const stages=contestStages(brief.outputs),known=new Set(stages.map(s=>s.stage));
+ if(!value||typeof value!=='object'||![Object.prototype,null].includes(Object.getPrototypeOf(value))||Object.keys(value).some(k=>!known.has(k)))fail(400,'invalid stage due days');
+ const result={};
+ for(const {stage} of stages){
+  if(Object.hasOwn(value,stage)){
+   const due=day(value[stage]);
+   if(due>brief.deadlineKst.slice(0,10))fail(400,'stage due day exceeds official deadline');
+   result[stage]=due;
+  }
+ }
+ const configured={...brief,stageDueDays:result};
+ if(stages.some(s=>s.depends.some(p=>stageDueDay(configured,p)>stageDueDay(configured,s.stage))))fail(400,'stage due days reverse dependency order');
+ return result;
 }
 const stageId=(project,version,stage)=>'CST-'+sha(JSON.stringify([project,version,stage])).slice(0,36);
 function currentBrief(db,w,project,version,now,{allowElapsed=false}={}){
@@ -120,7 +140,7 @@ export function contestStageGate(db,w,taskId,now){
  if(!handoffReady(row.stage))return false;
  const t=db.prepare('SELECT project_id,data FROM task WHERE workspace=? AND id=?').get(w,taskId);
  if(!t||t.project_id!==row.project_id)return false;
- const td=JSON.parse(t.data);if(td.roleSlot!==s.role||td.title!==s.title||td.acceptance!==s.acceptance||td.dueDay!==b.body.deadlineKst.slice(0,10))return false;
+ const td=JSON.parse(t.data);if(td.roleSlot!==s.role||td.title!==s.title||td.acceptance!==s.acceptance||td.dueDay!==stageDueDay(b.body,row.stage))return false;
  const seen=new Set();
  function ok(stage){
   if(seen.has(stage))return true;seen.add(stage);
@@ -185,7 +205,7 @@ export class ContestWorkflow{
    const current=currentBrief(this.db,w,project,r.project_version,this.clock());if(!current)fail(409,'brief no longer current');
    const tasks=current.stages.map(s=>{
     const id=stageId(project,r.project_version,s.stage);
-    const task=this.work.insertTask(p,id,project,{title:s.title,department:s.role[0],roleSlot:s.role,dueDay:b.deadlineKst.slice(0,10),description:'공식 요건과 승인된 공모전 계획에 따른 단계: '+s.stage,acceptance:s.acceptance,status:'open',blockReason:null,submittedBy:null,evidence:null,review:null});
+    const task=this.work.insertTask(p,id,project,{title:s.title,department:s.role[0],roleSlot:s.role,dueDay:stageDueDay(b,s.stage),description:'공식 요건과 승인된 공모전 계획에 따른 단계: '+s.stage,acceptance:s.acceptance,status:'open',blockReason:null,submittedBy:null,evidence:null,review:null});
     this.db.prepare('INSERT INTO contest_stage VALUES(?,?,?,?,?)').run(w,id,project,r.project_version,s.stage);
     return {id:task.id,stage:s.stage,role:s.role,depends:s.depends};
    });

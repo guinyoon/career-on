@@ -72,6 +72,11 @@ test('contest workflow generates only selected deliverables and requires source 
  const stored=f.store.db.prepare('SELECT body,digest FROM contest_brief WHERE workspace=? AND project_id=?').get('A',f.project.id);
  assert.equal(Object.hasOwn(JSON.parse(stored.body),'judgingCriteria'),false);
  assert.equal(stored.digest,b.digest);
+ assert.equal(Object.hasOwn(JSON.parse(stored.body),'stageDueDays'),false);
+ const legacyBody=JSON.stringify({...f.input,officialSourceIds:[...f.input.officialSourceIds].sort(),outputs:[...f.input.outputs].sort()});
+ assert.equal(stored.body,legacyBody);
+ assert.equal(stored.digest,createHash('sha256').update(JSON.stringify([f.project.id,1,legacyBody])).digest('hex'));
+ assert.ok(f.work.listTasks(f.owner,f.project.id).every(task=>task.dueDay===f.input.deadlineKst.slice(0,10)));
  assert.equal(JSON.stringify(f.flow.list(f.owner,f.project.id).briefs[0].body),stored.body);
  assert.equal(approved.tasks.length,7);assert.equal(approved.submissionAuthorized,false);
  assert.equal(f.work.listTasks(f.owner,f.project.id).length,7);
@@ -424,4 +429,61 @@ test('judging self-check applies the deadline before opening a legacy brief with
  assert.deepEqual(report.rows,[]);
  f.advance(11*86400000);
  assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,input),{status:409});
+});
+
+
+test('approved internal milestones flow through stage execution and retain the official calendar deadline',async t=>{
+ const f=fixture(t);f.passSource();
+ const deadline=f.input.deadlineKst.slice(0,10);
+ const earlier=offset=>new Date(Date.parse(deadline+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10);
+ const stageDueDays={research:earlier(8),plan:earlier(7),'output-document':earlier(4),'output-prototype':earlier(4),'output-video':earlier(3),audit:earlier(2),package:earlier(1)};
+ const b=f.flow.propose(f.owner,f.project.id,{...f.input,stageDueDays});
+ const stages=Object.fromEntries(f.approve(b).tasks.map(x=>[x.stage,x]));
+ for(const [stage,due] of Object.entries(stageDueDays)){
+  const task=f.work.listTasks(f.owner,f.project.id).find(x=>x.id===stages[stage].id);
+  assert.equal(task.dueDay,due);
+ }
+ assert.deepEqual(f.flow.list(f.owner,f.project.id).briefs[0].body.stageDueDays,stageDueDays);
+ assert.throws(()=>f.flow.propose(f.owner,f.project.id,{...f.input,stageDueDays}),/immutable contest brief/);
+ const {makeServer}=await import('../src/server.mjs');
+ const server=makeServer(f.store,{clock:f.clock});await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+ t.after(()=>new Promise(ok=>server.close(ok)));
+ const token=f.store.provision({id:'milestone-calendar',workspace:'A',scopes:['calendar:read','work:read']});
+ const call=month=>fetch('http://127.0.0.1:'+server.address().port+'/api/calendar?month='+month,{headers:{Authorization:'Bearer '+token}});
+ const events=[];
+ for(const month of new Set([deadline,...Object.values(stageDueDays)].map(x=>x.slice(0,7)))){
+  const response=await call(month);assert.equal(response.status,200);
+  const payload=await response.json();events.push(...payload.events);
+ }
+ const official=events.find(x=>x.origin==='contest_brief');
+ assert.equal(official.start,new Date(f.input.deadlineKst).toISOString());
+ for(const [stage,due] of Object.entries(stageDueDays)){
+  const event=events.find(x=>x.id===stages[stage].id);assert.equal(event.startDay,due);assert.equal(event.sourceType,'internal');
+ }
+ // An elapsed internal target is visible as overdue; only the official deadline expires execution.
+ f.advance(3*86400000);
+ f.complete(stages.research,(_worker,claim)=>assert.deepEqual(claim.stageContext.brief.stageDueDays,stageDueDays));
+ const plan=f.complete(stages.plan);
+ f.flow.releasePlan(f.release,f.project.id,{projectVersion:1,artifactId:plan.id,digest:plan.digest,reason:'Synthetic milestone plan release'});
+ for(const stage of ['output-document','output-prototype','output-video','audit','package'])f.complete(stages[stage]);
+ assert.equal(f.flow.list(f.owner,f.project.id).briefs[0].tasks.filter(x=>x.status==='completed').length,7);
+});
+
+test('milestone validation rejects unknown stages, invalid days, official overruns and reversed dependencies',t=>{
+ const f=fixture(t);f.passSource();const deadline=f.input.deadlineKst.slice(0,10);
+ const before=new Date(Date.parse(deadline+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const after=new Date(Date.parse(deadline+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ for(const stageDueDays of [null,[],new Date(),{unknown:before},{'output-design':before},{research:'2027-02-29'},{research:before+'T00:00:00Z'},{research:null},{research:after},{research:deadline,plan:before},{plan:before},{audit:before},{package:before}]){
+  assert.throws(()=>f.flow.propose(f.owner,f.project.id,{...f.input,stageDueDays}),{status:400});
+ }
+ assert.equal(f.store.db.prepare('SELECT count(*) n FROM contest_brief').get().n,0);
+ const b=f.flow.propose(f.owner,f.project.id,{...f.input,stageDueDays:{research:before}});
+ const stages=f.approve(b).tasks;
+ const research=stages.find(x=>x.stage==='research');
+ const task=f.work.listTasks(f.owner,f.project.id).find(x=>x.id===research.id);
+ assert.equal(task.dueDay,before);
+ assert.equal(f.work.listTasks(f.owner,f.project.id).find(x=>x.id===stages.find(x=>x.stage==='plan').id).dueDay,deadline);
+ f.work.updateTask(f.owner,research.id,1,{title:task.title,department:task.department,roleSlot:task.roleSlot,description:task.description,acceptance:task.acceptance,dueDay:deadline});
+ assert.equal(contestStageGate(f.store.db,'A',research.id,f.clock()),false);
+ assert.throws(()=>f.ops.enqueue(f.owner,{taskId:research.id,expectedVersion:2}),{status:409});
 });

@@ -142,7 +142,7 @@
 | 68 | POST `/api/development-workflow/{projectId}` (201, 제안) | `server.mjs:200` | `workflow:configure` (`:68`) | `normalize(input)` 형식 [미확인: 필드, `development-workflow.mjs:67-68`] |
 | 69 | POST `/api/development-workflow/{projectId}/approve` (201) | `server.mjs:200` | `development:approve`+`work:write` (`:80`) | `{projectVersion,digest,reason,checks:{ownership,scope,baseline,isolation}}` (`:81`) |
 | 70 | GET `/api/contest-workflow/{projectId}` | `server.mjs:201-202` | `work:read` (`contest-workflow.mjs:166`) | — |
-| 71 | POST `/api/contest-workflow/{projectId}` (201, 제안) | `server.mjs:203` | `workflow:configure` (`:114`) | `{projectVersion,officialSourceIds,deadlineKst,eligibility,aiRules,submissionFormat,requirements,outputs,participationNotes,productionPolicy,judgingCriteria?}` (`:15`) |
+| 71 | POST `/api/contest-workflow/{projectId}` (201, 제안) | `server.mjs:203` | `workflow:configure` (`:114`) | `{projectVersion,officialSourceIds,deadlineKst,eligibility,aiRules,submissionFormat,requirements,outputs,participationNotes,productionPolicy,judgingCriteria?,stageDueDays?}` (`:15`) |
 | 72 | POST `/api/contest-workflow/{projectId}/approve` (201) | `server.mjs:203` | `workflow:approve`+`work:write` (`:128`) | `{projectVersion,digest,checks,reason}` (`:129`) |
 | 73 | POST `/api/contest-workflow/{projectId}/release-plan` (201) | `server.mjs:203` | `contest:release-plan` (`:152`) | `{projectVersion,artifactId,digest,reason}` (`:153`) |
 | 74 | GET `/api/reconciliation` | `server.mjs:204` | `work:read` (`reconciliation.mjs:65`) | — |
@@ -158,6 +158,8 @@
 | 84 | POST `/api/runs/{runId}/consultations` | `server.mjs:216-217` | worker (`consultation.mjs:54`) | `{generation}` |
 
 공모전 브리프의 선택 필드 `judgingCriteria`은 최대 50개 항목의 배열이다. 각 항목은 `criterion`, `scoring`, `sourceRevision`을 갖는다. 확인된 배점은 승인된 원문 근거의 `{sourceId,digest}`를 요구한다. 배점이 미확인이면 `unknown`을 쓰고 근거가 없으면 `sourceRevision: null`을 쓴다. 근거 리비전이 브리프와 일치하지 않으면 409로 거부한다. 브리프 조회와 작업 단계 문맥에서 같은 배열을 읽을 수 있다.
+
+공모전 브리프의 선택 필드 `stageDueDays` (F-7b)는 내부 마일스톤 날짜의 맵이다. 예: `{"research":"2026-12-04","plan":"2026-12-05"}`. 키는 선택한 산출물에 따라 생성되는 `research`, `plan`, `output-document` 등, `audit`, `package`만 허용한다. 날짜는 실제 `YYYY-MM-DD`이며 공식 KST 마감일 이하여야 한다. 생략한 단계는 공식 마감일을 사용하고, 이 기본값을 포함해 모든 선행 단계 날짜가 후행 단계 날짜 이하여야 한다. 잘못된 키·날짜·의존 순서는 저장 전에 400으로 거부한다. 승인된 브리프와 함께 불변이며 단계 업무의 `dueDay` 및 단계 실행 검증에 같은 값을 사용한다. 기존 브리프는 본문과 digest가 유지된다. 달력은 내부 업무 날짜와 정확한 공식 마감 시각을 각각 표시한다. 내부 목표일 경과 자체로 실행을 차단하지 않으며 공식 마감과 기존 독립 검수는 그대로 적용한다. 역산 일정은 사용자가 검토한 값을 입력하며 휴일·근무시간·담당자 자원 배분을 자동 반영하지 않는다.
 
 **POST `/api/contest-workflow/{projectId}/judging-self-check`** (F-10) — `work:read` 권한으로 같은 작업 공간의 마감 전 승인 브리프를 대조한다. 본문은 `{briefDigest, checks:[{criterionNumber, artifactId, digest, location}]}`이다. `criterionNumber`는 원문 순서의 1부터 시작하는 번호이며, `checks: []`로 빈 점검표를 열 수 있다. 200은 항목별 공식 출처 ID·digest·URL, 공개 배점 또는 `unknown`, 승인 산출물 참조와 근거 상태를 반환한다. `evidence_linked`는 산출물 ID·digest 일치를 뜻하고 `location`은 사용자가 제시한 위치다. 브리프 마감이 지나거나 브리프·산출물의 현재 승인 상태가 바뀌면 409다. 점수·순위를 예측하거나 업무를 저장하지 않는다.
 
