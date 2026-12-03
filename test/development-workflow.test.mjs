@@ -16,10 +16,11 @@ import {acceptedDevelopmentHandoff,DevelopmentWorkflow,developmentStageGate} fro
 import {ContestWorkflow} from '../src/contest-workflow.mjs';
 import {Evidence} from '../src/evidence.mjs';
 import {syntheticEmployee} from '../test-support/queue-fixture.mjs';
-function fixture(t){
+import {exerciseDevelopmentAdapter,selectDevelopmentAdapter} from '../src/p4-b-development-adapter.mjs';
+function fixture(t,clock=()=>Date.now()){
  const root=mkdtempSync(join(tmpdir(),'development-flow-')),store=new Store(join(root,'db'),{initialize:true});
  t.after(()=>{store.close();rmSync(root,{recursive:true,force:true});});
- const clock=()=>Date.now(),p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
+ const p=(id,scopes,workspace='A')=>store.authenticate(store.provision({id,workspace,scopes}));
  const owner=p('owner',['work:write','work:read','workflow:configure','development:approve']),approver=p('scope-approver',['development:approve','work:write']),reviewer=p('reviewer',['work:review']),final=p('final',['work:approve']),other=p('other',['work:read','workflow:configure'],'B');
  const inspector=p('repository-inspector',['development:inspect','work:review','work:approve']),repositoryRoot=join(root,'repositories'),workspaceFolder=join(repositoryRoot,createHash('sha256').update('A').digest('hex'));
  mkdirSync(workspaceFolder,{recursive:true});writeFileSync(join(repositoryRoot,REPOSITORY_ROOT_MARKER),'guinyoon-repository-staging-v1');
@@ -58,6 +59,136 @@ function fixture(t){
  }
  return {root,repo,workspaceFolder,store,owner,approver,reviewer,final,other,inspector,quality,work,flow,ops,project,input,approval,complete};
 }
+
+test('disabled development adapter exercises only an approved lease and audits fake outcomes',async t=>{
+ const f=fixture(t),approval=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input)));
+ const stages=Object.fromEntries(approval.tasks.map(stage=>[stage.stage,stage]));
+ f.complete(stages.baseline);
+ f.complete(stages.design);
+ const acquire=stage=>{
+  const worker=f.store.authenticate(f.store.provision({id:'p4b-'+stage.stage,workspace:'A',scopes:['runtime:worker']}));
+  syntheticEmployee(f.store,new People(f.store),worker,stage.role,[stage.id]);
+  f.ops.enqueue(f.owner,{taskId:stage.id,expectedVersion:1});
+  const claim=f.ops.claim(worker);
+  return {worker,claim,input:{
+   runId:claim.run.id,generation:claim.run.generation,taskVersion:claim.task.version,
+   projectVersion:claim.stageContext.projectVersion,briefDigest:claim.stageContext.briefDigest,provider:'codex',
+   repository:f.input.repositories[0].url,baseCommit:f.input.repositories[0].baseCommit,
+  }};
+ };
+ const fixtureResult={draft:'synthetic draft',modelCalled:false,externalActions:0,paidKrw:0};
+ assert.throws(()=>selectDevelopmentAdapter('codex'),/disabled/);
+ assert.throws(()=>selectDevelopmentAdapter('claude'),/disabled/);
+ const {worker,claim,input}=acquire(stages['build-backend']);
+ const never=()=>assert.fail('invalid or duplicate lease must not reach fixture runner');
+ await assert.rejects(exerciseDevelopmentAdapter(f.store,f.other,input,{executeFake:never}),{status:403});
+ await assert.rejects(exerciseDevelopmentAdapter(f.store,worker,{...input,baseCommit:'0'.repeat(40)},{executeFake:never}),{status:409});
+ const result=await exerciseDevelopmentAdapter(f.store,worker,input,{executeFake:packet=>{
+  assert.deepEqual(Object.keys(packet).sort(),['kind','policy','provider']);
+  assert.equal(packet.policy.network,'none');
+  assert.equal(packet.policy.source,'read_only');
+  assert.equal(packet.policy.inheritedEnvironment,false);
+  assert.equal(packet.policy.maxPaidKrw,0);
+  return fixtureResult;
+ }});
+ assert.equal(result.status,'succeeded');
+ assert.match(result.outputDigest,/^[a-f0-9]{64}$/);
+ assert.equal(f.ops.runRow(worker,claim.run.id).status,'running');
+ await assert.rejects(exerciseDevelopmentAdapter(f.store,worker,input,{executeFake:never}),{status:409});
+ for(const predecessor of claim.stageContext.predecessors){
+  f.ops.stageHandoff(worker,claim.run.id,{generation:input.generation,artifactId:predecessor.artifactId,digest:predecessor.digest});
+ }
+ f.ops.finish(worker,claim.run.id,{generation:input.generation,outcome:'result',result:'Separate fixture artifact for rework'});
+ const artifact=f.quality.capture(f.owner,claim.run.id);
+ f.quality.review(f.reviewer,artifact.id,{digest:artifact.digest,
+  checks:{acceptance:'PASS',evidence:'PASS',safety:'PASS'},reason:'Synthetic review'});
+ f.quality.decide(f.final,artifact.id,{digest:artifact.digest,expectedVersion:1,decision:'rework',reason:'Synthetic rework'});
+ const grantor=f.store.authenticate(f.store.provision({id:'p4b-rework-grantor',workspace:'A',scopes:['people:grant']}));
+ const employee=f.store.db.prepare('SELECT id FROM employee WHERE workspace=? AND principal_id=?').get('A',worker.id);
+ new People(f.store).grant(grantor,employee.id,{taskId:claim.task.id,expectedVersion:2,
+  expiresAt:Date.now()+600000,evidence:'Synthetic rework grant'});
+ f.ops.enqueue(f.owner,{taskId:claim.task.id,expectedVersion:2});
+ const rework=f.ops.claim(worker);
+ const retry={...input,runId:rework.run.id,generation:rework.run.generation,taskVersion:rework.task.version};
+ await assert.rejects(exerciseDevelopmentAdapter(f.store,worker,{...retry,taskVersion:1},{executeFake:never}),{status:409});
+ const failed=await exerciseDevelopmentAdapter(f.store,worker,retry,{executeFake:()=>({...fixtureResult,paidKrw:1})});
+ assert.equal(failed.status,'failed');
+ assert.equal(f.ops.runRow(worker,retry.runId).status,'running');
+ f.ops.finish(worker,retry.runId,{generation:retry.generation,outcome:'failed',result:'End synthetic rework lease'});
+ const next=acquire(stages['build-frontend']);
+ const cancellation=new AbortController();
+ const aborted=await exerciseDevelopmentAdapter(f.store,next.worker,{...next.input,provider:'claude'},{
+  signal:cancellation.signal,executeFake:(packet,{signal})=>{
+   assert.equal(packet.provider,'claude');
+   cancellation.abort();
+   assert.equal(signal.aborted,true);
+   return fixtureResult;
+  },
+ });
+ assert.equal(aborted.status,'cancelled');
+ const actions=f.store.db.prepare("SELECT run_id,action,detail FROM run_log WHERE action LIKE 'p4b_simulation_%' ORDER BY seq").all();
+ for(const [runId,status] of [[claim.run.id,'succeeded'],[retry.runId,'failed'],[next.claim.run.id,'cancelled']]){
+  assert.deepEqual(actions.filter(row=>row.run_id===runId).map(row=>row.action),['p4b_simulation_started','p4b_simulation_'+status]);
+ }
+ assert.ok(actions.every(row=>!row.detail.includes('synthetic draft')));
+ assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM provider_reservation').get().n,0);
+});
+
+test('development adapter discards a synthetic completion after the approved scope is revoked',async t=>{
+ let now=Date.now();
+ const clock=()=>now;
+ const f=fixture(t,clock);
+ const approval=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input)));
+ const stages=Object.fromEntries(approval.tasks.map(stage=>[stage.stage,stage]));
+ f.complete(stages.baseline);
+ f.complete(stages.design);
+ const stage=stages['build-backend'];
+ const worker=f.store.authenticate(f.store.provision({id:'p4b-revoked-worker',workspace:'A',scopes:['runtime:worker']}));
+ syntheticEmployee(f.store,new People(f.store,{clock}),worker,stage.role,[stage.id],clock);
+ f.ops.enqueue(f.owner,{taskId:stage.id,expectedVersion:1});
+ const claim=f.ops.claim(worker);
+ const input={provider:'claude',runId:claim.run.id,generation:claim.run.generation,taskVersion:claim.task.version,
+  projectVersion:claim.stageContext.projectVersion,briefDigest:claim.stageContext.briefDigest,
+  repository:f.input.repositories[0].url,baseCommit:f.input.repositories[0].baseCommit};
+ const result=await exerciseDevelopmentAdapter(f.store,worker,input,{clock,executeFake:()=>{
+  now+=1;
+  f.store.revoke(f.approver.id);
+  return {draft:'Synthetic result after revocation',modelCalled:false,externalActions:0,paidKrw:0};
+ }});
+ assert.equal(result.status,'stale');
+ assert.equal(result.outputDigest,undefined);
+ assert.equal(f.ops.runRow(worker,claim.run.id).result,null);
+ assert.equal(f.store.db.prepare('SELECT action FROM run_log WHERE workspace=? AND run_id=? ORDER BY seq DESC LIMIT 1')
+  .get(worker.workspace,claim.run.id).action,'p4b_simulation_stale');
+});
+
+test('development adapter bounds fixture duration and rejects external or oversized results',async t=>{
+ for(const mode of ['timeout','model','external','oversized']){
+  const f=fixture(t);
+  const approved=f.flow.approve(f.approver,f.project.id,f.approval(f.flow.propose(f.owner,f.project.id,f.input)));
+  const stages=Object.fromEntries(approved.tasks.map(stage=>[stage.stage,stage]));
+  f.complete(stages.baseline);
+  f.complete(stages.design);
+  const stage=stages['build-backend'];
+  const worker=f.store.authenticate(f.store.provision({id:'bounded-'+mode,workspace:'A',scopes:['runtime:worker']}));
+  syntheticEmployee(f.store,new People(f.store),worker,stage.role,[stage.id]);
+  f.ops.enqueue(f.owner,{taskId:stage.id,expectedVersion:1});
+  const claim=f.ops.claim(worker);
+  const input={provider:'codex',runId:claim.run.id,generation:claim.run.generation,taskVersion:claim.task.version,
+   projectVersion:claim.stageContext.projectVersion,briefDigest:claim.stageContext.briefDigest,
+   repository:f.input.repositories[0].url,baseCommit:f.input.repositories[0].baseCommit};
+  let fixtureSignal;
+  const result=await exerciseDevelopmentAdapter(f.store,worker,input,{executeFake:(packet,{signal})=>{
+   fixtureSignal=signal;
+   if(mode==='timeout')return new Promise(()=>{});
+   return {draft:mode==='oversized'?'x'.repeat(8193):'Synthetic',modelCalled:mode==='model',
+    externalActions:mode==='external'?1:0,paidKrw:0};
+  }});
+  assert.equal(result.status,mode==='timeout'?'timed_out':'failed');
+  if(mode==='timeout')assert.equal(fixtureSignal.aborted,true);
+  assert.equal(f.ops.runRow(worker,claim.run.id).result,null);
+ }
+});
 test('approved development scope creates selected engineering stages and independently accepted dependencies',t=>{
  const f=fixture(t);
  assert.throws(()=>f.flow.propose(f.owner,f.project.id,{...f.input,repositories:[{url:'https://github.com/sunwoo162/chwippo.git',baseCommit:'a'.repeat(40)}]}),{status:400});

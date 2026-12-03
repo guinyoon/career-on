@@ -1167,7 +1167,7 @@
    "phase": "P4",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "승인된 개발 업무의 격리 실행 (Codex/Claude 어댑터)",
    "acceptance": [
     "승인 버전·base commit·scope·lease로 1건 실행, 성공·실패·취소·재작업 검증",
@@ -1180,7 +1180,15 @@
     "src/development-workflow.mjs",
     "src/sandbox-runner.mjs"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npm run verify",
+    "exit": 0,
+    "result": "본체 987개 중 975 통과, 실패 0, 건너뜀 12. MCP 24/24, CLI 34/34. 가짜 실행기로만 검증.",
+    "date": "2026-12-03",
+    "commit": "d2959bb (검증 후보)",
+    "founderConfirmed": "2026-12-03"
+   },
+   "notes": "비활성 합성 계약의 develop push 승인. OS 격리 검증·활성화 미완으로 in_progress 유지. 실제 Codex/Claude 호출과 활성화 금지.",
    "risk": [
     "ai-call",
     "security"
