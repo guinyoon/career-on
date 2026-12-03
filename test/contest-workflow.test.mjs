@@ -373,3 +373,55 @@ test('supervisor automatically queues approved package work and captures result 
   assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM provider_reservation').get().n,0);
  }finally{await new Promise(ok=>server.close(ok));}
 });
+
+test('judging self-check cites official revisions and current contest artifacts without predicting scores',async t=>{
+ const f=fixture(t);
+ f.passSource();
+ const sourceRevision={sourceId:f.source.id,digest:f.source.digest};
+ const brief=f.flow.propose(f.owner,f.project.id,{...f.input,judgingCriteria:[
+  {criterion:'Synthetic feasibility',scoring:'30 points',sourceRevision},
+  {criterion:'Synthetic originality',scoring:'unknown',sourceRevision},
+  {criterion:'Unconfirmed criterion',scoring:'unknown',sourceRevision:null},
+ ]});
+ assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,{briefDigest:brief.digest,checks:[]}),{status:409});
+ const stages=Object.fromEntries(f.approve(brief).tasks.map(stage=>[stage.stage,stage]));
+ f.complete(stages.research);
+ const plan=f.complete(stages.plan);
+ const check={criterionNumber:1,artifactId:plan.id,digest:plan.digest,location:'plan §2'};
+ const input={briefDigest:brief.digest,checks:[check]};
+ const review=f.flow.judgingSelfCheck(f.owner,f.project.id,input);
+ assert.deepEqual(review.rows.map(x=>x.status),['evidence_linked','missing_evidence','source_unknown']);
+ assert.deepEqual(review.rows[0].officialSource,{...sourceRevision,url:'https://example.invalid/official'});
+ assert.deepEqual(review.rows[0].evidence,{artifactId:plan.id,digest:plan.digest,stage:'plan',location:'plan §2'});
+ assert.equal(review.rows[1].scoring,'unknown');
+ assert.equal(review.scoresPredicted,false);
+ assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,{...input,briefDigest:'0'.repeat(64)}),{status:409});
+ assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,{...input,checks:[{...check,digest:'0'.repeat(64)}]}),{status:409});
+ assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,{...input,checks:[check,check]}),{status:400});
+ assert.throws(()=>f.flow.judgingSelfCheck(f.other,f.project.id,input),{status:404});
+ const {makeServer}=await import('../src/server.mjs');
+ const server=makeServer(f.store,{clock:f.clock});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const token=f.store.provision({id:'judge-check-reader',workspace:'A',scopes:['work:read']});
+ const url='http://127.0.0.1:'+server.address().port+'/api/contest-workflow/'+f.project.id+'/judging-self-check';
+ const run=()=>fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(input)});
+ const response=await run();
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),review);
+ f.store.revoke(f.final.id);
+ assert.equal((await run()).status,409);
+});
+
+test('judging self-check applies the deadline before opening a legacy brief with no criteria',t=>{
+ const f=fixture(t);
+ f.passSource();
+ const brief=f.flow.propose(f.owner,f.project.id,f.input);
+ f.approve(brief);
+ const input={briefDigest:brief.digest,checks:[]};
+ const report=f.flow.judgingSelfCheck(f.owner,f.project.id,input);
+ assert.equal(report.criteriaStatus,'unknown');
+ assert.deepEqual(report.rows,[]);
+ f.advance(11*86400000);
+ assert.throws(()=>f.flow.judgingSelfCheck(f.owner,f.project.id,input),{status:409});
+});

@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {DomainError,text,day} from './store.mjs';
 import {WorkStore} from './work.mjs';
+import {buildJudgingSelfCheck} from './judging-self-check.mjs';
 import {acceptedDevelopmentHandoff} from './development-workflow.mjs';
 import {captureLineageValid} from './research-lineage.mjs';
 import {officialResearchAccessComplete} from './official-source-access.mjs';
@@ -204,6 +205,26 @@ export class ContestWorkflow{
    this.db.prepare('INSERT INTO contest_plan_release VALUES(?,?,?,?,?,?,?,?)').run(w,project,input.projectVersion,a.artifact_id,a.digest,p.id,reason,this.clock());
    return {projectId:project,projectVersion:input.projectVersion,planReleased:true,submissionAuthorized:false,externalAuthorized:false};
   });
+ }
+ judgingSelfCheck(p, project, input){
+  p=this.store.require(p,'work:read');
+  const version=this.work.row(p,'project',project).version;
+  const now=this.clock();
+  const approved=currentBrief(this.db,p.workspace,project,version,now);
+  if(!approved)fail(409,'current independently approved contest brief required');
+  const findEvidence=(id,digest)=>{
+   for(const {stage} of approved.stages){
+    if(stage!=='plan'&&!stage.startsWith('output-'))continue;
+    const taskId=stageId(project,version,stage);
+    const artifact=acceptedStage(this.db,p.workspace,project,version,taskId);
+    if(artifact?.artifact_id===id&&artifact.digest===digest&&contestStageGate(this.db,p.workspace,taskId,now)===true){
+     return {artifactId:id,digest,stage};
+    }
+   }
+   return null;
+  };
+  return buildJudgingSelfCheck({projectId:project,projectVersion:version,briefDigest:approved.row.digest,
+   criteria:approved.body.judgingCriteria??[],sources:approved.sources,findEvidence},input);
  }
  list(p,project){
   p=this.store.require(p,'work:read');project=text(project,80,'project id');this.work.row(p,'project',project);

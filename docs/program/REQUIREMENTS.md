@@ -307,7 +307,7 @@
 | REQ-FEAT-008 | 준비 일정 | 마감 역산 일정 | 마감에서 역산한 준비 일정을 만들어 제브리스·Discord·ICS에 같은 값으로 보내야 한다. | Should | 세 출입구 일정 날짜 일치 100%. 모델 호출 0. | — | IP §4 | backend | 구현됨 [src/prep-plan-routes.mjs, test/prep-plan.test.mjs, 제브리스 inbox-preparation.js] | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-009 | 캘린더 | 학사일정 연동 | 나이스 학사일정을 받아 시험 기간에는 추천·알림을 조절해야 한다(API 키 발급은 별도 승인). | Could | 시험 기간 fixture → 비긴급 알림 0, 긴급(마감 D-1) 유지. | 사용자가 시험 기간 수동 입력 | IP §4, HO B5 | backend, jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-010 | 준비 현황 | 서류 체크리스트 | 추천서·동의서·증명서와 학교 추천 마감을 체크리스트로 제공해야 한다. | Should | 장학금 fixture 서류 3종 → 체크 항목 3개 + 각 마감. | — | IP §4 | backend, jebris | 구현됨 [src/prep-checklist-routes.mjs, 제브리스 inbox-preparation.js] | v0.1 | Claude (검토 대기) |
-| REQ-FEAT-011 | 준비 현황 | 심사 기준 자가 점검 | 공고 심사표로 기획안·제출물을 점검하되 대조는 코드로 해야 한다. | Could | 심사 항목 5개 → 점검 결과 5행. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-FEAT-011 | 준비 현황 | 심사 기준 자가 점검 | 공고 심사표로 기획안·제출물을 점검하되 대조는 코드로 해야 한다. | Could | 심사 항목 5개 → 점검 결과 5행. | — | IP §4 | backend | F-10 API 구현 | v0.1 | A |
 | REQ-FEAT-012 | 준비 현황 | 결과 발표 추적 | 결과 발표일을 일정으로 추적하고 상금·장학금을 재무와 포트폴리오에 연결해야 한다. | Could | 결과 기록 1건 → 재무 1행 + 포트폴리오 1항목. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-013 | 수집 상태판 | 수집 상태판 | 출처별 마지막 성공·실패·부분 성공을 한 화면에 보여야 하며 "새 공고 없음"과 구분해야 한다. | Must | 출처 7곳 상태 표시, 실패 출처는 빨간 표시 + "확인 못 함". | — | IP §4 | backend | 부분 [src/api-v1/candidates.mjs 출처 상태, 전용 상태판은 목표] | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-014 | Discord 팀 모집 | 팀원 모집 | Discord에서 공모전 팀을 모집하고 결과를 백엔드 프로젝트에 연결해야 한다. | Could | 모집 완료 → 프로젝트 팀원 목록 반영. | — | IP §4 | discord, backend | 미구현 | v0.1 | Claude (검토 대기) |

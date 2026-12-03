@@ -159,6 +159,8 @@
 
 공모전 브리프의 선택 필드 `judgingCriteria`은 최대 50개 항목의 배열이다. 각 항목은 `criterion`, `scoring`, `sourceRevision`을 갖는다. 확인된 배점은 승인된 원문 근거의 `{sourceId,digest}`를 요구한다. 배점이 미확인이면 `unknown`을 쓰고 근거가 없으면 `sourceRevision: null`을 쓴다. 근거 리비전이 브리프와 일치하지 않으면 409로 거부한다. 브리프 조회와 작업 단계 문맥에서 같은 배열을 읽을 수 있다.
 
+**POST `/api/contest-workflow/{projectId}/judging-self-check`** (F-10) — `work:read` 권한으로 같은 작업 공간의 마감 전 승인 브리프를 대조한다. 본문은 `{briefDigest, checks:[{criterionNumber, artifactId, digest, location}]}`이다. `criterionNumber`는 원문 순서의 1부터 시작하는 번호이며, `checks: []`로 빈 점검표를 열 수 있다. 200은 항목별 공식 출처 ID·digest·URL, 공개 배점 또는 `unknown`, 승인 산출물 참조와 근거 상태를 반환한다. `evidence_linked`는 산출물 ID·digest 일치를 뜻하고 `location`은 사용자가 제시한 위치다. 브리프 마감이 지나거나 브리프·산출물의 현재 승인 상태가 바뀌면 409다. 점수·순위를 예측하거나 업무를 저장하지 않는다.
+
 #### (6) 직무 실습 · 전문성 · 아카데미 · 재검증
 
 | # | 메서드 · 경로 | 라우트 | Scope | 본문 |

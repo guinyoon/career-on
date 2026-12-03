@@ -238,8 +238,9 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       const developmentRoute=/^\/api\/development-workflow\/([A-Za-z0-9_-]{1,80})(?:\/(approve))?$/.exec(u.pathname);
       if(developmentRoute&&req.method==='GET'&&!developmentRoute[2])return reply(200,developmentWorkflow.list(p,developmentRoute[1]));
       if(developmentRoute&&req.method==='POST')return reply(201,developmentRoute[2]?developmentWorkflow.approve(p,developmentRoute[1],await json(req)):developmentWorkflow.propose(p,developmentRoute[1],await json(req)));
-      const contestRoute=/^\/api\/contest-workflow\/([A-Za-z0-9_-]{1,80})(?:\/(approve|release-plan))?$/.exec(u.pathname);
+      const contestRoute=/^\/api\/contest-workflow\/([A-Za-z0-9_-]{1,80})(?:\/(approve|release-plan|judging-self-check))?$/.exec(u.pathname);
       if(contestRoute&&req.method==='GET'&&!contestRoute[2])return reply(200,contestWorkflow.list(p,contestRoute[1]));
+      if(contestRoute?.[2]==='judging-self-check'&&req.method==='POST')return reply(200,contestWorkflow.judgingSelfCheck(p,contestRoute[1],await json(req)));
       if(contestRoute&&req.method==='POST')return reply(201,contestRoute[2]==='release-plan'?contestWorkflow.releasePlan(p,contestRoute[1],await json(req)):contestRoute[2]==='approve'?contestWorkflow.approve(p,contestRoute[1],await json(req)):contestWorkflow.propose(p,contestRoute[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/reconciliation')return reply(200,reconciliation.list(p));
       const reconRoute=/^\/api\/reconciliation\/(run|research)\/([A-Za-z0-9_-]{1,80})\/(review|approve)$/.exec(u.pathname);
