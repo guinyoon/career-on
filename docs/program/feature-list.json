@@ -1574,7 +1574,7 @@
    "phase": "F",
    "repo": "jebris",
    "priority": "P3",
-   "status": "blocked",
+   "status": "in_progress",
    "title": "나이스 학사일정 연동",
    "acceptance": [
     "시험 기간 추천·알림 조절"
@@ -1733,7 +1733,7 @@
    "phase": "F",
    "repo": "jebris",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "비전: 공고 포스터 촬영 → 후보 접수",
    "acceptance": [
     "이미지 → 백엔드 원문 추출 → candidate, 개인정보 마스킹"
