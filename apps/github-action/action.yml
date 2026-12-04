@@ -1,0 +1,37 @@
+name: Career On submission checks
+description: Check declared submission files and F-4 evidence; no AI or GitHub write operations
+inputs:
+  policy-path:
+    description: Trusted workspace-relative submission policy JSON
+    required: true
+  evidence-source:
+    description: snapshot (offline default) or explicitly approved api
+    default: snapshot
+  evidence-path:
+    description: Workspace-relative F-4 snapshot JSON (snapshot mode)
+  test-result:
+    description: Result of the separate credential-free test job (success required)
+    required: true
+  test-head-sha:
+    description: Exact commit tested by the separate job
+    required: true
+  actor-ref:
+    description: Configured opaque CI activity actor (no person identifier)
+    required: true
+  api-url:
+    description: Approved HTTPS backend base ending in /v1 (explicit API operations only)
+  backend-token:
+    description: Approved scoped backend credential; never supplied to PR/test code
+  record-activity:
+    description: Explicit protected-ref activity POST; disabled by default
+    default: 'false'
+outputs:
+  status:
+    description: needs_review or failed; never grants submission permission
+  report-path:
+    description: Immutable local report and F-1 receipt file
+  recording:
+    description: disabled or recorded; unknown backend outcomes fail without automatic retry
+runs:
+  using: node24
+  main: src/main.mjs

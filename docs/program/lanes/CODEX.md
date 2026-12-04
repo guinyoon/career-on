@@ -123,6 +123,29 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · X-4 develop push 승인 · 후보010174d
+
+- [승인] 창업자가010174d의develop push를명시승인했다. KST현재일2026-12-04를확인해evidence.founderConfirmed=2026-12-04를기록했다. X-4 done은코드/합성수용범위이며운영검수나실제기록완료가아니다.
+- [금지유지] api모드·record-activity활성화·실제토큰연결은계속금지다. snapshot/record=false 기본을유지하며실제workflow설치·backend기록·PR코멘트/라벨/머지·운영DB·배포·실제AI·실제grant파일생성도실행하지않는다. 승인기록/문서외제품코드변경0이다.
+- [승인후 재검증] npm.cmd run verify 종료0:1136/1123통과/실패0/skip13·MCP24/24·CLI34/34. 직접집중14/14·catalog30·feature-list/diff검사종료0. 로그 TEMP/codex-X4-approved-verify.log·codex-X4-approved-focused.log. 기존독립검토후제품코드변경0이다.
+- [진행] 지정worktree의clean·후보SHA일치·fetch/rebase무변경을확인했다. 필수전체검증후승인기록포함단일커밋develop push→CI확인→기준ff-only동기화→원본/통합tip archive보존·작업worktree정리를진행한다. 다음레인재개위치는PS-M0이며별도범위확인문서를따른다.
+
+### 2026-12-04 · X-4 최종 후보 고정 · 검증ed07377
+
+- [확인] X-5 본체476f4ef·검증연결10a8342 모두develop통합/기준동기화/원본archive/worktree정리 완료. 수정CI47332896143 success이며 이제루트검사가 실제하위>=11실행을assert한다. 최종X5build는TEMP/codex-X5-final-dist에 보존했다.
+- [최종검증] X-4를10a8342위로rebase하며검증된코드와apps/src/test/scripts/contracts 차이0을확인했다. 문서충돌은양쪽기록보존, X5wrapper는origin의최종수정유지. 최종본체1136/1123통과/실패0/skip13·MCP24·CLI34, 직접14/14·rootwrapper2/2(하위X5>=11/X4>=14)·독립최종검토 Important0. feature-list/catalog30/diff검사종료0·추가줄credential패턴0·의존성/lock변경0.
+- [창업자 대기] risk external-effect인X-4단일후보의develop push확인만남는다. 로컬in_progress·founderConfirmed미기록·push미실행. 실제workflow설치/API기록/AI호출/운영활성화/실제grant파일/PR코멘트·라벨·머지변경은0이며계속금지. 승인후fetch→rebase/검증필요변경확인→승인일기록→develop통합/CI/기준동기화/정리한다. 후보제품코드는읽기·점검/로컬영수증이기본이고backend기록은명시보호ref선택만허용한다.
+
+### 2026-12-04 · X-4 점검·기록 로컬 후보 · 검증c8da1e6
+
+- [선행 통합] 사용자 지시대로 X-5를 먼저476f4ef develop push·기준ff-only 동기화했다. CI47329985201 success. 원본90361fe·검증·통합tip을 refs/archive/codex/2026-12-04/X-5-*에 보존하고 clean/ignored node_modules·dist만 확인했다. dist4파일을 TEMP/codex-X5-dist로 보존한 뒤 worktree/브랜치 정리했다. 최종 승인소스의 재빌드는 TEMP/codex-X5-final-dist에 둔다. CODEX §3의 사용자 지정 의존규칙 한 줄도476f4ef에 포함됐다.
+- [범위/구현] 지정career-on-X-4에서 기존 이설 리뷰Action 생성기를 먼저 조사했다. 제출본검사가 없어 기존F4 GET/선택제출본·F1 POST/검증기를 재사용하는 Node24 Action을 추가했다. 명시파일집합/확장자/금지경로/바이트/실제hash·정확한증빙참조/현재문맥/선언집계와 별도CI의 동일head 테스트결과를 대조한다. 테스트코드/설치명령을 자격정보와 함께 실행하지 않는다. 호출테스트결과는 독립 attestation이 아니며 형식은 확장자 검사범위다. 모든 기계검사통과도 needs_review이며 준수/진실/최신성/제출권한은 false다.
+- [기본 비활성] 기본snapshot은 자격정보접근0·네트워크0·로컬보고서/CI영수증만 생성한다. API읽기와 backend기록은 각각명시선택, 모든PR은 backend자격/API/기록차단. 기록은 보호push/manual ref·scope/grant가 필요하고 POST 전 immutable보고서저장·동일timestamp/body/key재사용·자동재시도0. PR코멘트/라벨/머지실행자없음. 실행workflow설치없이 .example만 추가했다.
+- [검증/리뷰] 집중14/14·실제Node진입점/합성githead·실제격리F4조회→파일대조→F1기록/재전송1건/타workspace차단·default무자격/무네트워크·PR/unsafe-event/redirect/응답상한/반환credential차단 통과. npm.cmd run verify 종료0: 본체1136/1123통과/실패0/skip13·MCP24·CLI34. 독립 최종14/14·Important0, Minor(오래된snapshot마감오해)는 source/freshness=false/declared마감근거로 보완했다. 최초 모듈미구현RED 후GREEN. 통합fixture의 허용되지않는 principal id로503을 받은 것은 plugin:ci/plugin:foreign로 바로잡았고, 실패시에도 서버닫기→임시DB정리 순서가 보장되도록fixture를수정했다. 테스트skip/검사완화없음.
+- [최종검증연결] 상속 NODE_TEST_CONTEXT 때문에 하위검사0실행도0종료할수있는 문제를 루트검사수assertion RED로 재현했다. 자식환경만정리·TAP고정·X5>=11/X4>=14assert 후wrapper2/2와전체1136/1123/0/13·MCP24·CLI34를다시통과했다. 비위험X5검사수정은10a8342로별도develop통합했다. 이전CI초록을하위검사실행증거로쓰지않는다. 로그 TEMP/codex-X4-reviewed-verify.log·wrapper-red/green/final.log.
+- [판정/대기] X-4=in_progress·risk external-effect 유지. 구현/합성검증은 완료했으나 최종candidate develop push는 CODEX §4.6 창업자확인대기이며 founderConfirmed미기록·push안함. 실제workflow설치/운영API·자격설정/PR쓰기/외부기록/AI호출/운영활성화/실제grant파일생성은0·계속금지다. F-4=in_progress·founderConfirmed2026-12-04 유지. 운영부정확성을 단위검사통과로 대체하지않는다.
+- [인계/복구] 로그 TEMP/codex-X4-*.log·apps/github-action/README.md·PLAN.md에 범위와실행조건을남겼다. 공식 actions/javascript-action·GitHub secure-use문서를검토했으며 새패키지/복사코드/lock변경0·기존5moderate유지. 최종검증/archive·단일후보정리뒤 SHA로push확인받는다. 승인후 origin재확인→develop통합→CI/기준동기화/정리. 복구는 Action비활성/코드revert·원장/immutable보고서보존이고 자동삭제없음. 다음표작업은PS-M0지만 이번사용자지정두항목범위를먼저마친다.
+
 ### 2026-12-04 · X-5 CI 하위 검사 실행 보정 · 검증e6a8542
 
 - [발견/시정] X-4 최종검수 중 NODE_TEST_CONTEXT 상속으로 하위 node --test가 실제 검사를 실행하지 않고0종료하는 것을 발견했다. X-5 직접집중11/11·합성Chrome검증은 실제실행했으나476f4ef의CI초록을 하위11검사실행의증거로 사용할수없다. 자식stdout검사수 assertion으로RED 재현 후 자식환경에서만NODE_TEST_CONTEXT를제거하고 TAP reporter를고정했다. 테스트skip/검사완화가 아니라 최소11개실행을assert한다.

@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {writeFileSync,readFileSync} from 'node:fs';import {join} from 'node:path';import {execFileSync,spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
+import {fixture} from './fixture.mjs';
+test('actual Node Action entrypoint checks checkout SHA, writes safe outputs and exits nonzero for failed checks',t=>{
+ const f=fixture(t);writeFileSync(join(f.root,'policy.json'),JSON.stringify(f.policy));writeFileSync(join(f.root,'evidence.json'),JSON.stringify(f.evidence));
+ const git=args=>execFileSync('git',args,{cwd:f.root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();git(['init','-q']);git(['add','submission/entry.pdf','policy.json','evidence.json']);git(['-c','user.name=Synthetic CI','-c','user.email=synthetic@example.invalid','-c','commit.gpgsign=false','commit','-qm','synthetic fixture']);const head=git(['rev-parse','HEAD']);
+ const env={PATH:process.env.PATH,SystemRoot:process.env.SystemRoot??'',TEMP:process.env.TEMP??'',TMP:process.env.TMP??'',GITHUB_WORKSPACE:f.root,RUNNER_TEMP:f.root,GITHUB_EVENT_NAME:'push',GITHUB_SHA:head,GITHUB_REPOSITORY:'synthetic/project',GITHUB_RUN_ID:'1234',GITHUB_RUN_ATTEMPT:'1',GITHUB_OUTPUT:join(f.root,'outputs'),'INPUT_POLICY-PATH':'policy.json','INPUT_EVIDENCE-PATH':'evidence.json','INPUT_TEST-RESULT':'success','INPUT_TEST-HEAD-SHA':head,'INPUT_ACTOR-REF':'opaque:ci'};
+ const entry=fileURLToPath(new URL('../src/main.mjs',import.meta.url));const result=spawnSync(process.execPath,[entry],{cwd:f.root,env,encoding:'utf8'});assert.equal(result.status,0,result.stderr);assert.match(readFileSync(env.GITHUB_OUTPUT,'utf8'),/status=needs_review/);assert.match(result.stdout,/recording disabled/);
+ env.GITHUB_RUN_ATTEMPT='2';env['INPUT_TEST-RESULT']='failure';const failed=spawnSync(process.execPath,[entry],{cwd:f.root,env,encoding:'utf8'});assert.equal(failed.status,1);assert.match(failed.stdout,/checks: failed/);
+});

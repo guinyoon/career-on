@@ -1,0 +1,40 @@
+# Documentation only: replace reviewed SHA and policy/evidence paths before use.
+# Never install an unreviewed PR-local Action in a secret-bearing job.
+name: Submission checks (offline)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    outputs:
+      tested-sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts
+      - run: npm test
+  inspect:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: guinyoon/career-on/apps/github-action@REPLACE_WITH_REVIEWED_40_HEX_SHA
+        with:
+          policy-path: submission-policy.json
+          evidence-path: f4-evidence-snapshot.json
+          test-result: ${{ needs.tests.result }}
+          test-head-sha: ${{ needs.tests.outputs.tested-sha }}
+          actor-ref: opaque:submission-ci
+          evidence-source: snapshot
+          record-activity: 'false'

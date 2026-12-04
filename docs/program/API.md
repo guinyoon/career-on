@@ -768,6 +768,13 @@ W-1 구현: query는 `state`(`open|needs_review|closed|cancelled`), `limit`(기�
 - GET 활동 조회의 `kind`, `since`(포함 ISO 시각), `cursor`, `limit`(기본 50·최대 100)을 지원한다. 응답은 `{schemaVersion,projectId,items,nextCursor}`이며 items는 계약 필드와 `digest`, `stage`를 담는다. 실제 시각과 activityId 순으로 정렬하고 커서는 작업공간·프로젝트·필터에 묶는다. 현재 같은 프로젝트 버전의 contest_stage로 확인된 단계만 표시하고 나머지는 unknown이다. Date.parse로 표현할 수 없는 윤초 시각은 400이다.
 - GET `/v1/projects/{projectId}/portfolio`는 같은 activity:read 권한·조회 조건으로 `{schemaVersion,projectId,sentences,nextCursor,generatedWithAi:false}`를 반환한다. 각 문장은 기록된 출처·종류·시각만 서술하고 `citations:[{activityId,url}]`, `aiAssisted`, `stage`를 보존한다. 현재 페이지의 근거만 사용하며 모델 호출은 0회다. 클라이언트는 다음 커서로 이어 읽는다.
 
+**[로컬 구현] X-4 / X-5 활동 소비자 (운영 비활성)**
+
+- `apps/figma-plugin`은 수동 가져온 브리프를 표시하고 명시 확인된 Figma version 결과로 F-1 영수증 JSON만 만든다. 네트워크·자동 POST·토큰·프로필·캔버스 쓰기는 없고 실제 private Figma 설치/파일 smoke는 승인 대기다. 규격·심사 기준·KST 마감·미확인 최신성을 표시한다.
+- `apps/github-action`은 기존 F-4 선택 제출본 증빙 GET과 F-1 `POST /v1/activity` 계약을 재사용한다. 기본 snapshot 오프라인 점검·로컬 보고서/CI 영수증이며 API 읽기와 기록은 각각 명시 선택이다. 기록은 보호된 push/manual ref와 승인된 `activity:ingest`/프로젝트 grant를 요구한다. 모든 PR은 backend 자격 사용을 차단한다. 새 v1 경로·운영 설정·grant 파일을 만들지 않는다.
+- X-4는 정책상 파일 집합/확장자/금지파일/크기·실제 파일 해시와 F-4 선언 hash/참조·동일 head의 workflow 테스트 결과를 대조한다. 테스트 코드를 실행하지 않으며 호출 workflow 결과는 독립 attestation이 아니다. 보고서는 source(snapshot/api)·최신성 미검증·마감 플래그의 선언 근거·사람 검토 필요를 남긴다. 결과 `needs_review`/`failed`만 있으며 규정 준수·선언 진실·제출 권한은 항상 false다. 확장자 외 파일 내부 규격과 실제 제출은 검증하지 않는다.
+- X-4의 CI activity는 점검기의 AI0과 실행 URL만 기록하며 제출 산출물 AI 미사용을 대신 선언하지 않는다. immutable 보고서를 POST 전에 저장하고 같은 보고서 timestamp/body/키를 재사용한다. 불명 응답을 자동 재전송하지 않는다. GitHub 코멘트·라벨·머지 실행자는 없고 기본 권한은 contents:read 예시뿐이다. 실제 workflow 설치/운영 API 기록은 별도 승인·미실행이다.
+
 **[구현 확인] F-3 전날 활동 스크럼 초안**
 
 - GET `/v1/projects/{projectId}/scrum-draft?actorRef=&date=YYYY-MM-DD`는 activity:read, 현재 프로젝트 grant 및 추가 actor grant를 모두 확인한다. `CAREERON_V1_ACTIVITY_SCRUM_ACTOR_GRANTS`는 `[{principalId,workspace,projectId,actorRef}]` 배열이며 기존 프로젝트 grant와 같은 작업공간이어야 한다. 중복·잘못된 설정은 이 경로를 503으로 닫고 기존 활동 API는 유지한다.
