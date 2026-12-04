@@ -122,6 +122,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · F-4 승인 통합 완료 · 구인윤fdebf06 / 제브리스3bd5c6e
+
+- [통합] 승인원본2fc164b/3bd5c6e에서 제품 코드 변경 없이 구인윤 승인기록만 추가한fdebf06과 제브리스3bd5c6e를 origin/develop push·양쪽 기준 ff-only 동기화했다. evidence.founderConfirmed=2026-12-04·F-4=in_progress 유지. 원본/통합tip은 각 refs/archive/codex/2026-12-04/F-4-artifact-approved-source 및 F-4-artifact-integrated에 보존했다.
+- [검증/CI] 이번 로컬 전체 구인윤1132/1119통과/실패0/skip13·MCP24/24·CLI34/34·집중22/22, 제브리스 strict 공유경로와 환경변수 없는 단독검사 모두90소스컴파일·43/43클래스·가드30/30·종료0. 구인윤CI47323786117 success, 제브리스 포크CI47323829438 success·90소스·43클래스실패0·가드30/30. CI는 단독fixture이며 parity=false; 로컬 strict 공유경로에서 parity=true를 별도로 확인했다. 기존 선택적 전체공유fixture skip 규칙은 유지한다.
+- [정리/인계] 제브리스 ignored build574파일(합성 화면·검사 산출물)을 %TEMP%/codex-F4-approved-jebris-build에 복사하고 파일 수 일치를 확인한 뒤 일반 git worktree remove·branch -d를 완료했다. 구인윤도 clean·ignored node_modules만 확인했으며 이 기록 push·기준 동기화 뒤 같은 절차로 정리한다. X-5 체크포인트와 기존 미등록 career-on-F-4 폴더는 보존한다. 로그 %TEMP%/codex-F4-approved-*.log.
+- [한계/다음] F-4 실환경 검수·불변 선언/제출본 수정 버전 API/UI·응답 논리ID 중복검사/잘못된ID조각 엄격성/공유응답fixture 보강은 남아 있다. 실제 AI호출0·운영활성화0·실제 grant 파일 생성0, 계속 금지. 운영DB·배포·발송·실제파일검사·main/upstream/PR/Studio 원격 변경0. 다음 CODEX §3 표4-2 F-3 스크럼 초안 재검토이며 F-4를 done으로 올리지 않는다. 보고 연습: 합성 증빙 조회/바인딩 통합과 운영 검수 대기를 구분해 설명하고, 실제 파일 진실이나 규정 준수를 인증했다고 말하지 않는다.
+
 ### 2026-12-04 · F-4 develop push 승인 · 후보2fc164b / 제브리스3bd5c6e
 
 - [승인] 창업자가 두 후보의 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04를 기록하고 F-4=in_progress 유지. 실제 AI 호출·운영 활성화·실제 grant 파일 생성은 계속 금지다.
