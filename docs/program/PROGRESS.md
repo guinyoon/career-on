@@ -5,6 +5,24 @@
 
 ---
 
+### 2026-12-04 · PS-M1 privacy 최종 확인·develop push 승인 · 후보 cb82370
+
+- [승인] 창업자가 후보cb82370의 완료 기록 develop push와 privacy 최종 확인을 명시 승인했다. KST 오늘2026-12-04를 확인해 evidence.founderConfirmed=2026-12-04·PS-M1=done으로 기록했다. Studio 제품코드/검증 범위는 그대로이며 승인 문서만 바꾼다.
+- [기록 경계] 앞으로도 구인윤에는 Studio 집계 수치와 검증 메타데이터만 기록한다. 개인 프로젝트명·PR 링크·경험 내용은 넣지 않는다. 원본/초안/DB/manifest/Studio 코드도 복사하지 않는다. 대표 확인은 기록 근거 범위이며 판단·성과 수치·AI 작성 비율 unknown을 유지한다.
+- [보존] 승인 원본cb82370은 refs/archive/codex/2026-12-04/PS-M1-approved-source에 보존했다. 실제 AI/운영활성화/실제grant/실제토큰/PR쓰기/게시·제출/Studio 원격은 계속0·금지다. 원본/기존백업/upstream은 변경하지 않는다. F-4=in_progress·X-4 api/record-activity 금지를 유지한다.
+- [승인 후 재검증] npm.cmd run verify 종료0:1155/1142통과/실패0/skip13·MCP24/24·CLI34/34. feature-list118항목·diff검사종료0·독립 승인문서/지속규칙 리뷰 Important이상0. 로그 TEMP/ps-m1-approved-verify.log. Studio 읽기전용 보존 재검사1864/1864·60/12/47/13/85 일치. 승인 이후 제품코드변경0.
+- [진행] 승인 후 문서 검사와 전체 검증을 다시 실행한 뒤 단일 승인 커밋으로 정리해 develop push·기준 ff-only·CI를 확인한다. 개인 데이터가 있는 Studio worktree/runtime은 삭제하지 않는다.
+
+### 2026-12-04 · PS-M1 로컬 수용 완료·privacy 통합 확인 후보 · Studio 7e49abe
+
+- [구현] 기존 코드를 유지하며 127.0.0.1 Node/SQLite·원본/파생 분리·owner/권한/Origin/Host/CSRF·revision/멱등/승인 digest·이력을 추가했다. 사건/주장/증빙/직접·팀·AI 역할·문장 파생·검수 UI와 도구 API 골격을 연결했다. 기존 편집기/localStorage는 보존하며 전체 편집기 DB 이전은 M2다. Studio docs/PS-M1-PROGRESS.md에 작은 단계별 커밋과 재개 지점을 남겼다.
+- [창업자 결정] 대표 경험은 사용자가 지정한 기록 근거 수준으로 확인한다. 기존 감사 자료의 작성544/병합515를 전부 Evidence로 가져왔고 계정 작성/병합/날짜/저장소 및 구조화 규모/리뷰/명시AI표기만 기록 사실로 취급한다. 설계 판단·본문성과 수치·AI작성 비율은 unknown이며 실제 개인 기여 검증으로 승격하지 않는다. 대표1개 기록 claim3개와 최신 public snapshot1개(2 GET)를 대조했다. 이 결정에 따라 Studio EXP-07 포함 M1 8조건 PASS, M0 포함13 PASS·나머지42 NOT_RUN이다.
+- [검증] 최종 코드d036544에서 build→npm test→verify-drag→읽기전용 원본/복원 검사를 새 순차실행, 모두 종료0. core22/22·backup browser7·M1 browser8·기존스모크7(실제 pointer drag 포함). 보호파일1864/기존백업1864 hash 일치·60/12/47/13/85·공개승인0 유지. 새 로컬 DB 인계 hash/quick_check 일치·public 요청 예약2 보존·인증 후 프로젝트60/사건12 조회 종료0. 로그 TEMP/ps-m1-final3-*.log.
+- [리뷰/회귀] 독립 Important4(scope 경로 분류·cache완료/snapshot 원자성·invalidBearer+cookie 가드·owning draft 입력 계약)을 각각 RED→GREEN으로 수정했고 최종22/22·Important 이상0. runtime DB/저널 링크를 열기 전 거부하며 하드링크 합성 회귀 통과. posting/template 참조 유실과 owning /drafts 필수6필드/버전/추가필드 조건도 RED→GREEN으로 보완했다. 정본 입력 schema 추출본을 실제 POST에 적용하고 unknown/unreviewed 상태를 유지한다. Puck 큰chunk/use-client·SQLite experimental 경고는 남는다.
+- [경계/미완] 공개GET은 수동 batch1~10·persisted rolling60/h·provider remaining/reset/retry-after·24h캐시·상세/리뷰 페이지 이어받기다. public533개 최신조회는 아직 대기이며 비공개는 기존자료만 사용한다. 토큰 env 읽기/AI/PR쓰기/운영활성화/실제grant/게시·제출/Studio원격0. Studio 코드·원본·초안·DB·manifest는 이 공개 저장소에 복사하지 않는다. F-4=in_progress·X-4 api/record-activity/실제토큰 금지는 유지한다.
+- [문서 검증] career-on npm.cmd run verify 종료0:1155/1142통과/실패0/skip13·MCP24/24·CLI34/34, feature-list118항목·diff검사종료0. 독립 최종 Studio22/22·Important이상0, 집계 문서만3파일이다. 로그 TEMP/ps-m1-careeron-verify.log.
+- [최종 확인 대기] 로컬 구현/검수는 구체화됐다. privacy 항목이므로 CODEX §4.6에 따른 창업자 최종 통합 확인 전 PS-M1 status=in_progress·founderConfirmed 미기록·이 후보 미push 유지. 대표 조건 확인을 다시 요구하는 것이 아니다. 승인 후 문서 상태/확인일만 기록해 develop push·CI·기준 동기화한다. PS-I1은3cf46dd·CI47344572873 success로 완료다. 다음 개발은 승인 통합 뒤 PS-I2~I4이며 현재 착수하지 않는다.
+
 ### 2026-12-04 · PS-I1 경계 계약 완료 · 20c03ea
 
 - [확인] portfolio-evidence·portfolio-experience-candidate·portfolio-tool schema와 정상/부정 합성 fixture를 추가하고 양쪽 소비자 검증을 실행했다. source private/unreviewed·candidate draft/unknown·owner 주입 금지, /v1 schemaVersion/correlationId/error 봉투와 scope/멱등409 관례를 맞췄다. portfolio.* 33개 총 카탈로그는 planned·adapter 비활성 유지다.

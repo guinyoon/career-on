@@ -3142,7 +3142,7 @@
    "phase": "PS",
    "repo": "portfolio-studio",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "Studio 서버·SQLite·Claim/Evidence 모델·도구 API",
    "acceptance": [
     "127.0.0.1 Node 서버와 SQLite, 원본/파생 분리",
@@ -3156,11 +3156,20 @@
    "owns": [
     "portfolio-studio/"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "Studio d036544: npm run build → npm test → node verify-drag.mjs → node scripts/verify-private.mjs --restore-check; independent read-only review",
+    "exit": 0,
+    "result": "Local M1 acceptance EXP-01~08 PASS under founder record-evidence decision; core22/22, backup browser7, M1 browser8 including SQLite reopen and existing Puck, existing smoke7. Hash/backup1864/1864; original counts60/12/47/13/85. AuthoredPR544/merged515 imported, representative recorded facts verified; design/body metrics/AI ratio unknown. Public GET2, completed latest snapshot1, public pending533; no private network reads. Founder final privacy confirmation granted 2026-12-04; approved document source cb82370.",
+    "date": "2026-12-04",
+    "commit": "7e49abe",
+    "implementationCommit": "d036544",
+    "representativeDecision": "2026-12-04 founder: record-supported fields only; no inferred design/metrics/AI ratio",
+    "founderConfirmed": "2026-12-04"
+   },
    "risk": [
     "privacy"
    ],
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C. 구인윤 증빙 어댑터(PS-M1b) 포함."
+   "notes": "Studio 로컬 구현/검수 완료 후보7e49abe. Node127.0.0.1/SQLite·원본불변·owner/revision/idempotency·claim/evidence/role·digest 승인·최종출력차단·도구API 골격·UI/SQLite 복구 완료. 2026-12-04 창업자가 후보cb82370의 privacy 최종 확인과 develop push를 승인해 done. 대표조건은 2026-12-04 창업자 변경에 따른 기록 범위 PASS이며 개인 판단/성능 검증 아님. 원격Studio/실제토큰/AI/PR쓰기/공개0. Studio 코드·개인자료·DB·manifest는 career-on에 복사하지 않음. 증빙 export/실제 구인윤 adapter 연결은 다음 PS-I2 범위, 현재 공유fixture 검증만. 최신 전체공개조회는 완료 아님; 캐시큐533 이어받기. 구인윤의 Studio 관련 기록은 앞으로도 집계 수치/검증 메타데이터만 허용하며 개인 프로젝트명·PR 링크·경험 내용은 금지한다. 판단·수치·AI 비율 미확인은 유지한다."
   },
   {
    "id": "PS-M2",
