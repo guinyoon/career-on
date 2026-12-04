@@ -122,6 +122,22 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · F-4 develop push 승인 · 후보2fc164b / 제브리스3bd5c6e
+
+- [승인] 창업자가 두 후보의 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04를 기록하고 F-4=in_progress 유지. 실제 AI 호출·운영 활성화·실제 grant 파일 생성은 계속 금지다.
+- [확인] 지정 worktree의 SHA·clean 상태를 확인하고 origin fetch/rebase가 변경 없이 종료0이었다. 승인된 제품 코드는 변경하지 않는다. 기존 독립 리뷰·합성 화면 검증과 미완 항목은 아래 후보 기록을 유지한다.
+- [재검증] 이번 승인 세션에서 npm.cmd run verify 종료0: 본체1132/1119통과/실패0/skip13·MCP24/24·CLI34/34, 집중22/22. 제브리스 strict 공유경로 전체90소스컴파일·43/43클래스·가드30/30·parity=true 종료0. catalog30·feature-list·양쪽 diff 검사 종료0. 로그 %TEMP%/codex-F4-approved-final-verify.log·codex-F4-approved-focused.log·codex-F4-approved-jebris.log. 실제 AI호출0·운영 활성화0·실제 grant 파일 생성0.
+- [진행] 필수 전체 검증 후 승인 기록을 포함한 단일 커밋으로 구인윤 develop에 통합하고, 제브리스3bd5c6e도 develop push한다. 기준 ff-only 동기화·CI 확인·archive 보존 후 생성물만 확인해 작업 worktree를 정리한다. main/upstream/PR/Studio 원격·운영DB·배포·발송·실제파일검사는 범위 밖이다.
+
+### 2026-12-04 · F-4 산출물·제출 증빙 로컬 후보 · 검증19594cc / 제브리스e33be75
+
+- [범위/보존] 기준9eb1bf5/066f53f에서 GUINYOON/.worktrees/career-on-F-4-resume·jebris-F-4만 사용했다. 기존 career-on-F-4의 node_modules만 남은 미등록 폴더와 X-5 체크포인트90361fe는 보존했다. 의미 있는 단계별 체크포인트를 남겼다.
+- [구현] 격리 activity SQLite에 산출물별 불변 aiAssisted 선언과 draft 제출본의 파일 식별자/사용자 선언 hash/정확한 증빙 참조를 추가했다. 네이티브 body hash·프로젝트/업무/문맥·독립 승인·현재 버전 재확인, 선언/영수증 원자적 저장·재시작 멱등을 검증했다. 과거 증빙 읽기는 유지하되 변경된 업무/닫힌 프로젝트의 새 바인딩은 차단한다. 파일 바이트는 읽지 않으며 AI 사용·파일 hash 진실이나 규정 준수를 인증하지 않는다.
+- [화면/권한] W-3 카탈로그30명령·제브리스 소비9명령. 읽기 카드에 선언 hash·true/false/unknown·미확인 비율·제출파일 집계를 표시하며 규정은 사람 검토·제출권한 false다. 서비스 토큰 외에 회원/프로젝트 정확한 허용 파일을 검사하고 미설정/오류는 전부 차단한다. 실제 설정은 만들지 않았다. 쓰기 메타데이터 명령은 backend_only·확인 required이며 제브리스/CLI/MCP 쓰기 어댑터는 추가하지 않았다.
+- [리뷰/회귀] 독립 리뷰 Important4건(활동만 있는 제출본의 프로젝트 상태 누락·활동 ID 동적키 충돌·submission null 직렬화·얕은 응답 타입 검증)을 RED→GREEN으로 수정했다. 추가 업무버전 변조와 연결회원의 타프로젝트 접근도 RED→GREEN. minor3건은 미신뢰 응답의 논리 ID 중복 독립검사·유효 ID 옆 잘못된 ID 조각 엄격성·공유 증빙응답 fixture가 없어 후속 보강으로 남긴다. 불변 선언/제출본 수정 버전 API/UI는 포함하지 않는다.
+- [검증] npm.cmd run verify 종료0: 본체1132/1119통과/실패0/skip13·MCP24/24·CLI34/34, 집중 HTTP22/22. 제브리스 전체90소스컴파일·43/43클래스·배포가드30/30, 공유계약 strict parity=true 및 환경변수 없는 단독검사 모두 종료0. 합성 Chrome desktop·실제 CDP390px 카드 폭/scroll390·이미지주입0 확인. 실제 Tomcat/Oracle/계정 연동 검수는 아니다. 로그 %TEMP%/codex-F4-final-verify.log·codex-F4-artifacts-green.log·codex-F4-jebris-member-final.log·codex-F4-jebris-standalone.log, 화면은 ignored build/f4-preview에 둔다.
+- [판정/다음] F-4=in_progress, 새 위험 후보의 양쪽 develop push 확인 대기. 과거6e5ea32 승인을 새 코드에 재사용하지 않고 현재 evidence.founderConfirmed는 기록하지 않는다. 실제 AI호출0·계속 금지. 운영활성화·운영DB·키발급·실제파일검사·배포·발송·main/upstream/PR/Studio 원격 변경0. archive 보존·단일 후보 정리 뒤 확정 SHA로 확인받는다.
+
 ### 2026-12-04 · J-2 독립동작 합성 검증 · 제브리스066f53f
 
 - [J-1 통합] 창업자가3ef847b/5278641 develop push를 승인했다. evidence.founderConfirmed=2026-12-04·J-1=in_progress·운영활성화 금지를 기록한 구인윤dc68d87와 제브리스3ef847b를 push·기준 ff-only 동기화했다. 원본/검증/승인/통합 tip을 refs/archive/codex/2026-12-04에 보존하고 clean/ignored 생성물만 확인한 J-1 worktree·브랜치를 정리했다. 구인윤CI47301182628 success. J-1 실환경 검수·스크럼 출처일/인용/부분결과 표시는 남아 있다.

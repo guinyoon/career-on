@@ -301,7 +301,7 @@
 | REQ-FEAT-002 | 포트폴리오 | 포트폴리오 문장 근거 | 포트폴리오 문장 초안은 AI가 쓸 수 있으나 문장마다 근거 활동 기록을 연결해야 한다. | Must | 근거 없는 문장 0건. | 사실 목록만 제공 | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-003 | 팀 기여 | 팀원별 기여 기록 | 팀원별 커밋·디자인 기여를 AI 없이 집계해야 한다. | Should | 집계 = 활동 기록 합계, 모델 호출 0. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-004 | `/스크럼` | 스크럼 자동 초안 | 커밋·PR·Figma 변경으로 스크럼 초안을 AI 없이 만들어야 한다. | Should | 전날 활동 3건 → 초안 3줄, 모델 호출 0. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
-| REQ-FEAT-005 | 포트폴리오 | AI 사용 증빙 | AI가 만든 부분과 사람이 만든 부분을 기록해 대회 AI 규정 준수를 증명해야 한다. | Must | 제출본마다 `aiAssisted` 집계표 1개, `unknown` 비율 표시. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
+| REQ-FEAT-005 | 포트폴리오 | AI 사용 증빙 | AI가 만든 부분과 사람이 만든 부분을 기록해 대회 AI 규정 준수를 증명해야 한다. | Must | 제출본마다 `aiAssisted` 집계표 1개, `unknown` 비율 표시. | — | IP §4 | backend | 부분 [활동/네이티브 선언·제출본 hash 연결·미확인 비율·제브리스 카드 합성 검증. 실제 파일/AI 사실·규정 준수는 사람 검토, 제출 미승인] | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-006 | 지식 | 회고 → 지식 | 결과와 심사평을 지식(RAG)에 넣고 아카데미 교재로 써야 한다. | Could | 회고 1건 → 지식 문서 1건, 검색 가능. | — | IP §4 | backend | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-007 | 알림함 | 정기 대회 사전 알림 | 작년 공고 기록으로 곧 열릴 정기 대회를 "예상"으로 예고해야 하며 확정 일정처럼 표시하면 안 된다. | Could | 작년 3월 공고 → 올해 2월 "예상" 알림, 확정 표현 0. | — | IP §4 | backend, jebris | 미구현 | v0.1 | Claude (검토 대기) |
 | REQ-FEAT-008 | 준비 일정 | 마감 역산 일정 | 마감에서 역산한 준비 일정을 만들어 제브리스·Discord·ICS에 같은 값으로 보내야 한다. | Should | 세 출입구 일정 날짜 일치 100%. 모델 호출 0. | — | IP §4 | backend | 구현됨 [src/prep-plan-routes.mjs, test/prep-plan.test.mjs, 제브리스 inbox-preparation.js] | v0.1 | Claude (검토 대기) |

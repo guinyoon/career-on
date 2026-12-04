@@ -786,17 +786,20 @@ W-1 구현: query는 `state`(`open|needs_review|closed|cancelled`), `limit`(기�
 - 2026-12-04 창업자가 개인정보 risk 후보의 develop push를 승인했다. 행 수·응답 크기 상한과 초과 시 응답 계약은 후속 작업으로 남겼다. 운영 데이터·설정·배포는 별도 승인 대상이다.
 
 
-#### F-4 AI 사용 증빙표 [로컬 구현, 창업자 확인 대기]
+#### F-4 AI 사용 증빙표와 제출본 연결 [로컬 후보, 이번 변경 push 확인 대기]
 
-`GET /v1/projects/{projectId}/ai-usage-evidence`는 `activity:read`와 F-1의 명시적 프로젝트/workspace grant가 필요하다. 해당 grant는 같은 프로젝트의 승인된 AI 규정 메타데이터 읽기도 허용한다. 이 기능은 기존 AI Hub 비용/사용량 원장과 별개이며 AI/공급자 호출은 0회다.
+`GET /v1/projects/{projectId}/ai-usage-evidence[?submissionId=SUB-…]`는 `activity:read`와 F-1의 명시적 principal→workspace/project grant가 필요하다. AI Hub 사용량/비용 원장과 별개이며 AI·공급자 호출은 없다. 응답은 `Cache-Control: no-store`다.
 
-- `items`는 F-1의 commit과 Figma design_version만 포함한다. 각 항목은 activityId, taskId, kind, source와 repo/file, occurredAt, url, digest, aiAssisted, declarationBasis를 반환한다. aiAssisted는 ingest 주체가 선언한 true·false·unknown을 그대로 보존하며 시스템이 사용 사실을 검증했다는 의미가 아니다. 원래 body의 sha256 digest로 인용하고 actorRef는 반환하지 않는다.
-- `totals: {records, assisted, unassisted, unknown}`과 `unknownRatio: {numerator, denominator, value}`를 반환한다. 분모가 0이면 value는 null이다. 누락·미확인을 false로 추정하지 않는다.
-- `rules`는 current_approved 또는 unavailable이다. 현재 버전의 유효한 독립 승인과 공식 근거를 재검증한 경우에만 projectVersion, briefDigest, aiRules, applicationAiUse, notes, sourceReferences와 deadlineElapsed를 반환한다. 만료된 마감도 같은 승인 버전의 참고 규정으로 표시할 수 있으나 실행 게이트는 계속 차단한다. 미승인·prohibited·unknown 정책은 규정 원문을 반환하지 않는다.
-- applicationAiUse는 신청 보조 범위다. 산출물별 포괄적 AI 허용이나 제출 승인을 뜻하지 않는다. 서술형 규정 해석과 실제 산출물 대조가 필요하므로 comparison.status는 needs_review, complianceVerified와 outputPermissionVerified는 false다. 제한 있는 허용·규정 미확인·기록 없음·unknown 선언은 reasons로 구분한다.
-- `coverage: recorded_commits_and_design_versions`, `nativeArtifactCoverage: not_recorded`다. 네이티브 draft_artifact의 개별 AI 선언·제출 파일 연결과 제브리스 화면은 후속 범위다. submissionAuthorized와 generatedWithAi는 false다.
-- 프로젝트 범위 전체 원장 행(PR/CI/comment 포함) 1,000개, 입력 body UTF-8 합계 128 KiB, JSON 응답 64 KiB 상한이다. 동일 SQLite 읽기 snapshot에서 SQL로 행 수와 본문 바이트를 먼저 검사한 뒤 본문을 로드한다. 상한 초과는 503 unavailable이며 부분 표를 반환하지 않는다.
-- 현재 프로젝트/task 소속과 모든 조회 행의 계약·digest를 검사한다. 잘못된 저장 행 또는 개인정보 포함 규정은 500 contract_violation, 원장/설정 누락은 503, grant 없는 프로젝트는 404다. 응답은 Cache-Control: no-store다.
+- 기존 `items`·`totals`·`unknownRatio`는 commit/design_version 선언만 집계한다. `aiAssisted`는 true/false/unknown이며 ingest 주체의 선언이다. 누락을 false로 추정하지 않으며 actorRef·원래 활동 body는 반환하지 않는다.
+- `nativeArtifacts`는 같은 프로젝트의 실제 draft_artifact를 ID·taskId·정확한 `sha256:` digest·바인딩된 projectVersion·currentContext·AI 선언으로 투영한다. 네이티브 원문은 반환하지 않는다. `nativeTotals`와 제브리스 카드는 네이티브 미확인 비율을 활동과 구분한다. 선언이 없으면 unknown, `declarationVerifiedBySystem=false`다. 과거/완료 프로젝트는 currentContext=false로 이력을 조회할 수 있다.
+- `POST /v1/projects/{projectId}/ai-usage-evidence/artifacts`는 `activity:ingest`와 같은 명시적 grant, Idempotency-Key를 요구한다. 본문은 `{schemaVersion:1,artifactId:"ART-…",digest:"sha256:…",aiAssisted:true|false|"unknown"}`이다. 실제 ART의 현재 task/project/context와 원문 SHA를 확인하고 메타데이터만 기록한다. 같은 ART에 대한 최초 선언은 불변이며 다른 선언은 409다. 선언 정정/버전 UI는 제공하지 않는다. draft_artifact 원문·기존 승인 digest는 수정하지 않는다.
+- `POST /v1/projects/{projectId}/ai-usage-evidence/submissions`도 `activity:ingest`와 같은 grant, Idempotency-Key를 요구한다. 본문은 `{schemaVersion:1,submissionId:"SUB-…",projectVersion:1,files:[{fileId:"FILE-…",digest:"sha256:…",artifacts:[{artifactId:"ART-…",digest:"sha256:…"}],activityIds:["…"]}]}`이다. fileId는 실제 파일명/경로 대신 쓰는 식별자다. 1~20파일, 파일당 ART최대20·활동최대100, 증빙 참조 최소1개를 허용한다.
+- 제출본은 활성 프로젝트의 정확한 현재 버전과 연결한다. ART는 기존 독립 검수·최종 승인·완료 업무·원문 hash·프로젝트 문맥·격리 상태 및 승인/작성 주체 활성 여부를 재검증한다. 활동만 연결하는 파일도 프로젝트 활성 조건을 적용한다. activityId와 digest는 필드명 대신 값 배열로 저장한다. 별도 submissionId로 새 초안을 만들 수 있으나 기존 초안은 덮어쓰지 않는다.
+- 선택 GET의 `submission`에는 파일별 선언 hash·정확한 참조·선언 집계/미확인 비율과 전체 고유 참조 집계를 반환한다. 승인 회수·작업/프로젝트 교체·증빙 변조·원장 참조 변경은 다시 검증하며 선택 조회가 실패한다. 파일 바이트는 읽거나 업로드하지 않으므로 `fileDigestVerifiedBySystem=false`, `submissionAuthorized=false`다. 기록 비율은 AI가 작성한 문장/코드의 기여 비율이 아니다.
+- 선언과 제출본 및 재전송 영수증은 기존 격리 `activity.sqlite`의 `ai_artifact_declaration`·`ai_submission_manifest`·`v1_idempotency`에 같은 트랜잭션으로 저장한다. Enterprise V16 테이블이나 산출물 원장은 바꾸지 않는다. 설정된 활동 원장을 여는 코드의 additive 초기화이며 실제 운영 경로 접근·배포/운영 적용은 별도 승인이다. 영수증 저장 실패 시 도메인 쓰기도 롤백한다. 권한/현재 참조 검증은 replay보다 먼저 수행한다.
+- `rules`는 기존 현재 독립 승인 브리프와 공식 근거 검증을 재사용한다. application 허용은 산출물별 포괄 허용이 아니다. `comparison.status=needs_review`, `complianceVerified=false`, `outputPermissionVerified=false`, `generatedWithAi=false`를 유지한다. 규정 미확인·마감 경과·unknown 선언을 사람 검토 대상으로 표시하며 실행/제출 권한을 부여하지 않는다.
+- 기존 활동은 1,000행·입력128KiB, 네이티브는 1,000행·원문 합계128KiB, 전체 JSON응답64KiB 상한이다. 초과 시503으로 실패하며 부분 표를 반환하지 않는다. 잘못된 입력400/개인정보422, scope403, grant/소속 없음404, 현재 버전/승인 불일치409, 저장 무결성 위반500이다.
+- 카탈로그에는 `evidence.ai_usage`·`evidence.declare_artifact`·`evidence.bind_submission`을 등록했다. 제브리스는 읽기만 `AI 사용 증빙 PRJ-… [SUB-…]`로 선택한다. 원문 대화·프로필·개인 일정은 보내지 않고, backend 응답을 중첩 타입/길이 검증한 카드로 투영한다. 문자 노드만 렌더링하며 수동 검토/제출 미승인 문구를 유지한다. 기본 비활성·기존 서비스 제브리스는 기존 회원 연결에 더해 JEBRIS_WORKSPACE_EVIDENCE_PROJECT_GRANTS_FILE의 정확한 memberId/projectId 쌍을 요구한다. 미설정·잘못된 파일·중복은 전체 차단한다. 토큰/프로젝트 연결 설정은 GO-LIVE 승인을 따른다. 쓰기 명령의 카탈로그 확인 요건은 required이며 이번 제브리스/CLI/MCP에 새 쓰기 어댑터는 추가하지 않았다.
 
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 

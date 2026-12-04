@@ -1,3 +1,4 @@
+import {initializeAiEvidenceMetadata} from './ai-usage-evidence-ledger.mjs';
 import {validateContract} from './contract-validate.mjs';
 import {V1Error} from './api-v1/errors.mjs';
 import {assertNoPersonalData} from './api-v1/personal-data.mjs';
@@ -72,6 +73,7 @@ export function createActivityLedger(db, {clock = Date.now} = {}) {
       created_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL
     ) STRICT;
   `);
+  initializeAiEvidenceMetadata(db);
   const replay = new SqliteIdempotencyStore(db, {clock});
   const existing = db.prepare('SELECT digest FROM activity WHERE workspace=? AND project_id=? AND activity_id=?');
   const insert = db.prepare(`

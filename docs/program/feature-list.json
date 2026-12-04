@@ -1517,11 +1517,11 @@
     "src/ai-usage-evidence*"
    ],
    "evidence": {
-    "command": "npm.cmd run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "command": "npm.cmd run verify; node --test test/ai-usage-evidence.test.mjs test/ai-usage-evidence-artifacts.test.mjs; JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api (shared and standalone); node scripts/check-feature-list.mjs; node scripts/check-command-catalog.mjs --jebris-root ../jebris-F-4; git diff --check",
     "exit": 0,
-    "result": "최신 develop 52302e2 위 코드7c82bf4 재검증. 본체1056 중1044통과·실패0·skip12, MCP24/24·CLI34/34. 독립 읽기 전용 리뷰 차단 결함0. 추가 줄 credential 패턴0. 네이티브 artifact 선언·제출 바인딩·화면 미구현, in_progress. 2026-12-04 창업자가 후보6e5ea32 develop push 승인. 산출물·제출 바인딩·화면 연결 잔여로 in_progress 유지, 실제 AI 호출 계속 금지·0회.",
+    "result": "구인윤19594cc: 본체1132/1119통과/실패0/skip13·MCP24/24·CLI34/34·집중22/22. 네이티브 ART별 불변 AI 선언·digest, 제출파일별 선언 hash와 정확한 증빙 연결, 영속 멱등/원자적 receipt·현재 프로젝트/업무/독립 승인 재확인. 제브리스e33be75: 명령9·회원별 정확한 프로젝트 허용 기본차단·안전한 읽기 카드. 전체90소스/43클래스·가드30/30, 공유계약 parity=true와 단독검사 모두 종료0. 합성 Chrome desktop/실제CDP390px overflow0·이미지주입0. 리뷰 Important4 및 업무버전/회원권한 회귀 RED→GREEN. 실환경·파일hash/AI선언 진실·규정 준수는 미검증. 불변 선언 수정 UI/API와 응답 식별자 엄격성/공유 응답 fixture 보강 잔여. 창업자가 구인윤2fc164b·제브리스3bd5c6e의 develop push를 2026-12-04 명시 승인; founderConfirmed=2026-12-04. 실제 grant 파일 생성 금지. 실제 AI호출0·운영활성화 금지, in_progress 유지.",
     "date": "2026-12-04",
-    "commit": "6e5ea32",
+    "commit": "19594cc",
     "founderConfirmed": "2026-12-04"
    },
    "risk": [

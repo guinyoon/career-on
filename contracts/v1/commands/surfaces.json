@@ -1404,6 +1404,238 @@
         "path": "/v1/opportunities/{opportunityId}/preparation-plan"
       },
       "adapterReady": true
+    },
+    {
+      "name": "evidence.ai_usage",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "submissionId": {
+            "type": "string",
+            "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "projectId",
+          "items",
+          "totals",
+          "nativeArtifacts",
+          "nativeTotals",
+          "submission",
+          "rules",
+          "comparison",
+          "submissionAuthorized",
+          "generatedWithAi"
+        ]
+      },
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/projects/{projectId}/ai-usage-evidence"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "evidence.declare_artifact",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "schemaVersion": {
+            "const": 1
+          },
+          "artifactId": {
+            "type": "string",
+            "pattern": "^ART-[A-Za-z0-9_-]{1,76}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "aiAssisted": {
+            "enum": [
+              true,
+              false,
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "schemaVersion",
+          "artifactId",
+          "digest",
+          "aiAssisted"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:ingest"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "projectId",
+          "recordId",
+          "digest",
+          "submissionAuthorized",
+          "declarationVerifiedBySystem"
+        ]
+      },
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/projects/{projectId}/ai-usage-evidence/artifacts"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "evidence.bind_submission",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "schemaVersion": {
+            "const": 1
+          },
+          "submissionId": {
+            "type": "string",
+            "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
+          },
+          "projectVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileId": {
+                  "type": "string",
+                  "pattern": "^FILE-[A-Za-z0-9_-]{1,75}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                },
+                "artifacts": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "artifactId": {
+                        "type": "string",
+                        "pattern": "^ART-[A-Za-z0-9_-]{1,76}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "artifactId",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "activityIds": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 160
+                  }
+                }
+              },
+              "required": [
+                "fileId",
+                "digest",
+                "artifacts",
+                "activityIds"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "projectId",
+          "schemaVersion",
+          "submissionId",
+          "projectVersion",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:ingest"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "projectId",
+          "recordId",
+          "digest",
+          "submissionAuthorized",
+          "declarationVerifiedBySystem"
+        ]
+      },
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/projects/{projectId}/ai-usage-evidence/submissions"
+      },
+      "adapterReady": false
     }
   ],
   "portal": [

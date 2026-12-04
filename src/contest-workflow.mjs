@@ -141,7 +141,7 @@ export function contestCalendarProjection(db,w,month,now){
  }
  return {events,supersededProjects};
 }
-function acceptedStage(db,w,project,version,taskId){
+export function acceptedStage(db,w,project,version,taskId){
  const a=db.prepare("SELECT a.id AS artifact_id,a.run_id,a.generation,a.body,a.digest,a.created_by,r.actor AS reviewer,r.checks,d.actor AS approver,d.digest AS accepted_digest,t.data,t.version,a.task_version FROM task t JOIN draft_artifact a ON a.workspace=t.workspace AND a.task_id=t.id JOIN artifact_context c ON c.workspace=a.workspace AND c.artifact_id=a.id AND c.project_version=? JOIN artifact_review r ON r.workspace=a.workspace AND r.artifact_id=a.id AND r.decision='PASS' JOIN artifact_decision d ON d.workspace=a.workspace AND d.artifact_id=a.id AND d.task_version=t.version AND d.decision='accept' LEFT JOIN knowledge_quarantine q ON q.workspace=a.workspace AND q.artifact_id=a.id WHERE t.workspace=? AND t.project_id=? AND t.id=? AND t.status='completed' AND q.artifact_id IS NULL").get(version,w,project,taskId);
  return a&&a.version===a.task_version+1&&sha(a.body)===a.digest&&a.accepted_digest===a.digest&&JSON.parse(a.data).evidence==='artifact:'+a.artifact_id+' sha256:'+a.digest&&new Set([a.created_by,a.reviewer,a.approver]).size===3&&[a.reviewer,a.approver].every(x=>active(db,w,x))&&['acceptance','evidence','safety'].every(k=>JSON.parse(a.checks)[k]==='PASS')?a:null;
 }
