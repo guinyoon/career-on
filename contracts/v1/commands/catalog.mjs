@@ -1,0 +1,96 @@
+// W-3: metadata and offline projections only. This module never dispatches a command.
+import {readFileSync} from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
+export function loadCatalog() {
+  return JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url), 'utf8'));
+}
+const sorted = xs => [...xs].sort();
+const same = (a,b) => isDeepStrictEqual(a,b);
+const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+export function validateCatalog(catalog) {
+  const errors = [];
+  if (!record(catalog) || catalog.schemaVersion !== 1 || !Array.isArray(catalog.commands) || !catalog.commands.length) return ['invalid catalog version or commands'];
+  const names = new Set(), mcp = new Set(), cli = new Set();
+  for (const c of catalog.commands) {
+    if (!record(c)) { errors.push('invalid command'); continue; }
+    const issue = message => errors.push(String(c.name) + ': ' + message);
+    if (typeof c.name !== 'string' || !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u.test(c.name)) issue('invalid name');
+    if (names.has(c.name)) issue('duplicate command name'); names.add(c.name);
+    if (!record(c.inputSchema) || (!c.inputSchema.$ref && c.inputSchema.type !== 'object')) issue('missing inputSchema');
+    if (!record(c.resultSchema) || c.resultSchema.type !== 'object') issue('missing resultSchema');
+    if (!Array.isArray(c.scopes) || c.scopes.some(x => typeof x !== 'string' || !/^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$/u.test(x)) || new Set(c.scopes).size !== c.scopes.length) issue('invalid scopes');
+    if (!['read','write','external'].includes(c.effect)) issue('invalid effect');
+    if (!['none','required'].includes(c.confirmation) || (c.effect !== 'read' && c.confirmation !== 'required')) issue('invalid confirmation for effect');
+    if (!['implemented','backend_only','planned'].includes(c.availability)) issue('invalid availability');
+    if (c.availability !== 'planned' && (!record(c.transport) || !['GET','POST','PUT','PATCH','DELETE'].includes(c.transport.method) || typeof c.transport.path !== 'string' || !c.transport.path.startsWith('/v1/'))) issue('missing transport');
+    if (c.transport?.method === 'GET' && c.effect !== 'read') issue('GET must be read');
+    if (!record(c.bindings)) { issue('missing bindings'); continue; }
+    if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris'].includes(k))) issue('unknown binding');
+    if (c.bindings.mcp) {
+      const b = c.bindings.mcp;
+      if (typeof b.name !== 'string' || typeof b.available !== 'boolean') issue('invalid MCP binding');
+      if (mcp.has(b.name)) issue('duplicate MCP binding'); mcp.add(b.name);
+      if (b.available && c.availability !== 'implemented') issue('availability cannot enable an unimplemented MCP binding');
+      if (c.effect !== 'read') issue('existing MCP surface is read-only');
+    }
+    if (c.bindings.cli) {
+      const b = c.bindings.cli, key = b.name + ':' + (b.resource ?? '');
+      if (typeof b.name !== 'string' || typeof b.usage !== 'string' || !b.usage.startsWith('careeron ' + b.name)) issue('invalid CLI binding');
+      if (cli.has(key)) issue('duplicate CLI binding'); cli.add(key);
+      if (c.availability !== 'implemented') issue('availability cannot enable an unimplemented CLI binding');
+    }
+    if (c.bindings.jebris && (c.availability !== 'implemented' || c.bindings.jebris.intent !== c.name)) issue('invalid jebris availability or intent');
+  }
+  return errors;
+}
+export function buildSurfaces(catalog) {
+  const errors = validateCatalog(catalog);
+  if (errors.length) throw new Error(errors.join('\n'));
+  return {schemaVersion:1,
+    mcp:catalog.commands.filter(c => c.bindings.mcp).map(c => ({command:c.name,...c.bindings.mcp,inputSchema:c.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
+    cli:catalog.commands.filter(c => c.bindings.cli).map(c => ({command:c.name,...c.bindings.cli,inputSchema:c.bindings.cli.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
+    extensions:Object.fromEntries(Object.entries(catalog.extensions).map(([id,template]) => [id,{...template,
+      intents:catalog.commands.filter(c => c.bindings.jebris?.extension === id).map(c => c.name),
+      permissions:[...new Set(catalog.commands.filter(c => c.bindings.jebris?.extension === id).flatMap(c => c.scopes))]}]))};
+}
+export function checkSurfaces(catalog, {tools, cliHelp, devlogIntents, manifest}) {
+  const errors = validateCatalog(catalog);
+  if (errors.length) return errors;
+  const generated = buildSurfaces(catalog);
+  if (!same(sorted(generated.mcp.map(t => t.name)),sorted(tools.map(t => t.name)))) errors.push('MCP tool names differ');
+  for (const expected of generated.mcp) {
+    const actual = tools.find(t => t.name === expected.name);
+    if (!actual || !same(actual.inputSchema,expected.inputSchema) || actual.available !== expected.available) errors.push('MCP input or availability differs: ' + expected.name);
+  }
+  const commandSection = cliHelp.split('명령:\n')[1]?.split('\n사용법:')[0] ?? '';
+  const actualNames = [...commandSection.matchAll(/^  ([a-z]+)\s/gmu)].map(m => m[1]);
+  if (!same(sorted([...new Set(generated.cli.map(c => c.name))]),sorted(actualNames))) errors.push('CLI command names differ');
+  for (const c of generated.cli) if (!cliHelp.split('\n').some(line => line.trim() === c.usage)) errors.push('CLI usage differs: ' + c.name);
+  if (!same(generated.extensions.devlog.intents,devlogIntents)) errors.push('devlog backend intents differ');
+  for (const key of ['schemaVersion','id','version','displayName','keywords','intents','permissions','endpoint','auth','outputs','ai','timeoutMs']) {
+    const a = generated.extensions.devlog[key], b = manifest[key];
+    if (!same(key==='permissions'?sorted(a):a,key==='permissions'?sorted(b):b)) errors.push('devlog manifest differs: ' + key);
+  }
+  return errors;
+}
+// Compare metadata, never execute a backend handler. Conditional grants still belong to it.
+export function checkRoutes(catalog, routes) {
+  const errors = validateCatalog(catalog);
+  if (errors.length) return errors;
+  for (const c of catalog.commands.filter(c => c.availability !== 'planned')) {
+    const path = c.transport.path.replace(/\{opportunityId\}/gu,'OPP-fixture').replace(/\{projectId\}/gu,'project-fixture');
+    const route = routes.find(r=>r.method===c.transport.method && r.path.test(path));
+    if (!route) errors.push(c.name + ': registered transport differs');
+    else {
+      if ((route.scope ?? null)!==(c.scopes[0] ?? null)) errors.push(c.name + ': registered scope differs');
+      if (route.write && (c.effect === 'read' || c.confirmation !== 'required')) errors.push(c.name + ': authoritative write requires confirmation');
+      // Conditional scopes are part of the reviewed devlog compatibility contract.
+      // Keep this mapping aligned with devlogRoutes taskIntent's requireScope check.
+      if (c.bindings.jebris?.extension === 'devlog') {
+        const expected = ['activity:read',...(['devlog.progress','devlog.remaining'].includes(c.name)?['team:read']:[])];
+        if (!same(c.scopes,expected)) errors.push(c.name + ': conditional scope differs');
+      }
+    }
+  }
+  return errors;
+}

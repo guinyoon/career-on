@@ -121,6 +121,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · W-3 초기 명령 카탈로그 · 검증코드 70c6009
+
+- [확인] F-4 승인 후보6e5ea32에 승인 기록만 추가한01f022b를 origin/develop push 완료. 원격 SHA·기준 worktree 일치, GitHub ci run47257616142 success. founderConfirmed=2026-12-04와 in_progress 유지, 제품 코드 변경 없음. 원본/통합tip archive 보존 후 F-4 worktree·브랜치 정리 완료.
+- [확인] W-3은 지정 worktree career-on-W-3에서 단독 구현했다. contracts/v1/commands에25개 명령 metadata와 MCP/CLI/devlog 생성물·검사기를 추가했다. 기존 앱/서버 실행 코드는 수정하지 않았다. 실제 제브리스 manifest를 읽기 전용 대조하고 13개 키워드를 공유 fixture/생성물에 보존했다. npm verify에 오프라인 계약 검사를 연결했다. 변경3049줄 중 대부분은 카탈로그1714줄과 생성물931줄의 계약 데이터다.
+- [확인] 독립 읽기 전용 리뷰에서 입력 옵션·출력 envelope/CSV·write 확인·조건부 scope·CLI 생성물 overwrite를 발견했다. 실패 회귀 테스트를 먼저 기록하고 수정했다. 재검토에서 초기 체크포인트 차단 결함0. 집중17/17, node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/jebris 종료0. npm.cmd run verify 종료0: 본체1073 중1061통과·실패0·skip12, MCP24/24·CLI34/34. node scripts/check-feature-list.mjs·git diff --check 종료0, credential 패턴0건(값 미출력). 로그 %TEMP%/codex-W3-final-verify.log. 검증코드는 refs/archive/codex/2026-12-04/W-3-tested에 보존했다.
+- [미완/재개] W-3는 in_progress다. proposal.list·team.scrum_draft·company.status·portfolio.build 입력/결과/scope/transport와 prep.request·proposal.decide 결과 계약을 구체화해야 한다. 아직 W-1로 넘어가지 않는다. 출력 검사는 required-key/adapter projection 검증이며 전면 JSON Schema 검증이 아니다. devlog 조건부 scope는 현행 분기와 대조한 수동 compatibility mapping이다. 초기 구현은 독립 검토를 거쳤으며 기존 develop push 절차로 통합한다. 새 운영 명령·연결·활성화는 추가하지 않는다.
+- [경계] 실제 AI 호출0·계속 금지. 운영 DB·개인 데이터·배포·발송·봇 등록·Studio 원격을 변경하지 않았다. F19-F20·jebris-D26·X-5 체크포인트는 보존했다. 개발/증빙 작업의 단독 작성 원칙을 유지했고 별도 검토자는 읽기 전용으로만 검토했다.
+
 ### 2026-12-04 · 0-3 F-4 develop push 승인 · 후보 6e5ea32
 
 - [확인] 창업자가 이 대화에서 후보6e5ea32의 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04. 산출물·제출 바인딩·화면 연결이 남아 F-4는 in_progress 유지. 실제 AI 호출은 계속 금지하며 이번 호출0회.

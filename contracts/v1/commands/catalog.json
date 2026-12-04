@@ -1,0 +1,1714 @@
+{
+  "schemaVersion": 1,
+  "extensions": {
+    "devlog": {
+      "schemaVersion": 1,
+      "id": "devlog",
+      "version": "1.0.0",
+      "displayName": "개발 기록",
+      "keywords": [
+        "PR",
+        "커밋",
+        "CI",
+        "빌드 실패",
+        "디자인 바뀐",
+        "디자인 변경",
+        "공모전 어디까지",
+        "프로젝트 진행",
+        "준비 진행",
+        "남은 업무",
+        "이번 주 우리 팀",
+        "이번 주 팀",
+        "이번 주 활동"
+      ],
+      "intents": [
+        "devlog.pr_summary",
+        "devlog.team_activity",
+        "devlog.progress",
+        "devlog.design_changes",
+        "devlog.remaining",
+        "devlog.ci_status"
+      ],
+      "permissions": [
+        "activity:read",
+        "team:read"
+      ],
+      "endpoint": "${CAREERON_API}/ext/devlog",
+      "auth": "extension-token",
+      "outputs": [
+        "voice",
+        "card"
+      ],
+      "ai": {
+        "use": "summary_only",
+        "cacheKey": [
+          "pr.headSha",
+          "intent"
+        ]
+      },
+      "timeoutMs": 3000
+    }
+  },
+  "commands": [
+    {
+      "name": "system.health",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/health"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "careeron_health",
+          "available": true
+        },
+        "cli": {
+          "name": "health",
+          "usage": "careeron health [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": null,
+            "envelope": "raw",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "system.principal",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "principal"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/principal"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "careeron_whoami",
+          "available": true
+        },
+        "cli": {
+          "name": "whoami",
+          "usage": "careeron whoami [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": null,
+            "envelope": "raw",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "opportunity.get",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Specific revision (default: latest)."
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "get_opportunity",
+          "available": true
+        },
+        "cli": {
+          "name": "opportunity",
+          "usage": "careeron opportunity <opportunityId> [--revision N]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+                "description": "Opportunity id, e.g. OPP-…"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "opportunityId"
+            ]
+          },
+          "output": {
+            "formats": [
+              "json"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "opportunity.deadlines",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "get_opportunity_deadlines",
+          "available": true
+        },
+        "cli": {
+          "name": "deadlines",
+          "usage": "careeron deadlines <opportunityId> [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+                "description": "Opportunity id, e.g. OPP-…"
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "opportunityId"
+            ]
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "event.list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "opportunity.created",
+                "opportunity.revised",
+                "opportunity.state_changed",
+                "prep.task_state_changed",
+                "proposal.published",
+                "decision.recorded",
+                "team.task_changed",
+                "team.scrum_submitted",
+                "team.vote_finalized",
+                "activity.recorded",
+                "collection.failed"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 11,
+            "uniqueItems": true,
+            "description": "Only these event types."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "event:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/events"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "list_events",
+          "available": true
+        },
+        "cli": {
+          "name": "events",
+          "usage": "careeron events [--cursor C] [--limit 1-100] [--types a,b] [--all [--max-pages N]] [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[A-Za-z0-9_=-]+$",
+                "description": "Opaque cursor from a previous page (nextCursor)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Page size, 1-100 (server default 50)."
+              },
+              "types": {
+                "type": "string"
+              },
+              "all": {
+                "type": "boolean"
+              },
+              "max-pages": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "candidate.list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/candidates/ledger"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "get_candidate_ledger_page",
+          "available": true
+        },
+        "cli": {
+          "name": "candidates",
+          "usage": "careeron candidates [--cursor C] [--limit 1-100]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[A-Za-z0-9_=-]+$",
+                "description": "Opaque cursor from a previous page (nextCursor)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Page size, 1-100 (server default 50)."
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      },
+      "authorization": "Backend additionally admits only discord/jebris principals; scope alone does not authorize access."
+    },
+    {
+      "name": "opportunity.search",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "needs_review",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "list_opportunities",
+          "available": false
+        }
+      }
+    },
+    {
+      "name": "proposal.get",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+          }
+        },
+        "required": [
+          "proposalId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "proposal:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "proposalId",
+          "version"
+        ],
+        "$ref": "../proposal.schema.json"
+      },
+      "availability": "planned",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/proposals/{proposalId}"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "get_proposal",
+          "available": false
+        }
+      }
+    },
+    {
+      "name": "team.tasks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "rework",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "team:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/projects/{projectId}/tasks"
+      },
+      "bindings": {
+        "mcp": {
+          "name": "list_project_tasks",
+          "available": true
+        },
+        "cli": {
+          "name": "tasks",
+          "usage": "careeron tasks <projectId> [--status STATUS] [--cursor C] [--limit 1-100] [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "cursor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[A-Za-z0-9_=-]+$",
+                "description": "Opaque cursor from a previous page (nextCursor)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Page size, 1-100 (server default 50)."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "blocked",
+                  "in_review",
+                  "rework",
+                  "completed",
+                  "cancelled"
+                ]
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "projectId"
+            ]
+          },
+          "output": {
+            "formats": [
+              "json",
+              "table"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      },
+      "authorization": "Exact principal/project/workspace grant is required on every read."
+    },
+    {
+      "name": "events.export",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "types": {
+            "type": "string"
+          },
+          "max-pages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "scopes": [
+        "event:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/events"
+      },
+      "bindings": {
+        "cli": {
+          "name": "export",
+          "resource": "events",
+          "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "enum": [
+                  "json",
+                  "csv"
+                ]
+              },
+              "out": {
+                "type": "string"
+              },
+              "force": {
+                "type": "boolean"
+              },
+              "types": {
+                "type": "string"
+              },
+              "max-pages": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json",
+              "csv"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "deadlines.export",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}"
+      },
+      "bindings": {
+        "cli": {
+          "name": "export",
+          "resource": "deadlines",
+          "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string"
+              },
+              "format": {
+                "enum": [
+                  "json",
+                  "csv"
+                ]
+              },
+              "out": {
+                "type": "string"
+              },
+              "force": {
+                "type": "boolean"
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "opportunityId"
+            ]
+          },
+          "output": {
+            "formats": [
+              "json",
+              "csv"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "opportunity.export",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "json"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}"
+      },
+      "bindings": {
+        "cli": {
+          "name": "export",
+          "resource": "opportunity",
+          "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string"
+              },
+              "format": {
+                "enum": [
+                  "json"
+                ]
+              },
+              "out": {
+                "type": "string"
+              },
+              "force": {
+                "type": "boolean"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "opportunityId"
+            ]
+          },
+          "output": {
+            "formats": [
+              "json"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      }
+    },
+    {
+      "name": "candidates.export",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": [
+              "json"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "max-pages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "GET",
+        "path": "/v1/candidates/ledger"
+      },
+      "bindings": {
+        "cli": {
+          "name": "export",
+          "resource": "candidates",
+          "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "enum": [
+                  "json"
+                ]
+              },
+              "out": {
+                "type": "string"
+              },
+              "force": {
+                "type": "boolean"
+              },
+              "max-pages": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "json": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": []
+          },
+          "output": {
+            "formats": [
+              "json"
+            ],
+            "unwrap": "data",
+            "envelope": "careeron-source-envelope",
+            "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+          }
+        }
+      },
+      "authorization": "Backend additionally admits only discord/jebris principals; scope alone does not authorize access."
+    },
+    {
+      "name": "devlog.pr_summary",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.pr_summary"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.pr_summary"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "devlog.team_activity",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.team_activity"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.team_activity"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "devlog.progress",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.progress"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read",
+        "team:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.progress"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "devlog.design_changes",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.design_changes"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.design_changes"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "devlog.remaining",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.remaining"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read",
+        "team:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.remaining"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "devlog.ci_status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "intent": {
+            "const": "devlog.ci_status"
+          },
+          "userRef": {
+            "type": "string",
+            "pattern": "^usr_[A-Za-z0-9_-]{4,76}$"
+          },
+          "locale": {
+            "const": "ko-KR"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "voice",
+                "card"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "slots": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "intent",
+          "userRef",
+          "locale",
+          "outputs",
+          "slots"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "intent",
+          "speech",
+          "data",
+          "generatedWithAi"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/ext/devlog"
+      },
+      "bindings": {
+        "jebris": {
+          "extension": "devlog",
+          "intent": "devlog.ci_status"
+        }
+      },
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+    },
+    {
+      "name": "prep.request",
+      "inputSchema": {
+        "$ref": "../prep-request.schema.json"
+      },
+      "scopes": [
+        "prep:write"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "backend_only",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/prep-requests"
+      },
+      "bindings": {}
+    },
+    {
+      "name": "proposal.list",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "proposal:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": null,
+      "bindings": {},
+      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+    },
+    {
+      "name": "proposal.decide",
+      "inputSchema": {
+        "$ref": "../decision.schema.json"
+      },
+      "scopes": [
+        "decision:write"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "backend_only",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/decisions"
+      },
+      "bindings": {}
+    },
+    {
+      "name": "team.scrum_draft",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "team:write"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": null,
+      "bindings": {},
+      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+    },
+    {
+      "name": "company.status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": null,
+      "bindings": {},
+      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+    },
+    {
+      "name": "portfolio.build",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": null,
+      "bindings": {},
+      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+    }
+  ]
+}

@@ -1,0 +1,931 @@
+{
+  "schemaVersion": 1,
+  "mcp": [
+    {
+      "command": "system.health",
+      "name": "careeron_health",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "system.principal",
+      "name": "careeron_whoami",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "principal"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.get",
+      "name": "get_opportunity",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Specific revision (default: latest)."
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.deadlines",
+      "name": "get_opportunity_deadlines",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "event.list",
+      "name": "list_events",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "opportunity.created",
+                "opportunity.revised",
+                "opportunity.state_changed",
+                "prep.task_state_changed",
+                "proposal.published",
+                "decision.recorded",
+                "team.task_changed",
+                "team.scrum_submitted",
+                "team.vote_finalized",
+                "activity.recorded",
+                "collection.failed"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 11,
+            "uniqueItems": true,
+            "description": "Only these event types."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "event:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "candidate.list",
+      "name": "get_candidate_ledger_page",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.search",
+      "name": "list_opportunities",
+      "available": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "needs_review",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "proposal.get",
+      "name": "get_proposal",
+      "available": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+          }
+        },
+        "required": [
+          "proposalId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "proposal:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "proposalId",
+          "version"
+        ],
+        "$ref": "../proposal.schema.json"
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "team.tasks",
+      "name": "list_project_tasks",
+      "available": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "rework",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "team:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    }
+  ],
+  "cli": [
+    {
+      "command": "system.health",
+      "name": "health",
+      "usage": "careeron health [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": null,
+        "envelope": "raw",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "system.principal",
+      "name": "whoami",
+      "usage": "careeron whoami [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": null,
+        "envelope": "raw",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "principal"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.get",
+      "name": "opportunity",
+      "usage": "careeron opportunity <opportunityId> [--revision N]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "output": {
+        "formats": [
+          "json"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.deadlines",
+      "name": "deadlines",
+      "usage": "careeron deadlines <opportunityId> [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$",
+            "description": "Opportunity id, e.g. OPP-…"
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "event.list",
+      "name": "events",
+      "usage": "careeron events [--cursor C] [--limit 1-100] [--types a,b] [--all [--max-pages N]] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "types": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "max-pages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "event:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "candidate.list",
+      "name": "candidates",
+      "usage": "careeron candidates [--cursor C] [--limit 1-100]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "team.tasks",
+      "name": "tasks",
+      "usage": "careeron tasks <projectId> [--status STATUS] [--cursor C] [--limit 1-100] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "rework",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "projectId"
+        ]
+      },
+      "output": {
+        "formats": [
+          "json",
+          "table"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "team:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "tasks"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "events.export",
+      "name": "export",
+      "resource": "events",
+      "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "types": {
+            "type": "string"
+          },
+          "max-pages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json",
+          "csv"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "event:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "deadlines.export",
+      "name": "export",
+      "resource": "deadlines",
+      "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "output": {
+        "formats": [
+          "json",
+          "csv"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.export",
+      "name": "export",
+      "resource": "opportunity",
+      "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "json"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "opportunityId"
+        ]
+      },
+      "output": {
+        "formats": [
+          "json"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "candidates.export",
+      "name": "export",
+      "resource": "candidates",
+      "usage": "careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": [
+              "json"
+            ]
+          },
+          "out": {
+            "type": "string"
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "max-pages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": []
+      },
+      "output": {
+        "formats": [
+          "json"
+        ],
+        "unwrap": "data",
+        "envelope": "careeron-source-envelope",
+        "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    }
+  ],
+  "extensions": {
+    "devlog": {
+      "schemaVersion": 1,
+      "id": "devlog",
+      "version": "1.0.0",
+      "displayName": "개발 기록",
+      "keywords": [
+        "PR",
+        "커밋",
+        "CI",
+        "빌드 실패",
+        "디자인 바뀐",
+        "디자인 변경",
+        "공모전 어디까지",
+        "프로젝트 진행",
+        "준비 진행",
+        "남은 업무",
+        "이번 주 우리 팀",
+        "이번 주 팀",
+        "이번 주 활동"
+      ],
+      "intents": [
+        "devlog.pr_summary",
+        "devlog.team_activity",
+        "devlog.progress",
+        "devlog.design_changes",
+        "devlog.remaining",
+        "devlog.ci_status"
+      ],
+      "permissions": [
+        "activity:read",
+        "team:read"
+      ],
+      "endpoint": "${CAREERON_API}/ext/devlog",
+      "auth": "extension-token",
+      "outputs": [
+        "voice",
+        "card"
+      ],
+      "ai": {
+        "use": "summary_only",
+        "cacheKey": [
+          "pr.headSha",
+          "intent"
+        ]
+      },
+      "timeoutMs": 3000
+    }
+  }
+}

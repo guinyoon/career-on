@@ -3208,7 +3208,7 @@
    "phase": "W",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "명령 카탈로그 (한 기능 = 한 명령)",
    "acceptance": [
     "기능별 이름·입력·scope·확인 필요 여부·결과 형식을 계약으로 정의",
@@ -3217,10 +3217,21 @@
    ],
    "depends_on": [],
    "owns": [
-    "contracts/v1/commands"
+    "contracts/v1/commands",
+    "scripts/check-command-catalog.mjs",
+    "scripts/command-catalog-routes.mjs",
+    "test/command-catalog.test.mjs",
+    "scripts/command-catalog-probes.mjs",
+    "contracts/v1/fixtures/valid/extension-manifest/devlog.json"
    ],
-   "evidence": null,
-   "notes": "D29 2026-12-04 창업자. PLAN.md §3."
+   "evidence": {
+    "command": "node --test test/command-catalog.test.mjs; node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/jebris; npm.cmd run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "초기 구현25명령·생성물·기존 MCP/CLI/devlog 대조. 집중17/17, 최종 본체1073/1061통과/실패0/skip12, MCP24/24·CLI34/34. 독립 리뷰 지적 수정·재검토에서 초기 체크포인트 차단결함0. planned4개와 backend-only 결과 계약 미완으로 in_progress. 실제 AI 호출0·계속 금지.",
+    "date": "2026-12-04",
+    "commit": "70c6009"
+   },
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3. W-3 초기 구현: 25개 명령·기존 MCP/CLI/devlog 계약 대조. planned 4개 명령과 backend-only 결과 계약 잔여로 in_progress. 실제 AI 호출 계속 금지."
   },
   {
    "id": "W-1",
