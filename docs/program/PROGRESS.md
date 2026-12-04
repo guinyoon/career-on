@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-04 · PS-M1 승인 통합·CI 완료 · 5ce35c3
+
+- [통합] 승인원본cb82370에서 제품코드 변경 없이 승인일/완료상태/집계기록 경계를 더해 5ce35c3을 origin/develop push·기준 ff-only 동기화했다. PS-M1 done·evidence.founderConfirmed=2026-12-04, CI47352498116 success(본체 verify·Discord typecheck/test·프로그램 검사). 검증/승인원본/통합 tip은 refs/archive/codex/2026-12-04에 보존했다.
+- [경계] 구인윤에는 앞으로도 Studio 집계 수치/검증 메타데이터만 기록하며 개인 프로젝트명·PR 링크·경험 내용은 넣지 않는다. 판단·성과수치·AI비율 unknown 유지. Studio 원격·원본/백업/upstream·실제토큰·실제AI·운영활성화·PR쓰기·게시/제출 변경0이다. Studio 소스/DB/manifest를 공개 저장소로 복사하지 않았다.
+- [인계] Studio 로컬 진행 기록에 결과를 남기고, 개인 데이터가 있는 개발 worktree/runtime은 삭제하지 않고 보존한다. 프로그램 문서 worktree는 clean·ignored 의존성만 확인해 일반 Git 명령으로 정리한다. 이 추가 변경은 CI 성공 메타데이터뿐이며 새로운 기능에 착수하지 않는다.
+
 ### 2026-12-04 · PS-M1 privacy 최종 확인·develop push 승인 · 후보 cb82370
 
 - [승인] 창업자가 후보cb82370의 완료 기록 develop push와 privacy 최종 확인을 명시 승인했다. KST 오늘2026-12-04를 확인해 evidence.founderConfirmed=2026-12-04·PS-M1=done으로 기록했다. Studio 제품코드/검증 범위는 그대로이며 승인 문서만 바꾼다.

@@ -3164,7 +3164,12 @@
     "commit": "7e49abe",
     "implementationCommit": "d036544",
     "representativeDecision": "2026-12-04 founder: record-supported fields only; no inferred design/metrics/AI ratio",
-    "founderConfirmed": "2026-12-04"
+    "founderConfirmed": "2026-12-04",
+    "ci": {
+     "commit": "5ce35c33777342047e7e826cbba38d87551c044d",
+     "run": 47352498116,
+     "conclusion": "success"
+    }
    },
    "risk": [
     "privacy"
