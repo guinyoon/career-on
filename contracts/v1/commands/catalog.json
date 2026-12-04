@@ -70,7 +70,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/health"
+        "path": "/v1/health",
+        "service": "careeron",
+        "authentication": "public"
       },
       "bindings": {
         "mcp": {
@@ -122,7 +124,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/principal"
+        "path": "/v1/principal",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -192,7 +196,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/opportunities/{opportunityId}"
+        "path": "/v1/opportunities/{opportunityId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -267,7 +273,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/opportunities/{opportunityId}"
+        "path": "/v1/opportunities/{opportunityId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -365,7 +373,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/events"
+        "path": "/v1/events",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -457,7 +467,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/candidates/ledger"
+        "path": "/v1/candidates/ledger",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -548,7 +560,9 @@
       "availability": "planned",
       "transport": {
         "method": "GET",
-        "path": "/v1/opportunities"
+        "path": "/v1/opportunities",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -560,17 +574,7 @@
     {
       "name": "proposal.get",
       "inputSchema": {
-        "type": "object",
-        "properties": {
-          "proposalId": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
-          }
-        },
-        "required": [
-          "proposalId"
-        ],
-        "additionalProperties": false
+        "$ref": "../command-io.schema.json#/$defs/proposalGetInput"
       },
       "scopes": [
         "proposal:read"
@@ -586,17 +590,33 @@
         ],
         "$ref": "../proposal.schema.json"
       },
-      "availability": "planned",
+      "availability": "backend_only",
       "transport": {
         "method": "GET",
-        "path": "/v1/proposals/{proposalId}"
+        "path": "/v1/proposals/{proposalId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
           "name": "get_proposal",
-          "available": false
+          "available": false,
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "proposalId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              }
+            },
+            "required": [
+              "proposalId"
+            ],
+            "additionalProperties": false
+          }
         }
-      }
+      },
+      "authorization": "Jebris service principal, owned opaque userRef and optional pinned version. The legacy get_proposal MCP binding is still unavailable and retains its old input shape; it is not the backend executor."
     },
     {
       "name": "team.tasks",
@@ -653,7 +673,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/projects/{projectId}/tasks"
+        "path": "/v1/projects/{projectId}/tasks",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "mcp": {
@@ -764,7 +786,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/events"
+        "path": "/v1/events",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "cli": {
@@ -858,7 +882,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/opportunities/{opportunityId}"
+        "path": "/v1/opportunities/{opportunityId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "cli": {
@@ -953,7 +979,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/opportunities/{opportunityId}"
+        "path": "/v1/opportunities/{opportunityId}",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "cli": {
@@ -1045,7 +1073,9 @@
       "availability": "implemented",
       "transport": {
         "method": "GET",
-        "path": "/v1/candidates/ledger"
+        "path": "/v1/candidates/ledger",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "cli": {
@@ -1161,7 +1191,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1169,7 +1201,10 @@
           "intent": "devlog.pr_summary"
         }
       },
-      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model."
+      "authorization": "Backend rechecks userRef binding, exact workspace/project grants and conditional team:read; no identity may be supplied by a model.",
+      "aliases": [
+        "devlog.summary"
+      ]
     },
     {
       "name": "devlog.team_activity",
@@ -1242,7 +1277,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1324,7 +1361,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1405,7 +1444,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1487,7 +1528,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1568,7 +1611,9 @@
       "availability": "implemented",
       "transport": {
         "method": "POST",
-        "path": "/v1/ext/devlog"
+        "path": "/v1/ext/devlog",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {
         "jebris": {
@@ -1590,38 +1635,40 @@
       "effect": "write",
       "resultSchema": {
         "type": "object",
-        "required": [],
-        "properties": {}
+        "$ref": "../command-io.schema.json#/$defs/preparationResult"
       },
       "availability": "backend_only",
       "transport": {
         "method": "POST",
-        "path": "/v1/prep-requests"
+        "path": "/v1/prep-requests",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {}
     },
     {
       "name": "proposal.list",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": false
+        "$ref": "../command-io.schema.json#/$defs/proposalListInput"
       },
       "scopes": [
-        "proposal:read"
+        "prep:write"
       ],
       "confirmation": "none",
       "effect": "read",
       "resultSchema": {
         "type": "object",
-        "required": [],
-        "properties": {}
+        "$ref": "../command-io.schema.json#/$defs/preparationResult"
       },
-      "availability": "planned",
-      "transport": null,
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/prep-requests/{requestId}"
+      },
       "bindings": {},
-      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+      "authorization": "Jebris principal and owning userRef are required. Lists proposalIds from the preparation record; fetch documents separately using proposal.get and proposal:read."
     },
     {
       "name": "proposal.decide",
@@ -1635,80 +1682,94 @@
       "effect": "write",
       "resultSchema": {
         "type": "object",
-        "required": [],
-        "properties": {}
+        "$ref": "../command-io.schema.json#/$defs/decisionResult"
       },
       "availability": "backend_only",
       "transport": {
         "method": "POST",
-        "path": "/v1/decisions"
+        "path": "/v1/decisions",
+        "service": "careeron",
+        "authentication": "v1-service-token"
       },
       "bindings": {}
     },
     {
       "name": "team.scrum_draft",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": false
+        "$ref": "../command-io.schema.json#/$defs/scrumInput"
       },
       "scopes": [
-        "team:write"
+        "activity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../command-io.schema.json#/$defs/scrumResult"
+      },
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/projects/{projectId}/scrum-draft"
+      },
+      "bindings": {},
+      "authorization": "Exact workspace/project/actor grants and current KST date; reading the draft neither saves nor sends a scrum."
+    },
+    {
+      "name": "company.status",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/companyInput"
+      },
+      "scopes": [
+        "work:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../command-io.schema.json#/$defs/companyResult"
+      },
+      "availability": "backend_only",
+      "transport": {
+        "service": "careeron",
+        "authentication": "enterprise-token",
+        "method": "GET",
+        "path": "/api/company/readiness"
+      },
+      "bindings": {},
+      "authorization": "Legacy Enterprise authentication and workspace recheck. Never send a v1 service token or Studio token here. J-1 needs an approved service-facing adapter; catalog metadata does not create it."
+    },
+    {
+      "name": "portfolio.build",
+      "inputSchema": {
+        "$ref": "../command-io.schema.json#/$defs/portfolioInput"
+      },
+      "scopes": [
+        "draft:write"
       ],
       "confirmation": "required",
       "effect": "write",
       "resultSchema": {
         "type": "object",
-        "required": [],
-        "properties": {}
+        "$ref": "../command-io.schema.json#/$defs/portfolioResult"
       },
       "availability": "planned",
-      "transport": null,
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "POST",
+        "path": "/api/v1/drafts"
+      },
       "bindings": {},
-      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
-    },
-    {
-      "name": "company.status",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": false
-      },
-      "scopes": [],
-      "confirmation": "none",
-      "effect": "read",
-      "resultSchema": {
-        "type": "object",
-        "required": [],
-        "properties": {}
-      },
-      "availability": "planned",
-      "transport": null,
-      "bindings": {},
-      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
-    },
-    {
-      "name": "portfolio.build",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": false
-      },
-      "scopes": [],
-      "confirmation": "required",
-      "effect": "write",
-      "resultSchema": {
-        "type": "object",
-        "required": [],
-        "properties": {}
-      },
-      "availability": "planned",
-      "transport": null,
-      "bindings": {},
-      "unresolved": "Input, result, transport and scopes must be finalized in the owning feature before activation."
+      "authorization": "Proposed PS-I1 contract mapped to local JEBRIS-TOOLS.v1 draft.create. Server derives the owner from private authentication; request cannot claim ownerRef, upload raw experience, release or publish. No route or credential is enabled.",
+      "designStatus": "proposed-for-PS-I1",
+      "implementationDependsOn": [
+        "PS-I1",
+        "PS-M1",
+        "PS-I5"
+      ]
     }
   ]
 }

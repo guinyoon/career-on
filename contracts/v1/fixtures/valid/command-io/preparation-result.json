@@ -1,0 +1,16 @@
+{
+  "command": "prep.request",
+  "direction": "result",
+  "value": {
+    "schemaVersion": 1,
+    "requestId": "PRQ-example-01",
+    "taskId": "TSK-fixture",
+    "state": "proposal_ready",
+    "updatedAt": "2026-12-04T03:00:00Z",
+    "proposalIds": [
+      "PRP-fixture-a",
+      "PRP-fixture-b"
+    ]
+  },
+  "schemaVersion": 1
+}

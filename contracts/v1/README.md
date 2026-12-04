@@ -98,3 +98,9 @@
 - 미정: 이벤트 `type` 목록을 닫을지. 지금은 API.md §2.2.3의 예 10개만 허용하고, 타입별 payload는 최소 필드로 제한했다.
 - 미정: 활동 기록의 `actorRef` 형식과 Figma 항목에서 허용할 `kind`(지금 `design_version|comment`).
 - 미정: 웹훅 서명 secret 전달 방식 (API.md §2.2.4에 이미 [미정]).
+
+## W-3 명령 카탈로그와 I/O 검증
+
+[명령 카탈로그](commands/README.md)는 이름·입력·결과·scope·확인·서비스/인증 경계를 한 곳에 정의한다. `commands/surfaces.json`은 현재 MCP/CLI/devlog 설명과 후속 입구용 전체 registry를 생성하며, 실행 권한을 만들지 않는다.
+
+`command-io.schema.json`은 `{schemaVersion:1, command, direction, value}` 봉투로 준비·기획안 목록/조회/결정·스크럼 초안·회사 현황·예정 Studio 초안의 입력과 결과를 검증한다. `commands/fixtures/io.json` 및 표준 valid/invalid command-io fixture는 합성 데이터다. 로컬 `$ref`는 존재하는 허용 계약 문서 전체 또는 `$defs`만 참조하며 원격 URL·상위 경로 참조를 허용하지 않는다. Studio의 구체 draft 계약은 PS-I1용 제안이며 planned/adapterReady=false다.

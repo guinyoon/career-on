@@ -10,19 +10,35 @@ const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 export function validateCatalog(catalog) {
   const errors = [];
   if (!record(catalog) || catalog.schemaVersion !== 1 || !Array.isArray(catalog.commands) || !catalog.commands.length) return ['invalid catalog version or commands'];
-  const names = new Set(), mcp = new Set(), cli = new Set();
+  const names = new Set(), mcp = new Set(), cli = new Set(), aliases = new Set();
+  const declaredNames = new Set(catalog.commands.map(c=>c?.name));
   for (const c of catalog.commands) {
     if (!record(c)) { errors.push('invalid command'); continue; }
     const issue = message => errors.push(String(c.name) + ': ' + message);
     if (typeof c.name !== 'string' || !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u.test(c.name)) issue('invalid name');
     if (names.has(c.name)) issue('duplicate command name'); names.add(c.name);
+    if (c.aliases !== undefined) {
+      if (!Array.isArray(c.aliases)) issue('invalid aliases');
+      else for (const alias of c.aliases) {
+        if (typeof alias !== 'string' || !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/u.test(alias) || declaredNames.has(alias) || aliases.has(alias)) issue('invalid or duplicate alias');
+        aliases.add(alias);
+      }
+    }
     if (!record(c.inputSchema) || (!c.inputSchema.$ref && c.inputSchema.type !== 'object')) issue('missing inputSchema');
     if (!record(c.resultSchema) || c.resultSchema.type !== 'object') issue('missing resultSchema');
     if (!Array.isArray(c.scopes) || c.scopes.some(x => typeof x !== 'string' || !/^[a-z][a-z0-9_-]*:[a-z][a-z0-9_-]*$/u.test(x)) || new Set(c.scopes).size !== c.scopes.length) issue('invalid scopes');
     if (!['read','write','external'].includes(c.effect)) issue('invalid effect');
     if (!['none','required'].includes(c.confirmation) || (c.effect !== 'read' && c.confirmation !== 'required')) issue('invalid confirmation for effect');
     if (!['implemented','backend_only','planned'].includes(c.availability)) issue('invalid availability');
-    if (c.availability !== 'planned' && (!record(c.transport) || !['GET','POST','PUT','PATCH','DELETE'].includes(c.transport.method) || typeof c.transport.path !== 'string' || !c.transport.path.startsWith('/v1/'))) issue('missing transport');
+    if ((!record(c.transport) || !['GET','POST','PUT','PATCH','DELETE'].includes(c.transport.method) || typeof c.transport.path !== 'string' || !c.transport.path.startsWith('/v1/') && !c.transport.path.startsWith('/api/'))) issue('missing transport');
+    if (c.transport) {
+      const {service,authentication,path} = c.transport;
+      if (!['careeron','studio'].includes(service)) issue('invalid transport service');
+      const expected = service === 'studio' ? 'studio-scoped-token' : path === '/v1/health' ? 'public' : path?.startsWith('/v1/') ? 'v1-service-token' : 'enterprise-token';
+      if (authentication !== expected) issue('authentication domain differs from transport');
+      if (service === 'studio' && (!path?.startsWith('/api/v1/') || c.availability !== 'planned')) issue('Studio availability remains planned until owning features implement it');
+    }
+    if (c.unresolved || (!c.resultSchema?.$ref && !c.resultSchema?.required?.length)) issue('incomplete result contract');
     if (c.transport?.method === 'GET' && c.effect !== 'read') issue('GET must be read');
     if (!record(c.bindings)) { issue('missing bindings'); continue; }
     if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris'].includes(k))) issue('unknown binding');
@@ -47,7 +63,9 @@ export function buildSurfaces(catalog) {
   const errors = validateCatalog(catalog);
   if (errors.length) throw new Error(errors.join('\n'));
   return {schemaVersion:1,
-    mcp:catalog.commands.filter(c => c.bindings.mcp).map(c => ({command:c.name,...c.bindings.mcp,inputSchema:c.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
+    commands:catalog.commands.map(c=>({name:c.name,aliases:c.aliases??[],designStatus:c.designStatus??"specified",implementationDependsOn:c.implementationDependsOn??[],inputSchema:c.inputSchema,scopes:c.scopes,confirmation:c.confirmation,effect:c.effect,resultSchema:c.resultSchema,availability:c.availability,transport:c.transport,
+      adapterReady:Boolean(c.bindings.cli||c.bindings.jebris||c.bindings.mcp?.available)})),
+    mcp:catalog.commands.filter(c => c.bindings.mcp).map(c => ({command:c.name,...c.bindings.mcp,inputSchema:c.bindings.mcp.inputSchema??c.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
     cli:catalog.commands.filter(c => c.bindings.cli).map(c => ({command:c.name,...c.bindings.cli,inputSchema:c.bindings.cli.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
     extensions:Object.fromEntries(Object.entries(catalog.extensions).map(([id,template]) => [id,{...template,
       intents:catalog.commands.filter(c => c.bindings.jebris?.extension === id).map(c => c.name),
@@ -78,9 +96,10 @@ export function checkRoutes(catalog, routes) {
   const errors = validateCatalog(catalog);
   if (errors.length) return errors;
   for (const c of catalog.commands.filter(c => c.availability !== 'planned')) {
-    const path = c.transport.path.replace(/\{opportunityId\}/gu,'OPP-fixture').replace(/\{projectId\}/gu,'project-fixture');
+    const path = c.transport.path.replace(/\{opportunityId\}/gu,'OPP-fixture').replace(/\{projectId\}/gu,'project-fixture').replace(/\{requestId\}/gu,'PRQ-fixture').replace(/\{proposalId\}/gu,'PRP-'+'a'.repeat(40));
     const route = routes.find(r=>r.method===c.transport.method && r.path.test(path));
     if (!route) errors.push(c.name + ': registered transport differs');
+    else if (route.authentication && route.authentication !== c.transport.authentication) errors.push(c.name + ': registered authentication differs');
     else {
       if ((route.scope ?? null)!==(c.scopes[0] ?? null)) errors.push(c.name + ': registered scope differs');
       if (route.write && (c.effect === 'read' || c.confirmation !== 'required')) errors.push(c.name + ': authoritative write requires confirmation');

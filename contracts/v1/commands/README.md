@@ -1,36 +1,42 @@
-# Command catalog v1 — W-3 initial checkpoint
+# Command catalog v1 — W-3
 
-`catalog.json` is the metadata source. `catalog.mjs` checks metadata and projects MCP descriptions, CLI descriptions and the devlog extension manifest into `surfaces.json`. These are descriptions, not dispatch code. Existing apps and backend handlers still execute commands and enforce scopes, identity, project grants, confirmation and idempotency.
+`catalog.json` is the metadata source. `catalog.mjs` validates metadata and projects the complete registry, MCP descriptions, CLI descriptions and devlog manifest into `surfaces.json`. These describe commands; they do not dispatch requests or grant access. Existing executors retain authority over identity, scopes, workspace/project/actor grants, confirmation and idempotency.
 
-Each command records name, inputSchema, scopes, confirmation, effect, canonical JSON resultSchema, availability, transport and adapter bindings. MCP names and CLI spellings remain compatible. CLI bindings have their own inputSchema (argv options/types/bounds) and output.formats/unwrap; canonical backend results must be unwrapped from CLI/MCP envelopes before comparison. CSV/table are presentation strings. Export file writes still require the existing explicit --out option; the checker never writes an export.
+Every command declares name, inputSchema, scopes, confirmation, effect, canonical JSON resultSchema, availability and transport. `transport.service` and `transport.authentication` keep career-on v1 service credentials, legacy Enterprise credentials and Studio credentials separate. CLI bindings retain their argv input schemas, JSON unwrapping and JSON/CSV/table formats. `devlog.summary` is a metadata alias for the existing `devlog.pr_summary`, not an additional executor.
 
-Availability: implemented means an existing adapter is described; backend_only has a backend contract but no new adapter is activated; planned remains unavailable. An unavailable MCP listing stays unavailable. A catalog entry is never an authorization grant or a reason to activate an AI call. POST devlog reads data and is distinct from authoritative route.write mutations, which require confirmation.
+## Concrete contracts completed in this step
 
-## Offline checks and generation
+| Command | Existing or proposed transport | Scope / confirmation | Canonical result |
+|---|---|---|---|
+| prep.request | POST /v1/prep-requests | prep:write / required | Owned preparation record, two proposal IDs, task reference and update time |
+| proposal.list | GET /v1/prep-requests/{requestId}?userRef= | prep:write / none | Same owned preparation record and proposalIds; fetch documents separately with proposal.get and proposal:read |
+| proposal.get | GET /v1/proposals/{proposalId}?userRef=&version= | proposal:read / none | Owned current or pinned proposal document; existing unavailable MCP input is preserved separately |
+| proposal.decide | POST /v1/decisions | decision:write / required | Decision ID, delivered task IDs or pending work intent; pending and delivered do not coexist |
+| team.scrum_draft | GET /v1/projects/{projectId}/scrum-draft?actorRef=&date= | activity:read / none | Current KST draft from prior-day records, citations, truncation and generatedWithAi=false |
+| company.status | GET /api/company/readiness | work:read / none | Existing Enterprise readiness report; uses enterprise-token rather than a v1 service token |
+| portfolio.build | Proposed Studio POST /api/v1/drafts | draft:write / required | Private DRAFT envelope with revision, warnings, source references and permitted next draft actions |
+
+`command-io.schema.json` defines typed input/result contracts for these seven commands and `fixtures/io.json` supplies synthetic examples. The existing allowlisted schema validator now supports whole-document refs as well as $defs refs. The verify checker compares catalog references to these schemas and validates the fixture values. Behavior tests independently validate actual preparation/decision ledger outputs, scrum handler outputs and company readiness reports using synthetic stores only.
+
+The planned Studio contract maps the local `JEBRIS-TOOLS.v1.json` draft.create parameter names to program conventions (`schemaVersion`, bounded fields, scoped credentials and error/status envelope). Source SHA-256: `1D490EF70B7C42634D666920977ADD8737CCD5D12D93FF17E7405FCCC24DD637`. Only generic tool contract fields were consulted; no private experience records or source archives were read or copied. The concrete Studio envelope is a **proposal for PS-I1**, not an approved operational policy or implemented route. PS-I1/M1/I5 must verify it against their implementation before activation. No publishing, external model data transfer, remote Studio repository or new credential is enabled.
+
+## Availability and checks
+
+- implemented describes a currently existing adapter; backend_only describes a backend without adding an adapter; planned stays unavailable. `adapterReady` in generated descriptions is not authentication or operation approval.
+- Backend-only and planned commands are present in the full registry but are not inserted into MCP, CLI or the existing devlog manifest. Creating an adapter remains the owning W-1/J-1/PS task.
+- Exact MCP input/availability, CLI help/usage and synthetic JSON/CSV projections, complete devlog manifest, registered methods/base scopes/write flags and the seven concrete I/O contracts are checked offline.
+- Per-intent devlog conditional scopes remain a reviewed mapping of its current handler branch. These checks are not a proof of every handler branch or every backend response variant. New types in the seven completed contracts use the shared schema validator; older adapter probes still check their declared result keys.
 
 ```powershell
-node --test test/command-catalog.test.mjs
-node scripts/check-command-catalog.mjs
+node --test test/command-contracts.test.mjs test/command-catalog.test.mjs
 node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/jebris
 npm.cmd run verify
 ```
 
-`npm run verify` includes the checker. It compares exact MCP input schemas and availability, CLI help names/usages, complete devlog manifest fields and backend intent names, registered route method/base scope/write metadata. Synthetic CLI and MCP probes use in-memory Responses and verify transports, supported export options, JSON unwrapping and CSV availability. They never read tokens, connect a socket, run a backend handler, open production data, or call a model. A synthetic token is passed to the CLI configuration port only.
-
-Regenerate only after intentionally changing the catalog:
+Regenerate descriptions after an intentional metadata change:
 
 ```powershell
 node --input-type=module -e 'import {writeFileSync} from "node:fs"; import {loadCatalog,buildSurfaces} from "./contracts/v1/commands/catalog.mjs"; writeFileSync("contracts/v1/commands/surfaces.json",JSON.stringify(buildSurfaces(loadCatalog()),null,2)+"\n");'
 ```
 
-The checker compares generated data without rewriting it. The real Jebris manifest is optionally read through --jebris-root; the repository is never changed. The shared devlog fixture now preserves its existing 13 routing keywords.
-
-## Remaining scope — keep W-3 in_progress
-
-- proposal.list, team.scrum_draft, company.status and portfolio.build are explicit planned placeholders. Their owner must finalize input/result/scopes/transport before activation.
-- prep.request and proposal.decide reuse existing input contract references and route metadata, but complete result contracts and new adapters remain to be finalized.
-- Output probes check declared required keys and adapter projections, not complete JSON Schema validity. This is not a general schema validator or proof of every backend response variant.
-- Conditional devlog scopes are a reviewed compatibility mapping of the existing taskIntent branch. Updating backend per-intent authorization also requires updating this mapping and negative tests; the check does not statically infer handler control flow.
-- This checkpoint adds catalog/parity infrastructure; W-1/J-1/Studio and actual service operation are separate work. Actual AI calls remain prohibited.
-
-Implementation choice: parity checks preserve existing execution code. Ajv and Commander were researched before implementing; no package was installed or source copied. Links and trade-offs are recorded in docs/program/plans/2026-12-04-W-3-command-catalog.md. The generated contract data accounts for the size of this change; runtime src/apps are unchanged.
+The checker reads without rewriting. Its probes inject in-memory Responses and do not open sockets, export files, load real credentials or call a model. Behavior tests create and remove synthetic databases. Core dependency rules remain unchanged; no package was installed or copied. Ajv and Commander research and the parity-check trade-off are recorded in the W-3 plans. Actual AI calls remain prohibited.

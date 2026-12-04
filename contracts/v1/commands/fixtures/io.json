@@ -1,0 +1,256 @@
+[
+  {
+    "command": "prep.request",
+    "direction": "input",
+    "value": {
+      "schemaVersion": 1,
+      "requestId": "PRQ-example-01",
+      "opportunityId": "OPP-1",
+      "revision": 1,
+      "userRef": "usr_example01",
+      "minimalConditions": {
+        "schoolLevel": "high_school",
+        "teamSize": 3
+      },
+      "requestedAction": "draft_proposal"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "prep.request",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "requestId": "PRQ-example-01",
+      "taskId": "TSK-fixture",
+      "state": "proposal_ready",
+      "updatedAt": "2026-12-04T03:00:00Z",
+      "proposalIds": [
+        "PRP-fixture-a",
+        "PRP-fixture-b"
+      ]
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.list",
+    "direction": "input",
+    "value": {
+      "requestId": "PRQ-example-01",
+      "userRef": "usr_example01"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.list",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "requestId": "PRQ-example-01",
+      "taskId": "TSK-fixture",
+      "state": "proposal_ready",
+      "updatedAt": "2026-12-04T03:00:00Z",
+      "proposalIds": [
+        "PRP-fixture-a",
+        "PRP-fixture-b"
+      ]
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.decide",
+    "direction": "input",
+    "value": {
+      "schemaVersion": 1,
+      "proposalId": "PRP-1",
+      "version": 1,
+      "scope": "development",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "decision": "approve",
+      "userRef": "usr_example01",
+      "idempotencyKey": "DEC-example-01"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.decide",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "decisionId": "DEC-00000000-0000-4000-8000-000000000001",
+      "createdTaskIds": [],
+      "pendingWorkIntentId": "WINT-00000000-0000-4000-8000-000000000002"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "team.scrum_draft",
+    "direction": "input",
+    "value": {
+      "projectId": "PRJ-fixture",
+      "actorRef": "opaque:fixture",
+      "date": "2026-12-04"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "team.scrum_draft",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "projectId": "PRJ-fixture",
+      "actorRef": "opaque:fixture",
+      "date": "2026-12-04",
+      "sourceDate": "2026-12-03",
+      "did": [],
+      "generatedWithAi": false,
+      "truncated": false
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "company.status",
+    "direction": "input",
+    "value": {},
+    "schemaVersion": 1
+  },
+  {
+    "command": "company.status",
+    "direction": "result",
+    "value": {
+      "observedAt": 1796353200000,
+      "organization": {
+        "roles": 0,
+        "manuals": 0,
+        "departments": [],
+        "registered": 0,
+        "active": 0,
+        "recordedTrainingComplete": 0,
+        "actualModelCompetenceVerified": null
+      },
+      "operations": {
+        "lastManagementCycleAt": null,
+        "recentCycleObserved": false,
+        "queued": 0,
+        "running": 0
+      },
+      "productionReady": false,
+      "liveModelsEnabled": false,
+      "externalAuthorized": false,
+      "additionalSpendAuthorizedKrw": 0,
+      "companyHealthIndex": null
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "portfolio.build",
+    "direction": "input",
+    "value": {
+      "schemaVersion": 1,
+      "postingId": "posting-fixture",
+      "postingVersion": "v1",
+      "templateId": "template-fixture",
+      "templateVersion": "v1",
+      "idempotencyKey": "draft-fixture-01"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "portfolio.build",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "status": "OK",
+      "requestId": "draft-fixture-01",
+      "revision": 1,
+      "data": {
+        "draftId": "draft-fixture",
+        "state": "DRAFT",
+        "visibility": "private"
+      },
+      "warnings": [],
+      "sourceRefs": [],
+      "nextAllowedActions": [
+        "draft.get",
+        "draft.preview"
+      ]
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.get",
+    "direction": "input",
+    "value": {
+      "proposalId": "PRP-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "userRef": "usr_example01",
+      "version": 1
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "proposal.get",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "proposalId": "PRP-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1,
+      "opportunityRevision": 1,
+      "digest": "sha256:fd15c14a6f9588295890e5303b69de6e0b7b11b37c450eacec32997fdc6eace2",
+      "role": "조사",
+      "goal": "지원 조건 확인",
+      "constraints": [],
+      "currentApproach": "공식 원문 읽기",
+      "alternatives": [
+        {
+          "title": "문서 검토",
+          "tradeoffs": "준비 시간이 짧아요."
+        },
+        {
+          "title": "일정 역산",
+          "tradeoffs": "추천일 확인이 필요해요."
+        }
+      ],
+      "trialSteps": [
+        {
+          "step": 1,
+          "description": "조건을 확인해요."
+        },
+        {
+          "step": 2,
+          "description": "마감을 기록해요."
+        }
+      ],
+      "evidence": [
+        {
+          "claim": "공식 공고가 있어요.",
+          "evidenceRefs": [
+            "ev:official-1"
+          ]
+        }
+      ],
+      "assumptions": [],
+      "cost": {
+        "timeHours": 2,
+        "moneyKrw": 0,
+        "burden": "low"
+      },
+      "scope": {
+        "in": [
+          "공고 검토"
+        ],
+        "out": [
+          "외부 제출"
+        ]
+      },
+      "doneCriteria": [
+        "조건과 마감 기록"
+      ],
+      "contestAiRules": {
+        "allowed": "unknown",
+        "evidenceRefs": []
+      },
+      "createdAt": "2026-12-02T09:00:00+09:00"
+    },
+    "schemaVersion": 1
+  }
+]

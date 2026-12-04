@@ -9,7 +9,7 @@ import {validateContract} from '../src/contract-validate.mjs';
 
 const root=resolve(fileURLToPath(new URL('../contracts/v1/',import.meta.url)));
 const fixtures=join(root,'fixtures');
-const contracts=['candidate','opportunity','prep-request','proposal','decision','event','activity','extension-manifest','planning-kit','project-provision-request'];
+const contracts=['candidate','opportunity','prep-request','proposal','decision','event','activity','extension-manifest','planning-kit','project-provision-request','command-io'];
 const readJson=path=>JSON.parse(readFileSync(path,'utf8'));
 const schemaFiles=()=>readdirSync(root).filter(name=>name.endsWith('.schema.json')).sort();
 const contractNames=()=>schemaFiles().map(name=>name.slice(0,-'.schema.json'.length)).filter(name=>name!=='common');
@@ -30,7 +30,7 @@ test('every schema parses and declares draft 2020-12 $schema and a matching $id'
  }
 });
 
-test('relative $ref targets name an existing schema file and $defs entry',()=>{
+test('relative $ref targets name an existing whole schema or $defs entry',()=>{
  const common=readJson(join(root,'common.schema.json'));
  const refs=[];
  const walk=(node,file)=>{
@@ -42,11 +42,12 @@ test('relative $ref targets name an existing schema file and $defs entry',()=>{
  for(const name of schemaFiles())walk(readJson(join(root,name)),name);
  assert.ok(refs.length>0);
  for(const [file,ref] of refs){
-  const match=/^\.\/([a-z-]+\.schema\.json)#\/\$defs\/([A-Za-z0-9]+)$/.exec(ref);
+  const match=/^\.\/([a-z-]+\.schema\.json)(?:#\/\$defs\/([A-Za-z0-9]+))?$/.exec(ref);
   assert.ok(match,file+': unsupported $ref '+ref);
   assert.ok(schemaFiles().includes(match[1]),file+': missing '+match[1]);
   const target=match[1]==='common.schema.json'?common:readJson(join(root,match[1]));
-  assert.ok(target.$defs&&Object.hasOwn(target.$defs,match[2]),file+': missing def '+ref);
+  if(match[2]) assert.ok(target.$defs&&Object.hasOwn(target.$defs,match[2]),file+': missing def '+ref);
+  else assert.equal(target.$schema,'https://json-schema.org/draft/2020-12/schema',file+': invalid document '+ref);
  }
 });
 

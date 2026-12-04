@@ -1,0 +1,14 @@
+{
+  "command": "portfolio.build",
+  "direction": "input",
+  "value": {
+    "schemaVersion": 1,
+    "postingId": "posting-fixture",
+    "postingVersion": "v1",
+    "templateId": "template-fixture",
+    "templateVersion": "v1",
+    "idempotencyKey": "draft-fixture-01",
+    "ownerRef": "usr_other01"
+  },
+  "schemaVersion": 1
+}

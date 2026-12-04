@@ -5,7 +5,7 @@ const schemaDirectory = new URL('../contracts/v1/', import.meta.url);
 const contracts = new Set([
   'activity', 'candidate', 'decision', 'event', 'extension-manifest',
   'opportunity', 'prep-request', 'proposal',
-  'planning-kit', 'project-provision-request',
+  'planning-kit', 'project-provision-request', 'command-io',
 ]);
 const documents = new Map();
 const validators = new Map();
@@ -74,19 +74,20 @@ function load(file) {
 
 function reference(ref) {
   if (referenceValidators.has(ref)) return referenceValidators.get(ref);
-  const match = /^\.\/([a-z-]+)\.schema\.json#\/\$defs\/([A-Za-z0-9]+)$/u.exec(ref);
+  const match = /^\.\/([a-z-]+)\.schema\.json(?:#\/\$defs\/([A-Za-z0-9]+))?$/u.exec(ref);
   if (!match || (match[1] !== 'common' && !contracts.has(match[1]))) {
     throw new Error('Unsupported v1 schema reference: ' + ref);
   }
   if (referencesInProgress.has(ref)) throw new Error('Circular v1 schema reference: ' + ref);
 
-  const definitions = load(match[1] + '.schema.json').$defs;
-  if (!definitions || !Object.hasOwn(definitions, match[2])) {
+  const document = load(match[1] + '.schema.json');
+  const definitions = document.$defs;
+  if (match[2] && (!definitions || !Object.hasOwn(definitions, match[2]))) {
     throw new Error('Missing v1 schema definition: ' + ref);
   }
   referencesInProgress.add(ref);
   try {
-    const validate = compile(definitions[match[2]]);
+    const validate = compile(match[2] ? definitions[match[2]] : document);
     referenceValidators.set(ref, validate);
     return validate;
   } finally {

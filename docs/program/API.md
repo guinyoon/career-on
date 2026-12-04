@@ -946,3 +946,15 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 | 제브리스 `/api/chat` 일정·대화 | 그대로 제브리스 소유. 확장 라우터가 `/v1/ext/{id}` 호출 |
 | 제브리스 `/api/today`(개인 일정) | 개인 일정 + 관심 기회 마감(이벤트·revision 기준)을 합쳐 표시 |
 | career-on `/api/calendar` (팀·프로젝트) | 유지. 외부 공개는 `/v1/calendar/feeds/*.ics` |
+
+### W-3 명령 계약과 인증 경계 (2026-12-04)
+
+명령별 입력·결과·scope·확인은 `contracts/v1/commands/catalog.json` 및 `contracts/v1/command-io.schema.json`이 정의한다. 전체 목록과 기존 MCP/CLI/devlog 설명은 `surfaces.json`에서 생성한다. 이 등록은 API/토큰을 활성화하지 않는다.
+
+- `proposal.list`는 새 목록 경로가 아니라 본인 준비 요청 GET `/v1/prep-requests/{requestId}?userRef=`의 proposalIds를 이용한다. 현행 scope는 **prep:write**, 주체는 jebris다. 기획안 문서 본문은 기존 proposal:read 조회로 받는다.
+- `team.scrum_draft`는 기존 activity:read GET 조회이며 저장·제출하지 않는다. 현재 KST date와 workspace/project/actor grant를 확인한다.
+- `company.status`는 기존 `/api/company/readiness`의 Enterprise 인증·work:read를 유지한다. `/v1` 서비스 토큰이나 Studio 토큰을 공유하지 않는다. J-1용 서비스 입구는 이 계약만으로 생기지 않는다.
+- `portfolio.build`는 PS-I1용 **제안 계약**으로, Studio의 비공개 draft.create에 대응한다. draft:write, 확인 필수, planned/adapterReady=false다. ownerRef·원문 경험·게시 플래그를 입력으로 받지 않는다. 실제 Studio 경로·토큰·운영 연결은 미구현/비활성이며 PS-I1/M1/I5의 구현과 승인을 별도로 검증한다.
+- 준비 응답은 proposal_ready·requestId·taskId·proposalIds·updatedAt, 결정 응답은 decisionId·createdTaskIds 및 선택적 pendingWorkIntentId로 검증한다. 미배달 intent와 배달 task가 동시에 있다고 주장하는 응답은 계약 위반이다.
+
+W-3 계약의 로컬 합성 검증과 운영 승인/실환경 검증은 구분한다. 실제 AI 호출 금지는 유지한다.

@@ -121,6 +121,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · W-3 명령 카탈로그 완료 · 검증코드 59eface
+
+- [확인] ba25f6f의 원격 CI run47261776146 success, 기준 develop clean 확인 후 지정 worktree에서 재개했다. 25개 명령의 기존 MCP/CLI/devlog 계약 일치를 유지하고 남은 상세 I/O를7개로 완성했다. proposal.list는 본인 준비 요청의 proposalIds를 조회하고, proposal.get은 userRef·선택 version·정확한 PRP-40hex ID를 요구한다. 미제공 MCP get_proposal의 기존 입력과 available=false는 보존했다.
+- [확인] team.scrum_draft는 기존 activity:read GET이다. 회사 현황은 기존 /api/company/readiness의 Enterprise work:read 인증으로 정의했고 v1 서비스 토큰과 혼용하지 않는다. Studio portfolio.build는 draft:write·확인 필수의 비공개 DRAFT 계약으로 구체화했지만 PS-I1용 제안이며 planned/adapterReady=false다. 생성 registry는 이 제안 상태와 선행 PS-I1/M1/I5를 유지한다. 운영 경로·토큰·실행자는 추가하지 않았다.
+- [검증] node --test test/command-contracts.test.mjs test/command-catalog.test.mjs test/contracts-fixtures.test.mjs 종료0,73/73. 실제 합성 prep/decision 원장의 재전송·소유자·pending/delivered 결과, scrum 날짜/actor 및 회사 scope를 검증했다. node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/jebris 종료0. npm.cmd run verify 종료0: 본체1088 중1076통과·실패0·skip12, MCP24/24·CLI34/34. node scripts/check-feature-list.mjs·git diff --check 종료0, credential 패턴0. 로그 %TEMP%/codex-W3-contracts-locked-verify.log. 검증코드는 refs/archive/codex/2026-12-04/W-3-contracts-tested에 보존했다.
+- [실패/시정] 초기 전체검증은 스키마 inventory와 whole-document ref 검사2건 실패했다. command-io를 표준 valid/invalid fixture·schemaVersion1·허용된 기존 로컬 문서 참조 검사에 등록했다. 테스트를 제거하거나 건너뛰지 않았다. 독립 리뷰의 proposal.get 소유자/정확한 ID 입력 및 생성 registry 제안 표시 지적도 실패 회귀 검사 후 수정했다. 재검토에서 W-3 metadata/catalog 수용 기준의 중요한 차단 결함은 없었다. 전체 JSON Schema 표준·모든 응답 분기·운영 실환경 검증을 주장하지 않는다.
+- [결정/다음] feature-list W-3=done은 명령 카탈로그·구체 계약·생성·기존 adapter 검사 범위다. W-1/J-1/Studio 제품 구현 완료가 아니다. 기존 develop 승인 절차로 통합·기준 동기화 후 §3 표1-2 W-1 창립자 포털 통합 홈을 다음 재개 지점으로 둔다. F-4는 founderConfirmed=2026-12-04, in_progress를 유지했다. F19-F20·jebris-D26·X-5 원본 체크포인트는 건드리지 않았다. 실제 AI 호출0·계속 금지, 운영 DB·발송·배포·봇 등록·Studio 원격 변경 없음.
+
 ### 2026-12-04 · W-3 초기 명령 카탈로그 · 검증코드 70c6009
 
 - [확인] F-4 승인 후보6e5ea32에 승인 기록만 추가한01f022b를 origin/develop push 완료. 원격 SHA·기준 worktree 일치, GitHub ci run47257616142 success. founderConfirmed=2026-12-04와 in_progress 유지, 제품 코드 변경 없음. 원본/통합tip archive 보존 후 F-4 worktree·브랜치 정리 완료.

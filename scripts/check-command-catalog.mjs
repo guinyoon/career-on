@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {registeredRoutes} from './command-catalog-routes.mjs';
 import {probeAdapters} from './command-catalog-probes.mjs';
+import {checkCommandContracts} from './command-contract-validation.mjs';
 import {resolve} from 'node:path';
 import {TOOLS} from '../apps/mcp/src/tools.mjs';
 import {main} from '../apps/cli/src/cli.mjs';
@@ -23,5 +24,6 @@ if (args.length) {
 }
 errors.push(...checkRoutes(catalog,registeredRoutes()));
 errors.push(...await probeAdapters(catalog));
+errors.push(...checkCommandContracts(catalog));
 if (errors.length) { process.stderr.write(errors.join('\n')+'\n'); process.exitCode=1; }
 else process.stdout.write('Command catalog: '+catalog.commands.length+' commands, MCP/CLI/devlog parity, generated surfaces current; offline\n');
