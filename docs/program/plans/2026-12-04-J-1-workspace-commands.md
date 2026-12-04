@@ -1,0 +1,18 @@
+# J-1 workspace commands
+
+Reuse the W-3 catalog and existing v1/PreparationClient policies, transport and deterministic write keys. A bounded local rules router extracts only opaque opportunity/request/proposal/project IDs. Chat supplies its authenticated member and server session ID; no raw utterance/profile/schedule/history leaves Jebris. Writes require a short-lived confirmation in the same member/session, and uncertain outcomes keep the same operation for a manual retry. Existing devlog manifest remains its existing path. Portfolio stays unavailable until its owning implementation exists.
+
+Default disabled. Catalog/env/account/actor mapping configuration and service credentials remain GO-LIVE approvals. company.status uses a distinct Enterprise token and explicit member-ref allow mapping, never the v1 token. Team actor mapping is explicit, not inferred from the member profile. No model fallback for matched workspace commands that fail. Core personal assistant paths remain independent. No actual API calls, registration, deployment or secrets in tests.
+
+Tests: local routing/minimum slots, catalog drift/confirmation/auth domains, same-session confirmation/cancel/expiry/concurrency/uncertain retry, owner isolation, actual API replay path reused, unrelated personal request and extension failure isolation. Full Java compile/tests and shared catalog checks before risk external-effect push confirmation. Keep in_progress until real configuration and live browser verification.
+
+## Recovery and review ledger
+
+### 2026-12-04 · J-1 복구·합성 검증 및 push 확인 대기 · 제브리스 후보3ef847b
+
+- [복구] CODEX 전체·§1 순서의 문서와 양쪽 AGENTS를 읽고 GUINYOON/.worktrees/career-on-J-1·jebris-J-1에서만 작업했다. status/diff 확인 후 구인윤 미커밋2개를67bb6c7, 제브리스 status14항목/실제15파일을244b65d로 먼저 커밋했다. §4에 의미 있는 단계마다·최소30분마다 체크포인트 규칙을6a66e9d로 추가했다. 수정 체크포인트는제브리스aa05b5a다. 원본과 수정본은 각 저장소 refs/archive/codex/2026-12-04/J-1-recovered 및 J-1-tested에 보존한다.
+- [구현] W-3 카탈로그의 경로·scope·확인·인증 영역을 검사하고 공고/준비/기획안/스크럼/회사 명령을 규칙으로 고른다. 기존 PreparationClient의 실제 전송·소유자 확인·멱등 키를 재사용한다. 로그인 회원/서버세션별5분 확인·취소·동시실행 차단·결과불명 시 동일입력 수동 재확인, 전체 기획안 카드/D26 동의를 제공한다. 기존 devlog manifest는 유지, portfolio는 미제공이다. 대화/프로필/개인 일정/기록 원문을 보내지 않는다. 기본 비활성, 회사 Enterprise 토큰·회원 매핑은 v1과 분리한다.
+- [리뷰/시정] 읽기 전용 독립 리뷰의 Important3건을 재현하고 수정했다: usr_ 전용 actor 검증으로 opaque:actor-a가 차단됨→활동 계약용 명시 매핑/인코딩; 한국어 보완이 본체로 빠짐→4가지 결정어 동일 처리; 결정 성공 영수증 누락→생성업무/대기intent/새업무없음 구분. 각각 실패 RED 확인 후 집중 GREEN, 전체 재실행40/40. Minor: 스크럼 출처일·인용·부분결과 표시 보강은 보류하고 README에 한계를 적었다. opportunity.get/proposal.get은 준비/비교 내부 조회로 사용하며 직접 선택 명령은 이번 범위 밖이다. 실제 자격 설정·Tomcat/Oracle·실화면·외부운영 동작은 GO-LIVE 별도 검수다.
+- [검증] JEBRIS_REQUIRE_NODE=1·JEBRIS_CONTRACTS_DIR=C:/Users/user/Documents/GUINYOON/.worktrees/career-on-J-1/contracts/v1·C:/Program Files/Git/bin/bash.exe tools/run-tests.sh --fetch-servlet-api 종료0: 전체88소스컴파일·테스트클래스40/40·공유fixture18·배포가드30/30. npm.cmd run verify 종료0: 본체1124/1111통과/실패0/skip13·MCP24/24·CLI34/34. node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/.worktrees/jebris-J-1 종료0·27명령. feature-list와 전체브랜치 diff 검사 종료0, 제브리스 추가 줄 credential 패턴0건. 마지막 EOF 공백만 제거했으며 검증 트리와 공백 제외 차이0이다. npm ci --ignore-scripts는 기존lock 설치·기존5moderate이며 의존성/lock 변경0이다.
+- [로그/복구] %TEMP%/codex-J1-resume-jebris.log·codex-J1-final-jebris.log·codex-J1-final-verify.log·codex-J1-npm-ci.log. 코드 복구는 최종 J-1 커밋 revert, 명령 비활성·원장/영수증 보존이다. 자동 자원 삭제는 없다.
+- [창업자 대기] J-1 external-effect인 기본비활성 합성검증 후보의 양쪽 origin/develop push 확인. founderConfirmed 미기록·J-1=in_progress 유지. 제브리스 단일후보3ef847b, 구인윤은 이 기록/§4 규칙을 같은 J-1 브랜치에 포함한다. 승인 뒤 origin 재확인→승인 기록→develop push→기준 ff-only 동기화, 다음 J-2 독립동작 검증. X-5는 보존한다. 운영설정·배포·키발급·봇등록·외부발송·AI호출·main/upstream/PR/Studio 원격 변경은 하지 않았다.

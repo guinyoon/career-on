@@ -3322,7 +3322,7 @@
    "phase": "W",
    "repo": "jebris",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 명령 확장 (워크스페이스 명령 호출)",
    "acceptance": [
     "카탈로그 기반 opportunity·prep·proposal·team·devlog·company 확장",
@@ -3336,8 +3336,15 @@
    "owns": [
     "src/main/java/jebris/extension/commands/"
    ],
-   "evidence": null,
-   "notes": "D29 2026-12-04 창업자. PLAN.md §3.",
+   "evidence": {
+    "command": "JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=C:/Users/user/Documents/GUINYOON/.worktrees/career-on-J-1/contracts/v1 C:/Program Files/Git/bin/bash.exe tools/run-tests.sh --fetch-servlet-api; npm.cmd run verify; node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/.worktrees/jebris-J-1; node scripts/check-feature-list.mjs; git diff --check origin/develop...HEAD",
+    "exit": 0,
+    "result": "Synthetic only: Jebris 88 sources full compile, 40/40 test classes, 18 shared fixtures, deploy guard 30/30; core 1124 total/1111 pass/0 fail/13 skip, MCP24/24 CLI34/34; catalog27; Important review findings3 fixed RED to GREEN; deferred minor scrum citation/source-date/truncation display. Default disabled; live configuration/browser and risk develop push approved 2026-12-04; operations activation prohibited.",
+    "date": "2026-12-04",
+    "founderConfirmed": "2026-12-04",
+    "commit": "jebris:3ef847b (tested aa05b5a, EOF whitespace only)"
+   },
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3. J-1 local candidate verified; external-effect develop push approved 2026-12-04 (3ef847b / 5278641); operations activation prohibited. Default disabled; real Tomcat/Oracle and credentials remain GO-LIVE.",
    "risk": [
     "external-effect"
    ]
