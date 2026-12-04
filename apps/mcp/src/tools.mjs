@@ -117,8 +117,8 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'list_opportunities',
-    title: 'List opportunities (not available yet)',
-    description: '[NOT AVAILABLE YET] Planned: GET /v1/opportunities list with state/deadline filters (API.md §2.2.2). The backend serves only single opportunities today; use get_opportunity or list_events instead.',
+    title: 'List opportunities (MCP binding not enabled)',
+    description: '[NOT AVAILABLE YET] Planned: GET /v1/opportunities list with state/deadline filters (API.md §2.2.2). This MCP binding remains disabled while the founder portal can use the scoped list route; use get_opportunity or list_events here.',
     inputSchema: {
       type: 'object',
       properties: {

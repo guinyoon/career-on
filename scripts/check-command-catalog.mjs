@@ -1,5 +1,6 @@
 // Offline only: no token reads, HTTP requests, provider execution or generated writes.
 import {readFileSync} from 'node:fs';
+import {PORTAL_WORKSPACE_COMMANDS} from '../src/portal-workspace.mjs';
 import {registeredRoutes} from './command-catalog-routes.mjs';
 import {probeAdapters} from './command-catalog-probes.mjs';
 import {checkCommandContracts} from './command-contract-validation.mjs';
@@ -7,7 +8,7 @@ import {resolve} from 'node:path';
 import {TOOLS} from '../apps/mcp/src/tools.mjs';
 import {main} from '../apps/cli/src/cli.mjs';
 import {DEVLOG_INTENTS} from '../src/ext/devlog.mjs';
-import {loadCatalog, buildSurfaces, checkSurfaces, checkRoutes} from '../contracts/v1/commands/catalog.mjs';
+import {loadCatalog, buildSurfaces, checkSurfaces, checkRoutes, checkPortalBindings} from '../contracts/v1/commands/catalog.mjs';
 import {isDeepStrictEqual} from 'node:util';
 const args = process.argv.slice(2);
 if (args.length && (args.length !== 2 || args[0] !== '--jebris-root')) throw Error('usage: node scripts/check-command-catalog.mjs [--jebris-root PATH]');
@@ -23,6 +24,7 @@ if (args.length) {
   errors.push(...checkSurfaces(catalog,{tools:TOOLS,cliHelp,devlogIntents:DEVLOG_INTENTS,manifest}));
 }
 errors.push(...checkRoutes(catalog,registeredRoutes()));
+errors.push(...checkPortalBindings(catalog,PORTAL_WORKSPACE_COMMANDS));
 errors.push(...await probeAdapters(catalog));
 errors.push(...checkCommandContracts(catalog));
 if (errors.length) { process.stderr.write(errors.join('\n')+'\n'); process.exitCode=1; }

@@ -5,6 +5,21 @@
 
 ---
 
+### 2026-12-04 · W-1 develop push 승인 · 후보 e736b2b
+
+- [승인] 창업자가 후보 e736b2b의 develop push를 명시 승인했다. W-1 evidence.founderConfirmed=2026-12-04, done은 로컬 합성·브라우저 수용 기준과 독립 검토 범위이며 운영 활성화 완료가 아니다.
+- [확인] git fetch origin·git rebase origin/develop 종료0, 원격1732f8a·후보e736b2b clean. 기존 검증 제품 코드 변경 없이 승인 기록만 추가한다. 전체 검증·Chromium 결과는 아래 검증코드 b0cdeab 기록과 동일하다.
+- [다음] 승인 기록을 포함해 develop push·기준 worktree ff-only 동기화 후 원본/통합 tip을 archive 보존한다. 합성 메모리 fixture로 직접 포털을 여는 명령을 검증해 안내하고, §3 표2-1 F-19·2-2 F-20의 두 원본 체크포인트를 인수한다. 배포·운영 자격 발급·main/upstream/PR·Studio 원격은 승인 범위 밖이다.
+
+### 2026-12-04 · W-1 포털 통합 홈 승인 후보 · 검증코드 b0cdeab
+
+- [확인] CODEX 전체와 §1 순서의 PLAN·최신 기록·양쪽 AGENTS·HANDOVER 결정/승인·GO-LIVE·WORKFLOW 완료/증거·PRACTICE·W-1 항목을 읽고 지정 worktree에서 재개했다. 미커밋21개를414f67e로 먼저 체크포인트했고 archive 참조로 보존했다. 원격1732f8a fetch/rebase 종료0, 최종 ls-remote도1732f8a다.
+- [구현] 기존 포털 admin 로그인 뒤 공고 목록·공식 링크·마감·서류·준비 일정·기획안 비교·결정과 업무/캘린더/팀 진입을 제공한다. loopback 고정 action 서버 게이트웨이와 기존 v1 원장을 재사용한다. same Origin/JSON·no-store·고정 owner·서버 전용 서비스 토큰·명시 확인·세션 내 같은 키 수동 재시도, 기본 미설정503. 새 DB/마이그레이션/실행자 없음.
+- [검증] npm.cmd run verify 종료0: 본체1097/1084통과/실패0/skip13, MCP24/24·CLI34/34. powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portal-browser.ps1 종료0, 실제 합성 Chromium2/2, skip0. 홈/데스크톱/390px 모바일 스크린샷 직접 확인. 독립 검토자 집중 재실행 node --test test/portal-workspace.test.mjs test/command-catalog.test.mjs test/command-contracts.test.mjs 종료0,38/38. node scripts/check-command-catalog.mjs --jebris-root C:/Users/user/Documents/GUINYOON/jebris·node scripts/check-feature-list.mjs·git diff --check origin/develop...HEAD 종료0. 추가 줄 credential 패턴0건. 로그 %TEMP%/codex-W1-final-verify.log.
+- [실패/시정] 모바일 sidebar 최소 너비로 본문 가로 넘침을 수정했다. 독립 리뷰에서 발견한 저장된 요청의 이전 공고 문맥 잔존·마감 종류/접수 기본값 누락·boolean AI 표시를 실패 회귀 검사 후 수정했다. 테스트 자체의 브라우저 변수 재선언과 설명 문구까지 비교한 assertion도 바로잡았다. 재검토 차단 결함0. 일반 verify의13skip에는 기존 opt-in과 W-1 브라우저가 포함되며 포털2개는 별도로 실제 실행했다. 나머지 opt-in 실환경 검사를 실행했다고 주장하지 않는다.
+- [한계/복구] 키는 메모리만 사용한다. 불명확한 쓰기 뒤 reload/logout 시 원장 대사 전 새 요청 생성 금지. 저장 요청 재열기는 연관 공고를 추측하지 않고 이전 선택을 비운다. 기존 work 바인딩이 없으면 승인 결과는 pending intent로 남는다. 운영 설정·토큰 발급·배포·AI 호출·개인 데이터·Studio 원격 변경 없음. 코드 롤백은 최종 W-1 커밋 revert이며 원장은 보존한다.
+- [창업자 대기] risk:security develop push 확인. 단일 로컬 후보로 정리하고 W-1=in_progress·founderConfirmed 미기록 유지. 승인 뒤 최신 원격 재확인→승인 기록/상태 갱신→develop push→기준 ff-only 동기화·archive 정리. 다음 기능은 CODEX §3 묶음2 F-19/F-20 원본 체크포인트 재개이며 이 후보 승인 전 새 브랜치를 만들지 않았다.
+
 ### 2026-12-04 · W-3 명령 카탈로그 완료 · 검증코드 59eface
 
 - [확인] ba25f6f의 원격 CI run47261776146 success, 기준 develop clean 확인 후 지정 worktree에서 재개했다. 25개 명령의 기존 MCP/CLI/devlog 계약 일치를 유지하고 남은 상세 I/O를7개로 완성했다. proposal.list는 본인 준비 요청의 proposalIds를 조회하고, proposal.get은 userRef·선택 version·정확한 PRP-40hex ID를 요구한다. 미제공 MCP get_proposal의 기존 입력과 available=false는 보존했다.

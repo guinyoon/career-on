@@ -1,4 +1,5 @@
 import {makePortal,ManualOperation} from '../src/manual-company-portal.mjs';
+import {createPortalWorkspace} from '../src/portal-workspace.mjs';
 import {readCollectionStatus} from '../src/intake/collection-status.mjs';
 import {SpecialInstructions} from '../src/special-instructions.mjs';
 import {openV1StagingStore,readV1CompanyNextActions} from '../src/v1-staging.mjs';
@@ -58,6 +59,7 @@ try{
    requireFounderHeartbeat:!backgroundMode,journal
   });
   server=makePortal({adminSecret,operation,specialInstructions,instructionPrincipal:commandPrincipal,
+   workspaceRequest:createPortalWorkspace({env:process.env}),
    officialDiscoveryRequest:async(action,input)=>action==='read'?readOfficialDiscoveryState(root):action==='capture'?captureOfficialSourcesToStaging(root,input.sourceIds):(()=>{throw Object.assign(Error('unknown official discovery action'),{status:404});})(),
    readDashboard:()=>readV1FounderDashboard(commandStore.db,workspace),
    readCollectionStatus:()=>readCollectionStatus(commandStore.db,workspace),

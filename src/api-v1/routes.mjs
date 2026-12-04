@@ -2,6 +2,7 @@
 // Route shape: {method, path: RegExp, auth, scope, write, query, exemptPaths, handler}.
 // `auth:false` routes are public; `scope:null` means any authenticated principal.
 import {validateContract} from '../contract-validate.mjs';
+import {opportunityListRoutes} from './opportunity-list.mjs';
 import {V1Error, V1_SCHEMA_VERSION} from './errors.mjs';
 import {candidateRoutes, unavailableCandidateSource} from './candidates.mjs';
 import {eventRoutes, unavailableEventSource} from './events.mjs';
@@ -32,6 +33,7 @@ export function defaultRoutes({authState, opportunities = emptyOpportunitySource
     ...candidateRoutes({candidates}),
     // P0-11 event feed (src/api-v1/events.mjs); 503 until an event source (schema V15 database) is configured.
     ...eventRoutes({events, collectionEvents}),
+    ...opportunityListRoutes(opportunities),
     ...preparationPlanRoutes(opportunities, opportunityId),
     ...preparationChecklistRoutes(opportunities, opportunityId),
     {

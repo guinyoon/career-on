@@ -3245,7 +3245,7 @@
    "phase": "W",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "창립자 포털 통합 홈 (제브리스 없이 직접 사용)",
    "acceptance": [
     "포털에서 공고 목록·준비 요청·일정·서류·기획안 비교·승인·업무·팀 현황 처리",
@@ -3257,10 +3257,22 @@
     "P3-C"
    ],
    "owns": [
-    "web/portal-workspace"
+    "web/portal-workspace",
+    "src/portal-workspace.mjs",
+    "src/api-v1/opportunity-list.mjs",
+    "test/portal-workspace",
+    "test-support/portal-workspace-fixture.mjs"
    ],
-   "evidence": null,
-   "notes": "D29 2026-12-04 창업자. PLAN.md §3."
+   "risk": ["security"],
+   "evidence": {
+    "command": "npm.cmd run verify; powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portal-browser.ps1; node scripts/check-feature-list.mjs; git diff --check origin/develop...HEAD",
+    "exit": 0,
+    "result": "core 1097/1084/0/13 (tests/pass/fail/skip); MCP24/24; CLI34/34; actual Chromium2/2; independent focused38/38; security develop push approved 2026-12-04",
+    "date": "2026-12-04",
+    "commit": "b0cdeab",
+    "founderConfirmed": "2026-12-04"
+   },
+   "notes": "D29. W-1 포털·loopback 게이트웨이·공고 목록 구현, 합성 검증·독립 재검토 완료, 보안 risk develop push 확인 대기. 로그인/Origin/no-store와 기존 prep/decision 원장 재사용. 공용 라우터·startup·카탈로그·CSS 조립 파일은 이 작업에서 직렬 변경한다. 운영 설정·토큰 발급·배포·실호출 없음."
   },
   {
    "id": "W-2",

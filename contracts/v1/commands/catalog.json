@@ -238,6 +238,22 @@
             "envelope": "careeron-source-envelope",
             "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
           }
+        },
+        "portal": {
+          "action": "opportunity",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              }
+            },
+            "required": [
+              "opportunityId"
+            ],
+            "additionalProperties": false
+          }
         }
       }
     },
@@ -557,7 +573,7 @@
         ],
         "properties": {}
       },
-      "availability": "planned",
+      "availability": "implemented",
       "transport": {
         "method": "GET",
         "path": "/v1/opportunities",
@@ -568,6 +584,33 @@
         "mcp": {
           "name": "list_opportunities",
           "available": false
+        },
+        "portal": {
+          "action": "opportunities",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "needs_review",
+                  "closed",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
         }
       }
     },
@@ -590,7 +633,7 @@
         ],
         "$ref": "../proposal.schema.json"
       },
-      "availability": "backend_only",
+      "availability": "implemented",
       "transport": {
         "method": "GET",
         "path": "/v1/proposals/{proposalId}",
@@ -607,6 +650,27 @@
               "proposalId": {
                 "type": "string",
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              }
+            },
+            "required": [
+              "proposalId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "portal": {
+          "action": "proposal",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "proposalId": {
+                "type": "string",
+                "pattern": "^PRP-[a-f0-9]{40}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -1637,14 +1701,65 @@
         "type": "object",
         "$ref": "../command-io.schema.json#/$defs/preparationResult"
       },
-      "availability": "backend_only",
+      "availability": "implemented",
       "transport": {
         "method": "POST",
         "path": "/v1/prep-requests",
         "service": "careeron",
         "authentication": "v1-service-token"
       },
-      "bindings": {}
+      "bindings": {
+        "portal": {
+          "action": "prepare",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,80}$"
+              },
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "minimalConditions": {
+                "type": "object",
+                "properties": {
+                  "schoolLevel": {
+                    "enum": [
+                      "elementary_school",
+                      "middle_school",
+                      "high_school",
+                      "university",
+                      "other"
+                    ]
+                  },
+                  "teamSize": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              "confirmed": {
+                "const": true
+              }
+            },
+            "required": [
+              "requestId",
+              "opportunityId",
+              "revision",
+              "confirmed"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
     },
     {
       "name": "proposal.list",
@@ -1660,14 +1775,31 @@
         "type": "object",
         "$ref": "../command-io.schema.json#/$defs/preparationResult"
       },
-      "availability": "backend_only",
+      "availability": "implemented",
       "transport": {
         "service": "careeron",
         "authentication": "v1-service-token",
         "method": "GET",
         "path": "/v1/prep-requests/{requestId}"
       },
-      "bindings": {},
+      "bindings": {
+        "portal": {
+          "action": "request",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,80}$"
+              }
+            },
+            "required": [
+              "requestId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
       "authorization": "Jebris principal and owning userRef are required. Lists proposalIds from the preparation record; fetch documents separately using proposal.get and proposal:read."
     },
     {
@@ -1684,14 +1816,60 @@
         "type": "object",
         "$ref": "../command-io.schema.json#/$defs/decisionResult"
       },
-      "availability": "backend_only",
+      "availability": "implemented",
       "transport": {
         "method": "POST",
         "path": "/v1/decisions",
         "service": "careeron",
         "authentication": "v1-service-token"
       },
-      "bindings": {}
+      "bindings": {
+        "portal": {
+          "action": "decide",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "proposalId": {
+                "type": "string",
+                "pattern": "^PRP-[a-f0-9]{40}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              },
+              "decision": {
+                "enum": [
+                  "approve",
+                  "rework",
+                  "reject",
+                  "defer"
+                ]
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{8,80}$"
+              },
+              "confirmed": {
+                "const": true
+              }
+            },
+            "required": [
+              "proposalId",
+              "version",
+              "digest",
+              "decision",
+              "idempotencyKey",
+              "confirmed"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
     },
     {
       "name": "team.scrum_draft",
@@ -1770,6 +1948,189 @@
         "PS-M1",
         "PS-I5"
       ]
+    },
+    {
+      "name": "prep.checklist",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+          }
+        },
+        "required": [
+          "opportunityId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision",
+          "items",
+          "schoolNominationDeadlines"
+        ]
+      },
+      "availability": "implemented",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}/preparation-checklist"
+      },
+      "bindings": {
+        "portal": {
+          "action": "checklist",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              }
+            },
+            "required": [
+              "opportunityId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "name": "prep.plan",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "opportunityId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "deadlineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                },
+                "durationMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 525600
+                },
+                "predecessors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "id",
+                "durationMinutes",
+                "predecessors"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bufferMinutes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "opportunityId",
+          "revision",
+          "deadlineId",
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "opportunityId",
+          "revision",
+          "startsAt",
+          "planningCutoffAt",
+          "stages"
+        ]
+      },
+      "availability": "implemented",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/opportunities/{opportunityId}/preparation-plan"
+      },
+      "bindings": {
+        "portal": {
+          "action": "plan",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "opportunityId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "deadlineId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "durationMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 525600
+              },
+              "bufferMinutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 525600
+              }
+            },
+            "required": [
+              "opportunityId",
+              "revision",
+              "deadlineId",
+              "durationMinutes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
     }
   ]
 }

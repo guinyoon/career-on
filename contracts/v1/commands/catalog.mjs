@@ -41,7 +41,7 @@ export function validateCatalog(catalog) {
     if (c.unresolved || (!c.resultSchema?.$ref && !c.resultSchema?.required?.length)) issue('incomplete result contract');
     if (c.transport?.method === 'GET' && c.effect !== 'read') issue('GET must be read');
     if (!record(c.bindings)) { issue('missing bindings'); continue; }
-    if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris'].includes(k))) issue('unknown binding');
+    if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris','portal'].includes(k))) issue('unknown binding');
     if (c.bindings.mcp) {
       const b = c.bindings.mcp;
       if (typeof b.name !== 'string' || typeof b.available !== 'boolean') issue('invalid MCP binding');
@@ -55,6 +55,7 @@ export function validateCatalog(catalog) {
       if (cli.has(key)) issue('duplicate CLI binding'); cli.add(key);
       if (c.availability !== 'implemented') issue('availability cannot enable an unimplemented CLI binding');
     }
+    if (c.bindings.portal && (c.availability !== 'implemented' || typeof c.bindings.portal.action !== 'string' || !record(c.bindings.portal.inputSchema))) issue('invalid portal availability or binding');
     if (c.bindings.jebris && (c.availability !== 'implemented' || c.bindings.jebris.intent !== c.name)) issue('invalid jebris availability or intent');
   }
   return errors;
@@ -64,7 +65,8 @@ export function buildSurfaces(catalog) {
   if (errors.length) throw new Error(errors.join('\n'));
   return {schemaVersion:1,
     commands:catalog.commands.map(c=>({name:c.name,aliases:c.aliases??[],designStatus:c.designStatus??"specified",implementationDependsOn:c.implementationDependsOn??[],inputSchema:c.inputSchema,scopes:c.scopes,confirmation:c.confirmation,effect:c.effect,resultSchema:c.resultSchema,availability:c.availability,transport:c.transport,
-      adapterReady:Boolean(c.bindings.cli||c.bindings.jebris||c.bindings.mcp?.available)})),
+      adapterReady:Boolean(c.bindings.portal||c.bindings.cli||c.bindings.jebris||c.bindings.mcp?.available)})),
+    portal:catalog.commands.filter(c=>c.bindings.portal).map(c=>({command:c.name,...c.bindings.portal,scopes:c.scopes,confirmation:c.confirmation,resultSchema:c.resultSchema})),
     mcp:catalog.commands.filter(c => c.bindings.mcp).map(c => ({command:c.name,...c.bindings.mcp,inputSchema:c.bindings.mcp.inputSchema??c.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
     cli:catalog.commands.filter(c => c.bindings.cli).map(c => ({command:c.name,...c.bindings.cli,inputSchema:c.bindings.cli.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
     extensions:Object.fromEntries(Object.entries(catalog.extensions).map(([id,template]) => [id,{...template,
@@ -112,4 +114,9 @@ export function checkRoutes(catalog, routes) {
     }
   }
   return errors;
+}
+
+export function checkPortalBindings(catalog,commands){
+ const expected=catalog.commands.filter(c=>c.bindings.portal).map(c=>[c.bindings.portal.action,c.name]).sort();
+ return same(expected,Object.entries(commands).sort())?[]:['portal command bindings differ'];
 }

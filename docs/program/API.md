@@ -577,7 +577,7 @@
 ### 2.2.2 기회 (opportunity)
 
 **GET `/v1/opportunities`** — scope `opportunity:read`.
-query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`, `deadlineTo`(날짜), `updatedSince`(instant), `limit`, `cursor`. 정렬 `(updatedAt desc, opportunityId)`.
+W-1 구현: query는 `state`(`open|needs_review|closed|cancelled`), `limit`(기본 50, 1–100), `cursor`만 허용한다. 설정된 OpportunityRevisionStore의 workspace에서 최신 revision을 `opportunityId` 오름차순으로 읽는다. 커서는 마지막 스캔 ID·state에 묶인 base64url이며 불일치는 400이다. state 필터는 한 번 읽은 페이지에 적용하므로 빈 페이지여도 `nextCursor`가 있으면 계속 읽는다. 목록 소스 미설정은 503이며 빈 성공으로 바꾸지 않는다. `category`·기간 검색·updatedAt 정렬은 미구현 제안이다.
 
 ```json
 {
@@ -958,3 +958,22 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 준비 응답은 proposal_ready·requestId·taskId·proposalIds·updatedAt, 결정 응답은 decisionId·createdTaskIds 및 선택적 pendingWorkIntentId로 검증한다. 미배달 intent와 배달 task가 동시에 있다고 주장하는 응답은 계약 위반이다.
 
 W-3 계약의 로컬 합성 검증과 운영 승인/실환경 검증은 구분한다. 실제 AI 호출 금지는 유지한다.
+
+
+### W-1 창립자 포털 워크스페이스 게이트웨이 (2026-12-04)
+
+`POST /api/portal/workspace/{action}`는 기존 포털 admin bearer·정확한 same Origin·`Content-Type: application/json`을 요구한다. body 16KiB, 응답 no-store, 허용 action 외 범용 proxy 없음. 서버 내부의 기존 `/v1` 호출은 timeout 3초·redirect 거부·JSON 1MiB 상한을 적용한다. v1 오류는 code/status만 반환하며 예외와 서비스 토큰을 응답에 싣지 않는다.
+
+| action | 입력 (공통 userRef/token 입력 금지) | 기존 명령/경로 |
+|---|---|---|
+| opportunities | cursor?, limit?, state? | opportunity.search / GET /v1/opportunities |
+| opportunity / checklist | opportunityId | opportunity.get / prep.checklist |
+| plan | opportunityId, revision, deadlineId, durationMinutes, bufferMinutes? | prep.plan (단일 준비 작업, 사용자 예상 시간) |
+| prepare | requestId, opportunityId, revision, minimalConditions?, confirmed:true | prep.request |
+| request | requestId | proposal.list (소유자 준비 요청의 proposalIds) |
+| proposal | proposalId, version? | proposal.get |
+| decide | proposalId, version, digest, decision, idempotencyKey, confirmed:true | proposal.decide (development scope) |
+
+코드 설정 인터페이스: `CAREERON_PORTAL_WORKSPACE_API`는 명시적인 `http://127.0.0.1:<port>` origin만 받는다. `CAREERON_PORTAL_WORKSPACE_TOKEN`은 사전 승인된 v1 서비스 토큰이며 `CAREERON_PORTAL_WORKSPACE_USER_REF`로 창립자 1인을 서버에서 고정한다. 브라우저는 이 값들을 받거나 바꾸지 못한다. 모두 미설정인 기본값은 503이다. 토큰 발급·principal/scope/userRef 매핑·운영 설정은 GO-LIVE의 별도 승인 사항이다.
+
+준비와 결정은 확인 대화상자를 거친다. 같은 화면 세션 내 재시도는 같은 request/idempotency 키를 사용하며 자동 재전송하지 않는다. 응답 유실·timeout은 `outcome_unknown`이다. 키는 메모리에만 있으므로 새로고침/로그아웃 뒤 미확인 쓰기는 원장 대사 전 새 요청으로 다시 만들지 않는다. 저장된 요청 번호로 재조회할 수 있으나 결과가 불명인 요청의 자동 복구는 구현하지 않았다. 게이트웨이는 새로운 승인 원장이나 업무 실행자를 만들지 않는다. 업무 연결 미설정 시 기존 pendingWorkIntent 결과를 표시한다.

@@ -104,7 +104,7 @@ test('aliases cannot shadow commands and planned transport metadata must be conc
  assert.ok(validateCatalog(planned).some(x=>x.includes('transport')));
 });
 test('proposal list follow-up publishes the required owner reference without changing unavailable MCP input',()=>{
- const c=entry('proposal.get');assert.equal(c.availability,'backend_only');
+ const c=entry('proposal.get');assert.equal(c.availability,'implemented');
  assert.equal(valid('proposal.get','input',{proposalId:'PRP-'+'a'.repeat(40),userRef:'usr_example01',version:1}),true);
  assert.equal(valid('proposal.get','input',{proposalId:'PRP-fixture'}),false);
  const tool=buildSurfaces(catalog()).mcp.find(t=>t.name==='get_proposal');

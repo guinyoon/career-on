@@ -200,3 +200,8 @@ manifest (`jebris/extensions/<id>.json`):
 - 비밀값은 Git에도, 모델 프롬프트에도 넣지 않는다. Windows DPAPI(`windows-credential-vault`), 환경변수, 서버 `/etc/jebris/*.env`를 쓴다.
 - 멱등 키, outbox, 제한된 재시도, 장애 후 replay를 갖추고, unknown 외부 결과는 조사하기 전까지 재전송하지 않는다.
 - 백업과 복구 리허설은 기존 `recovery` 모듈을 확장한다.
+
+
+### W-1 포털 직접 사용 경계 (2026-12-04)
+
+기존 창립자 admin 인증 → same-Origin POST/JSON → 고정 action 게이트웨이(`src/portal-workspace.mjs`) → loopback v1 서비스 인증 → 기존 workspace 공고·소유자 준비/결정 원장으로 연결한다. 서비스 토큰과 익명 owner 바인딩은 서버에만 있다. 새 DB·마이그레이션·외부 실행·AI 호출은 추가하지 않는다. 공고 목록은 기존 OpportunityRevisionStore.list를 노출하며 source 없는 기본 API는 503이다. 제브리스와 같은 v1 원장을 사용하므로 동일 요청/결정은 같은 결과로 재생된다. 기존 Enterprise 인증 영역과 v1 인증을 교환하지 않는다. 미설정 gateway는 기존 업무·일정·팀 패널에 영향을 주지 않는다.

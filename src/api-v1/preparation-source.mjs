@@ -57,7 +57,7 @@ export function openPreparationSource(env, {clock = Date.now, preparationWork, d
     const revisions = new OpportunityRevisionStore(db, workspace, {clock});
     return {
       ledger,
-      opportunities: {get: (id, {revision} = {}) => revisions.get(id, revision ?? undefined)},
+      opportunities: {get: (id, {revision} = {}) => revisions.get(id, revision ?? undefined),list: options => revisions.list(options)},
       close: () => db.close(),
     };
   } catch (error) {

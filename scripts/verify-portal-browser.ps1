@@ -13,7 +13,7 @@ Push-Location $repo
 try {
     $env:GUINYOON_BROWSER_TEST = '1'
     $env:GUINYOON_BROWSER_EXE = $browser
-    & node.exe --test .\test\manual-company-portal.browser.test.mjs
+    & node.exe --test .\test\manual-company-portal.browser.test.mjs .\test\portal-workspace.browser.test.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Founder portal browser test failed.' }
 } finally {
     Remove-Item Env:\GUINYOON_BROWSER_TEST, Env:\GUINYOON_BROWSER_EXE -ErrorAction SilentlyContinue

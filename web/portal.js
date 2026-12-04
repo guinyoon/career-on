@@ -1,4 +1,5 @@
 import {renderRuntime} from './portal-view.mjs';
+import {createPortalWorkspaceView} from './portal-workspace.mjs';
 import {createIdleSession} from './session-idle.mjs';
 import {createArchitectureMap} from './architecture-map.mjs';
 
@@ -6,6 +7,7 @@ const $=id=>document.getElementById(id);
 let secret='',role='',generation=0,detailRequest=0,timer=null,latestDashboard=null,latestOperation=null,taskView='list',currentTaskDetail=null,currentCalendarMonth=new Date(Date.now()+9*3600000).toISOString().slice(0,7),calendarData=null,calendarSelection=null,calendarRequest=0,calendarPreviewRequest=0;
 const idleSession=createIdleSession({onExpire:logout,idleMs:15*60*1000});
 const architectureMap=createArchitectureMap({tabs:$('architecture-map-tabs'),canvas:$('architecture-map-canvas'),svgRoot:$('architecture-map-svg'),inspector:$('architecture-map-inspector'),search:$('architecture-map-search'),moduleFilter:$('architecture-module-filter'),status:$('architecture-map-status')});
+const workspaceHome=createPortalWorkspaceView({root:$('portal-workspace'),credential:()=>secret,onNavigate:setPanel});
 const pageTitles={dashboard:'대시보드',work:'업무함',opportunities:'공식 공모전 발굴',calendar:'캘린더',people:'팀 · 직원',reports:'활동 · 보고서',system:'설정 · 시스템 상태',blueprint:'시스템 설계 지도'};
 const operationReasons={
  manual_start_required:'창립자 시작 전',manual_start:'창립자가 시작함',manual_stop:'창립자가 중지함',
@@ -638,6 +640,7 @@ function renderStaff(d){
  }
 }
 function logout(){
+ workspaceHome.reset();
  $('collection-status-rows').replaceChildren();text('collection-status-summary','');
  // Browser logout only ends the viewing session. Foreground operation expires by heartbeat; background operation survives.
  generation++;detailRequest++;calendarRequest++;calendarPreviewRequest++;currentTaskDetail=null;calendarData=null;calendarSelection=null;clearTimeout(timer);idleSession.stop();secret='';role='';latestDashboard=null;latestOperation=null;taskView='list';if($('task-detail-dialog').open)$('task-detail-dialog').close();if($('project-detail-dialog').open)$('project-detail-dialog').close();$('task-detail-facts').replaceChildren();$('task-detail-runs').replaceChildren();$('task-detail-events').replaceChildren();$('task-detail-history').replaceChildren();$('task-review-handoff-section').hidden=true;$('task-review-handoff-content').textContent='';$('task-review-handoff-copy').disabled=true;text('task-review-handoff-status','');$('task-detail-block-section').hidden=true;$('task-detail-evidence-section').hidden=true;$('task-detail-review-section').hidden=true;$('task-detail-review-actions').hidden=true;$('task-detail-transition-section').hidden=true;$('task-transition-target').replaceChildren();$('task-transition-reason').value='';$('task-transition-evidence').value='';text('task-transition-status','');$('task-detail-assignment-section').hidden=true;$('task-grant-controls').hidden=true;$('task-grant-bulk-section').hidden=true;$('task-grant-bulk-list').replaceChildren();$('task-grant-revoke').hidden=true;$('task-grant-employee').replaceChildren();$('task-grant-evidence').value='';text('task-assignment-current','');text('task-grant-status','');$('task-review-reason').value='';text('task-review-status','');text('task-review-guidance','');text('task-detail-block','');text('task-detail-evidence','');text('task-detail-review','');$('project-detail-facts').replaceChildren();$('project-detail-source').replaceChildren();$('project-detail-tasks').replaceChildren();$('project-detail-history').replaceChildren();text('task-detail-title','업무 상세');text('task-detail-subtitle','');text('task-detail-description','');text('task-detail-acceptance','');text('project-detail-title','프로젝트 상세');text('project-detail-subtitle','');text('project-detail-notes','');$('task-filter').value='all';$('task-department-filter').value='all';$('task-assignment-filter').value='all';$('secret').value='';$('admin').hidden=true;$('staff').hidden=true;$('admin-nav').hidden=false;
@@ -807,7 +810,7 @@ $('login-form').addEventListener('submit',async e=>{
  e.preventDefault();const g=++generation,r=$('role').value,k=$('secret').value;$('secret').value='';text('error','');
  try{
   const d=await api(r,'GET',k);if(g!==generation)return;secret=k;role=r;idleSession.start();$('private').hidden=false;$('public').hidden=true;$('public-header').hidden=true;$('login').hidden=true;
-  if(r==='admin'){$('admin-nav').hidden=false;$('admin').hidden=false;$('staff').hidden=true;text('workspace-kicker','창립자 워크스페이스');setPanel('dashboard');renderAdmin(d);loadInstructions();timer=setTimeout(()=>poll(g),2000);}
+  if(r==='admin'){$('admin-nav').hidden=false;$('admin').hidden=false;$('staff').hidden=true;text('workspace-kicker','창립자 워크스페이스');setPanel('dashboard');renderAdmin(d);workspaceHome.start();loadInstructions();timer=setTimeout(()=>poll(g),2000);}
   else{$('admin-nav').hidden=true;$('admin').hidden=true;$('staff').hidden=false;text('workspace-kicker','직원 워크스페이스');text('private-title','내 업무');renderStaff(d);setConnection(true);text('last-updated','갱신 '+fmtTime(Date.now()));}
  }catch{if(g===generation)text('error','로그인에 실패했습니다. 계정 유형과 인증 정보를 확인해 주세요.');}
 });
