@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/planning-kit.schema.json",
+  "$ref": "./planning-kit.schema.json#/$defs/kit",
+  "$defs": {
+    "kit": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "policy",
+        "projectName",
+        "features",
+        "components",
+        "curriculum",
+        "ruleReview",
+        "warnings",
+        "searchStatus"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "policy": {
+          "const": "D26"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "./planning-kit.schema.json#/$defs/feature"
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "./planning-kit.schema.json#/$defs/component"
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "curriculum": {
+          "type": "array",
+          "items": {
+            "$ref": "./planning-kit.schema.json#/$defs/stage"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "ruleReview": {
+          "$ref": "./planning-kit.schema.json#/$defs/review"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
+        "searchStatus": {
+          "enum": [
+            "disabled",
+            "ready",
+            "partial",
+            "waiting",
+            "unavailable"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "feature": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "capability"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "capability": {
+          "enum": [
+            "ui",
+            "forms",
+            "authentication",
+            "calendar",
+            "charts",
+            "storage",
+            "testing"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "component": {
+      "type": "object",
+      "required": [
+        "featureId",
+        "repository",
+        "license",
+        "reason",
+        "attribution",
+        "sourceUrl",
+        "checkedAt",
+        "stars",
+        "lastPushedAt",
+        "ruleReview"
+      ],
+      "properties": {
+        "featureId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"
+        },
+        "license": {
+          "enum": [
+            "MIT",
+            "Apache-2.0",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "BSD-4-Clause"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "attribution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "sourceUrl": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$"
+        },
+        "checkedAt": {
+          "$ref": "./common.schema.json#/$defs/timestamp"
+        },
+        "stars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastPushedAt": {
+          "$ref": "./common.schema.json#/$defs/timestamp"
+        },
+        "ruleReview": {
+          "type": "object",
+          "required": [
+            "status",
+            "notices",
+            "evidenceRefs"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "allowed",
+                "blocked",
+                "needs_review"
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "minItems": 0,
+              "maxItems": 30
+            },
+            "evidenceRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "./common.schema.json#/$defs/id"
+              },
+              "minItems": 0,
+              "maxItems": 30
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "stage": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "checklist"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "checklist": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      },
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "status",
+        "notices",
+        "evidenceRefs"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "allowed",
+            "blocked",
+            "needs_review"
+          ]
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 30
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

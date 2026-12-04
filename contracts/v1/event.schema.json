@@ -36,7 +36,8 @@
         "team.scrum_submitted",
         "team.vote_finalized",
         "activity.recorded",
-        "collection.failed"
+        "collection.failed",
+        "project.provision_requested"
       ]
     },
     "subjectRef": {
@@ -64,6 +65,12 @@
   },
   "additionalProperties": false,
   "oneOf": [
+    {
+      "properties": {
+        "type": {"const": "project.provision_requested"},
+        "subjectRef": {"properties": {"kind": {"const": "task"}}}
+      }
+    },
     {
       "properties": {
         "type": {
@@ -261,6 +268,9 @@
     }
   },
   "else": {
+    "if": {"properties": {"type": {"const": "project.provision_requested"}}},
+    "then": {"properties": {"payload": {"$ref": "./project-provision-request.schema.json#/$defs/payload"}}},
+    "else": {
     "properties": {
       "payload": {
         "type": "object",
@@ -274,6 +284,7 @@
         },
         "additionalProperties": false
       }
+    }
     }
   }
 }

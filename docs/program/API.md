@@ -913,6 +913,15 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 
 **GET `/v1/principal`** — 인증된 서비스 주체 자신의 `id`, `kind`, `scopes`를 반환한다 (`src/api-v1/routes.mjs`).
 
+### 2.2.14 D26 기획·프로젝트 생성 계약
+
+- 선택적인 proposal.planningKit은 `planning-kit` 계약이며 D26 정책·프로젝트명·기능 목록·부품·커리큘럼·규정 대조·경고·검색 상태를 담는다. 기존 기획안에 필드를 소급 추가하거나 기존 digest를 다시 쓰지 않는다. F-19·F-20 구현이 이 계약을 사용한다.
+- F-18(B)의 `project.provision_requested`는 `project-provision-request` 계약이다. schemaVersion/eventId/sequence/type/subjectRef(task)/occurredAt/payload를 사용한다. payload 필드는 taskId, decisionId, proposalId, proposalVersion, proposalDigest, projectName, components, curriculum, consent(D26·grantedByApproval·approvedAt), activationPolicy=go-live-required다.
+- `buildProjectProvisionRequest({workspace,task,sequence})`는 순수 빌더다. 새 D26 업무의 planningApproval과 developmentCurriculum에서만 만들며 기존 업무·옛 승인에는 자동 동의를 소급하지 않는다. task ID·승인 digest·작업공간에서 안정된 eventId를 만들고 단계/체크 ID 중복과 개인정보를 거부한다. payload는 원본 배열과 공유하지 않는 사본이다.
+- 소비자는 같은 모듈의 `validateProjectProvisionRequest(event)`도 실행한다. JSON Schema와 함께 subjectRef.id=payload.taskId, occurredAt=consent.approvedAt, components의 sourceUrl=`https://github.com/`+repository, 단계/체크 ID 유일성을 검사한다. URL 자격정보·쿼리·프래그먼트·사설 주소는 받지 않는다. schema 단독 검증만으로 이 교차 조건이 충족되었다고 판단하지 않는다.
+- 이 payload만으로 승인·권한을 증명했다고 판단하지 않는다. B의 worker는 동일 workspace의 실제 업무·승인 decision·기획안 버전/digest를 대조하고 영속 외부 자원 생성 영수증을 관리해야 한다. 승인 업무당 채널·저장소 각 한 번이며 결과 불명 때는 외부 존재 여부를 확인하기 전 재생성하지 않는다. 구현과 테스트는 기본 비활성·합성 실행기만 허용한다.
+- 프로젝트명과 기획 상세가 있으므로 공용 EventLog는 이 type의 append를 거부한다. B의 범위 인증된 작업공간별 큐에서 sequence를 부여한다. 이 작업에서 발행 worker나 외부 자원 생성은 연결하지 않았다. GO-LIVE 운영 활성화 전에는 실제 생성하지 않는다.
+
 ## 2.3 현재 → 목표 매핑 요약 [제안]
 
 | 현재 | 목표 |

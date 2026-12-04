@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "eventId": "EVT-PROVISION-baae2b41f23dad482f9ff8efaacad33e2992d158",
+  "sequence": 1,
+  "type": "project.provision_requested",
+  "subjectRef": {
+    "kind": "task",
+    "id": "TASK-fixture"
+  },
+  "occurredAt": "2026-12-04T00:00:00Z",
+  "payload": {
+    "schemaVersion": 1,
+    "taskId": "TASK-fixture",
+    "decisionId": "DEC-fixture",
+    "proposalId": "PRP-fixture",
+    "proposalVersion": 1,
+    "proposalDigest": "sha256:e398848a61f020158676ca16bba062c68140e4d068a39df12497f477a20c4f73",
+    "projectName": "합성 프로젝트",
+    "components": [],
+    "curriculum": [
+      {
+        "id": "CUR-plan",
+        "title": "구현 준비",
+        "checklist": [
+          {
+            "id": "CHK-scope",
+            "text": "승인 범위와 제출 규정을 확인한다."
+          }
+        ]
+      }
+    ],
+    "consent": {
+      "policy": "D26",
+      "grantedByApproval": true,
+      "approvedAt": "2026-12-04T00:00:00Z"
+    },
+    "activationPolicy": "go-live-required"
+  }
+}

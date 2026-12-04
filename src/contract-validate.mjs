@@ -5,6 +5,7 @@ const schemaDirectory = new URL('../contracts/v1/', import.meta.url);
 const contracts = new Set([
   'activity', 'candidate', 'decision', 'event', 'extension-manifest',
   'opportunity', 'prep-request', 'proposal',
+  'planning-kit', 'project-provision-request',
 ]);
 const documents = new Map();
 const validators = new Map();

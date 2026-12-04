@@ -101,6 +101,9 @@
 | 11 | F-15 공고 포스터 촬영 → 후보 접수 | — | privacy, ai-call |
 | 12 | F-14 통합 질의 | B의 F-1 | — |
 | 13 | F-8 나이스 학사일정 (막힘, 외부 연동 결정 필요) | — | external-effect |
+| D26-1 | F-18a 승인 프로젝트 생성 이벤트 계약 | P3-C | — |
+| D26-2 | F-19 기능별 오픈소스 부품 선정·공고 규정 대조 (AI 0회) | P3-A, F-18a | — |
+| D26-3 | F-20 개발 커리큘럼 → 승인 업무 하위 단계 | P3-C, F-18a | — |
 
 **막혔을 때 (승인·결정·실기기 확인 대기)**
 
@@ -137,6 +140,15 @@
 ## 8. 진행 기록 (최신이 위, A만 고친다)
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
+
+### 2026-12-04 · D26 · 신규 배정과 이벤트 인계
+
+- 창업자 결정 D26을 HANDOVER §2, feature-list와 양쪽 레인 작업표·공통 소유 표에 기록한다. F-18(자동 Discord 채널·GitHub 저장소)은 B, F-18a(계약)·F-19(부품 선정)·F-20(커리큘럼)은 A다. B.md는 창업자가 요청한 작업표 행만 추가하며 B의 §8은 수정하지 않는다.
+- 상대에게: F-18은 `project.provision_requested` 계약을 사용한다. envelope는 schemaVersion/eventId/sequence/type/subjectRef(kind=task,id=taskId)/occurredAt/payload이며, payload는 schemaVersion=1, taskId, decisionId, proposalId, proposalVersion, proposalDigest, projectName, components, curriculum, consent(policy=D26, grantedByApproval=true, approvedAt), activationPolicy=go-live-required다. `components`는 featureId/repository/license/reason/attribution/sourceUrl/checkedAt/stars/lastPushedAt/ruleReview를, `curriculum`은 단계 id/title과 checklist(id/text) 목록을 승인 digest에 고정한다. `contracts/v1/project-provision-request.schema.json`, `planning-kit.schema.json`, `src/planning-provision.mjs`의 `buildProjectProvisionRequest({workspace, task, sequence})`를 제공한다. sequence는 작업공간별 큐가 발급한다.
+- 상대에게: taskId를 외부 자원 생성의 안정된 멱등 기준으로 삼고, 승인된 제안 digest·업무 귀속을 큐에서 다시 검증한다. 본문에 개인 프로필·일정·대화·토큰을 넣지 않는다. 프로젝트명·기획 내용을 포함하므로 기존 공용 이벤트 피드에는 싣지 않고 작업공간별 큐/범위 인증을 적용한다. 외부 성공 뒤 로컬 기록 실패·결과 불명은 외부 자원 확인 전 재생성하지 않는다. 기본 비활성·합성 실행기만 검증하며 실제 채널·저장소 생성은 GO-LIVE 승인 전 금지다.
+- 상대에게: 소비 시 `validateProjectProvisionRequest(event)`를 함께 호출한다. schema만으로 표현하지 못하는 업무 ID/승인 시각의 일치, 정규 GitHub URL과 repository 일치, 단계·체크 ID 유일성과 개인정보를 검사한다. 이 함수 통과도 실제 승인/업무 귀속 검증을 대신하지 않는다.
+- 이어서 A는 F-18a 계약을 먼저 고정한 뒤 F-19 → F-20을 진행한다. 제출 규정이 없으면 허용으로 추정하지 않고 확인 필요로 표시하며, 공개 검색에는 고정된 기술 기능 키워드만 보내고 개인·프로젝트 원문은 보내지 않는다. 기존 운영 DB·SQL·배포·실제 발송·AI Hub·NEIS 금지는 유지한다.
+- F-18a 계약·공유 fixture·이벤트 집중57/57, 최종 `npm run verify` 종료0(1,042개 중1,030통과·실패0·건너뜀12, MCP24/24·CLI34/34). 초기 전체의 event enum/계약 레지스트리 2실패는 새 enum과 유효/무효 fixture를 등록해 수정했다. 제브리스84소스·37/37클래스·배포가드30/30과 독립 검토·URL/교차조건 보강 재검토를 통과했다. DB 스키마 변경과 외부 효과는 없다.
 
 ### 2026-12-04 · F-14 · 토큰 없는 공개 GitHub 읽기
 

@@ -15,7 +15,8 @@ import {V1Error, V1_SCHEMA_VERSION} from './errors.mjs';
 
 const cursorText = /^v1\.([0-9a-f]{16})\.(0|[1-9][0-9]{0,15})$/u;
 const base64url = /^[A-Za-z0-9_-]{1,200}$/u;
-const knownTypes = new Set(EVENT_TYPES);
+// Detailed project plans are reserved for a separately authorized workspace queue.
+const knownTypes = new Set(EVENT_TYPES.filter(type => type !== 'project.provision_requested'));
 
 export const encodeCursor = (epoch, sequence) => Buffer.from('v1.' + epoch + '.' + sequence, 'utf8').toString('base64url');
 

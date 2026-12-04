@@ -23,6 +23,9 @@
     "createdAt"
   ],
   "properties": {
+    "planningKit": {
+      "$ref": "./planning-kit.schema.json#/$defs/kit"
+    },
     "schemaVersion": {
       "const": 1
     },

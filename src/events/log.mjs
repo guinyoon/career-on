@@ -23,7 +23,7 @@ export const EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const EVENT_TYPES = Object.freeze([
   'opportunity.created', 'opportunity.revised', 'opportunity.state_changed', 'prep.task_state_changed',
   'proposal.published', 'decision.recorded', 'team.task_changed', 'team.scrum_submitted',
-  'team.vote_finalized', 'activity.recorded', 'collection.failed',
+  'team.vote_finalized', 'activity.recorded', 'collection.failed', 'project.provision_requested',
 ]);
 export const MAX_PAGE = 100;
 
@@ -63,6 +63,7 @@ export class EventLog {
    */
   append({type, subjectRef, payload = {schemaVersion: 1}, occurredAt, eventId} = {}) {
     if (type === 'collection.failed') throw new EventLogError('invalid_event', 'collection failures require a workspace feed');
+    if (type === 'project.provision_requested') throw new EventLogError('invalid_event', 'project provisioning requires a workspace queue');
     const now = this.clock();
     const event = {
       schemaVersion: 1,

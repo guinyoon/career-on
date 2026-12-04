@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/project-provision-request.schema.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "sequence",
+    "type",
+    "subjectRef",
+    "occurredAt",
+    "payload"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "sequence": {
+      "$ref": "./common.schema.json#/$defs/revision"
+    },
+    "type": {
+      "const": "project.provision_requested"
+    },
+    "subjectRef": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "const": "task"
+        },
+        "id": {
+          "$ref": "./common.schema.json#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "occurredAt": {
+      "$ref": "./common.schema.json#/$defs/timestamp"
+    },
+    "payload": {
+      "$ref": "./project-provision-request.schema.json#/$defs/payload"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "decisionId",
+        "proposalId",
+        "proposalVersion",
+        "proposalDigest",
+        "projectName",
+        "components",
+        "curriculum",
+        "consent",
+        "activationPolicy"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "taskId": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "decisionId": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "proposalId": {
+          "$ref": "./common.schema.json#/$defs/id"
+        },
+        "proposalVersion": {
+          "$ref": "./common.schema.json#/$defs/revision"
+        },
+        "proposalDigest": {
+          "$ref": "./common.schema.json#/$defs/digest"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "./planning-kit.schema.json#/$defs/component"
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "curriculum": {
+          "type": "array",
+          "items": {
+            "$ref": "./planning-kit.schema.json#/$defs/stage"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "consent": {
+          "type": "object",
+          "required": [
+            "policy",
+            "grantedByApproval",
+            "approvedAt"
+          ],
+          "properties": {
+            "policy": {
+              "const": "D26"
+            },
+            "grantedByApproval": {
+              "const": true
+            },
+            "approvedAt": {
+              "$ref": "./common.schema.json#/$defs/timestamp"
+            }
+          },
+          "additionalProperties": false
+        },
+        "activationPolicy": {
+          "const": "go-live-required"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

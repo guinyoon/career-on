@@ -2848,6 +2848,107 @@
     "date": "2026-12-03",
     "commit": "56a3a8b"
    }
+  },
+  {
+   "id": "F-18",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "승인 프로젝트 Discord 채널·GitHub 저장소 자동 생성",
+   "acceptance": [
+    "D26 승인 동의를 업무 ID·승인 digest에 고정, 기본 비활성·GO-LIVE 활성화 게이트",
+    "채널·저장소를 업무당 정확히 1회 생성, 단계별 영수증·실패 재개·결과 불명 재확인",
+    "합성 실행기만으로 중복·재시작·외부 성공 후 기록 실패·작업공간 격리 검증"
+   ],
+   "depends_on": [
+    "F-18a",
+    "P3-C"
+   ],
+   "owns": [
+    "apps/discord/src/services/project-provision",
+    "src/project-provision-worker"
+   ],
+   "risk": [
+    "external-effect",
+    "security"
+   ],
+   "notes": "D26 2026-12-04 창업자 배정: Codex B. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
+   "evidence": null
+  },
+  {
+   "id": "F-18a",
+   "phase": "F",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "done",
+   "title": "D26 승인 프로젝트 생성 이벤트·기획 계약",
+   "acceptance": [
+    "업무 ID·제안 버전/digest·프로젝트명·부품·커리큘럼·D26 동의·GO-LIVE 정책 고정",
+    "이전 계약 읽기 호환, 잘못된/개인정보 payload 거부, 공용 피드 노출 금지",
+    "순수 payload 빌더와 합성 계약 검증, 외부 생성 없음"
+   ],
+   "depends_on": [
+    "P3-C"
+   ],
+   "owns": [
+    "contracts/v1/planning-kit.schema.json",
+    "contracts/v1/project-provision-request.schema.json",
+    "src/planning-provision"
+   ],
+   "notes": "D26 2026-12-04 창업자 배정: Codex A. 계약·순수 빌더와 소비자 교차 검증 제공. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
+   "evidence": {
+    "command": "node --test test/planning-contract.test.mjs test/contracts-fixtures.test.mjs test/api-v1-events.test.mjs; npm run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "집중57/57. 전체1042개 중1030통과·실패0·건너뜀12, MCP24/24 CLI34/34. 제브리스84소스·37/37클래스·배포가드30/30. 독립검토·교차검증 보강 재검토 통과. 실제 외부 생성·운영 활성화0.",
+    "date": "2026-12-04",
+    "commit": "ecb0276"
+   }
+  },
+  {
+   "id": "F-19",
+   "phase": "F",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "기능별 오픈소스 부품 선정·제출 규정 대조",
+   "acceptance": [
+    "공개 GitHub 검색 GET만, 고정 기술 키워드·예산/대기·기본 비활성·AI0",
+    "MIT·Apache-2.0·BSD 허용 목록, GPL 계열 경고, 최근 활동·별 수 규칙·미확인 보존",
+    "기획안에 기능별 repository/license/reason/attribution과 오픈소스·기존 코드 금지/출처 조건 대조 표시"
+   ],
+   "depends_on": [
+    "P3-A",
+    "F-18a"
+   ],
+   "owns": [
+    "src/planning-components",
+    "src/planning-search"
+   ],
+   "notes": "D26 2026-12-04 창업자 배정: Codex A. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
+   "evidence": null
+  },
+  {
+   "id": "F-20",
+   "phase": "F",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "기획 개발 커리큘럼 → 승인 업무 하위 단계",
+   "acceptance": [
+    "기획안 단계별 체크리스트와 승인 digest 고정·화면 표시",
+    "승인 시 개발 업무에 체크리스트를 순서/문구/ID 그대로 1회 복제",
+    "재전송·재시작·실패 복구에서도 업무/하위 단계 중복0, 승인 후 커리큘럼 변조 거부, 외부 효과0"
+   ],
+   "depends_on": [
+    "P3-C",
+    "F-18a"
+   ],
+   "owns": [
+    "src/planning-curriculum"
+   ],
+   "notes": "D26 2026-12-04 창업자 배정: Codex A. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
+   "evidence": null
   }
  ]
 }

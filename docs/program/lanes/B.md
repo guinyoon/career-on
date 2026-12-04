@@ -66,6 +66,7 @@
 | 20 | P1-L GitHub 웹훅 unknown·pending 처리 | — | external-effect |
 | 21 | P1-K2 이설 `data/*.json` → WorkStore 이전 (운영 데이터 이전은 승인) | — | data-migration |
 | 22 | S0-16 부서 이름 표기 통일 | — | — |
+| D26-1 | F-18 승인 시 채널·저장소 각 1회 자동 생성·실패 단계 재개 (기본 비활성, 합성만, 실제 생성은 GO-LIVE 승인 전 금지) | A의 F-18a 계약·A.md §8 인계. F-19·F-20·계약은 A 소유 | external-effect, security |
 
 **막혔을 때 (승인·결정·실기기 확인 대기)**
 
