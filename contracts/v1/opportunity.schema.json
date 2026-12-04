@@ -308,6 +308,60 @@
         },
         "mergedInto": {
           "$ref": "./common.schema.json#/$defs/id"
+        },
+        "submissionRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "rule",
+              "disposition",
+              "verification",
+              "sourceUrl",
+              "quote",
+              "evidenceRefs"
+            ],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "open_source",
+                  "existing_code",
+                  "attribution"
+                ]
+              },
+              "disposition": {
+                "enum": [
+                  "allowed",
+                  "prohibited",
+                  "required",
+                  "unknown"
+                ]
+              },
+              "verification": {
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              "sourceUrl": {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "./common.schema.json#/$defs/id"
+                },
+                "maxItems": 10
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 20
         }
       },
       "additionalProperties": false,
@@ -351,6 +405,60 @@
         },
         "state": {
           "const": "tombstone"
+        },
+        "submissionRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "rule",
+              "disposition",
+              "verification",
+              "sourceUrl",
+              "quote",
+              "evidenceRefs"
+            ],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "open_source",
+                  "existing_code",
+                  "attribution"
+                ]
+              },
+              "disposition": {
+                "enum": [
+                  "allowed",
+                  "prohibited",
+                  "required",
+                  "unknown"
+                ]
+              },
+              "verification": {
+                "enum": [
+                  "verified",
+                  "unverified"
+                ]
+              },
+              "sourceUrl": {
+                "$ref": "./common.schema.json#/$defs/url"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "./common.schema.json#/$defs/id"
+                },
+                "maxItems": 10
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 20
         }
       },
       "additionalProperties": false

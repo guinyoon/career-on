@@ -5,6 +5,19 @@ const list=(values,format=x=>String(x))=>{const n=node('ul');for(const value of 
 const date=value=>value?new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}):'미확인';
 const deadline=d=>({application:'접수 마감',school_nomination:'학교 추천 마감',guardian_consent:'보호자 동의 마감',document_submission:'서류 제출 마감',submission:'제출 마감',announcement:'결과 발표',other:'기타 기한'}[d.type]??'기한')+' · '+(d.state!=='confirmed'?'미확인':d.precision==='date'?d.date+' · 시각 미확인':date(d.datetime));
 const messages={workspace_unavailable:'워크스페이스에 연결하지 못했습니다. 연결 상태를 확인한 뒤 새로고침해 주세요.',outcome_unknown:'요청 결과를 확인하지 못했습니다. 새 요청을 만들지 말고 같은 요청 번호로 다시 확인해 주세요.',revision_conflict:'공고가 변경되었습니다. 공고를 다시 선택해 최신 내용을 확인해 주세요.',version_conflict:'기획안 버전이 변경되었습니다. 준비 요청을 다시 열어 주세요.',stale_proposal:'공고 또는 기획안이 변경되었습니다. 최신 내용을 확인한 뒤 결정해 주세요.',already_decided:'이미 결정된 기획안입니다. 준비 요청을 다시 확인해 주세요.',forbidden:'이 작업을 사용할 권한이 없습니다.',scope_required:'이 작업에 필요한 권한을 확인해 주세요.',unauthorized:'워크스페이스 인증을 확인해 주세요.',not_found:'준비 요청 또는 공고를 찾지 못했습니다.',rule_violation:'현재 공고의 조건으로는 이 작업을 진행할 수 없습니다.',idempotency_conflict:'같은 요청 번호에 다른 내용이 있습니다. 원래 요청을 다시 확인해 주세요.'};
+function planningView(kit){
+ const section=node('section','','workspace-planning');
+ section.append(node('h5','개발 프로젝트 · '+kit.projectName),node('p','부품 검색: '+({disabled:'비활성',ready:'확인됨',partial:'일부 확인',waiting:'대기',unavailable:'확인 불가'}[kit.searchStatus]??'미확인')+' · 공고 규정: '+({allowed:'확인됨',blocked:'금지 조건 있음',needs_review:'확인 필요'}[kit.ruleReview.status]??'미확인')));
+ section.append(node('h5','기능별 오픈소스 후보'),list(kit.features,f=>f.title));
+ for(const c of kit.components){
+  section.append(node('h5',c.featureId+' · '+c.repository+' · '+c.license),node('p','선정 이유: '+c.reason),node('p','출처 표시: '+c.attribution),node('p','메타데이터 확인: '+date(c.checkedAt)+' · 별 '+c.stars+' · 최근 활동 '+date(c.lastPushedAt)));
+  if(c.sourceUrl==='https://github.com/'+c.repository){const link=node('a','공개 저장소 확인');link.href=c.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';section.append(link);}
+ }
+ section.append(node('h5','공고 조건 대조'),list(kit.ruleReview.notices),node('h5','경고 · 확인 필요'),list(kit.warnings),node('h5','개발 커리큘럼 · 승인 시 업무 하위 단계로 생성'));
+ for(const stage of kit.curriculum)section.append(node('h5',stage.title),list(stage.checklist,c=>c.text));
+ section.append(node('p','승인은 프로젝트 자동 생성에 동의하는 결정입니다. 운영 활성화 승인 전에는 생성하지 않습니다. 승인한 개발 체크리스트는 업무 하위 단계로 그대로 만들어집니다.'));
+ return section;
+}
 export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fetchImpl=fetch}){
  let active=false,epoch=0,controller=null,busy='',items=[],nextCursor=null,filter='',selected=null,checklist=null,plan=null,record=null,proposals=[],pending=null,decided=false,message='',isError=false;
  let school='',team='',minutes='',buffer='0',selectedDeadline='',requestRef='';
@@ -40,7 +53,7 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
  }
  function askDecision(proposal,decision){if(busy||decided)return;const key=[proposal.proposalId,proposal.version,proposal.digest,decision].join(':');if(!decisionKeys.has(key))decisionKeys.set(key,crypto.randomUUID());
   const labels={approve:'이 기획안을 승인할까요?',rework:'보완을 요청할까요?',reject:'이 기획안을 반려할까요?',defer:'결정을 보류할까요?'};
-  pending={action:'decide',title:labels[decision],description:proposal.goal+' · 기획안 v'+proposal.version+' · 내부 개발 범위',payload:{proposalId:proposal.proposalId,version:proposal.version,digest:proposal.digest,decision,idempotencyKey:decisionKeys.get(key),confirmed:true}};render();
+  pending={action:'decide',title:labels[decision],description:proposal.goal+' · 기획안 v'+proposal.version+' · 내부 개발 범위'+(proposal.planningKit&&decision==='approve'?' · 프로젝트 자동 생성에 동의합니다. 운영 활성화 전에는 외부 자원을 생성하지 않습니다.':''),payload:{proposalId:proposal.proposalId,version:proposal.version,digest:proposal.digest,decision,idempotencyKey:decisionKeys.get(key),confirmed:true}};render();
  }
  async function confirm(){const choice=pending;if(!choice||busy)return;await run(async current=>{
   const data=await request(choice.action,choice.payload);if(!current())return;
@@ -86,6 +99,7 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
    for(const p of proposals){const card=node('article','','workspace-proposal');card.dataset.proposalId=p.proposalId;card.append(node('p','기획안 v'+p.version+' · 공고 v'+p.opportunityRevision,'muted'),node('h4',p.goal),node('p',p.currentApproach));
     card.append(node('h5','대안과 차이'),list(p.alternatives,a=>a.title+' · '+a.tradeoffs),node('h5','진행 단계'),list(p.trialSteps,s=>s.description),node('h5','확인 근거'),list(p.evidence,e=>e.claim),node('h5','가정'),list(p.assumptions));
     card.append(node('h5','포함 범위'),list(p.scope?.in),node('h5','제외 범위'),list(p.scope?.out),node('h5','완료 기준'),list(p.doneCriteria),node('p','예상 '+p.cost.timeHours+'시간 · '+p.cost.moneyKrw+'원'),node('p','대회 AI 규정: '+({true:'허용',false:'불허',unknown:'미확인'}[p.contestAiRules.allowed]??p.contestAiRules.allowed)));
+    if(p.planningKit)card.append(planningView(p.planningKit));
     const actions=node('div','','workspace-actions');for(const [decision,label]of[['approve','개발 범위 승인'],['rework','보완 요청'],['defer','보류'],['reject','반려']]){const b=button(label,()=>askDecision(p,decision),'',decision!=='approve');b.dataset.decision=decision;b.disabled=!!busy||decided;actions.append(b);}card.append(actions);comparison.append(card);
    }outer.append(comparison);
   }

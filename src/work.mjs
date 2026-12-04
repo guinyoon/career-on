@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { DomainError, text, choice, day, url, normalizeEvent } from './store.mjs';
+import {approvedPlanningTaskData} from './planning-curriculum.mjs';
 
 const bad=m=>{throw new DomainError(400,m);};
 const conflict=m=>{throw new DomainError(409,m);};
@@ -118,8 +119,8 @@ export class WorkStore {
   this.record(p,'task',id,1,data,'task.created',at);
   return {id,projectId,version:1,updatedAt:at,...data};
  }
- createTask(p,projectId,input){
-  p=this.require(p,'work:write');fields(input,['requestKey','task']);const data=taskData(input.task);
+ createTask(p,projectId,input,approvedPlanning=null){
+  p=this.require(p,'work:write');fields(input,['requestKey','task']);const data={...taskData(input.task),...(approvedPlanning?approvedPlanningTaskData(approvedPlanning):{})};
   return this.idempotent(p,'task.create',input.requestKey,{projectId,data},()=>{
    const project=asObject(this.row(p,'project',projectId));if(terminal.includes(project.status))conflict('terminal project');
    const preparation=this.preparationGates(p,projectId,project.kind);
@@ -142,7 +143,8 @@ export class WorkStore {
    if(terminal.includes(data.status)||data.status==='in_review')conflict('task not editable');
    const {status,blockReason,submittedBy,evidence,review,preparationGate}=data;
    const planned=preparationGate?{...editable,preparationGate}:editable;
-   return this.saveTask(p,old,{...planned,status,blockReason,submittedBy,evidence,review},'task.updated');
+   const immutable=data.planningApproval?{planningApproval:data.planningApproval,developmentCurriculum:data.developmentCurriculum,curriculumProgress:data.curriculumProgress}:{};
+   return this.saveTask(p,old,{...planned,...immutable,status,blockReason,submittedBy,evidence,review},'task.updated');
   });
  }
  transition(p,id,input){

@@ -3,6 +3,7 @@ import {isAbsolute, join, resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {OpportunityRevisionStore} from '../opportunity-revision.mjs';
 import {createPreparationLedger} from './preparation.mjs';
+import {configuredPlanningSearch} from '../planning-search.mjs';
 
 const APPLICATION_ID = 0x43525048;
 
@@ -53,7 +54,7 @@ export function openPreparationSource(env, {clock = Date.now, preparationWork, d
   const db = new DatabaseSync(file);
   try {
     if (created) db.exec('PRAGMA application_id = ' + APPLICATION_ID);
-    const ledger = createPreparationLedger(db, {workspace, clock, preparationWork, decisionEvents});
+    const ledger = createPreparationLedger(db, {workspace, clock, preparationWork, decisionEvents,componentSearch:configuredPlanningSearch(env)});
     const revisions = new OpportunityRevisionStore(db, workspace, {clock});
     return {
       ledger,

@@ -148,6 +148,15 @@
 
 형식: `### 날짜 · 작업 ID · develop 커밋` 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · F-19·F-20 · 창업자 요청으로 로컬 커밋 후 중단
+
+- 창업자가 "지금 작업 커밋하고 멈춰"라고 지시했다. 현재 변경만 로컬 작업 브랜치에 보존하며 develop 통합·push는 하지 않는다. 기준은 D26 계약 `c3460fa`다.
+- 구인윤 `GUINYOON/.worktrees/career-on-F19-F20`의 `feat/F19-F20-planning`: 공개 검색·라이선스/활동/별 규칙·규정 대조·기획안 planningKit, 커리큘럼의 승인 업무 복제, 재시작·영수증 실패 복구와 불변 스냅숏을 구현 중이다. 공고 원장의 submissionRules 보존/규정만 변경된 revision 생성, 기존 만료 공고 422 응답과 검색 대기 시각 단조성 보강까지 포함한다.
+- 확인한 검사: 기존 준비·결정·기획·계약 집중 25/25. 부품·커리큘럼·P5-A 회귀 `node --test test/planning-components.test.mjs test/planning-curriculum.test.mjs test/e2e/p5-synthetic-services.test.mjs` 13/13. 공개 검색 실제 GET 1회에서 MIT 후보 react-hook-form/react-hook-form, 별 44933 확인(메타데이터 시각 2026-12-04T01:17:19.872Z), 공식 규정 미확인 상태 needs_review. 인증·쓰기·AI 0회. 최신 전체 verify와 보강 후 최종 독립 재검토는 미완이다.
+- 제브리스 `GUINYOON/.worktrees/jebris-D26`의 `feat/D26-planning-client`: PlanningKit 검증/표시·커리큘럼 목록·승인 시 D26 자동 생성 동의 안내·DOM 안전 표시 테스트를 로컬 보존한다. `node src/test/js/planning-kit.cjs` 통과. 중단 요청 시 Git Bash 전체 검사는 진행 중이었으므로 최종 종료 결과를 확인 전 통과로 간주하지 않는다. Tomcat·Oracle 실화면은 미검증이다.
+- 중단 정리 중 수신한 제브리스 전체 검사 종료 결과는 1이다. 85 소스 컴파일, 클래스 37 통과·1 실패(`InboxSourceTest`의 Node logic test), 배포 가드 30/30이다. 실패 로그는 `%TEMP%/jebris-D26-client-verify.log`에 보존했고 사용자 중단 지시에 따라 원인 조사·수정은 하지 않았다. 제브리스 로컬 보존 커밋은 `c4864e0`다.
+- 재개 시 현재 두 브랜치의 diff·로그를 먼저 확인하고, UI 계약/승인 연결을 재검토한 뒤 전체 검증·독립 검토·feature-list 증거 갱신을 마친다. 아직 F-19·F-20 완료 처리하지 않았다. 외부 자원 생성·발송·운영 DB/SQL·배포·AI Hub·NEIS 호출은 하지 않는다.
+
 ### 2026-12-04 · D26 · 신규 배정과 이벤트 인계
 
 - 창업자 결정 D26을 HANDOVER §2, feature-list와 양쪽 레인 작업표·공통 소유 표에 기록한다. F-18(자동 Discord 채널·GitHub 저장소)은 B, F-18a(계약)·F-19(부품 선정)·F-20(커리큘럼)은 A다. B.md는 창업자가 요청한 작업표 행만 추가하며 B의 §8은 수정하지 않는다.

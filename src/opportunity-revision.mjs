@@ -117,6 +117,20 @@ function normalize(input) {
   if (new Set(deadlines.map(deadline => deadline.deadlineId)).size !== deadlines.length) invalid('duplicate deadline id');
 
   const snapshot = { schemaVersion: 1, opportunityId, state, category, title, sourceRefs, observedAt, verifiedAt, eligibility, deadlines };
+  if(input.submissionRules!==undefined){
+    const rules=array(input.submissionRules,'submission rules');if(rules.length>20)invalid('submission rules');
+    snapshot.submissionRules=rules.map(rule=>{
+      if(!rule||Object.keys(rule).sort().join(',')!=='disposition,evidenceRefs,quote,rule,sourceUrl,verification')invalid('submission rule');
+      const code=choice(rule.rule,['open_source','existing_code','attribution'],'submission rule');
+      const disposition=choice(rule.disposition,['allowed','prohibited','required','unknown'],'submission disposition');
+      const verification=choice(rule.verification,['verified','unverified'],'submission verification');
+      const quote=matching(rule.quote,/\S/,'submission quote');if(quote.length>400)invalid('submission quote');
+      const evidenceRefs=array(rule.evidenceRefs,'submission evidence').map(ref=>id(ref,'submission evidence'));
+      if(evidenceRefs.length>10||(verification==='verified'&&!evidenceRefs.length))invalid('submission evidence');
+      const sourceUrl=sourceRef({kind:'official',url:rule.sourceUrl,checkedAt:observedAt}).url;
+      return {rule:code,disposition,verification,sourceUrl,quote,evidenceRefs};
+    });
+  }
   if (state === 'merged') snapshot.mergedInto = id(input.mergedInto, 'merged opportunity id');
   return snapshot;
 }
@@ -133,6 +147,7 @@ const ordered = values => values.map(value => JSON.stringify(value)).sort();
 function comparableFacts(snapshot) {
   // Rechecking a source can produce new evidence IDs and check times for the same facts.
   return {
+    ...(snapshot.submissionRules?.length?{submissionRules:ordered(snapshot.submissionRules.map(rule=>[rule.rule,rule.disposition,rule.verification,rule.sourceUrl,rule.quote]))}:{}),
     state: snapshot.state,
     category: snapshot.category,
     title: snapshot.title,

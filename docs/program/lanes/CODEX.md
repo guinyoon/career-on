@@ -121,6 +121,16 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · F-19/F-20 완료 · 검증코드 bb25932 / 제브리스17b0e85
+
+- [확인] 승인된 W-1은 founderConfirmed=2026-12-04·done 기록 후4b84b66으로 develop push·기준 ff-only 동기화했다. 원격CI run47272909919 success. 미완 체크포인트414f67e·검증b0cdeab·승인원본e736b2b·통합4b84b66은 refs/archive/codex/2026-12-04에 보존하고 clean/ignored0 확인 후 W-1 worktree·브랜치 정리했다.
+- [인수] F19-F20 원본05ba340→최신develop4b84b66 rebase1d54c8d, 제브리스c4864e0→최신023fa3e rebase5beae62. 기존 미커밋0, 원본 체크포인트 보존. 공개 검색·규정 보존·approval snapshot·커리큘럼 생성 코드를 인수하고, 포털 planningKit/동의 표시 누락은 실제Chromium RED 후 보완했다. 제브리스 미해결1실패는 Node 검사의 성공 출력 'logic ok'가 러너 'ok ' 계약과 달라 발생했다. assertion을 유지하고 출력만 수정한 뒤 전체 통과.
+- [검증] npm.cmd run verify 종료0: 본체1110/1097통과/실패0/skip13, MCP24/24·CLI34/34. node --test test/planning-components.test.mjs test/planning-curriculum.test.mjs test/planning-contract.test.mjs 종료0,18/18. 실제Chrome GUINYOON_BROWSER_TEST=1·GUINYOON_BROWSER_EXE=<Chrome> node --test test/portal-workspace.browser.test.mjs test/manual-company-portal.browser.test.mjs 종료0,2/2·skip0, 데스크톱·모바일 캡처 확인. 독립 읽기 재검토 및 집중 재실행24/24, 차단 결함0. node scripts/check-feature-list.mjs·git diff --check 종료0, 추가 줄 credential 패턴0건.
+- [제브리스] JEBRIS_REQUIRE_NODE=1·JEBRIS_CONTRACTS_DIR=C:/Users/user/Documents/GUINYOON/.worktrees/career-on-F19-F20/contracts/v1·C:/Program Files/Git/bin/bash.exe tools/run-tests.sh --fetch-servlet-api 종료0. 85소스 전체컴파일·38/38클래스·공유fixture18·배포가드30/30. 검증1f7ac06/원본c4864e0 archive 후17b0e85로 develop push·기준 ff-only 동기화했다. main/upstream/PR·배포·Oracle/Tomcat 실화면 없음.
+- [범위] 고정 기술 query·토큰 없는 공개GET·쿼터/캐시·429대기·기본 비활성, 규정 금지/미확인·라이선스 allowlist, 기획안 digest의 부품·커리큘럼 고정, 승인 후 업무에 체크리스트1회 복제와 재시작/영수증 실패 복구를 합성 검증했다. F19/F20은 명시된 표의 risk 없음 범위이며 신규 권한·자격 발급·실제 자원 생성 없음. 실제 GitHub 검색은 이번 세션0회, 라이선스 원문/하위 의존성 검수는 후속 사용 시 필요하다.
+- [데모] docs/program/W-1-LOCAL-DEMO.md에 요청한 실행 명령·env 이름·클릭 순서를 저장했다. 메모리 fixture의 공고→준비→기획안→승인 HTTP 경로를 실제 실행해 종료0, 비밀값 출력0. 사용자 env CAREERON_DEMO_ADMIN_SECRET만 직접 입력하고, 내부3개 CAREERON_PORTAL_WORKSPACE_*는 fixture가 자동 구성한다. 운영DB/실제토큰/실호출/직원 가동 없음, 종료 시 데이터 소멸.
+- [다음] 검증코드·원본 archive 후 구인윤 단일 커밋으로 develop push·기준 동기화/정리하고 §3 표2-3 F-18을 시작한다. F-18은 external-effect/security risk이며 기본 비활성·합성 실행기만 구현, 최종 push 전 창업자 확인이 필요하다. X-5 원본은 보존했다. 로그 %TEMP%/codex-F19-F20-final-verify.log 및 codex-F19-F20-jebris-verify.log.
+
 ### 2026-12-04 · W-1 develop push 승인 · 후보 e736b2b
 
 - [승인] 창업자가 후보 e736b2b의 develop push를 명시 승인했다. W-1 evidence.founderConfirmed=2026-12-04, done은 로컬 합성·브라우저 수용 기준과 독립 검토 범위이며 운영 활성화 완료가 아니다.

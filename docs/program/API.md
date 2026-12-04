@@ -977,3 +977,14 @@ W-3 계약의 로컬 합성 검증과 운영 승인/실환경 검증은 구분�
 코드 설정 인터페이스: `CAREERON_PORTAL_WORKSPACE_API`는 명시적인 `http://127.0.0.1:<port>` origin만 받는다. `CAREERON_PORTAL_WORKSPACE_TOKEN`은 사전 승인된 v1 서비스 토큰이며 `CAREERON_PORTAL_WORKSPACE_USER_REF`로 창립자 1인을 서버에서 고정한다. 브라우저는 이 값들을 받거나 바꾸지 못한다. 모두 미설정인 기본값은 503이다. 토큰 발급·principal/scope/userRef 매핑·운영 설정은 GO-LIVE의 별도 승인 사항이다.
 
 준비와 결정은 확인 대화상자를 거친다. 같은 화면 세션 내 재시도는 같은 request/idempotency 키를 사용하며 자동 재전송하지 않는다. 응답 유실·timeout은 `outcome_unknown`이다. 키는 메모리에만 있으므로 새로고침/로그아웃 뒤 미확인 쓰기는 원장 대사 전 새 요청으로 다시 만들지 않는다. 저장된 요청 번호로 재조회할 수 있으나 결과가 불명인 요청의 자동 복구는 구현하지 않았다. 게이트웨이는 새로운 승인 원장이나 업무 실행자를 만들지 않는다. 업무 연결 미설정 시 기존 pendingWorkIntent 결과를 표시한다.
+
+
+### F-19/F-20 planningKit (2026-12-04)
+
+SW 대회 준비 요청의 선택 필드 `features`는 1–5개 `{id,title,capability}`다. capability는 ui/forms/authentication/calendar/charts/storage/testing 고정 목록이며, 미지정은 화면·입력·저장 템플릿임을 경고한다. 생성된 proposal의 `planningKit`은 기능별 공개 저장소/라이선스/선정 이유/출처 표시/관측 시각/별/활동일·공고 조건 대조·단계별 체크리스트를 담고 proposal digest에 함께 고정된다. 장학금에는 추가하지 않는다. 기존 proposal은 planningKit 없이도 조회된다.
+
+`CAREERON_V1_PLANNING_GITHUB_SEARCH=true`만 공개 검색을 연결하며 기본 비활성이다. 고정 api.github.com/search/repositories GET, 기술 capability query만 전송하고 프로젝트 제목·개인 조건·토큰은 보내지 않는다. 프로세스당 10GET/분·60GET/시간, 전체 검색 2.3초·요청 1.2초·본문1MiB, 캐시15분, 403/429의 reset/Retry-After 대기, 자동 재시도 없음. 검색은 SQLite transaction 밖에서 끝내고 쓰기 직전 공고 revision과 중복 요청을 다시 검사한다. 실제 운영 활성화는 별도 승인 대상이다.
+
+공고 선택 필드 `submissionRules`(최대20)는 open_source/existing_code/attribution별 disposition(allowed/prohibited/required/unknown), verification(verified/unverified), 공식 sourceUrl·quote·evidenceRefs다. 공식 URL 일치·verified·근거가 없으면 허용으로 추측하지 않는다. 금지 조건이 하나라도 있으면 부품을 선정하지 않는다. MIT/Apache-2.0/BSD-2/3/4만 후보로 통과하고 GPL 계열/복합/미확인 라이선스는 제외·경고한다. 최소 별10·최근365일 활동·24시간 이내 확인을 적용한다. SPDX 메타데이터 선별은 실제 LICENSE/NOTICE·하위 의존성 검토를 대신하지 않는다. 규정 내용만 바뀌어도 공고 revision이 증가한다.
+
+개발 범위 승인 시 기존 신뢰된 preparationWork 바인딩이 있으면 업무 JSON의 developmentCurriculum·curriculumProgress와 planningApproval에 순서/문구/ID·승인 digest·decision·시각을 그대로 한 번 저장한다. root 업무 생성 실패는 롤백, 업무 성공 뒤 영수증 실패는 같은 request key로 기존 업무를 찾아 회복한다. 보통 task 입력/수정 경로에서 이 필드를 덮어쓸 수 없다. 별도 DB schema migration은 없다. F-18용 순수 event builder는 외부 큐·채널·저장소를 실행하지 않는다. 실제 생성은 GO-LIVE 승인까지 비활성이다.

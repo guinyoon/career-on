@@ -1,4 +1,5 @@
 import {bodyDigest} from './api-v1/idempotency.mjs';
+import {approvedPlanningTaskData} from './planning-curriculum.mjs';
 
 // This binding is provided by the server operator. Approval requests cannot
 // select the WorkStore workspace, writer or destination project.
@@ -28,6 +29,12 @@ export function bindPreparationWork(store, work, workspace, {principal, projectI
           !/^TASK-[a-f0-9-]{36}$/u.test(result.id)) {
         throw new Error('preparation WorkStore receipt does not match its approval');
       }
+      if(approval.planningKit){
+        const actual=store.db.prepare('SELECT project_id,data FROM task WHERE workspace=? AND id=?').get(workspace,result.id);
+        const expected=approvedPlanningTaskData(approval),data=actual?JSON.parse(actual.data):null;
+        if(!data||actual.project_id!==projectId||bodyDigest(data.planningApproval)!==bodyDigest(expected.planningApproval)
+            ||bodyDigest(data.developmentCurriculum)!==bodyDigest(expected.developmentCurriculum))throw Error('approved curriculum snapshot mismatch');
+      }
       return result.id;
     },
     create(intentId, approval) {
@@ -39,7 +46,7 @@ export function bindPreparationWork(store, work, workspace, {principal, projectI
           description: description(approval),
           acceptance: '승인된 기획안의 검증 단계와 결과를 기록한다.',
         },
-      }).id;
+      },approval.planningKit?approval:null).id;
     },
   };
 }

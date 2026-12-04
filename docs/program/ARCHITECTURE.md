@@ -205,3 +205,8 @@ manifest (`jebris/extensions/<id>.json`):
 ### W-1 포털 직접 사용 경계 (2026-12-04)
 
 기존 창립자 admin 인증 → same-Origin POST/JSON → 고정 action 게이트웨이(`src/portal-workspace.mjs`) → loopback v1 서비스 인증 → 기존 workspace 공고·소유자 준비/결정 원장으로 연결한다. 서비스 토큰과 익명 owner 바인딩은 서버에만 있다. 새 DB·마이그레이션·외부 실행·AI 호출은 추가하지 않는다. 공고 목록은 기존 OpportunityRevisionStore.list를 노출하며 source 없는 기본 API는 503이다. 제브리스와 같은 v1 원장을 사용하므로 동일 요청/결정은 같은 결과로 재생된다. 기존 Enterprise 인증 영역과 v1 인증을 교환하지 않는다. 미설정 gateway는 기존 업무·일정·팀 패널에 영향을 주지 않는다.
+
+
+### F-19/F-20 비동기 읽기와 승인 snapshot (2026-12-04)
+
+기존 prep-request의 optional prepare 훅만 네트워크 공개 읽기를 await하며 transaction은 잡지 않는다. 이후 기존 동기 accept transaction이 현재 revision·멱등을 재검사한다. PlanningKit은 출처 메타데이터와 규정 대조·커리큘럼을 proposal digest에 고정하고, 기존 decision→preparationWork→WorkStore 신뢰 경로가 승인된 snapshot만 복제한다. 일반 API task 입력에서 승인 snapshot을 받지 않는다. 새 schema/table·운영 migration·외부 실행자는 도입하지 않는다. F-18용 builder는 승인 업무 snapshot을 계약화할 뿐 자동 생성/큐 발행을 활성화하지 않는다.

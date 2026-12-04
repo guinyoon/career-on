@@ -147,7 +147,7 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
     return latest;
   }
 
-  function deliver(intentId, {proposalId, version, digest, userRef}) {
+  function deliver(intentId, {proposalId, version, digest, userRef, decisionId, approvedAt}) {
     const saved = delivery.get(workspace, intentId);
     if (saved?.task_id || !preparationWork) return saved?.task_id;
 
@@ -161,7 +161,11 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
         throw new V1Error('unavailable', 'preparation work destination changed');
       }
 
-      const approved = {proposalId, version};
+      const sourceRow=ownedProposal(proposalId,userRef,true);
+      const raw=version===1?sourceRow.document:findRevision.get(workspace,proposalId,version)?.document;
+      const document=decodeProposal(raw,proposalId,version,sourceRow.opportunity_revision);
+      if(document.digest!==digest)throw new V1Error('stale_proposal','approved proposal digest changed');
+      const approved = {proposalId, version,...(document.planningKit?{digest,decisionId,approvedAt,planningKit:document.planningKit}:{})};
       let taskId = preparationWork.find(intentId, approved);
       if (!taskId) {
         const row = ownedProposal(proposalId, userRef, true);
@@ -191,8 +195,8 @@ export function createDecisionLedger(db, {workspace, clock, opportunities, prepa
     });
   }
 
-  function response({decisionId, intentId}, approval) {
-    const taskId = intentId && deliver(intentId, approval);
+  function response({decisionId, intentId,createdAt}, approval) {
+    const taskId = intentId && deliver(intentId, {...approval,decisionId,approvedAt:createdAt});
     return {schemaVersion: V1_SCHEMA_VERSION, decisionId, createdTaskIds: taskId ? [taskId] : [],
       ...(intentId && !taskId ? {pendingWorkIntentId: intentId} : {})};
   }

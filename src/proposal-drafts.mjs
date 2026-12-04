@@ -2,6 +2,7 @@ import {bodyDigest} from './api-v1/idempotency.mjs';
 import {assertNoPersonalData} from './api-v1/personal-data.mjs';
 import {validateContract} from './contract-validate.mjs';
 import {day, DomainError} from './store.mjs';
+import {buildPlanningKit} from './planning-components.mjs';
 
 const seoulDay = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -105,7 +106,7 @@ export function isProposalOpportunityAvailable(opportunity, opportunityId, revis
 
 // The caller authorizes the request and supplies the workspace store and the request's
 // recorded draft timestamp, so regenerating the same draft does not change its digest.
-export function draftOpportunityProposals(request, opportunities, {createdAt} = {}) {
+export function draftOpportunityProposals(request, opportunities, {createdAt, componentSearch} = {}) {
   if (!validateContract('prep-request', request)) throw new DomainError(400, 'invalid preparation request');
   if (typeof createdAt !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u.test(createdAt)) {
@@ -143,6 +144,7 @@ export function draftOpportunityProposals(request, opportunities, {createdAt} = 
       doneCriteria: [approach.done],
       contestAiRules: {allowed: 'unknown', evidenceRefs: []},
       createdAt,
+      ...(opportunity.category==='sw_contest'?{planningKit:buildPlanningKit(opportunity,{features:request.features,search:componentSearch,createdAt})}:{}),
     };
     const proposal = {...unsigned, digest: bodyDigest(unsigned)};
     if (!validateContract('proposal', proposal)) throw new DomainError(500, 'proposal contract violation');

@@ -9,7 +9,7 @@ import {chromiumFixture} from '../test-support/chromium-fixture.mjs';
 import {createPortalWorkspace} from '../src/portal-workspace.mjs';
 import {makePortal,ManualOperation} from '../src/manual-company-portal.mjs';
 test('Chromium founder workspace completes preparation, schedule, comparison and lost-response approval replay',{skip:process.env.GUINYOON_BROWSER_TEST!=='1',timeout:40000},async t=>{
- const f=await workspaceFixture(t),gateway=createPortalWorkspace({env:f.env});const keys=[];let loseFirst=true;
+ const f=await workspaceFixture(t,{componentSearch:{async search(){return {status:'ready',byCapability:{ui:[{repository:'fixture/ui',sourceUrl:'https://github.com/fixture/ui',license:'MIT',stars:50,checkedAt:'2026-12-03T00:00:00Z',lastPushedAt:'2026-12-01T00:00:00Z',private:false,archived:false,fork:false,disabled:false}]}};}}}),gateway=createPortalWorkspace({env:f.env});const keys=[];let loseFirst=true;
  const server=makePortal({adminSecret:'A'.repeat(32),operation:new ManualOperation({run:()=>({})}),readStatus:()=>({staff:0,active:0,projects:0,openIssues:0}),readStaff:()=>({}),workspaceRequest:async(action,input)=>{
   if(action==='decide')keys.push(input.idempotencyKey);const result=await gateway(action,input);
   if(action==='proposal'&&result.status===200)result.body.contestAiRules.allowed=result.body.proposalId===f.db.prepare('SELECT proposal_id FROM prep_proposal ORDER BY ordinal LIMIT 1').get()?.proposal_id;
@@ -35,6 +35,7 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  await browser.evaluate("document.getElementById('workspace-confirm').click()");
  await browser.wait("document.querySelectorAll('.workspace-proposal').length===2 && !document.getElementById('workspace-confirm-dialog')");
  assert.ok(await browser.evaluate("document.querySelector('.workspace-comparison').textContent.includes('대회 AI 규정: 허용') && document.querySelector('.workspace-comparison').textContent.includes('대회 AI 규정: 불허')"),'boolean AI rules have Korean labels');
+ assert.ok(await browser.evaluate("document.querySelector('.workspace-comparison').textContent.includes('fixture/ui') && document.querySelector('.workspace-comparison').textContent.includes('MIT') && document.querySelector('.workspace-comparison').textContent.includes('개발 커리큘럼') && document.querySelector('.workspace-comparison').textContent.includes('프로젝트 자동 생성에 동의')"),'D26 parts, source rules, curriculum and approval consent are visible');
  const ref=f.db.prepare('SELECT request_id FROM prep_request').get().request_id;assert.ok(ref);
  await browser.evaluate("window.scrollTo(0,0)");
  const home=await browser.call('Page.captureScreenshot',{format:'png'});writeFileSync(join(tmpdir(),'codex-W1-home.png'),Buffer.from(home.data,'base64'));

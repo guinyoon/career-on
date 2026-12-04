@@ -26,6 +26,7 @@ export function buildProjectProvisionRequest({workspace,task,sequence=1}) {
   const approval=task?.planningApproval;
   if(typeof workspace!=='string'||!workspace||!approval||approval.policy!=='D26'
       || !Array.isArray(task.developmentCurriculum))throw Error('approved D26 task snapshot required');
+  if(approval.curriculumDigest!==undefined&&approval.curriculumDigest!==bodyDigest(task.developmentCurriculum))throw Error('approved curriculum digest mismatch');
   const payload={schemaVersion:1,taskId:task.id,decisionId:approval.decisionId,proposalId:approval.proposalId,
     proposalVersion:approval.proposalVersion,proposalDigest:approval.proposalDigest,
     projectName:approval.projectName,components:approval.components,curriculum:task.developmentCurriculum,

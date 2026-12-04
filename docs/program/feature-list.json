@@ -2919,7 +2919,7 @@
    "phase": "F",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "기능별 오픈소스 부품 선정·제출 규정 대조",
    "acceptance": [
     "공개 GitHub 검색 GET만, 고정 기술 키워드·예산/대기·기본 비활성·AI0",
@@ -2935,14 +2935,20 @@
     "src/planning-search"
    ],
    "notes": "D26 2026-12-04 창업자 배정: Codex A. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
-   "evidence": null
+   "evidence": {
+    "command": "npm.cmd run verify; node --test test/planning-components.test.mjs test/planning-curriculum.test.mjs test/planning-contract.test.mjs; GUINYOON_BROWSER_TEST=1 node --test test/portal-workspace.browser.test.mjs test/manual-company-portal.browser.test.mjs; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<F19-F20>/contracts/v1 Git Bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "core1110/1097/0/13; MCP24/24; CLI34/34; focused18/18; actual Chromium2/2; independent focused24/24; Jebris85sources,38/38classes,guard30/30; no operational effects",
+    "date": "2026-12-04",
+    "commit": "bb25932"
+   }
   },
   {
    "id": "F-20",
    "phase": "F",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "기획 개발 커리큘럼 → 승인 업무 하위 단계",
    "acceptance": [
     "기획안 단계별 체크리스트와 승인 digest 고정·화면 표시",
@@ -2957,7 +2963,13 @@
     "src/planning-curriculum"
    ],
    "notes": "D26 2026-12-04 창업자 배정: Codex A. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
-   "evidence": null
+   "evidence": {
+    "command": "npm.cmd run verify; node --test test/planning-components.test.mjs test/planning-curriculum.test.mjs test/planning-contract.test.mjs; GUINYOON_BROWSER_TEST=1 node --test test/portal-workspace.browser.test.mjs test/manual-company-portal.browser.test.mjs; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<F19-F20>/contracts/v1 Git Bash tools/run-tests.sh --fetch-servlet-api",
+    "exit": 0,
+    "result": "core1110/1097/0/13; MCP24/24; CLI34/34; focused18/18; actual Chromium2/2; independent focused24/24; Jebris85sources,38/38classes,guard30/30; no operational effects",
+    "date": "2026-12-04",
+    "commit": "bb25932"
+   }
   },
   {
    "id": "PS-I1",

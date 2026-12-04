@@ -49,6 +49,14 @@
     },
     "requestedAction": {
       "const": "draft_proposal"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "$ref": "./planning-kit.schema.json#/$defs/feature"
+      },
+      "minItems": 1,
+      "maxItems": 5
     }
   },
   "additionalProperties": false

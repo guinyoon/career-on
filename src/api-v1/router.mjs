@@ -226,7 +226,11 @@ export function createV1Api({
         throw new V1Error('invalid_field', 'Idempotency-Key must equal ' + keyField, {details: {field: 'Idempotency-Key'}});
       }
       // Some write handlers commit their workspace-bound replay record with the domain write.
-      if (route.idempotencyInHandler) return reply(run(route.handler, {...context, body}));
+      if (route.idempotencyInHandler) {
+        // Optional read-only network preparation finishes BEFORE the synchronous atomic write.
+        const prepared=route.prepare ? await route.prepare({...context,body}) : undefined;
+        return reply(run(route.handler, {...context, body, prepared}));
+      }
       const scopeKey = IdempotencyStore.scope(principal.id, req.method, url.pathname, key);
       const digest = bodyDigest(body);
       const stored = replay.lookup(scopeKey, digest);

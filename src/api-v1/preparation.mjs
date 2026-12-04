@@ -1,4 +1,4 @@
-import {draftOpportunityProposals} from '../proposal-drafts.mjs';
+import {draftOpportunityProposals,isProposalOpportunityAvailable} from '../proposal-drafts.mjs';
 import {createDecisionLedger} from '../decision-ledger.mjs';
 import {validateContract} from '../contract-validate.mjs';
 import {OpportunityRevisionStore} from '../opportunity-revision.mjs';
@@ -6,6 +6,7 @@ import {DomainError} from '../store.mjs';
 import {V1Error, V1_SCHEMA_VERSION} from './errors.mjs';
 import {bodyDigest} from './idempotency.mjs';
 import {USER_REF} from './personal-data.mjs';
+import {planningFeatures} from '../planning-components.mjs';
 
 const schema = `
   CREATE TABLE IF NOT EXISTS prep_request (
@@ -50,7 +51,7 @@ function readUserRef(query) {
   return ref;
 }
 
-export function createPreparationLedger(db, {workspace, clock = Date.now, preparationWork, decisionEvents}) {
+export function createPreparationLedger(db, {workspace, clock = Date.now, preparationWork, decisionEvents, componentSearch=null}) {
   if (typeof workspace !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/u.test(workspace)) {
     throw new TypeError('preparation workspace required');
   }
@@ -71,7 +72,7 @@ export function createPreparationLedger(db, {workspace, clock = Date.now, prepar
     };
   }
 
-  function accept(body) {
+  function accept(body, prepared) {
     if (!validateContract('prep-request', body)) throw new V1Error('invalid_field', 'invalid preparation request');
     const {requestId, userRef, opportunityId, revision} = body;
     const digest = bodyDigest(body);
@@ -97,7 +98,7 @@ export function createPreparationLedger(db, {workspace, clock = Date.now, prepar
         const createdAt = new Date(clock()).toISOString();
         let draft;
         try {
-          draft = draftOpportunityProposals(body, {get: () => latest}, {createdAt});
+          draft = draftOpportunityProposals(body, {get: () => latest}, {createdAt, componentSearch:prepared});
         } catch (error) {
           if (error instanceof DomainError && error.status === 409) {
             throw new V1Error('rule_violation', 'opportunity is unavailable for preparation');
@@ -120,6 +121,23 @@ export function createPreparationLedger(db, {workspace, clock = Date.now, prepar
   }
 
   return {
+    async prepare(body) {
+      if(!validateContract('prep-request',body))throw new V1Error('invalid_field','invalid preparation request');
+      let features;
+      try{features=planningFeatures(body.features);}catch(error){if(error instanceof DomainError)throw new V1Error('invalid_field','invalid planning features');throw error;}
+      const existing=find.get(workspace,body.requestId);
+      if(existing){
+        if(existing.user_ref!==body.userRef||existing.digest!==bodyDigest(body))throw new V1Error('idempotency_conflict','preparation request conflict');
+        return undefined;
+      }
+      const opportunity=opportunities.get(body.opportunityId);
+      if(!opportunity)throw new V1Error('not_found','opportunity not found');
+      if(opportunity.revision!==body.revision)throw new V1Error('revision_conflict','current opportunity revision required');
+      if(!isProposalOpportunityAvailable(opportunity,body.opportunityId,body.revision,clock()))throw new V1Error('rule_violation','opportunity is unavailable for preparation');
+      if(opportunity.category!=='sw_contest'||!componentSearch)return {status:'disabled',byCapability:{}};
+      if(db.isTransaction)throw new Error('component search cannot run in a transaction');
+      return componentSearch.search(features);
+    },
     accept,
     get(requestId, userRef) {
       const row = find.get(workspace, requestId);
@@ -145,7 +163,8 @@ export function preparationRoutes(ledger) {
     {
       method: 'POST', path: /^\/v1\/prep-requests$/u, scope: 'prep:write', write: true,
       idempotencyKeyField: 'requestId', idempotencyInHandler: true,
-      handler: ({principal, body}) => authorized(principal).accept(body),
+      prepare: ({principal,body}) => authorized(principal).prepare?.(body),
+      handler: ({principal, body, prepared}) => authorized(principal).accept(body,prepared),
     },
     {
       method: 'GET', path: /^\/v1\/prep-requests\/([A-Za-z0-9_-]{8,80})$/u,
