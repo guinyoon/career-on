@@ -3108,7 +3108,7 @@
    "phase": "PS",
    "repo": "portfolio-studio",
    "priority": "P0",
-   "status": "todo",
+   "status": "done",
    "title": "Studio 원본 보존·로컬 Git·백업 복원",
    "acceptance": [
     "로컬 git init(원격 없음), 비공개 원본 .gitignore",
@@ -3120,8 +3120,16 @@
    "owns": [
     "portfolio-studio/"
    ],
-   "evidence": null,
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+   "evidence": {
+    "command": "Studio b31768e: npm run build → npm test → node verify-drag.mjs → node scripts/verify-private.mjs --restore-check (마지막 명령은 Studio 루트)",
+    "exit": 0,
+    "result": "2026-12-04 중단 결과를 폐기하고 순차 새 실행. unit 6/6, isolated backup browser 7, existing smoke 7 including actual pointer drag; protected hashes 1864/1864 match read-only backup; counts 60/12/47/13/85; private tracked 0, remotes 0; IMP-01~05 local M0 PASS, other 50 NOT_RUN. Independent review Important 0 and unit 6/6.",
+    "date": "2026-12-04",
+    "commit": "d6dea3e",
+    "verificationCommit": "9598c56",
+    "implementationCommit": "b31768e"
+   },
+   "notes": "D27. 로컬 main의 작은 단계별 커밋으로 보존·전체 초안 백업/확인 후 복원 완료. PASS는 현재 원본 projection/초안 복원/제외 후보 경계이며 서버 DB importer·추천 엔진·실사용자 초안 검증은 아님. Studio 원격 생성/연결/push 금지. 원본/기존 백업/upstream 변경0. 공개 저장소에는 집계 증거만 기록; Studio 코드·비공개 원본·manifest 미포함. 다음 PS-I1."
   },
   {
    "id": "PS-M1",

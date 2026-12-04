@@ -123,6 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · PS-M0 로컬 보존·전체 초안 복원 완료 · Studio d6dea3e
+
+- [확인] 중단 시 HEAD b31768e와 결과4개 미커밋 상태를 먼저 대조했다. 기존 결과를 증거로 사용하지 않고 build → npm test → verify-drag → 복원 검사를 순서대로 다시 실행해 모두 종료0. 단위6/6·격리 백업 브라우저7개·기존 스모크7개(실제 포인터 드래그 포함) 통과. 새 결과9598c56, 검수/README d6dea3e. 로그 TEMP/ps-m0-resume-build.log·resume-test.log·resume-drag.log.
+- [보존] 로컬 main Git·원격0·비공개 원본 추적0. 보호파일1864개 SHA256이 기존 읽기 전용 백업과 전부 일치했고 60/12/47/13/85·공개승인0·제외3을 유지했다. 기존 백업의 핵심 JSON3개를 새 OS 임시 폴더에 복구해 수치/ID/제외 digest를 대조하고 생성한 복제본만 정리했다. 원본/기존 백업/upstream 쓰기0.
+- [구현/검토] 전체 packs/세 문서/root/content/zones/ID/추가 JSON 메타데이터를 version1·SHA256으로 내보내고 명시 확인 후 전용 키 전체 교체 복원한다. 중복 복원 추가 쓰기0, 손상·유효checksum의 잘못된 렌더 속성·stale preview 거부, 손상 원문 보존/다운로드를 검증했다. 독립 읽기 전용 리뷰 Important 이상0·별도 단위6/6 종료0. 기존 Important1은 이전 RED→GREEN 수정 b31768e에 반영돼 있다.
+- [판정/한계] PS-M0=done·IMP-01~05는 현재 로컬 M0 범위 PASS, 나머지50조건 NOT_RUN. 원본 projection 반복 읽기/초안 멱등 복원/제외 후보 경계까지이며 서버 DB importer·추천 엔진·완전한 cross-tab 트랜잭션·실제 사용자 초안은 검증하지 않았다. Puck use-client/큰 chunk 경고 유지, PDF NOT_RUN·publication BLOCKED.
+- [문서 검증] career-on npm.cmd run verify 종료0: 본체1136 중1123통과·실패0·skip13, MCP24/24·CLI34/34. check-feature-list118항목·diff 검사 종료0. 독립 문서 리뷰 Important 이상0, 무관한 risk 배열 재포맷은 제외했다. 설치는 npm ci --ignore-scripts이며 기존5moderate·lock 변경0. 로그 TEMP/ps-m0-careeron-verify.log.
+- [경계/다음] 이 통합은 문서와 집계 증거만 포함한다. Studio 코드·원본·초안·manifest는 복사하지 않았다. Studio 원격 생성/연결/push·실제AI·운영활성화·실제grant파일·api모드/record-activity/실제토큰 연결0·계속금지. F-4=in_progress 유지. 단계6 문서 검증·독립 리뷰 후 승인된 develop push·기준 ff-only·CI 확인과 Studio 진행 기록 최종 커밋을 한다. 다음 개발 항목은 PS-I1이며 이번 요청에서는 착수하지 않는다.
+
 ### 2026-12-04 · X-4 승인 통합·CI 완료 · aeaa1eb
 
 - [통합] 승인원본010174d에서제품코드변경없이승인일/운영금지기록만추가한aeaa1eb를origin/develop push·기준ff-only동기화했다. evidence.founderConfirmed=2026-12-04·X-4=done은코드/합성수용범위다. CI47333909998 success·본체1136실패0·MCP/CLI/Discord/프로그램검사통과, 루트X4wrapper가하위>=14실행을assert하고통과한로그도확인했다.
