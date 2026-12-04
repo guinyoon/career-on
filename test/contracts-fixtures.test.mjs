@@ -9,7 +9,7 @@ import {validateContract} from '../src/contract-validate.mjs';
 
 const root=resolve(fileURLToPath(new URL('../contracts/v1/',import.meta.url)));
 const fixtures=join(root,'fixtures');
-const contracts=['candidate','opportunity','prep-request','proposal','decision','event','activity','extension-manifest','planning-kit','project-provision-request','command-io'];
+const contracts=['candidate','opportunity','prep-request','proposal','decision','event','activity','extension-manifest','planning-kit','project-provision-request','command-io','portfolio-evidence','portfolio-experience-candidate','portfolio-tool'];
 const readJson=path=>JSON.parse(readFileSync(path,'utf8'));
 const schemaFiles=()=>readdirSync(root).filter(name=>name.endsWith('.schema.json')).sort();
 const contractNames=()=>schemaFiles().map(name=>name.slice(0,-'.schema.json'.length)).filter(name=>name!=='common');

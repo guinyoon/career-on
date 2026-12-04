@@ -6,6 +6,7 @@ const contracts = new Set([
   'activity', 'candidate', 'decision', 'event', 'extension-manifest',
   'opportunity', 'prep-request', 'proposal',
   'planning-kit', 'project-provision-request', 'command-io',
+  'portfolio-evidence', 'portfolio-experience-candidate', 'portfolio-tool',
 ]);
 const documents = new Map();
 const validators = new Map();

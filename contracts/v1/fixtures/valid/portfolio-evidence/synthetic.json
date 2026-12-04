@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "evidence-fixture",
+  "activityId": "activity-fixture",
+  "projectId": "project-fixture",
+  "actorRef": "actor-fixture",
+  "sourceKind": "pr",
+  "url": "https://example.invalid/pr/1",
+  "revision": "fixture-head",
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aiAssisted": null,
+  "phase": "unknown",
+  "verificationStatus": "unreviewed",
+  "visibility": "private"
+}

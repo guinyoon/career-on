@@ -1246,7 +1246,7 @@
     {
       "name": "portfolio.build",
       "aliases": [],
-      "designStatus": "proposed-for-PS-I1",
+      "designStatus": "specified",
       "implementationDependsOn": [
         "PS-I1",
         "PS-M1",
@@ -1634,6 +1634,93 @@
         "authentication": "v1-service-token",
         "method": "POST",
         "path": "/v1/projects/{projectId}/ai-usage-evidence/submissions"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "portfolio.experience_search",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/searchInput"
+      },
+      "scopes": [
+        "experience:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "POST",
+        "path": "/api/v1/experiences/search"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "portfolio.experience_get",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/getInput"
+      },
+      "scopes": [
+        "experience:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "GET",
+        "path": "/api/v1/experiences/{experienceId}"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "portfolio.preview",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/previewInput"
+      },
+      "scopes": [
+        "draft:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "GET",
+        "path": "/api/v1/documents/{documentId}/preview"
       },
       "adapterReady": false
     }

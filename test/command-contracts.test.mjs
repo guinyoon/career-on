@@ -111,9 +111,9 @@ test('proposal list follow-up publishes the required owner reference without cha
  assert.equal(tool.available,false);assert.deepEqual(tool.inputSchema.required,['proposalId']);
  assert.equal(Object.hasOwn(tool.inputSchema.properties,'userRef'),false);
 });
-test('generated planned registry retains proposal status and owning feature dependencies',()=>{
+test('specified PS-I1 registry retains planned availability and owning feature dependencies',()=>{
  const c=buildSurfaces(catalog()).commands.find(c=>c.name==='portfolio.build');
- assert.equal(c.designStatus,'proposed-for-PS-I1');assert.deepEqual(c.implementationDependsOn,['PS-I1','PS-M1','PS-I5']);
+ assert.equal(c.designStatus,'specified');assert.equal(c.availability,'planned');assert.equal(c.adapterReady,false);assert.deepEqual(c.implementationDependsOn,['PS-I1','PS-M1','PS-I5']);
 });
 test('owning proposal input rejects identifiers the actual route cannot match',()=>{
  for(const proposalId of ['PRP-fixture','PRP-1','PRP-'+'A'.repeat(40)])assert.equal(valid('proposal.get','input',{proposalId,userRef:'usr_example01'}),false);

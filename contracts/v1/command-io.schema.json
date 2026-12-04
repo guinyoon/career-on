@@ -401,118 +401,33 @@
       "additionalProperties": false
     },
     "portfolioResult": {
-      "type": "object",
-      "properties": {
-        "schemaVersion": {
-          "const": 1
-        },
-        "status": {
-          "enum": [
-            "OK",
-            "REVIEW",
-            "BLOCK",
-            "ERROR",
-            "CONFLICT"
-          ]
-        },
-        "requestId": {
-          "$ref": "./common.schema.json#/$defs/requestKey"
-        },
-        "revision": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 1
-        },
-        "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "draftId": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
-                },
-                "state": {
-                  "const": "DRAFT"
-                },
-                "visibility": {
-                  "const": "private"
-                }
-              },
-              "required": [
-                "draftId",
-                "state",
-                "visibility"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "warnings": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "maxItems": 20
-        },
-        "sourceRefs": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
-          },
-          "maxItems": 100
-        },
-        "nextAllowedActions": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "draft.get",
-              "draft.addExperience",
-              "draft.moveBlock",
-              "draft.validate",
-              "draft.preview",
-              "release.requestReview"
-            ]
-          },
-          "maxItems": 6
-        }
-      },
-      "required": [
-        "schemaVersion",
-        "status",
-        "requestId",
-        "revision",
-        "data",
-        "warnings",
-        "sourceRefs",
-        "nextAllowedActions"
-      ],
-      "additionalProperties": false,
       "allOf": [
         {
+          "$ref": "./portfolio-tool.schema.json"
+        },
+        {
           "if": {
-            "properties": {
-              "status": {
-                "const": "OK"
-              }
-            }
+            "required": [
+              "status"
+            ]
           },
           "then": {
             "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
               "data": {
                 "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "draftId",
+                  "state",
+                  "visibility"
+                ],
                 "properties": {
                   "draftId": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$"
+                    "$ref": "./common.schema.json#/$defs/id"
                   },
                   "state": {
                     "const": "DRAFT"
@@ -520,17 +435,7 @@
                   "visibility": {
                     "const": "private"
                   }
-                },
-                "required": [
-                  "draftId",
-                  "state",
-                  "visibility"
-                ],
-                "additionalProperties": false
-              },
-              "revision": {
-                "type": "integer",
-                "minimum": 1
+                }
               }
             }
           }

@@ -2996,7 +2996,7 @@
    "phase": "PS",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "Studio 경계 계약 v1과 공유 fixture",
    "acceptance": [
     "portfolio-evidence·experience-candidate·Studio 도구 응답 스키마",
@@ -3007,8 +3007,14 @@
    "owns": [
     "contracts/v1/portfolio-"
    ],
-   "evidence": null,
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+   "evidence": {
+    "command": "npm.cmd run verify; node --test test/command-contracts.test.mjs test/portfolio-contracts.test.mjs test/contracts-fixtures.test.mjs test/command-catalog.test.mjs; Studio node --test portfolio-contracts.test.mjs",
+    "exit": 0,
+    "result": "Focused 93/93, Studio consumer 6/6; independent review Important 0. New schemas/fixtures and portfolio catalog metadata only; adapters planned and disabled. Full verify exit 0, results in CODEX log.",
+    "date": "2026-12-04",
+    "commit": "20c03ea"
+   },
+   "notes": "PS-I1 계약 완료. 범위 토큰/owner 바인딩/Idempotency-Key 및 409 관례 문서화. 공통 /v1 오류 봉투, portfolio.build 비공개 DRAFT 성공 projection 유지. 런타임 연결/토큰/원격 효과 없음. Studio 계약 bundle은 로컬 별도 저장소에만."
   },
   {
    "id": "PS-I2",

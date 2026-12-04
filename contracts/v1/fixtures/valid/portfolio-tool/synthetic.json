@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "correlationId": "synthetic-correlation",
+  "status": "review",
+  "data": {
+    "items": []
+  },
+  "revision": null,
+  "warnings": [
+    "확인 필요"
+  ],
+  "sourceRefs": [],
+  "nextAllowedActions": []
+}

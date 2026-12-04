@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "correlationId": "synthetic-correlation",
+  "error": {
+    "code": "revision_conflict",
+    "message": "Revision changed",
+    "retryable": false
+  }
+}

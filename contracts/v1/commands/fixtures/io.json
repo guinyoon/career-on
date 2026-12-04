@@ -160,8 +160,7 @@
     "direction": "result",
     "value": {
       "schemaVersion": 1,
-      "status": "OK",
-      "requestId": "draft-fixture-01",
+      "status": "ok",
       "revision": 1,
       "data": {
         "draftId": "draft-fixture",
@@ -173,7 +172,8 @@
       "nextAllowedActions": [
         "draft.get",
         "draft.preview"
-      ]
+      ],
+      "correlationId": "draft-fixture-01"
     },
     "schemaVersion": 1
   },

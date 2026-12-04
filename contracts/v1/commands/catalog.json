@@ -1941,8 +1941,8 @@
         "path": "/api/v1/drafts"
       },
       "bindings": {},
-      "authorization": "Proposed PS-I1 contract mapped to local JEBRIS-TOOLS.v1 draft.create. Server derives the owner from private authentication; request cannot claim ownerRef, upload raw experience, release or publish. No route or credential is enabled.",
-      "designStatus": "proposed-for-PS-I1",
+      "authorization": "PS-I1 specified draft contract; owner derived from Studio authentication. No route, credential, release or publication enabled by this catalog.",
+      "designStatus": "specified",
       "implementationDependsOn": [
         "PS-I1",
         "PS-M1",
@@ -2354,6 +2354,90 @@
         "path": "/v1/projects/{projectId}/ai-usage-evidence/submissions"
       },
       "bindings": {}
+    },
+    {
+      "name": "portfolio.experience_search",
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/searchInput"
+      },
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "scopes": [
+        "experience:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "POST",
+        "path": "/api/v1/experiences/search"
+      },
+      "bindings": {},
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "authorization": "Studio local token derives owner; no private data routed through Career-on. Metadata only; external adapter disabled."
+    },
+    {
+      "name": "portfolio.experience_get",
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/getInput"
+      },
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "scopes": [
+        "experience:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "GET",
+        "path": "/api/v1/experiences/{experienceId}"
+      },
+      "bindings": {},
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "authorization": "Studio local token derives owner; no private data routed through Career-on. Metadata only; external adapter disabled."
+    },
+    {
+      "name": "portfolio.preview",
+      "inputSchema": {
+        "$ref": "../portfolio-tool.schema.json#/$defs/previewInput"
+      },
+      "resultSchema": {
+        "type": "object",
+        "$ref": "../portfolio-tool.schema.json"
+      },
+      "scopes": [
+        "draft:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "availability": "planned",
+      "transport": {
+        "service": "studio",
+        "authentication": "studio-scoped-token",
+        "method": "GET",
+        "path": "/api/v1/documents/{documentId}/preview"
+      },
+      "bindings": {},
+      "implementationDependsOn": [
+        "PS-M1",
+        "PS-I5"
+      ],
+      "authorization": "Studio local token derives owner; no private data routed through Career-on. Metadata only; external adapter disabled."
     }
   ]
 }

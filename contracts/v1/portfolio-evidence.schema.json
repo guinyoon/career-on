@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/portfolio-evidence.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "activityId",
+    "projectId",
+    "actorRef",
+    "sourceKind",
+    "url",
+    "revision",
+    "digest",
+    "aiAssisted",
+    "phase",
+    "verificationStatus",
+    "visibility"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "activityId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "projectId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "actorRef": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "sourceKind": {
+      "enum": [
+        "pr",
+        "commit",
+        "ci",
+        "test",
+        "doc",
+        "user_statement"
+      ]
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://",
+      "format": "uri"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "digest": {
+      "$ref": "./common.schema.json#/$defs/digest"
+    },
+    "aiAssisted": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "planning",
+        "implementation",
+        "review",
+        "test",
+        "unknown"
+      ]
+    },
+    "verificationStatus": {
+      "const": "unreviewed"
+    },
+    "visibility": {
+      "const": "private"
+    }
+  }
+}

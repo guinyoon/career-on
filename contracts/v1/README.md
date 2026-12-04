@@ -104,3 +104,7 @@
 [명령 카탈로그](commands/README.md)는 이름·입력·결과·scope·확인·서비스/인증 경계를 한 곳에 정의한다. `commands/surfaces.json`은 현재 MCP/CLI/devlog 설명과 후속 입구용 전체 registry를 생성하며, 실행 권한을 만들지 않는다.
 
 `command-io.schema.json`은 `{schemaVersion:1, command, direction, value}` 봉투로 준비·기획안 목록/조회/결정·스크럼 초안·회사 현황·예정 Studio 초안의 입력과 결과를 검증한다. `commands/fixtures/io.json` 및 표준 valid/invalid command-io fixture는 합성 데이터다. 로컬 `$ref`는 존재하는 허용 계약 문서 전체 또는 `$defs`만 참조하며 원격 URL·상위 경로 참조를 허용하지 않는다. Studio의 구체 draft 계약은 PS-I1용 제안이며 planned/adapterReady=false다.
+
+## Portfolio boundary (PS-I1)
+
+`portfolio-evidence` and `portfolio-experience-candidate` are minimal private inbound metadata, never a claim of fact, authorship or publication permission. The receiver binds a locally authenticated owner and rechecks project/actor grants in its adapter. No owner mapping, source archive, personal identity, credentials or file paths travel through these contracts. Candidates remain draft/unknown and evidence private/unreviewed. `portfolio-tool` uses the /v1 `schemaVersion/correlationId/error{code,message,retryable}` error envelope and an explicit private result envelope. Writer schemas reject unknown fields. A service must separately project result data, enforce scope/owner/revision, and require Idempotency-Key for mutations (same key/different digest=409). Credentials are separate from Career-on service tokens. Catalog portfolio commands remain planned with no adapter enabled. Synthetic fixtures validate schema only, not live integration.

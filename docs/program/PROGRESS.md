@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-04 · PS-I1 경계 계약 완료 · 20c03ea
+
+- [확인] portfolio-evidence·portfolio-experience-candidate·portfolio-tool schema와 정상/부정 합성 fixture를 추가하고 양쪽 소비자 검증을 실행했다. source private/unreviewed·candidate draft/unknown·owner 주입 금지, /v1 schemaVersion/correlationId/error 봉투와 scope/멱등409 관례를 맞췄다. portfolio.* 33개 총 카탈로그는 planned·adapter 비활성 유지다.
+- [검증] 집중93/93·Studio 소비자6/6·npm.cmd run verify 종료0. 본체1155/1142통과/실패0/skip13·MCP24/24·CLI34/34. 프로그램/diff 검사 종료0. 독립 Important2(소유 상태 기대값, 봉투 통일 시 private DRAFT projection 소실)를 실패 재현 후 보완, 재검토 Important 이상0. 로그 TEMP/ps-i1-reviewed-verify.log·focused-final.log·projection-red.log. 설치 기존5moderate·패키지/lock 변경0.
+- [경계/다음] Studio 코드/개인 원본/초안/manifest 미복사. 실제AI/운영활성화/토큰/실제grant/Studio 원격/PR 쓰기0. 검증 tip archive 후 승인된 develop 통합·기준 동기화. 이어서 PS-M1을 로컬 SQLite/HTTP 작은 단계로 진행하며 Studio docs/PS-M1-PROGRESS.md에서 재개한다. 실제 대표사례는 창업자 변경 기준: PR 기록으로 증명된 항목만 record 확인, 판단·수치·AI비율 미확인 유지. 기존 감사 자료 읽기 전용이며 공개GET 캐시/시간당60한도 외의 실호출 없음.
+
 ### 2026-12-04 · PS-M0 로컬 보존·전체 초안 복원 완료 · Studio d6dea3e
 
 - [확인] 중단 시 HEAD b31768e와 결과4개 미커밋 상태를 먼저 대조했다. 기존 결과를 증거로 사용하지 않고 build → npm test → verify-drag → 복원 검사를 순서대로 다시 실행해 모두 종료0. 단위6/6·격리 백업 브라우저7개·기존 스모크7개(실제 포인터 드래그 포함) 통과. 새 결과9598c56, 검수/README d6dea3e. 로그 TEMP/ps-m0-resume-build.log·resume-test.log·resume-drag.log.

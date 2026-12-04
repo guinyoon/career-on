@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.careeron.invalid/contracts/v1/portfolio-experience-candidate.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "eventId",
+    "projectId",
+    "title",
+    "sourceRefs",
+    "digest",
+    "status",
+    "factualStatus",
+    "attributionStatus",
+    "publish"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "eventId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "projectId": {
+      "$ref": "./common.schema.json#/$defs/id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "sourceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "./common.schema.json#/$defs/id"
+      }
+    },
+    "digest": {
+      "$ref": "./common.schema.json#/$defs/digest"
+    },
+    "status": {
+      "const": "draft"
+    },
+    "factualStatus": {
+      "const": "unknown"
+    },
+    "attributionStatus": {
+      "const": "unknown"
+    },
+    "publish": {
+      "const": false
+    }
+  }
+}

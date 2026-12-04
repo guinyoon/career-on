@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "candidate-fixture",
+  "eventId": "completed-fixture",
+  "projectId": "project-fixture",
+  "title": "합성 경험 후보",
+  "sourceRefs": [
+    "evidence-fixture"
+  ],
+  "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "status": "draft",
+  "factualStatus": "unknown",
+  "attributionStatus": "unknown",
+  "publish": true
+}
