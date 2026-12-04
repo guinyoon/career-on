@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-04 · Codex · 단일 레인 인수와 PM 문서 검증
+
+- [확인] CODEX §1과 PLAN을 기준으로 §3 0-1부터 인수했다. F19/F20 05ba340·제브리스 c4864e0 및 X-5 90361fe는 미완 체크포인트로 보존한다. 제브리스 기존 1실패·X-5 bridge RED는 아직 수정하지 않았다.
+- [검증] PM 문서: npm.cmd run verify 종료0, 본체1042/1030/0/12(tests/pass/fail/skip), MCP24/24·CLI34/34. node scripts/check-feature-list.mjs 종료0, git diff --check origin/develop...HEAD 종료0. 독립 읽기 전용 문서 리뷰에서 차단 결함 없음.
+- [확인] 제브리스 AGENTS 문서는 023fa3e로 origin/develop push. JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=C:/Users/user/Documents/GUINYOON/career-on-codex/contracts/v1 Git Bash tools/run-tests.sh --fetch-servlet-api 종료0(84소스·37/37클래스·배포가드30/30). 미push develop 커밋은0개였다.
+- [확인] F-4 재검증 후보 e3448c0: npm.cmd run verify 종료0, 본체1056/1044/0/12, MCP24/24·CLI34/34, 독립 리뷰 차단 결함 없음. risk ai-call push 승인 미수신·미push이며 일부 범위만 구현되어 완료 처리하지 않는다.
+- [다음] PM 문서 단일 커밋 push/기준 동기화·archive 정리 후 F-4 후보 최종 확인. 이후 W-3. 자세한 경로·남은 검증·로그는 lanes/CODEX.md §8에 기록했다. 운영 접근·배포·외부 발송·AI Hub 실호출 없음.
 ## 2026-12-03 · Codex · 세 제품 통합 구현과 P3-B 입력 연결
 
 - [범위] 제브리스·구인윤·이설의 기능 구현을 먼저 완료하고 사용자가 통합본을 직접 사용한 뒤 불편을 수정한다. 제브리스 체험 조작, 구인윤 승인·심사 기준, 이설 공고 피드 작업을 격리해 병렬로 이어갔다.

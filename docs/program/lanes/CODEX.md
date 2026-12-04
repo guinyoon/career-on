@@ -1,0 +1,144 @@
+# Codex 단일 레인 (D28·D29, 2026-12-04)
+
+이 문서는 이전 대화 기억이 없어도 바로 시작할 수 있게 썼다. 이제 **Codex 한 명이 모든 작업을 한다.** 예전 A.md, B.md, C.md는 이력으로만 남긴다. 그 문서들의 §8 기록은 지난 상태를 확인할 때 참고한다. 작성은 2026-12-04 PM(Claude)이 했다.
+
+## 0. 너는 누구인가
+
+- 통합 프로그램 전체를 개발하고, 검증하고, 통합하고, 기록하는 유일한 담당자다.
+- 무엇을 만드는지와 최종 로직은 [../PLAN.md](../PLAN.md)를 기준으로 한다. 이 문서를 가장 먼저 읽는다.
+- 제품은 두 개다. ①제브리스는 반드시 독립적으로 완결되는 개인 비서다. ②워크스페이스(구인윤+이설+Studio)는 창업자가 직접 쓰는 도구다. 둘은 **명령 카탈로그**로만 잇는다. 로직은 워크스페이스에 두고, 제브리스는 명령을 고르고 부르기만 한다.
+
+## 1. 시작할 때 읽을 것 (이 순서로)
+
+1. 이 문서 전체
+2. [../PLAN.md](../PLAN.md): 두 제품, 최종 로직(한 기능·한 명령·여러 입구), 원칙, 완성 순서
+3. 이 문서 §8 최신 기록. 처음 시작한다면 A.md, B.md 각 §8의 최근 3개 항목을 읽는다.
+4. 구인윤 `AGENTS.md` "세션 분담"과 제브리스 `AGENTS.md` 전체 (Servlet/JSP 규칙, 배포 가드)
+5. `../HANDOVER.md` §2 결정(D1~D28)과 §6 승인 범위, `../GO-LIVE.md`
+6. `../WORKFLOW.md` §6 완료의 정의, §7 증거와 보고, `../PRACTICE.md`
+7. 작업할 항목의 `../feature-list.json` 항목
+8. 필요할 때만 읽는다: `../API.md`, `../PORTFOLIO-STUDIO.md` (Studio 작업 시), `../FLOWS.md`
+
+## 2. 범위와 폴더
+
+| 대상 | 위치 | 비고 |
+|---|---|---|
+| 구인윤 | 기준 `GUINYOON/career-on-codex` (`develop`) | 원격 `guinyoon/career-on` |
+| 제브리스 | 기준 `GUINYOON/jebris` (`develop`) | 포크 `sunwoo162/jebris`. upstream 반영은 PR이며 매번 승인을 받는다 |
+| 작업 폴더 | `GUINYOON/.worktrees/<저장소>-<ID>` | 작업마다 하나씩 만든다. 이 밖에서 작업하지 않는다 (샌드박스 복사본 금지) |
+| Portfolio Studio | `C:\Users\user\Documents\portfolio-studio` | 로컬 비공개 Git만 쓴다. 원격 생성·push 금지 (D27). 기준 브랜치는 `main`이고 작업 브랜치는 `feat/PS-<ID>`이다 |
+| 건드리지 않음 | `GUINYOON/career-on` (보존 사본), Studio 원본 데이터, `upstream-research/` | |
+
+- **오픈소스를 적극 가져다 쓴다 (D30).** 구인윤 핵심 `src/`도 예외가 아니다. 직접 만들기 전에 GitHub에서 검증된 구현을 먼저 찾는다. 조건은 다음과 같다.
+  - 라이선스는 MIT·Apache-2.0·BSD만 쓴다. GPL·AGPL은 쓰지 않는다.
+  - 버전을 고정하고 lockfile을 커밋한다.
+  - 원본 URL·SHA·라이선스를 기록하고, 코드를 복사했으면 출처를 표기한다.
+  - 추가할 때 `npm audit` 결과를 확인한다.
+  - 작은 기능 하나 때문에 큰 프레임워크를 끌어오지 않는다.
+  - 기존 테스트는 그대로 통과해야 한다.
+  - `scripts/verify-project.mjs`의 핵심 의존성 경계 검사(`src/`는 `node:`·`src/`만 import)는 처음 외부 패키지를 넣을 때 "허용 패키지 목록" 방식으로 바꾼다. 목록 밖 import는 계속 실패해야 한다.
+
+## 3. 할 일 순서 (PLAN.md §5를 세분화)
+
+진행 중인 브랜치는 2개까지만 둔다. 하나를 통합한 뒤 다음을 시작한다. 의존 작업이 아직 없으면 건너뛰고 나중에 돌아온다. "제품" 열은 ①제브리스, ②워크스페이스다.
+
+| 순서 | 제품 | 작업 | 메모 | risk |
+|---|---|---|---|---|
+| 0-1 | ② ① | F-19·F-20 체크포인트: 구인윤 `.worktrees/career-on-F19-F20` `05ba340`, 제브리스 `.worktrees/jebris-D26` `c4864e0` | 커밋된 미완성 체크포인트(push 안 함). 제브리스 검사 1건 실패. A.md §8 최근 기록을 읽고 묶음 2에서 이어감 | — |
+| 0-2 | ② | X-5 체크포인트 `.worktrees/career-on-X-5` `90361fe` | core 6/6, bridge runtime 미구현으로 실패. B.md §8 재개 내용대로 묶음 4에서 이어감 | — |
+| 0-3 | ② | F-4 `.worktrees/career-on-F-4` `8652ac1` (검증 완료, 미통합) | push 승인 요청 | ai-call |
+| 0-4 | 공통 | `.worktrees/career-on-D27` 브랜치 `docs/D27-portfolio-studio` | PM 문서(D27~D29). rebase → check-feature-list → push(문서) → worktree 정리 | — |
+| 0-5 | ① | `.worktrees/jebris-D28` 브랜치 `docs/D28-single-lane` | PM의 AGENTS 수정. rebase → push → 정리. 제브리스 develop 미push 커밋도 함께 확인 | — |
+| 1-1 | ② | **W-3** 명령 카탈로그 (`contracts/v1/commands`) | 기능마다 이름·입력·scope·확인 필요 여부·결과 형식. 카탈로그에서 제브리스 manifest, MCP 도구, CLI 명령 목록을 생성하거나 검사. 기존 MCP·CLI·devlog 확장을 카탈로그에 맞춤 | — |
+| 1-2 | ② | **W-1** 창립자 포털 통합 홈 | 포털에서 공고 목록·준비 요청·일정·서류·기획안 비교·승인·업무·팀 현황을 직접 처리. 기존 `/v1` 재사용, 로그인·CSRF 유지 | — |
+| 2-1 | ② | **F-19** 기능별 오픈소스 부품 선정·제출 규정 대조 (AI 0회) | 공개 GitHub 읽기만 | — |
+| 2-2 | ② | **F-20** 개발 커리큘럼 → 승인 업무 하위 단계 | | — |
+| 2-3 | ② | **F-18** 승인 시 Discord 채널·GitHub 저장소를 각 1회 자동 생성 | 기본 비활성, 합성만 | external-effect, security |
+| 2-4 | ② | **F-12** 실제 수집 실패 → `collection.failed` 연결 | 이벤트는 c4dd542 | — |
+| 3-1 | ① | **J-1** 제브리스 명령 확장 (opportunity·prep·proposal·team·devlog·company) | 카탈로그 기반. 규칙 라우팅 우선. 승인·생성 등 위험 명령은 "실행할까요?" 확인 후 실행. 확장 장애 시 본체 정상 | external-effect |
+| 3-2 | ① | **J-2** 워크스페이스 없이 독립 동작 검증 | 워크스페이스 꺼짐·느림·오류 상태에서 일정·대화·브리핑·알림함이 정상인지, 명령은 "지금 못 함"으로 안내하는지 | — |
+| 4-1 | ② | **F-4** AI 사용 증빙 (0-3 이어서) | | ai-call |
+| 4-2 | ② | **F-3** 스크럼 초안 마무리 | | — |
+| 4-3 | ② | **X-4** GitHub Action 제출·AI 규정 점검 | 기존 Action부터 찾기 | external-effect |
+| 4-4 | ② | **X-5** Figma 플러그인 | 공식 템플릿 | — |
+| 5-1 | ② | **PS-M0** Studio 로컬 git init·원본 보존·백업 복원 | `PORTFOLIO-STUDIO.md`, Studio README | — |
+| 5-2 | ② | **PS-I1** Studio 경계 계약 + fixture (명령 카탈로그에 `portfolio.*` 포함) | | — |
+| 5-3 | ② | **PS-M1** Studio 서버·SQLite·Claim/Evidence·도구 API | | privacy |
+| 5-4 | ② | **PS-I2** 증빙 내보내기 → Studio 가져오기, **PS-I3** 공고 목록, **PS-I4** 완료 프로젝트 → 경험 후보 | | privacy |
+| 5-5 | ② | **W-2** 포털에서 Studio 열기 (링크·로컬 인증 연결, 데이터는 Studio에만) | | privacy |
+| 5-6 | ② | **PS-M2** 편집기 → **PS-M3** 공고·매칭 | | — |
+| 5-7 | ① | **PS-I5** 제브리스 `portfolio` 명령 (J-1 방식, 기본 비활성) | | privacy |
+| 5-8 | ② | **PS-M4** 검수·PDF·공개 URL 승인 게이트 → **PS-M5** 안정화 | 게시·제출은 매번 승인 | external-effect, privacy, security |
+| 6-1 | ② | **X-7** 브라우저 확장 공고 접수 | 확장 프레임워크 검토 | — |
+| 6-2 | ② | **F-5** 회고 → 지식·교재 | | — |
+| 6-3 | ② | **F-13** 팀원 모집 | | privacy |
+| 6-4 | ② | **P1-L** GitHub 웹훅 unknown·pending 처리 | | external-effect |
+| 6-5 | ② | **P1-K2** 이설 `data/*.json` → WorkStore (운영 이전은 승인) | | data-migration |
+| 6-6 | ② | **S0-16** 부서 이름 표기 통일 | | — |
+
+**승인·실환경 대기 항목:** P2-E, P2-F2, P2-H, P3-B, P4-B, F-8, F-14, F-15 등 in_progress로 남은 것들이다. 코드 작업이 아니라 GO-LIVE나 실환경 확인이 필요해서 남은 경우, 새로 개발하지 않는다. 남은 이유만 §8에 정리한다.
+
+**막혔을 때:** 승인, 결정, 키, 실기기 확인을 기다려야 하면 §8에 "창업자 대기: <무엇을, 왜>"를 적고 다음 항목으로 넘어간다. 진행 중 브랜치 2개 제한에는 대기 중인 것도 포함한다.
+
+**끝:** 표를 다 끝내면 §8에 "레인 완료"를 적고 멈춘다. 표에 없는 새 기능은 만들지 않는다. 필요해 보이면 [제안]으로만 적는다.
+
+## 4. 통합과 push 절차
+
+1. worktree에서 작업한다.
+2. `git fetch origin && git rebase origin/develop`
+3. 검증한다.
+   - 구인윤: `npm run verify`. `apps/discord`를 바꿨으면 `typecheck:discord`와 `test:discord`도 돌린다. `node scripts/check-feature-list.mjs`, `git diff --check`
+   - 제브리스: `JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR='C:\Users\user\Documents\GUINYOON\career-on-codex\contracts\v1' bash tools/run-tests.sh --fetch-servlet-api`
+   - Studio: `studio-app`에서 `npm run build`, `npm test`, `node verify-drag.mjs`를 순서대로 실행한다. 병렬로 돌리지 않는다.
+4. 기록을 같은 브랜치에 넣는다: feature-list의 status·evidence, 이 문서 §8. Studio 작업이면 Studio README와 검수 JSON도 갱신한다.
+5. `git reset --soft origin/develop` 후 커밋 1개로 만든다. 메시지에 `Task: <ID>`를 넣는다.
+6. risk 항목이면 이 시점에 창업자 확인을 받고 `evidence.founderConfirmed`를 기록한다.
+7. `git push origin HEAD:develop`. 거부되면 2번부터 다시 한다. 강제 push는 금지한다. Studio는 로컬 `main`에 병합만 한다.
+8. 기준 worktree에서 `git pull --ff-only origin develop`을 실행하고, 작업 worktree와 로그를 정리한다. 브랜치는 `refs/archive`에 보존한 뒤 삭제한다. 로그는 worktree 안이나 임시 폴더에 둔다.
+
+**push 승인:** 창업자가 "develop push 상시 승인"을 주면 develop push는 매번 묻지 않는다. main, upstream, PR, Studio 원격에는 이 승인이 적용되지 않는다.
+
+## 5. 절대 규칙
+
+- **매번 창업자 승인이 필요한 일:** HANDOVER §6과 GO-LIVE의 모든 항목
+  - 외부 발송·생성·게시·제출
+  - 배포, 운영 DB와 SQL 실행, V16
+  - 봇 명령 등록, 운영 env와 principal 설정
+  - AI Hub와 유료 실호출, P4-B 활성화
+  - 키 발급 (키는 창업자가 직접 발급한다)
+  - Figma 원본 쓰기, Studio 원격 생성
+- **절대 하지 않는 일:**
+  - `reset --hard`, `clean`, `--no-verify`, 강제 push
+  - `git add -A`, `git add .`
+  - 테스트에 실제 토큰을 넣는 것
+  - 미커밋 작업을 덮어쓰는 것
+  - 원본 데이터를 삭제하는 것
+- **기록에 남기지 않는 것:** 비밀값은 Git, 프롬프트, 대화, 로그 어디에도 남기지 않는다.
+- **AI 사용:** 규칙이나 코드로 처리할 수 있는 일에는 AI를 쓰지 않는다 (D8).
+- **보고:** [확인]과 [미확인]을 구분한다. 직접 실행해서 얻은 수치만 보고한다.
+
+## 8. 진행 기록 (최신이 위)
+
+형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
+
+### 2026-12-04 · 0-1~0-5 인수 · 기준 c3460fa / 023fa3e
+
+- [확인] §1 순서대로 CODEX 전체·PLAN·A/B 최근 기록·양쪽 AGENTS·HANDOVER 결정/승인·GO-LIVE·WORKFLOW 완료/증거·PRACTICE·해당 feature-list를 읽었다. v3.1 00/05/06 원문도 읽었다. 최신 D28/D29/D30을 과거 A/B 레인·무의존성 지침보다 우선한다. 이 세션에서 개발 승인/G0·G1이나 운영 검수를 새로 통과했다고 주장하지 않는다.
+- [확인] 0-1: career-on-F19-F20 05ba340, jebris-D26 c4864e0 모두 clean 체크포인트다. A.md 재개 기록과 기존 로그에서 85 소스·37 통과/1 실패(InboxSourceTest), 배포 가드30/30을 확인했다. 이번에 해당 검사를 재실행하거나 원인을 확정하지 않았다. F-19/F-20은 미완이며 묶음2에서 재개한다.
+- [확인] 0-2: career-on-X-5 90361fe clean 체크포인트다. B.md에 기록된 core6/6·runtime 미구현 bridge RED를 인수했다. 이번에 X-5 검사를 재실행하지 않았다. 묶음4에서 재개하며 완료로 표시하지 않는다.
+- [확인] 0-3: F-4 8652ac1을 origin/develop c3460fa 위로 rebase한 후보 e3448c0. npm.cmd run verify 종료0: 본체1056 중1044통과·실패0·skip12, MCP24/24·CLI34/34. 독립 읽기 전용 리뷰에서 차단 결함 없음. 네이티브 산출물·제출 바인딩·화면은 미구현이며 in_progress 후보로 유지한다. 창업자 대기: risk ai-call 후보의 최종 기록·단일 커밋 정리 후 push 확인을 요청한다. 아직 승인이나 founderConfirmed를 기록하지 않았다.
+- [확인] 0-4: PM 문서 후보 ae16f1d rebase 무변경. node scripts/check-feature-list.mjs 종료0(118항목), git diff --check origin/develop...HEAD 종료0. npm.cmd run verify 종료0: 본체1042 중1030통과·실패0·skip12, MCP24/24·CLI34/34. 독립 문서 리뷰에서 차단 결함 없음. 단일 커밋 정리 후 승인된 origin/develop으로 push한다. 원래 PM tip은 refs/archive에 보존한다.
+- [확인] 0-5: 제브리스 기준 develop은 origin/develop 139ca02와 동일하여 미push develop 커밋0개. AGENTS 후보8e3d518은 독립 검토 후 023fa3e로 단일 커밋 정리해 origin/develop push 성공. JEBRIS_REQUIRE_NODE=1, JEBRIS_CONTRACTS_DIR=C:/Users/user/Documents/GUINYOON/career-on-codex/contracts/v1 및 Git Bash tools/run-tests.sh --fetch-servlet-api 종료0: 전체84소스·37/37클래스·배포가드30/30. git diff --check origin/develop...HEAD 종료0. 실제 배포·Oracle/Tomcat 실행은 하지 않았다.
+- [범위] 6개 기존 인수 worktree 모두 clean임을 확인했다. 기존 체크포인트를 보존하며 새 기능 브랜치는 만들지 않았다. develop push 상시 승인만 적용한다. main/upstream/PR/Studio 원격, 운영 데이터·발송·배포·AI Hub 호출은 수행하지 않았다. PORTFOLIO-STUDIO.md의 과거 "묶음3" 안내는 PLAN/CODEX의 최신 묶음5를 따른다.
+- [로그] %TEMP%/codex-F4-resume-verify.log, codex-D27-docs-verify.log, codex-D28-docs-verify.log. 남은 순서는 PM 문서 push/기준 worktree 동기화·archive 정리 → F-4 최종 후보 확인 → W-3이다. 미완 체크포인트는 해당 묶음에서 재개한다.
+### 2026-12-04 · PM 갱신 · 이전 세션 정지 상태
+
+- 이전 A·B 세션은 커밋 후 정지했다. 구인윤 F19-F20 `05ba340`, 제브리스 D26 `c4864e0`(검사 1건 실패), X-5 `90361fe`(bridge 미구현), F-4 `8652ac1`(승인 대기). 모두 push 전이고 미커밋 변경은 없다. 진행 방식은 §3 0-1~0-3을 따른다.
+
+### 2026-12-04 · PM 작성 · 시작 상태
+
+- A·B·C 레인을 이 문서 하나로 합쳤다 (D28).
+- 구인윤 develop `c3460fa`, 제브리스 develop `139ca02` 기준이다.
+- 미커밋 worktree: F19-F20(16개), X-5(1개). 미통합 커밋: F-4 `8652ac1`, 구인윤 PM 문서 `docs/D27-portfolio-studio`(D27·D28), 제브리스 PM 문서 `docs/D28-single-lane`.
+- Studio는 아직 Git 저장소가 아니다 (PS-M0에서 시작).
+- 실행 중인 다른 Codex 세션이 있으면 창업자가 먼저 멈춘다. 이 레인만 남긴다.

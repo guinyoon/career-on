@@ -1,5 +1,8 @@
 # Codex B — 공급·알림 담당 (D25)
 
+> **이력 문서 (D28, 2026-12-04).** 현재 기준은 [CODEX.md](CODEX.md)와 [../PLAN.md](../PLAN.md)다. 아래 §8 기록은 지난 상태를 참고할 때 쓴다.
+
+
 이 문서는 이전 대화를 기억하지 못해도 바로 일을 시작할 수 있게 썼다. Codex A와는 독립적으로 일한다. 공통 규칙은 [README.md](README.md)에 있다. 2026-12-03 PM(Claude) 작성.
 
 ## 0. 너는 누구인가
@@ -66,6 +69,7 @@
 | 20 | P1-L GitHub 웹훅 unknown·pending 처리 | — | external-effect |
 | 21 | P1-K2 이설 `data/*.json` → WorkStore 이전 (운영 데이터 이전은 승인) | — | data-migration |
 | 22 | S0-16 부서 이름 표기 통일 | — | — |
+| D27-1 | PS-I2 증빙 내보내기 `GET /v1/portfolio/evidence` (활동 F-1·기여 F-2·AI 증빙 F-4, 읽기 전용, scope `portfolio:read`, AI 0회). `PORTFOLIO-STUDIO.md` §4 | A의 PS-I1 계약 (없으면 fixture로 먼저) | privacy |
 | D26-1 | F-18 승인 시 채널·저장소 각 1회 자동 생성·실패 단계 재개 (기본 비활성, 합성만, 실제 생성은 GO-LIVE 승인 전 금지) | A의 F-18a 계약·A.md §8 인계. F-19·F-20·계약은 A 소유 | external-effect, security |
 
 **막혔을 때 (승인·결정·실기기 확인 대기)**

@@ -1,5 +1,8 @@
 # Codex A — 핵심 흐름 담당 (D25)
 
+> **이력 문서 (D28, 2026-12-04).** 현재 기준은 [CODEX.md](CODEX.md)와 [../PLAN.md](../PLAN.md)다. 아래 §8 기록은 지난 상태를 참고할 때 쓴다.
+
+
 이 문서는 이전 대화를 기억하지 못해도 바로 일을 시작할 수 있게 썼다. Codex B와는 독립적으로 일한다. 공통 규칙은 [README.md](README.md)에 있다. 2026-12-03 PM(Claude) 작성.
 
 ## 0. 너는 누구인가
@@ -104,6 +107,10 @@
 | D26-1 | F-18a 승인 프로젝트 생성 이벤트 계약 | P3-C | — |
 | D26-2 | F-19 기능별 오픈소스 부품 선정·공고 규정 대조 (AI 0회) | P3-A, F-18a | — |
 | D26-3 | F-20 개발 커리큘럼 → 승인 업무 하위 단계 | P3-C, F-18a | — |
+| D27-1 | PS-I1 Studio 경계 계약 v1 (`portfolio-evidence`, `experience-candidate`, Studio 도구 응답) + fixture. `PORTFOLIO-STUDIO.md` §4 | — | — |
+| D27-2 | PS-I3 `GET /v1/opportunities` 목록 + 공식 원문 스냅숏 참조. MCP·CLI "공고 목록 미제공"도 채움 | — | — |
+| D27-3 | PS-I4 `project.completed` 이벤트 (공모전 프로젝트 완료 → Studio 경험 후보) | PS-I1 | — |
+| D27-4 | PS-I5 제브리스 확장 "포트폴리오" (기본 비활성, Studio 도구 API 호출). C 로그의 PS-M1 진행 확인 후 | PS-I1, C의 PS-M1 | privacy |
 
 **막혔을 때 (승인·결정·실기기 확인 대기)**
 

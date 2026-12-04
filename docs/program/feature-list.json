@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-03",
+ "updatedAt": "2026-12-04",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -17,7 +17,9 @@
   "P4": "AI Hub·자동 개발",
   "P5": "통합 출시 검증",
   "X": "출입구(클라이언트·플러그인)",
-  "F": "추가 기능"
+  "F": "추가 기능",
+  "PS": "Portfolio Studio (경력 문서)",
+  "W": "워크스페이스 직접 사용·제브리스 명령 연결"
  },
  "items": [
   {
@@ -1746,7 +1748,7 @@
    "phase": "F",
    "repo": "all",
    "priority": "P1",
-    "status": "in_progress",
+   "status": "in_progress",
    "title": "통합 질의 (최근 PR 요약 등)",
    "acceptance": [
     "사실은 코드 조회, 요약만 AI, head SHA 캐시",
@@ -1760,13 +1762,13 @@
     "jebris/src/main/java/jebris/extension/devlog/",
     "src/ext/devlog*"
    ],
-    "evidence": {
-      "command": "node --test test/devlog-github.test.mjs test/devlog.test.mjs test/devlog-api.test.mjs; npm run verify; node scripts/check-feature-list.mjs; git diff --check",
-      "exit": 0,
-      "result": "공개 GitHub GET 전용 후속. 실제 공개 PR 11849(open/head 051acf026f1b20724b7aef364a9d572b1b528b54), CI 47224449386(completed/success/head 691c46c), 캐시 반복 추가 요청 0회 확인. 실제 GET 합계7·인증/쓰기/AI0. 합성 23/23으로 60/h·429/reset·과거 캐시·private/404·head별 CI·부분 실패·caller deadline·권한 재검증을 검증. 운영 활성화·Tomcat·AI Hub 검증 미완, in_progress 유지.",
-      "date": "2026-12-04",
-      "founderConfirmed": "2026-12-04"
-    }
+   "evidence": {
+    "command": "node --test test/devlog-github.test.mjs test/devlog.test.mjs test/devlog-api.test.mjs; npm run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "공개 GitHub GET 전용 후속. 실제 공개 PR 11849(open/head 051acf026f1b20724b7aef364a9d572b1b528b54), CI 47224449386(completed/success/head 691c46c), 캐시 반복 추가 요청 0회 확인. 실제 GET 합계7·인증/쓰기/AI0. 합성 23/23으로 60/h·429/reset·과거 캐시·private/404·head별 CI·부분 실패·caller deadline·권한 재검증을 검증. 운영 활성화·Tomcat·AI Hub 검증 미완, in_progress 유지.",
+    "date": "2026-12-04",
+    "founderConfirmed": "2026-12-04"
+   }
   },
   {
    "id": "F-15",
@@ -1971,11 +1973,11 @@
   {
    "status": "done",
    "evidence": {
-     "command": "npm run verify; node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs test/prep-plan.test.mjs test/work.test.mjs; git diff --check; node scripts/check-feature-list.mjs",
-     "exit": 0,
-     "result": "최종 재실행: 본체 996개 중 984 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 40개 중 39 통과·0 실패·1 건너뜀. 앞선 전체 실행의 포털 시작 1 실패는 단독 2/2 및 전체 재실행에서 재현되지 않음(원인 미확인). 독립 리뷰 및 조율자 집중 재검증 완료.",
-     "date": "2026-12-03",
-     "commit": "b1f0784"
+    "command": "npm run verify; node --test test/contest-workflow.test.mjs test/schedule-analysis.test.mjs test/prep-plan.test.mjs test/work.test.mjs; git diff --check; node scripts/check-feature-list.mjs",
+    "exit": 0,
+    "result": "최종 재실행: 본체 996개 중 984 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 40개 중 39 통과·0 실패·1 건너뜀. 앞선 전체 실행의 포털 시작 1 실패는 단독 2/2 및 전체 재실행에서 재현되지 않음(원인 미확인). 독립 리뷰 및 조율자 집중 재검증 완료.",
+    "date": "2026-12-03",
+    "commit": "b1f0784"
    },
    "id": "F-7b",
    "phase": "F",
@@ -2949,6 +2951,360 @@
    ],
    "notes": "D26 2026-12-04 창업자 배정: Codex A. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
    "evidence": null
+  },
+  {
+   "id": "PS-I1",
+   "phase": "PS",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "Studio 경계 계약 v1과 공유 fixture",
+   "acceptance": [
+    "portfolio-evidence·experience-candidate·Studio 도구 응답 스키마",
+    "/v1 오류 봉투·schemaVersion·범위 토큰·멱등 관례 일치",
+    "합성 fixture로 양쪽 검증"
+   ],
+   "depends_on": [],
+   "owns": [
+    "contracts/v1/portfolio-"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+  },
+  {
+   "id": "PS-I2",
+   "phase": "PS",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "증빙 내보내기 GET /v1/portfolio/evidence",
+   "acceptance": [
+    "활동·기여·AI 증빙을 출처 URL·activityId·aiAssisted·digest와 함께 읽기 전용 반환",
+    "scope portfolio:read, 프로젝트 grant 재사용, AI 0회",
+    "원장에 없는 수치 생성 0"
+   ],
+   "depends_on": [
+    "PS-I1",
+    "F-1",
+    "F-2"
+   ],
+   "owns": [
+    "src/portfolio-evidence"
+   ],
+   "evidence": null,
+   "risk": [
+    "privacy"
+   ],
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 B. F-4가 develop에 오면 AI 증빙 포함."
+  },
+  {
+   "id": "PS-I3",
+   "phase": "PS",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "공고 목록 GET /v1/opportunities와 원문 스냅숏 참조",
+   "acceptance": [
+    "kind·since·cursor 목록, opportunity:read",
+    "공식 원문 스냅숏 참조 포함",
+    "MCP·CLI 공고 목록 미제공 해소"
+   ],
+   "depends_on": [
+    "PS-I1"
+   ],
+   "owns": [
+    "src/api-v1/opportunity-list"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+  },
+  {
+   "id": "PS-I4",
+   "phase": "PS",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "project.completed 이벤트 → Studio 경험 후보",
+   "acceptance": [
+    "공모전 프로젝트 완료 시 이벤트 1회",
+    "Studio는 DRAFT 후보로만 가져옴, 역할·결과 미확인 표시"
+   ],
+   "depends_on": [
+    "PS-I1"
+   ],
+   "owns": [
+    "src/api-v1/project-completed"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 이벤트 A, 가져오기 C."
+  },
+  {
+   "id": "PS-I5",
+   "phase": "PS",
+   "repo": "jebris",
+   "priority": "P2",
+   "status": "todo",
+   "title": "제브리스 확장: 포트폴리오",
+   "acceptance": [
+    "manifest+HTTP 확장, 기본 비활성",
+    "Studio 도구 API 호출(검색·지원 패키지·미리보기)",
+    "운영 배치 구조는 창업자 결정 전 [미확인]"
+   ],
+   "depends_on": [
+    "J-1",
+    "PS-I1",
+    "PS-M1"
+   ],
+   "owns": [
+    "src/main/java/jebris/extension/portfolio/"
+   ],
+   "evidence": null,
+   "risk": [
+    "privacy"
+   ],
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+  },
+  {
+   "id": "PS-M0",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P0",
+   "status": "todo",
+   "title": "Studio 원본 보존·로컬 Git·백업 복원",
+   "acceptance": [
+    "로컬 git init(원격 없음), 비공개 원본 .gitignore",
+    "원본 해시·60/12/47/13/85 검증",
+    "localStorage 초안 전체 내보내기·복원, 스모크 7개 재실행",
+    "Studio 조건 IMP-01~05"
+   ],
+   "depends_on": [],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+  },
+  {
+   "id": "PS-M1",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P0",
+   "status": "todo",
+   "title": "Studio 서버·SQLite·Claim/Evidence 모델·도구 API",
+   "acceptance": [
+    "127.0.0.1 Node 서버와 SQLite, 원본/파생 분리",
+    "Claim↔Evidence·RoleAttribution·claim 단위 승인",
+    "대표 사례 1개 실제 확인, 도구 API(PS-I6) 골격",
+    "Studio M1 조건 8개"
+   ],
+   "depends_on": [
+    "PS-M0"
+   ],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "risk": [
+    "privacy"
+   ],
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C. 구인윤 증빙 어댑터(PS-M1b) 포함."
+  },
+  {
+   "id": "PS-M2",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P1",
+   "status": "todo",
+   "title": "Studio 편집기",
+   "acceptance": [
+    "Studio M2 조건 15개"
+   ],
+   "depends_on": [
+    "PS-M1"
+   ],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+  },
+  {
+   "id": "PS-M3",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P1",
+   "status": "todo",
+   "title": "Studio 공고 분석·매칭",
+   "acceptance": [
+    "구인윤 공고·원문 재사용(PS-I3), 채용 공고는 수동",
+    "Studio M3 조건 8개"
+   ],
+   "depends_on": [
+    "PS-M1"
+   ],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+  },
+  {
+   "id": "PS-M4",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P1",
+   "status": "todo",
+   "title": "Studio 검수·PDF·공개 URL 승인 게이트",
+   "acceptance": [
+    "게시·제출은 매번 창업자 승인",
+    "Studio M4 조건 11개"
+   ],
+   "depends_on": [
+    "PS-M2",
+    "PS-M3"
+   ],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "risk": [
+    "external-effect",
+    "privacy"
+   ],
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+  },
+  {
+   "id": "PS-M5",
+   "phase": "PS",
+   "repo": "portfolio-studio",
+   "priority": "P2",
+   "status": "todo",
+   "title": "Studio 안정화와 학생 개방 결정",
+   "acceptance": [
+    "Studio M5 조건 8개",
+    "다중 사용자 개방은 창업자 결정"
+   ],
+   "depends_on": [
+    "PS-M4"
+   ],
+   "owns": [
+    "portfolio-studio/"
+   ],
+   "evidence": null,
+   "risk": [
+    "security"
+   ],
+   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+  },
+  {
+   "id": "W-3",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "명령 카탈로그 (한 기능 = 한 명령)",
+   "acceptance": [
+    "기능별 이름·입력·scope·확인 필요 여부·결과 형식을 계약으로 정의",
+    "카탈로그에서 제브리스 manifest·MCP 도구·CLI 명령을 생성하거나 일치 검사",
+    "기존 MCP·CLI·devlog 확장이 카탈로그와 일치"
+   ],
+   "depends_on": [],
+   "owns": [
+    "contracts/v1/commands"
+   ],
+   "evidence": null,
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3."
+  },
+  {
+   "id": "W-1",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "창립자 포털 통합 홈 (제브리스 없이 직접 사용)",
+   "acceptance": [
+    "포털에서 공고 목록·준비 요청·일정·서류·기획안 비교·승인·업무·팀 현황 처리",
+    "기존 /v1 재사용, 로그인·CSRF·no-store 유지",
+    "승인 멱등은 제브리스 경로와 같은 결과"
+   ],
+   "depends_on": [
+    "W-3",
+    "P3-C"
+   ],
+   "owns": [
+    "web/portal-workspace"
+   ],
+   "evidence": null,
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3."
+  },
+  {
+   "id": "W-2",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P2",
+   "status": "todo",
+   "title": "포털에서 Portfolio Studio 열기",
+   "acceptance": [
+    "포털 메뉴에서 로컬 Studio로 이동, 로컬 인증 연결",
+    "Studio 데이터는 Studio에만 저장, 구인윤으로 전송 0"
+   ],
+   "depends_on": [
+    "W-1",
+    "PS-M1"
+   ],
+   "owns": [
+    "web/portal-studio"
+   ],
+   "evidence": null,
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3.",
+   "risk": [
+    "privacy"
+   ]
+  },
+  {
+   "id": "J-1",
+   "phase": "W",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "todo",
+   "title": "제브리스 명령 확장 (워크스페이스 명령 호출)",
+   "acceptance": [
+    "카탈로그 기반 opportunity·prep·proposal·team·devlog·company 확장",
+    "규칙 라우팅 우선, 못 고르면 그때만 AI 의도 판단",
+    "승인·생성 등 위험 명령은 확인 후 실행, 결과는 포털과 동일",
+    "확장 장애 시 본체 정상"
+   ],
+   "depends_on": [
+    "W-3"
+   ],
+   "owns": [
+    "src/main/java/jebris/extension/commands/"
+   ],
+   "evidence": null,
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3.",
+   "risk": [
+    "external-effect"
+   ]
+  },
+  {
+   "id": "J-2",
+   "phase": "W",
+   "repo": "jebris",
+   "priority": "P0",
+   "status": "todo",
+   "title": "제브리스 독립 동작 검증",
+   "acceptance": [
+    "워크스페이스 꺼짐·지연·오류에서 일정·대화·브리핑·알림함 정상",
+    "명령은 지금 못 함 안내, 재시도 경로 표시"
+   ],
+   "depends_on": [
+    "J-1"
+   ],
+   "owns": [
+    "src/test/java/jebris/standalone/"
+   ],
+   "evidence": null,
+   "notes": "D29 2026-12-04 창업자. PLAN.md §3."
   }
  ]
 }
