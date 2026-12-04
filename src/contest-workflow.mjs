@@ -109,6 +109,23 @@ function currentBrief(db,w,project,version,now,{allowElapsed=false}={}){
  return {row:r,body:b,sources:s,stages:contestStages(b.outputs)};
  }catch{return null;}
 }
+// Read-only F-4 projection. Execution keeps the original currentBrief gate.
+// Unapproved/unknown/prohibited policies are not promoted into trusted rules.
+export function contestAiUsageEvidenceContext(db, workspace, projectId, now) {
+ const project=db.prepare('SELECT version FROM project WHERE workspace=? AND id=?').get(workspace,projectId);
+ if(!project)return {state:'unavailable',scope:'application_assistance'};
+ const brief=currentBrief(db,workspace,projectId,project.version,now,{allowElapsed:true});
+ if(!brief)return {state:'unavailable',scope:'application_assistance'};
+ return {
+  state:'current_approved',scope:'application_assistance',projectVersion:project.version,
+  briefDigest:brief.row.digest,aiRules:brief.body.aiRules,
+  applicationAiUse:brief.body.productionPolicy.aiUse,notes:brief.body.productionPolicy.notes,
+  sourceReferences:brief.sources.map(source=>({sourceId:source.id,digest:source.digest,sourceUrl:source.source_url})),
+  deadlineElapsed:Date.parse(brief.body.deadlineKst)<=now,
+  officialFactsVerifiedBySystem:false,
+ };
+}
+
 // Calendar projection only: elapsed deadlines remain visible while the same brief is current.
 // Never relax the execution gate or mutate independently entered calendar records.
 export function contestCalendarProjection(db,w,month,now){

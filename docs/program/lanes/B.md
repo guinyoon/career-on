@@ -101,6 +101,20 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · F-4 · AI 사용 증빙 로컬 후보
+
+- 계획은 docs/program/plans/2026-12-04-F-4-ai-usage-evidence.md에 기록했다. F-1의 immutable commit·Figma design_version 선언을 재사용하는 읽기 전용 증빙표를 만들었다. aiAssisted true·false·unknown, 원본 digest와 URL, 미확인 비율을 반환한다. 기존 비용 원장·AI 호출로 저작 사실을 추정하지 않는다.
+- 현재 프로젝트 버전의 승인·활성 주체·공식 출처·digest 검사에는 ContestWorkflow의 기존 currentBrief를 그대로 재사용하는 읽기 projection을 추가했다. 마감 경과 규정은 참고로 표시하며 기존 실행 게이트는 차단한다. activity:read 프로젝트 grant에 같은 프로젝트 승인 AI 규정 메타데이터 조회가 포함됨을 API.md §2.2.8에 적었다.
+- 규정의 application AI 허용을 산출물 전체 허용으로 확장하지 않는다. 자유 서술 규정과 산출물별 제한은 사람이 검토해야 하므로 needs_review와 complianceVerified/outputPermissionVerified/submissionAuthorized false를 반환한다. F-4 상태는 in_progress다. 네이티브 draft_artifact의 개별 AI 선언·실제 제출 파일 바인딩·제브리스 표시는 후속이다.
+- 미구현 경로 404로 합성 회귀의 실패를 먼저 확인했다. 구현 뒤 집중 명령 node --test test/ai-usage-evidence.test.mjs test/activity-api.test.mjs test/activity-contribution.test.mjs test/contest-workflow.test.mjs는 40개 중 39 통과·0 실패·1 건너뜀이다. 권한·삼중값·중복·공식 근거 격리·승인 회수·프로젝트 버전 변경·개인정보 규정·업무 이동·변조·행/입력/응답 상한과 마감 실행 차단을 검사했다.
+- 독립 리뷰에서 응답 크기 검사 전에 큰 원장 본문을 로드할 수 있음을 발견해 보완했다. 같은 SQLite snapshot에서 1,000행·입력 body 128 KiB를 SQL로 먼저 검사하고 JSON 응답은 64 KiB로 제한한다. 초과하면 503으로 실패하며 부분 표를 반환하지 않는다. 원장 데이터는 변경하지 않는다.
+- 최초 단일 140,000자 합성 URL 입력 검사는 통과했으나 집중 전체가 약 65초 걸렸다. 입력 검증의 이메일 정규식이 긴 공백 없는 문자열에서 느려지는 것으로 추정한다. 같은 총 바이트 상한을 90개 정상 크기 URL로 검사한 집중 실행은 약 3.5초였다. 제품 원인 수정이나 성능 보장을 하지 않았으며 원래 대형 입력 관측은 후속 점검 사항이다.
+- 실패 시 복구는 경로 비활성화 또는 코드 revert이며 기존 활동 원장을 보존한다. 실제 AI Hub·GitHub·Figma 호출, 실제 데이터·운영 설정·발송·배포는 실행하지 않았다. risk ai-call 태그를 유지하고 founderConfirmed는 기록하지 않았다.
+- 최종 검증: npm.cmd run verify 종료 0. 본체 1047개 중 1035 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 독립 node --test test/ai-usage-evidence.test.mjs 14/14와 재검토에서 차단 문제 없음. node scripts/check-feature-list.mjs와 git diff --check 종료 0.
+- 창업자 대기: 검증·독립 리뷰를 마친 F-4 후보의 develop push 확인. X-4는 F-4 완료 의존으로 아직 착수하지 않는다.
+- 상대에게: 승인 뒤 GET /v1/projects/{id}/ai-usage-evidence를 제브리스 증빙표에 연결할 수 있다. coverage와 규정 scope, needs_review와 미확인 비율을 함께 표시한다. src/api-v1/personal-data.mjs의 이메일 검사에서 긴 URL 처리 시간은 별도 입력 상한/선형 검사 검토가 필요하다.
+
+
 ### 2026-12-04 · B 레인 정리 · 승인 작업 통합 후
 
 - 창업자 승인 후보 S0-19 f2c0c2f와 F-2 2bd34cd를 최신 develop에 rebase하고 각각 c0fe143, a9cfddd로 통합했다. 두 evidence.founderConfirmed는 2026-12-04다. 잔여 중간 5건의 googleapis 상위 버전 재점검과 F-2 동기 전체 조회의 행 수·응답 크기 상한은 아래 후속 기록에 남겼다.

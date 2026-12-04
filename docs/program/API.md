@@ -785,6 +785,19 @@ query: `state`(`open|needs_review|closed|cancelled`), `category`, `deadlineFrom`
 - 처리 시간은 전체 기록 수, 메모리·응답 크기는 집계 actor 수에 비례한다. 동기 전체 이력 조회이며 행 수·응답 상한과 처리 시간은 별도 제한하지 않았다. 대규모 성능은 미측정이다.
 - 2026-12-04 창업자가 개인정보 risk 후보의 develop push를 승인했다. 행 수·응답 크기 상한과 초과 시 응답 계약은 후속 작업으로 남겼다. 운영 데이터·설정·배포는 별도 승인 대상이다.
 
+
+#### F-4 AI 사용 증빙표 [로컬 구현, 창업자 확인 대기]
+
+`GET /v1/projects/{projectId}/ai-usage-evidence`는 `activity:read`와 F-1의 명시적 프로젝트/workspace grant가 필요하다. 해당 grant는 같은 프로젝트의 승인된 AI 규정 메타데이터 읽기도 허용한다. 이 기능은 기존 AI Hub 비용/사용량 원장과 별개이며 AI/공급자 호출은 0회다.
+
+- `items`는 F-1의 commit과 Figma design_version만 포함한다. 각 항목은 activityId, taskId, kind, source와 repo/file, occurredAt, url, digest, aiAssisted, declarationBasis를 반환한다. aiAssisted는 ingest 주체가 선언한 true·false·unknown을 그대로 보존하며 시스템이 사용 사실을 검증했다는 의미가 아니다. 원래 body의 sha256 digest로 인용하고 actorRef는 반환하지 않는다.
+- `totals: {records, assisted, unassisted, unknown}`과 `unknownRatio: {numerator, denominator, value}`를 반환한다. 분모가 0이면 value는 null이다. 누락·미확인을 false로 추정하지 않는다.
+- `rules`는 current_approved 또는 unavailable이다. 현재 버전의 유효한 독립 승인과 공식 근거를 재검증한 경우에만 projectVersion, briefDigest, aiRules, applicationAiUse, notes, sourceReferences와 deadlineElapsed를 반환한다. 만료된 마감도 같은 승인 버전의 참고 규정으로 표시할 수 있으나 실행 게이트는 계속 차단한다. 미승인·prohibited·unknown 정책은 규정 원문을 반환하지 않는다.
+- applicationAiUse는 신청 보조 범위다. 산출물별 포괄적 AI 허용이나 제출 승인을 뜻하지 않는다. 서술형 규정 해석과 실제 산출물 대조가 필요하므로 comparison.status는 needs_review, complianceVerified와 outputPermissionVerified는 false다. 제한 있는 허용·규정 미확인·기록 없음·unknown 선언은 reasons로 구분한다.
+- `coverage: recorded_commits_and_design_versions`, `nativeArtifactCoverage: not_recorded`다. 네이티브 draft_artifact의 개별 AI 선언·제출 파일 연결과 제브리스 화면은 후속 범위다. submissionAuthorized와 generatedWithAi는 false다.
+- 프로젝트 범위 전체 원장 행(PR/CI/comment 포함) 1,000개, 입력 body UTF-8 합계 128 KiB, JSON 응답 64 KiB 상한이다. 동일 SQLite 읽기 snapshot에서 SQL로 행 수와 본문 바이트를 먼저 검사한 뒤 본문을 로드한다. 상한 초과는 503 unavailable이며 부분 표를 반환하지 않는다.
+- 현재 프로젝트/task 소속과 모든 조회 행의 계약·digest를 검사한다. 잘못된 저장 행 또는 개인정보 포함 규정은 500 contract_violation, 원장/설정 누락은 503, grant 없는 프로젝트는 404다. 응답은 Cache-Control: no-store다.
+
 ### 2.2.9 팀 (Discord 봇 기능 이관)
 
 프로젝트 업무 조회는 `CAREERON_V1_PROJECT_TASK_GRANTS`의 JSON 배열 `[{principalId, workspace, projectId}]`로 토큰 주체를 정확한 작업 공간과 프로젝트에 연결한다. 이 설정이 없거나 잘못되면 이 경로는 503이다. `team:read`가 없으면 403, 조회 허용이 없으면 404다. 한 페이지는 기본 50건, 최대 100건이다. `status`에는 `open`, `in_progress`, `blocked`, `in_review`, `rework`, `completed`, `cancelled`를 사용할 수 있다. `end`는 KST 마감 날짜이며 마감이 없으면 null이다. 응답에는 업무 본문과 검수 증거를 포함하지 않는다.

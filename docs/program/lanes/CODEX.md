@@ -121,6 +121,20 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · 0-3 F-4 develop push 승인 · 후보 6e5ea32
+
+- [확인] 창업자가 이 대화에서 후보6e5ea32의 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04. 산출물·제출 바인딩·화면 연결이 남아 F-4는 in_progress 유지. 실제 AI 호출은 계속 금지하며 이번 호출0회.
+- [확인] git fetch origin 종료0, 원격 기준52302e2와 후보6e5ea32 clean 확인. npm.cmd run verify 종료0: 본체1056/1044통과/실패0/skip12, MCP24/24, CLI34/34. 로그 %TEMP%/codex-F4-approved-verify.log. 기존 독립 리뷰 이후 제품 코드는 변경하지 않았다. 승인 날짜와 인계 문서만 덧붙인다.
+- [다음] 문서 검사 후 승인된 develop으로 push하고 기준 worktree를 ff-only 동기화한다. 원본 후보는 refs/archive/codex/2026-12-04/F-4-approved-source에 보존했다. 이후 §3 표1-1 W-3 명령 카탈로그를 이어간다. 운영 활성화·배포·외부 발송 없음.
+
+### 2026-12-04 · 0-3 F-4 승인 후보 준비 · 7c82bf4
+
+- [확인] 0-4 PM 문서는 52302e2, 0-5 제브리스 AGENTS는 023fa3e로 각각 origin/develop push 성공. 양쪽 기준 worktree git pull --ff-only origin develop 종료0, clean. 두 PM worktree는 clean·ignored 목록을 확인하고 원본 PM tip과 통합 tip을 refs/archive/codex/2026-12-04 아래에 보존한 뒤 git worktree remove·branch -d로 정리했다. worktree 경로가 없어졌음을 확인했다.
+- [확인] F-4는 최신 origin/develop 52302e2 위로 rebase해 7c82bf4. 이전 리뷰 후보 e3448c0에서 제품 코드 변경 없이 PM 문서만 받았다. 독립 리뷰는 auth/workspace/task·digest·승인 회수·상한·실행 게이트·in_progress 문서를 검토했고 차단 결함은 없었다. 실제 환경 성능·공급자·UI·네이티브 artifact 범위는 검증하지 않았다.
+- [확인] 최종 npm.cmd run verify 종료0: 본체1056 중1044통과·실패0·skip12, MCP24/24·CLI34/34. 로그 %TEMP%/codex-F4-final-verify.log. node scripts/check-feature-list.mjs와 git diff --check 종료0. 추가 줄 credential 패턴 검사0건(값 미출력). 제품 코드7c82bf4와 feature-list 증거를 고정해 단일 후보 커밋으로 정리한다. 원본8652ac1·검증코드7c82bf4는 refs/archive/codex/2026-12-04에 보존한다.
+- 창업자 대기: risk ai-call인 읽기 전용 F-4 부분 구현 후보의 origin/develop push 확인. 실제 AI 호출·운영 활성화·외부 제출 승인은 포함하지 않는다. founderConfirmed는 아직 없고 push하지 않았다. 최종 요청 시 확정 SHA와 결과를 제시한다. F-4는 네이티브 artifact 선언·제출 바인딩·화면이 남아 in_progress다.
+- [보존/재개] 미완 F19-F20 05ba340·jebris-D26 c4864e0와 X-5 90361fe는 원래 worktree에 clean 상태로 보존했다. 새 기능 브랜치는 만들지 않았다. F-4 확인 뒤 W-3 순서를 따른다. 원장과 개인 데이터는 열거나 변경하지 않았다.
+
 ### 2026-12-04 · 0-1~0-5 인수 · 기준 c3460fa / 023fa3e
 
 - [확인] §1 순서대로 CODEX 전체·PLAN·A/B 최근 기록·양쪽 AGENTS·HANDOVER 결정/승인·GO-LIVE·WORKFLOW 완료/증거·PRACTICE·해당 feature-list를 읽었다. v3.1 00/05/06 원문도 읽었다. 최신 D28/D29/D30을 과거 A/B 레인·무의존성 지침보다 우선한다. 이 세션에서 개발 승인/G0·G1이나 운영 검수를 새로 통과했다고 주장하지 않는다.

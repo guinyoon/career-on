@@ -5,6 +5,18 @@
 
 ---
 
+### 2026-12-04 · 0-3 F-4 develop push 승인 · 후보 6e5ea32
+
+- [확인] 창업자가 이 대화에서 후보6e5ea32의 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04. 산출물·제출 바인딩·화면 연결이 남아 F-4는 in_progress 유지. 실제 AI 호출은 계속 금지하며 이번 호출0회.
+- [확인] git fetch origin 종료0, 원격 기준52302e2와 후보6e5ea32 clean 확인. npm.cmd run verify 종료0: 본체1056/1044통과/실패0/skip12, MCP24/24, CLI34/34. 로그 %TEMP%/codex-F4-approved-verify.log. 기존 독립 리뷰 이후 제품 코드는 변경하지 않았다. 승인 날짜와 인계 문서만 덧붙인다.
+- [다음] 문서 검사 후 승인된 develop으로 push하고 기준 worktree를 ff-only 동기화한다. 원본 후보는 refs/archive/codex/2026-12-04/F-4-approved-source에 보존했다. 이후 §3 표1-1 W-3 명령 카탈로그를 이어간다. 운영 활성화·배포·외부 발송 없음.
+
+## 2026-12-04 · Codex · F-4 최종 승인 후보
+
+- [검증] 최신 develop 52302e2 위 제품 코드7c82bf4에서 npm.cmd run verify 종료0: 본체1056/1044/0/12(tests/pass/fail/skip), MCP24/24·CLI34/34. node scripts/check-feature-list.mjs·git diff --check 종료0, 추가 줄 credential 패턴0건. 독립 읽기 전용 코드 리뷰 차단 결함0. 로그 %TEMP%/codex-F4-final-verify.log.
+- [범위] 읽기 전용 commit/design_version 선언·승인 규정 증빙표, needs_review·제출 허용 false. 입력1000행/128KiB·응답64KiB 상한. 원장·업무·승인 변조/회수는 실패로 처리한다. 복구는 경로 비활성 또는 코드 revert이며 원장은 보존한다. 실제 환경 성능·공급자·UI는 미검증. 네이티브 artifact 선언·제출 바인딩·화면이 남아 in_progress다.
+- [창업자 대기] risk ai-call 후보 origin/develop push 확인. founderConfirmed 미기록·미push. 실제 AI 호출·외부 제출·운영 활성화는 포함하지 않는다. 원본/검증 tip은 refs/archive에 보존하고 단일 로컬 후보 커밋으로 정리한다. 다음은 W-3이며 미완 체크포인트는 해당 묶음에서 재개한다.
+
 ## 2026-12-04 · Codex · 단일 레인 인수와 PM 문서 검증
 
 - [확인] CODEX §1과 PLAN을 기준으로 §3 0-1부터 인수했다. F19/F20 05ba340·제브리스 c4864e0 및 X-5 90361fe는 미완 체크포인트로 보존한다. 제브리스 기존 1실패·X-5 bridge RED는 아직 수정하지 않았다.

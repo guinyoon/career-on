@@ -1505,7 +1505,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "AI 사용 증빙",
    "acceptance": [
     "커밋·산출물별 aiAssisted 기록, 대회 AI 규정과 대조"
@@ -1516,7 +1516,14 @@
    "owns": [
     "src/ai-usage-evidence*"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npm.cmd run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "최신 develop 52302e2 위 코드7c82bf4 재검증. 본체1056 중1044통과·실패0·skip12, MCP24/24·CLI34/34. 독립 읽기 전용 리뷰 차단 결함0. 추가 줄 credential 패턴0. 네이티브 artifact 선언·제출 바인딩·화면 미구현, in_progress. 2026-12-04 창업자가 후보6e5ea32 develop push 승인. 산출물·제출 바인딩·화면 연결 잔여로 in_progress 유지, 실제 AI 호출 계속 금지·0회.",
+    "date": "2026-12-04",
+    "commit": "6e5ea32",
+    "founderConfirmed": "2026-12-04"
+   },
    "risk": [
     "ai-call"
    ]
