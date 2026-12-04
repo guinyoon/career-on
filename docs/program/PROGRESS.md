@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-04 · X-4 승인 통합·CI 완료 · aeaa1eb
+
+- [통합] 승인원본010174d에서제품코드변경없이승인일/운영금지기록만추가한aeaa1eb를origin/develop push·기준ff-only동기화했다. evidence.founderConfirmed=2026-12-04·X-4=done은코드/합성수용범위다. CI47333909998 success·본체1136실패0·MCP/CLI/Discord/프로그램검사통과, 루트X4wrapper가하위>=14실행을assert하고통과한로그도확인했다.
+- [경계] api모드·record-activity활성화·실제토큰연결은계속금지이며README/GO-LIVE에동일하게기록했다. 실제backend기록/Action설치/운영DB/배포/PR코멘트·라벨·머지/AI호출/실제grant파일생성0. 기존snapshot·record=false 기본유지·제품코드변경0. F-4=in_progress·founderConfirmed2026-12-04 유지.
+- [보존/정리] refs/archive/codex/2026-12-04/X-4-approved-source·approved-tested·integrated와기존tested/candidate/before-rebase에원본/검증/통합tip을보존했다. 로컬검증로그TEMP/codex-X4-approved-verify.log·approved-focused.log·approved-ci.log/ci-watch.log. clean·ignored node_modules만확인했으며이기록push/기준동기화뒤worktree/브랜치를일반git명령으로정리한다. 다음레인재개는PS-M0이며docs/program/PORTFOLIO-STUDIO.md를읽었다. Studio원격/원본/개인데이터는이번통합에서접근·변경하지않았다.
+
 ### 2026-12-04 · X-4 develop push 승인 · 후보010174d
 
 - [승인] 창업자가010174d의develop push를명시승인했다. KST현재일2026-12-04를확인해evidence.founderConfirmed=2026-12-04를기록했다. X-4 done은코드/합성수용범위이며운영검수나실제기록완료가아니다.

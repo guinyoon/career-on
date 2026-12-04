@@ -1334,7 +1334,7 @@
     "exit": 0,
     "result": "Synthetic candidate only: final nested-runner correction verified with actual child counts X5>=11/X4>=14 and wrappers2/2, full root rerun1136/1123/0/13; X5 correction separately integrated10a8342. Focused14/14 including actual Node Action entrypoint/synthetic git checkout and actual loopback F4 selected-submission GET -> byte hash/reference checks -> scoped F1 CI activity POST/replay/cross-workspace denial. Core1136/1123pass/0fail/13skip MCP24 CLI34. Independent final14/14 no Important blockers; freshness/source/declared deadline basis minor addressed. Default offline snapshot/no token read/no network; record false, protected trusted ref opt-in, all PR backend API/record denied. No GitHub comment/label/merge adapters. Human review always required; compliance/declaration/freshness/submission authorization false. No live calls/configuration/grant files. Founder approved candidate010174d develop push on2026-12-04. Code/synthetic acceptance only; api mode, record-activity activation and real token connections remain prohibited.",
     "date": "2026-12-04",
-    "commit": "c8da1e6 (product source59c54ca)",
+    "commit": "010174d (integrated aeaa1eb; CI47333909998 success)",
     "founderConfirmed": "2026-12-04"
    },
    "risk": [
