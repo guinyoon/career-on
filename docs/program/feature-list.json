@@ -1339,7 +1339,7 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "Figma 플러그인",
    "acceptance": [
     "규격·심사 기준·마감 표시, 버전 기록"
@@ -1350,7 +1350,13 @@
    "owns": [
     "apps/figma-plugin/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "node --test apps/figma-plugin/test/*.test.mjs; node --test apps/figma-plugin/dist/browser.test.mjs; npm.cmd run verify; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "Focused11/11 including actual F1 SQLite receipt/replay/conflict; deterministic offline build and fake API boot. Synthetic Chrome iframe1/1 screenshot inspected: literal markup, confirmation before fake save1, no canvas/network/profile/token calls. Core1135/1122pass/0fail/13skip MCP24 CLI34. Independent Important1 contact binding fixed RED to GREEN; final review no blockers. Actual private Figma install/file/version API smoke unverified; no real version saved, no grant files or activation.",
+    "date": "2026-12-04",
+    "commit": "07f42f0"
+   }
   },
   {
    "id": "X-6",

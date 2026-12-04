@@ -114,6 +114,15 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 - 창업자 대기: 검증·독립 리뷰를 마친 F-4 후보의 develop push 확인. X-4는 F-4 완료 의존으로 아직 착수하지 않는다.
 - 상대에게: 승인 뒤 GET /v1/projects/{id}/ai-usage-evidence를 제브리스 증빙표에 연결할 수 있다. coverage와 규정 scope, needs_review와 미확인 비율을 함께 표시한다. src/api-v1/personal-data.mjs의 이메일 검사에서 긴 URL 처리 시간은 별도 입력 상한/선형 검사 검토가 필요하다.
 
+### 2026-12-04 · X-5 · 사용자 요청으로 작업 저장 후 중단
+
+- 사용자 지시로 현재 로컬 작업을 커밋하고 중단한다. 작업 폴더는 GUINYOON/.worktrees/career-on-X-5, 브랜치는 feat/X-5-figma-plugin, 기준은 develop c42e1c8이다. F-4 후보 8652ac1은 별도 career-on-F-4 worktree에 clean 커밋으로 있으며 risk push 승인 대기를 유지한다. 이번 계속 진행 문장을 risk 승인으로 해석하지 않았다.
+- X-5는 apps/figma-plugin/PLAN.md와 src/core.mjs, test/core.test.mjs, test/bridge.test.mjs까지만 작성했다. 수동 브리프 파싱·길이/날짜 검증, 실제 fileKey 바인딩, 명시적 버전 저장 컨트롤러, 실패/null/중복 동작 차단과 마지막 영수증 복구를 구현했다. 실제 Figma 실행·설치·게시·외부 호출은 하지 않았다.
+- 확인한 검증: node --test apps/figma-plugin/test/core.test.mjs 종료 0, 6/6 통과. 이어서 작성한 node --test apps/figma-plugin/test/bridge.test.mjs는 종료 1이며 아직 없는 src/runtime.mjs import의 ERR_MODULE_NOT_FOUND로 1건 실패했다. 이 실패 테스트는 UI 연결·오프라인 빌드·실제 F-1 원장 합성 연동의 다음 구현을 위한 RED 상태다. 전체 verify·실제 Figma smoke·최종 독립 리뷰는 X-5에 대해 실행하지 않았다.
+- 다음 재개 시 src/runtime.mjs의 UI 메시지 연결, 텍스트 전용 ui.html, deterministic build.mjs와 private/dev manifest.template, README를 구현한다. Figma가 할당한 ID와 enablePrivatePluginApi, documentAccess dynamic-page, networkAccess allowedDomains none을 사용한다. fileKey가 없거나 다르면 기록을 막고, 실제 저장 실패/결과 미확인 시 성공 영수증을 만들지 않는다. 자동 HTTP POST·토큰·프로필 읽기·캔버스 변경은 계획에 없다.
+- 가져온 approved/digest는 사용자 제공 주장으로 최신성과 승인을 플러그인이 검증하지 못한다. 표시에는 imported/unverified 경계를 남긴다. Figma 버전 저장은 모든 최근 변경 포함을 보장하지 않는 공식 API 제약을 README에 기록한다.
+- 위임 구현·리뷰 에이전트가 사용량 제한으로 중단되어 root가 파일 상태와 6/6 회귀를 확인하고 bridge RED를 추가했다. 독립 최종 리뷰는 미완료다. X-5는 in_progress이며 push하지 않았다. 활성 브랜치는 F-4와 X-5 두 개다.
+
 
 ### 2026-12-04 · B 레인 정리 · 승인 작업 통합 후
 

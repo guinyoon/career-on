@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'">
+<title>Career On · 규격과 버전 기록</title>
+<style>body{font:13px/1.6 system-ui,sans-serif;margin:16px;color:#182235;background:#f7f9fc}h1{font-size:19px}label{display:block;margin-top:12px}textarea,input,select,button{font:inherit;box-sizing:border-box;max-width:100%}textarea{width:100%;min-height:90px}input{width:100%}input[type=checkbox]{width:auto}button{padding:8px;margin:8px 4px 0 0}#details{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:12px}#status{font-weight:600;overflow-wrap:anywhere}small{color:#48546b}</style>
+<h1>규격과 버전 기록</h1><p>가져온 브리프의 승인·최신성은 미확인이에요. AI 없이 규격을 확인하고, 직접 확인한 뒤에만 Figma 버전을 저장해요.</p>
+<label>브리프 JSON<textarea id="brief" spellcheck="false"></textarea></label>
+<label>연결 JSON <small>projectId, fileKey, taskId(null 가능), actorRef, aiAssisted(true/false/"unknown")</small><textarea id="binding" spellcheck="false"></textarea></label>
+<button id="configure">가져오기·파일 연결 확인</button><div id="details"></div>
+<label><input id="confirmed" type="checkbox">현재 파일의 버전 저장을 직접 확인해요.</label>
+<button id="save" disabled>Figma 버전 저장</button><button id="recover">마지막 성공 영수증 복구</button>
+<p id="status" role="status">브리프와 연결 정보를 입력해 주세요.</p>
+<label>활동 영수증 JSON<textarea id="receipt" readonly></textarea></label><p>영수증은 메모리에만 남아요. 직접 복사해 보관하세요. 백엔드 등록·제출·자동 발송은 하지 않아요. 실패·결과 미확인 시 Figma 기록을 먼저 확인하고 재시도하세요.</p>
+<script>
+(()=>{'use strict';const $=id=>document.getElementById(id);let seq=0,pending=null,configured=false;
+function send(type,extra={}){if(pending)return;pending={id:++seq,type};$('save').disabled=true;$('configure').disabled=true;$('recover').disabled=true;parent.postMessage({pluginMessage:{type,requestId:seq,...extra}},'*');}
+$('configure').onclick=()=>{configured=false;$('details').textContent='';$('confirmed').checked=false;try{send('configure',{raw:$('brief').value,binding:JSON.parse($('binding').value)});}catch{$('status').textContent='연결 JSON을 확인해 주세요.';}};
+$('save').onclick=()=>{if(configured&&$('confirmed').checked)send('save',{confirmed:true});};$('recover').onclick=()=>send('recover');
+$('confirmed').onchange=()=>{$('save').disabled=!configured||!!pending||!$('confirmed').checked;};
+window.onmessage=event=>{if(event.source!==parent)return;const m=event.data?.pluginMessage;if(!m||!pending||m.requestId!==pending.id)return;pending=null;
+if(m.type==='configured'){configured=true;const b=m.brief;$('details').textContent='가져온 정보 · 승인/최신성 미확인\n'+b.projectId+' · v'+b.projectVersion+'\n브리프 해시: '+b.digest+'\n마감(KST): '+b.body.deadlineKst+'\n제출 규격: '+b.body.submissionFormat+'\n필수 조건: '+b.body.requirements+'\n심사 기준:\n'+b.body.judgingCriteria.map(c=>c.criterion+' · '+c.scoring+' · '+(c.sourceRevision?c.sourceRevision.sourceId+' / '+c.sourceRevision.digest:'근거 미확인')).join('\n');$('status').textContent='연결을 확인했어요. 버전 저장은 별도로 확인해 주세요.';}
+else if(m.type==='receipt'){$('receipt').value=m.receipt?JSON.stringify(m.receipt,null,2):'';$('status').textContent=m.receipt?'성공 영수증이에요. 파일·버전을 확인하고 직접 보관하세요.':'성공 영수증이 없어요.';}
+else {$('status').textContent='처리하지 못했어요 ('+m.code+'). 저장 결과가 불명확하면 Figma 기록을 먼저 확인하세요.';}
+$('confirmed').checked=false;$('save').disabled=true;$('configure').disabled=false;$('recover').disabled=false;};})();
+</script></html>

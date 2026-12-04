@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-04 · X-5 오프라인 플러그인 완료 · 검증07f42f0
+
+- [지시/인수] 창업자가 요청한 의존 예외를 CODEX §3 막혔을 때에 한 줄 추가했다. X-5 원본90361fe를 refs/archive/codex/2026-12-04/X-5-original로 보존하고 최신develop에 rebase했다. B.md 충돌은 양쪽 이력을 모두 보존했다. 이후 순서는 사용자 지시대로 X-5→X-4이며 F-4는 in_progress 유지다.
+- [구현] 누락runtime/UI/deterministic build를 완성했다. 가져온 규격·조건·심사기준·KST마감·브리프버전/digest를 문자노드로 표시하며 승인/최신성은 미확인이다. 실제파일키와 명시확인만 버전저장을 허용하고 null/실패/파일변경은 성공영수증을 만들지 않는다. 동일 메시지재전송 차단·메모리 마지막영수증복구·F1 JSON수동내보내기, network none·dynamic-page·할당ID없는 template만 기본생성. HTTP/AI/프로필/토큰/캔버스쓰기/자동activity POST 없음.
+- [검증/리뷰] 기존 bridge 모듈누락 RED를 직접 재현했다. 집중11/11·합성 실제Chrome iframe1/1·UI스크린샷 직접확인·F1 메모리원장 ingest/replay/conflict 통과. 최종 npm.cmd run verify 종료0:1135/1122통과/실패0/skip13·MCP24·CLI34. 독립 Important1(전화번호형 연결값으로 저장 후F1거부)을 RED→GREEN으로 수정해 모든 연결필드 저장호출0 확인, 재검토차단0. feature-list/diff 검사 종료0. 설치lock변경0·기존5moderate 유지.
+- [한계/다음] X-5 done은 코드·합성 수용범위다. 실제 Figma private설치/계정/파일/버전 smoke와 원본쓰기는 별도승인·미실행. 로그 %TEMP%/codex-X5-*.log·codex-X5-ui.png. 공식 figma/plugin-samples·manifest/API를 읽고 구조를 참고했으나 외부코드복사/패키지추가0. 실제AI0·실제grant파일0·운영활성화0·배포/게시/운영DB0. 검증tip/archive·단일커밋develop통합/기준동기화 후 X-4를 기존F4증빙API 기반 점검/기록으로 진행한다. PR코멘트/라벨/머지 쓰기는 기본 비활성이다.
+
 ### 2026-12-04 · F-3 develop 통합·CI 완료 · 구인윤c7d01de / 제브리스a9873f8
 
 - [통합/CI] 검증 트리를 바꾸지 않고 단일 커밋으로 정리해 양쪽 origin/develop push·기준 ff-only 동기화했다. 구인윤CI47327910594 success·제브리스 포크CI47327920123 success(91소스·44클래스실패0·가드30/30). 로컬 전체/독립 검토 결과는 아래 기록과 같다. 원본 검증 tip은 각 refs/archive/codex/2026-12-04/F-3-tested, 통합 tip은 F-3-integrated에 보존했다. 추가줄 credential패턴은 양쪽0건이다.
