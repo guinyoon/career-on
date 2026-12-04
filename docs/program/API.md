@@ -775,7 +775,8 @@ W-1 구현: query는 `state`(`open|needs_review|closed|cancelled`), `limit`(기�
 - Discord는 별도 `SCRUM_ACTIVITY_API_URL`(loopback HTTP), `SCRUM_ACTIVITY_API_TOKEN`, `SCRUM_ACTIVITY_BINDINGS`를 명시적으로 설정해야 한다. 마지막 값은 `[{guildId,localProjectId,userId,backendProjectId,actorRef}]`다. Discord 사용자 ID는 백엔드에 보내지 않는다. 매핑 부재·중복·잘못된 값이면 네트워크 조회 없이 수동 입력을 유지한다.
 - 조회·응답 읽기 제한은 400ms, 응답은 64KiB다. 엄격한 Zod 검증 뒤 완전한 근거 URL 줄만 900자 이내로 채운다. 다른 actor·프로젝트·날짜 응답과 개인 식별값·임의 생성 문장은 거부한다. 조회 실패는 기존 수동 모달로 돌아간다. 채널 권한 재조회 시간까지 포함한 전체 Discord 모달 3초 응답은 측정하지 않았다.
 - 비어 있는 DID만 채우고 기존 DID·선택 TODO·직접 입력을 보존한다. 초안 조회 뒤 채널 권한을 다시 검사한다. 모달을 여는 단계에서는 저장하거나 발송하지 않으며 기존 제출 처리에서만 반영한다. URL 안의 쉼표는 근거 URL의 일부로 보존한다.
-- 제브리스는 로그인 사용자·프로젝트 멤버십을 확인한 서버에서 opaque actorRef를 결정하고 서비스 토큰으로 이 경로를 읽어야 한다. 브라우저가 넘긴 actorRef를 그대로 사용하지 않는다. 제브리스 표시와 실환경 Discord 응답 시간은 A의 후속 검증이 남아 있다.
+- 제브리스는 기존 로그인 사용자 연결과 서버 actor 매핑으로 고정 GET을 호출하며, 백엔드가 프로젝트·actor grant를 재확인한다. 브라우저의 actorRef는 받지 않는다. 작성일·전날 KST 출처일·근거 activityId/URL·부분 결과·빈 기록을 읽기 전용 카드에 표시한다. 음성 요약에는 날짜와 건수/부분 여부만 담아 URL을 자르지 않는다. 응답 날짜·AI=false·20건 상한·고정 활동 문구·단일 인용·활동ID 중복·HTTP(S) URL을 검사하고 URI의 경로/query/fragment를 디코딩한 개인정보·제어문자도 차단한다. 실패 시 로컬 수동 재요청 안내이며 모델로 넘기지 않는다. 카드는 문자 노드만 사용하고 저장·발송하지 않는다.
+- 공유 `fixtures/valid/command-io/scrum-result.json`은 실제 합성 HTTP 응답과 대조하며 제브리스 단독 검사에도 고정한다. 합성 AssistantService 직렬화·Chrome 데스크톱/390px 카드 검수 범위다. 실제 Tomcat/Oracle/계정 연결과 Discord 전체 응답 시간은 GO-LIVE 검수로 남는다. 운영 설정·실제 grant 파일을 생성하지 않는다.
 
 **[구현 확인] F-2 기록 기반 actor 집계**
 

@@ -5,6 +5,15 @@
 
 ---
 
+### 2026-12-04 · F-3 스크럼 초안 표시 완료 · 구인윤6e46fb4 / 제브리스97fe480
+
+- [범위] 기준ac94db9/3bd5c6e에서 지정 F-3 worktree만 사용했다. 기존 백엔드/Discord의 전날 KST 활동 조회·actor/project grant·모달 저장/발송 경계를 재사용하고 제브리스가 누락하던 출처일·인용·부분결과/빈기록 표시만 보완했다. 규칙 기반이며 실제 AI호출0·운영활성화0·실제 grant 파일 생성0. F-4=in_progress·founderConfirmed=2026-12-04는 유지한다.
+- [구현] 짧은 음성요약과 전체근거 카드를 분리해 긴 URL을 자르지 않는다. 현재 작성일/전날 출처일·AI=false·고정문구·20건·단일인용·중복ID·URL/인코딩연락처·제어문자를 검사한다. 기존 회원 actor 매핑/고정 GET을 유지하며 불명 응답은 로컬 수동 재요청 안내다. 카드는 문자노드만 쓰고 저장/발송하지 않는다. 새 공유 응답 fixture를 실제 HTTP와 대조하고 원본6e46fb4에 고정해 단독 Java CI에도 제공했다.
+- [검증] npm.cmd run verify 종료0: 본체1134/1121통과/실패0/skip13·MCP24/24·CLI34/34. Discord typecheck 종료0·최종 test297/297. 집중 HTTP/계약60/60. 제브리스 전체91소스컴파일·44/44클래스·가드30/30, strict 공유경로parity=true 및 환경변수 없는 단독검사 모두 종료0. 합성 Chrome1200/390px 카드1/1·가로넘침0·실행요소0·전체URL보존·스크린샷 직접 확인. catalog30·feature-list·양쪽 diff 검사 종료0.
+- [실패/리뷰] 카드누락 Java/DOM RED 재현 후 GREEN. URI getQuery가 디코딩된 값을 주는 테스트 가정은 getRawQuery로 시정했고, Chrome clientWidth의 데스크톱 세로스크롤바15px를 viewport와 혼동한 검사는 innerWidth/실제문서넘침을 분리해 시정했다. Discord 최초 전체는 기능297통과이나 임시폴더정리 EBUSY hook1실패, 코드/검사완화 없이 전체 재실행297/297. 독립 리뷰 집중60/60·Java/DOM·parity검사 통과, Important0·Minor1(인코딩 query/fragment 개인정보)를 RED→GREEN으로 수정 후 재검토0.
+- [판정/한계] F-3=done은 전날 활동 초안·Discord/제브리스 합성 표시 수용 범위다. 실제 Tomcat/Oracle/계정연결과 Discord 전체응답시간은 GO-LIVE에 남으며 운영 검수 통과로 보고하지 않는다. 기존 lock 설치5moderate·의존성/lock변경0. 실제AI·운영DB·배포·발송·main/upstream/PR/Studio 원격 변경0. 코드복구는 최종 F-3 통합커밋 revert, 원장/계정설정은 보존한다.
+- [인계/다음] 로그 %TEMP%/codex-F3-*.log·스크린샷 codex-F3-desktop.png/mobile.png. 검증/원본 archive 보존·단일후보 정리·develop 통합/CI/기준동기화 뒤 worktree 정리. 다음 CODEX §3 표4-3 X-4: 기존 GitHub Action부터 조사하며 external-effect 위험후보는 최종 창업자 확인 대상. 보고 연습은 기록이 없다는 사실과 실제 일을 안 했다는 추정을 구분하는 것이다.
+
 ### 2026-12-04 · F-4 승인 통합 완료 · 구인윤fdebf06 / 제브리스3bd5c6e
 
 - [통합] 승인원본2fc164b/3bd5c6e에서 제품 코드 변경 없이 구인윤 승인기록만 추가한fdebf06과 제브리스3bd5c6e를 origin/develop push·양쪽 기준 ff-only 동기화했다. evidence.founderConfirmed=2026-12-04·F-4=in_progress 유지. 원본/통합tip은 각 refs/archive/codex/2026-12-04/F-4-artifact-approved-source 및 F-4-artifact-integrated에 보존했다.

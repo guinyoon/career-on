@@ -1480,7 +1480,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P2",
-   "status": "in_progress",
+   "status": "done",
    "title": "스크럼 자동 초안",
    "acceptance": [
     "전날 activity로 초안, Discord·제브리스 표시, AI 0회"
@@ -1493,11 +1493,11 @@
     "src/activity-scrum-draft.mjs"
    ],
    "evidence": {
-    "command": "npm.cmd run verify; npm.cmd run typecheck:discord; npm.cmd run test:discord; node scripts/check-feature-list.mjs; git diff --check",
+    "command": "npm.cmd run verify; npm.cmd run typecheck:discord; npm.cmd run test:discord; node --test test/activity-scrum-draft.test.mjs test/command-contracts.test.mjs test/contracts-fixtures.test.mjs; JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<career-on-F-3>/contracts/v1 Git Bash tools/run-tests.sh --fetch-servlet-api; same Java suite with shared path unset; node --test build/f3-card.browser.test.mjs; node scripts/check-command-catalog.mjs --jebris-root <jebris-F-3>; node scripts/check-feature-list.mjs; git diff --check",
     "exit": 0,
-    "result": "본체 1008개 중 996 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34, Discord 293/293, 타입 검사 0. 모달·전송 집중 24/24 및 초안·기존 활동 API 9/9. 독립 리뷰에서 차단 문제 없음. 제브리스 표시와 실환경 Discord 전체 응답 시간은 미검증.",
+    "result": "Synthetic F-3 display complete: core1134/1121pass/0fail/13skip MCP24 CLI34; Discord typecheck0 and final297/297; focused HTTP/contracts60/60. Java91sources/44classes/guard30 strict parity=true and standalone suites exit0. Actual AssistantService card serialization/no model-personal calls; dated/source-day/citations/partial/empty projection, encoded contact/control citation regression RED to GREEN. Independent read-only review no Important blockers, minor1 fixed. Synthetic Chrome1200/390px card1/1, full URLs and horizontal overflow0; screenshots inspected. Initial Discord feature297passed plus cleanup EBUSY1; unchanged full rerun297/297. Real Tomcat/Oracle/Discord round-trip latency remains GO-LIVE; AI0, production activation0, actual grant files0.",
     "date": "2026-12-04",
-    "commit": "92c0fe8"
+    "commit": "jebris:97fe480 (code fc1e90d); career-on:6e46fb4"
    }
   },
   {

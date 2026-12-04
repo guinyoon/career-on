@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomBytes} from 'node:crypto';
@@ -60,4 +60,17 @@ test('missing actor grants disable draft and 21 matching records report truncati
   const body=await(await f.get()).json();
   assert.equal(body.did.length,20);
   assert.equal(body.truncated,true);
+});
+
+test('F-3 shared consumer fixture exactly matches the actual HTTP activity projection',async t=>{
+  const fixture=JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/command-io/scrum-result.json',import.meta.url),'utf8')).value;
+  const f=await setup(t);
+  await f.ingest(fixture.did.map((line,index)=>f.item(line.citations[0].activityId,{
+    occurredAt:`2026-12-03T0${index+1}:00:00+09:00`,
+    url:line.citations[0].url,
+    ...(index===1?{kind:'pr'}:index===2?{source:'figma',kind:'design_version',repo:undefined,file:'synthetic-file'}:{}),
+  })));
+  const response=await f.get();assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await response.json(),{...fixture,projectId:'PRJ-1'});
 });
