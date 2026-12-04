@@ -96,6 +96,18 @@ risk가 있는 작업은 push 전에 창업자에게 직접 확인을 받는다.
 
 항목 형식은 `### 날짜 · 작업 ID · develop 커밋`이다. 그 아래에 한 일, 검증 수치, 남은 일을 적는다. 상대에게 할 말은 "상대에게:" 줄에 적는다.
 
+### 2026-12-04 · B 레인 정리 · 승인 작업 통합 후
+
+- 창업자 승인 후보 S0-19 f2c0c2f와 F-2 2bd34cd를 최신 develop에 rebase하고 각각 c0fe143, a9cfddd로 통합했다. 두 evidence.founderConfirmed는 2026-12-04다. 잔여 중간 5건의 googleapis 상위 버전 재점검과 F-2 동기 전체 조회의 행 수·응답 크기 상한은 아래 후속 기록에 남겼다.
+- 미커밋 변경이 없는 B 소유 worktree 14개를 제거했다. F-10b, F-7, F-9, P1-F, P1-J, X-1, X-10, X-9, F-12, F-7b, F-1, F-3, S0-19, F-2다. ignored 경로는 설치된 node_modules와 파일 없는 Discord data 디렉터리만 허용했다.
+- 각 브랜치 tip을 로컬 refs/archive/codex-B/2026-12-04/<기존 브랜치명>에 보존하고 SHA 일치를 확인한 뒤 삭제했다. worktree 없는 feat/F-12-collection-status도 포함해 브랜치 15개다. 별도로 approved-candidates/S0-19와 approved-candidates/F-2에 승인 입력 SHA를 보존해 archive는 총 17개다. 원격에 archive를 push하지 않았다. 복원은 git branch <새이름> refs/archive/codex-B/2026-12-04/<기존 브랜치명>으로 한다.
+- 일반 항목은 origin/develop 조상임을 확인했다. X-9 f7754c1은 squash 통합되어 조상이 아니므로 6c9aaa5의 apps/discord tree와 정확히 일치하는지 확인하고 원본 tip 보존 뒤 삭제했다. 관련 메타데이터는 후속 통합 기록으로 대체돼 있다.
+- 최초 검사에서 NUL exclude 설정 오류가 나서 삭제 전에 멈췄고 정상 status 검사로 재실행했다. Windows git worktree remove 뒤 남은 npm workspace junction은 대상이 같은 worktree 내부의 이미 없는 apps 경로임을 확인해 링크만 해제했다. 일반 파일이나 다른 reparse 항목이 없는지 재확인한 뒤 잔여 빈 디렉터리를 제거했다.
+- .worktrees 루트 로그는 직접 작성 이력이 확인된 f7b-baseline.log, f7b-verify.log, f7b-focused.log, f7b-final.log, f7b-final-repeat.log 5개만 삭제했다. 앞으로 로그는 각 worktree 내부 또는 임시 폴더에 둔다.
+- 최종 확인에서 대상 14개 경로와 15개 브랜치는 없고 archive 17개가 존재했다. 다른 레인의 archive·브랜치·로그와 PR 연결 브랜치는 정리 대상에 넣지 않았다. 실제 현재 등록 worktree는 기준 develop뿐인 상태에서 F-4 독립 worktree를 새로 만들었다. A의 F-14는 그 사이 311f4c1로 통합됐다.
+- 검증: npm.cmd ci --ignore-scripts --offline 종료 0, npm.cmd run verify 종료 0, 본체 1033개 중 1021 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. node scripts/check-feature-list.mjs와 git diff --check 종료 0. 독립 읽기 전용 검토에서 대상 경로·archive·브랜치·로그와 기록의 일치를 확인했다.
+- 다음 작업은 GUINYOON/.worktrees/career-on-F-4의 feat/F-4-ai-usage-evidence다. F-4 risk ai-call은 유지하고 합성 데이터로 검증하며 push 전 창업자 확인을 받는다.
+
 ### 2026-12-04 · F-2 · 창업자 승인 반영
 
 - 창업자가 2026-12-04에 후보 2bd34cd의 develop push를 승인했다. evidence.founderConfirmed를 2026-12-04로 기록하고 최신 승인 S0-19 c0fe143 위의 전체 검증을 통과했다.
