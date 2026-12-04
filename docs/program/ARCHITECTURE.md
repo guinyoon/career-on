@@ -210,3 +210,8 @@ manifest (`jebris/extensions/<id>.json`):
 ### F-19/F-20 비동기 읽기와 승인 snapshot (2026-12-04)
 
 기존 prep-request의 optional prepare 훅만 네트워크 공개 읽기를 await하며 transaction은 잡지 않는다. 이후 기존 동기 accept transaction이 현재 revision·멱등을 재검사한다. PlanningKit은 출처 메타데이터와 규정 대조·커리큘럼을 proposal digest에 고정하고, 기존 decision→preparationWork→WorkStore 신뢰 경로가 승인된 snapshot만 복제한다. 일반 API task 입력에서 승인 snapshot을 받지 않는다. 새 schema/table·운영 migration·외부 실행자는 도입하지 않는다. F-18용 builder는 승인 업무 snapshot을 계약화할 뿐 자동 생성/큐 발행을 활성화하지 않는다.
+
+
+### F-18 전용 큐와 합성 실행 경계 (2026-12-04)
+
+승인/업무 원장 read-only loader → dedicated provision_job queue → generation/lease claim → 동일 marker lookup → 단계별 synthetic provider → fenced receipt 순서다. 세부 프로젝트 내용은 공용 이벤트 피드에 넣지 않는다. 큐 파일과 Enterprise/Personal DB를 혼용하지 않으며 기본 dispatch는 꺼져 있다. 실행기는 단계 전 unknown을 먼저 기록하고, 외부 결과 불명은 조회·대사 전 재생성하지 않는 기존 outbox 원칙을 재사용한다. 생성 코드/결과가 실제 외부 API와 동일하다고 주장하지 않는다. GO-LIVE 전에 운영 source binding/폴링·명시적인 공급자 연결·권한/배포·취소/복구 정책을 별도로 고정해야 한다.

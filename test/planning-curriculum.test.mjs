@@ -10,6 +10,7 @@ import {createPreparationLedger} from '../src/api-v1/preparation.mjs';
 import {OpportunityRevisionStore} from '../src/opportunity-revision.mjs';
 import {bindPreparationWork} from '../src/preparation-work.mjs';
 import {buildProjectProvisionRequest} from '../src/planning-provision.mjs';
+import {ProjectProvisionWorker,createApprovedProvisionTaskLoader} from '../src/project-provision-worker.mjs';
 import {bodyDigest} from '../src/api-v1/idempotency.mjs';
 
 const fixture=name=>JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/'+name+'.json',import.meta.url)));
@@ -74,4 +75,28 @@ test('ordinary task edits preserve the signed checklist and cannot overwrite rea
   assert.throws(()=>f.work.updateTask(f.writer,task.id,edited.version,{...input,developmentCurriculum:[]}),/unknown field/);
   const corrupted=structuredClone(edited);corrupted.developmentCurriculum[0].checklist[0].text='tampered';
   assert.throws(()=>buildProjectProvisionRequest({workspace:'fixture',task:corrupted}),/digest mismatch/);
+});
+
+test('F-18 trusted loader matches live approval, delivered work and fixed workspace before staging',async t=>{
+ const f=setup(t);f.approve();const task=f.tasks()[0];
+ const load=createApprovedProvisionTaskLoader({store:f.store,principal:f.writer,projectId:task.projectId,preparationDb:f.db});
+ assert.equal((await load('fixture',task.id)).id,task.id);assert.equal(await load('other',task.id),null);
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());let calls=0;
+ const worker=new ProjectProvisionWorker(db,{workspace:'fixture',loadApprovedTask:load,simulationEnabled:true,executor:{mode:'synthetic',lookup:async()=>{calls++;return {state:'absent'};},create:async()=>{calls++;throw Error('must not dispatch');}}});
+ await worker.enqueue(task.id);
+ f.db.prepare("UPDATE prep_decision SET decision='reject' WHERE decision_id=?").run(task.planningApproval.decisionId);
+ assert.equal(await load('fixture',task.id),null);assert.equal((await worker.tick()).state,'blocked');assert.equal(calls,0);
+});
+
+test('F-18 trusted loader refuses task/proposal tampering, stale opportunity, wrong delivery and revoked principal',async t=>{
+ for(const mutate of [
+  f=>{const row=f.store.db.prepare('SELECT workspace,id,data FROM task').get(),data=JSON.parse(row.data);data.developmentCurriculum[0].title='tampered';f.store.db.prepare('UPDATE task SET data=? WHERE workspace=? AND id=?').run(JSON.stringify(data),row.workspace,row.id);},
+  f=>{const row=f.db.prepare('SELECT workspace,proposal_id,document FROM prep_proposal ORDER BY ordinal LIMIT 1').get(),data=JSON.parse(row.document);data.goal='tampered';f.db.prepare('UPDATE prep_proposal SET document=? WHERE workspace=? AND proposal_id=?').run(JSON.stringify(data),row.workspace,row.proposal_id);},
+  f=>new OpportunityRevisionStore(f.db,'fixture',{clock}).ingest({...fixture('opportunity/revision-1'),category:'sw_contest',title:'changed rules'}),
+  f=>f.db.exec('UPDATE prep_work_delivery SET task_id=NULL'),
+  f=>f.store.revoke(f.writer.id)
+ ]){
+  const f=setup(t);f.approve();const approved=f.tasks()[0],load=createApprovedProvisionTaskLoader({store:f.store,principal:f.writer,projectId:approved.projectId,preparationDb:f.db});
+  assert.ok(await load('fixture',approved.id));mutate(f);assert.equal(await load('fixture',approved.id),null);
+ }
 });

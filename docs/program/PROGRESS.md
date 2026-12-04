@@ -5,6 +5,22 @@
 
 ---
 
+### 2026-12-04 · F-18 develop push 승인 · 후보2479090
+
+- [승인] 창업자가2479090 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04, 실제 생성기 연결 전까지 F-18=in_progress를 유지한다. 실제 채널·저장소 생성·운영 활성화는 계속 금지다.
+- [확인] git fetch origin·git rebase origin/develop 종료0, 승인 후보clean과 원격97f5550 기준을 확인했다. 검증코드05eed2a와 제품 코드 차이 없이 승인/인수 기록만 추가한다. 기존 전체1124/1111/0/13·MCP24·CLI34·Discord296·독립18 증거를 유지한다.
+- [다음] 승인 기록 포함 단일 커밋을 develop push·기준 ff-only 동기화하고 원본/통합 tip을 archive 보존한다. §3 표2-4 F-12에서 실제 수집 실패 배치→collection.failed→포털/합성 outbox 경로를 확인한다. 실제 발송·운영 설정·DB·배포·main/upstream/PR·Studio 원격 변경 없음.
+
+### 2026-12-04 · F-18 합성 생성/복구 승인 후보 · 검증코드05eed2a
+
+- [확인] F19/F20 구인윤97f5550·제브리스17b0e85 develop push·기준 ff-only 동기화/원본·검증 archive 보존/작업 worktree 정리를 마쳤다. 구인윤CI run47274455678 success. 제브리스 ignored 파일은 생성된 class332·JAR1뿐임을 확인하고 일반 worktree remove했다. X-5 체크포인트90361fe는 보존한다.
+- [구현] 고정 workspace/task와 D26 event digest의 전용 SQLite 큐, 영속 last_attempt 공정 처리·generation/lease fencing·단계별 정확한 receipt·생성 전 unknown 저장을 구현했다. lookup 대사 전 blind retry0, unknown+absent는 계속unknown. 큐 DB를 닫고 다시 열어 영수증을 유지하고 미확인/거절/조회실패 작업이 다른 업무를 독점하지 않는다. 실제 Store 권한·project/task 상태·approve 결정·배달 영수증·현재 기획안 digest/version·고정 curriculum·공고 revision을 재확인하는 read-only loader도 제공한다.
+- [경계] synthetic mode만 허용, simulationEnabled 기본false. apps/discord의 zod 합성 실행기는 Map 자원뿐이고 SDK·토큰·네트워크·봇 등록·runtime runner·실제 채널/저장소 생성·삭제 없음. 실제 공급자/대사/폴링/운영설정·GO-LIVE가 남아 F-18=in_progress. 공고 본문/기한의 독립 재검토를 했다고 주장하지 않는다.
+- [검증] npm.cmd run verify 종료0: 본체1124/1111통과/실패0/skip13, MCP24/24·CLI34/34. npm.cmd run typecheck:discord 종료0, npm.cmd run test:discord 종료0·296/296·skip0. node --test test/project-provision-worker.test.mjs test/planning-curriculum.test.mjs 종료0·18/18·skip0. 독립 재검토/집중 재실행18/18, 차단 결함0. node scripts/check-feature-list.mjs·git diff --check·명령 카탈로그27개 검사 종료0. 추가 줄 credential 패턴0건. 로그 %TEMP%/codex-F18-final-verify.log·codex-F18-discord-final.log.
+- [실패/시정] 최초 module missing RED를 확인했다. loader가 존재하지 않는project.status열을 조회해 positive 회귀가 실패하여 기존 project.data JSON 계약으로 수정했다. 독립 리뷰의 task-ID 정렬 독점 결함을 last_attempt 순번과 두 작업 회귀로 수정했다. 첫 Discord 검사 실패는 새 worktree 의존성 부재였고 npm ci --ignore-scripts로 기존 lock을 설치했다. lockfile/의존성 추가0, 기존 audit5moderate/0high/0critical은 기록했으며 무관한 자동 업그레이드는 하지 않았다.
+- [창업자 대기] risk external-effect/security 합성 전용 후보 develop push 확인. founderConfirmed 미기록·push하지 않음. 검증코드05eed2a archive 후 단일 로컬 후보로 고정한다. 복구는 worker 비활성·큐/영수증 보존이며 자원 자동 삭제는 없다. 승인 뒤 develop push·기준 동기화/정리, 다음 §3 표2-4 F-12 실제 수집 실패 이벤트 연결을 확인한다. 운영 활성화는 별도다.
+- [로컬 사용 안내] 기준 C:/Users/user/Documents/GUINYOON/career-on-codex/docs/program/W-1-LOCAL-DEMO.md의 PowerShell 명령을 사용한다. 사용자 env CAREERON_DEMO_ADMIN_SECRET만 직접 설정,3개 CAREERON_PORTAL_WORKSPACE_*는 메모리fixture가 구성한다. 로그인→합성 SW 대회→예상 일정→준비안/확인→기획안 비교→개발 범위 승인/확인. 기존 운영포털/DB/토큰을 사용하지 않는다.
+
 ### 2026-12-04 · F-19/F-20 완료 · 검증코드 bb25932 / 제브리스17b0e85
 
 - [확인] 승인된 W-1은 founderConfirmed=2026-12-04·done 기록 후4b84b66으로 develop push·기준 ff-only 동기화했다. 원격CI run47272909919 success. 미완 체크포인트414f67e·검증b0cdeab·승인원본e736b2b·통합4b84b66은 refs/archive/codex/2026-12-04에 보존하고 clean/ignored0 확인 후 W-1 worktree·브랜치 정리했다.

@@ -988,3 +988,19 @@ SW 대회 준비 요청의 선택 필드 `features`는 1–5개 `{id,title,capab
 공고 선택 필드 `submissionRules`(최대20)는 open_source/existing_code/attribution별 disposition(allowed/prohibited/required/unknown), verification(verified/unverified), 공식 sourceUrl·quote·evidenceRefs다. 공식 URL 일치·verified·근거가 없으면 허용으로 추측하지 않는다. 금지 조건이 하나라도 있으면 부품을 선정하지 않는다. MIT/Apache-2.0/BSD-2/3/4만 후보로 통과하고 GPL 계열/복합/미확인 라이선스는 제외·경고한다. 최소 별10·최근365일 활동·24시간 이내 확인을 적용한다. SPDX 메타데이터 선별은 실제 LICENSE/NOTICE·하위 의존성 검토를 대신하지 않는다. 규정 내용만 바뀌어도 공고 revision이 증가한다.
 
 개발 범위 승인 시 기존 신뢰된 preparationWork 바인딩이 있으면 업무 JSON의 developmentCurriculum·curriculumProgress와 planningApproval에 순서/문구/ID·승인 digest·decision·시각을 그대로 한 번 저장한다. root 업무 생성 실패는 롤백, 업무 성공 뒤 영수증 실패는 같은 request key로 기존 업무를 찾아 회복한다. 보통 task 입력/수정 경로에서 이 필드를 덮어쓸 수 없다. 별도 DB schema migration은 없다. F-18용 순수 event builder는 외부 큐·채널·저장소를 실행하지 않는다. 실제 생성은 GO-LIVE 승인까지 비활성이다.
+
+
+### F-18 합성 전용 프로젝트 생성 큐 (2026-12-04)
+
+새 공개 HTTP 경로·봇 명령·운영 env는 없다. `ProjectProvisionWorker`는 이미 열린 **전용 큐 DB**와 고정 workspace·`loadApprovedTask`·합성 executor를 받는다. `simulationEnabled` 기본 false, executor.mode는 synthetic만 허용한다. 운영 Discord/GitHub SDK·토큰·runner·스케줄러는 연결하지 않는다.
+
+- `enqueue(taskId)`: 신뢰된 loader로 현재 승인 업무를 읽고 기존 D26 provision 계약을 재구성한다. workspace/task ID가 중복키, 전체 event digest가 다르면 기존 요청을 덮어쓰지 않는다.
+- `tick()`: 승인·현재 원장 snapshot·generation/lease를 재검사하며 한 번에 channel 또는 repository 한 단계만 처리한다. 영속 last_attempt 순서로 미확인/거절/조회 실패 업무가 다른 업무를 독점하지 않는다.
+- `status(taskId)`: 해당 workspace의 pending/unknown/completed/blocked와 단계별 receipt를 읽는다. 다른 workspace 원장을 공개하지 않는다.
+- `createApprovedProvisionTaskLoader`: 기존 Store.require(work:read)를 매번 적용하고 고정 project/task·허용 상태·실제 approve 결정·WorkStore 배달 영수증·기획안 version/digest·원래 커리큘럼/승인 snapshot·현재 공고 revision을 대조한다. 공고 원문 본문/기한의 독립 재검토나 운영 실행 승인을 대신하지 않는다.
+
+큐는 별도 SQLite application_id를 가지며 Enterprise/Personal 또는 다른 테이블이 있는 DB는 초기화하지 않는다. `provision_job`의 `(workspace,task_id)` PK에 event/digest/state/steps/generation/last_attempt/owner/lease_until을 보존한다. 운영 DB migration은 없으며 별도 실행시 DB 경로/보관 정책도 아직 승인되지 않았다.
+
+단계별 lookup/create의 입력은 고정 workspace/taskId/kind/key뿐이다. 생성 직전에 unknown을 먼저 저장한다. 응답 유실·잘못된 receipt·외부 성공 뒤 로컬 기록 실패는 다음 tick의 정확한 marker 조회로만 대사한다. unknown+absent는 생성 재시도하지 않는다. 명백한 rejected(효과 없음)만 pending으로 재개한다. receipt의 id/key/kind/workspace/taskId가 모두 일치해야 done이다. lease가 만료된 워커의 늦은 결과는 버리고 기존 자원 marker로 대사한다. 예외/토큰/provider 본문을 원장에 복사하지 않는다.
+
+`SyntheticProjectProvisionExecutor`는 zod로 정확한 입력과 task별 hash identity를 검사하며 Map에서만 자원을 표현한다. 네트워크·실제 채널·저장소·삭제는 없다. 실제 공급자의 exactly-once를 보증하는 구현이 아니며 F-18은 운영 어댑터·할당/권한·실제 대사·GO-LIVE 승인이 남아 in_progress다.

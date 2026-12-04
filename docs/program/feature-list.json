@@ -2863,7 +2863,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "승인 프로젝트 Discord 채널·GitHub 저장소 자동 생성",
    "acceptance": [
     "D26 승인 동의를 업무 ID·승인 digest에 고정, 기본 비활성·GO-LIVE 활성화 게이트",
@@ -2882,8 +2882,15 @@
     "external-effect",
     "security"
    ],
-   "notes": "D26 2026-12-04 창업자 배정: Codex B. 공개 API 읽기 외 외부 효과 금지. F-18 활성화는 GO-LIVE 승인 대상.",
-   "evidence": null
+   "notes": "D26. 합성 전용 큐·공정 스케줄·fenced 단계 영수증·실제 승인 원장 loader·Discord 합성 실행기 구현/검증 완료. in_progress: 실제 공급자/runner·GO-LIVE 미구현/미승인. 2026-12-04 창업자2479090 develop push 승인, 실제 생성기 연결 전 in_progress 유지. 외부 효과0.",
+   "evidence": {
+    "command": "npm.cmd run verify; npm.cmd run typecheck:discord; npm.cmd run test:discord; node --test test/project-provision-worker.test.mjs test/planning-curriculum.test.mjs; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "core1124/1111/0/13; MCP24/24; CLI34/34; Discord typecheck0,296/296; focused18/18; independent18/18; synthetic-only; security/external-effect develop push approved 2026-12-04; in_progress until real generator binding",
+    "date": "2026-12-04",
+    "commit": "05eed2a",
+    "founderConfirmed": "2026-12-04"
+   }
   },
   {
    "id": "F-18a",
