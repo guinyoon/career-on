@@ -5,6 +5,14 @@
 
 ---
 
+### 2026-12-04 · F-12 수집 실패 연동 완료 · 검증코드4705bf1
+
+- [확인] F-18 승인2479090에 founderConfirmed=2026-12-04·in_progress·실제 생성/운영 금지를 기록해ca21613 develop push·기준 동기화를 마쳤다. CI run47280321308 success. 승인원본/검증/통합 tip archive 보존, clean·ignored node_modules만 확인 후 F-18 worktree·브랜치를 정리했다.
+- [발견/범위] 기존 CandidateLedger.record는 실패 배치와 collection.failed를 같은 트랜잭션에서 발행하고 있었다. 제품 코드를 복제하지 않고 실제 collectOpportunityCandidateBatch 함수의 합성 첫 목록503→계약배치→실제 loopback HTTP API→관리자 상태판/격리 feed→가짜 webhook까지 검증을 추가했다. 이전 성공시각 유지·기본 전송0·명시 가짜전송1·재전송/SQLite 재시작 중복0·원자적 롤백·workspace 커서차단을 검사했다. 실제 출처 장애나 Discord 발송의 증거가 아니다.
+- [검증] npm.cmd run verify 종료0: 본체1124/1111통과/실패0/skip13, MCP24/24·CLI34/34. npm.cmd run typecheck:discord 종료0·test:discord 종료0·297/297. node --test test/collection-failure-events.test.mjs test/collection-status.test.mjs test/webhook-discord-outbox.test.mjs 종료0·16/16. 독립 실제수집기 통합1/1·보존/재시작2/2, 차단 결함0. feature-list·diff 검사 종료0, 추가 줄 credential패턴0건. 로그 %TEMP%/codex-F12-final-verify.log·codex-F12-discord-verify.log.
+- [실패/시정] 새 테스트의 재전송200 가정은 기존 라우터가 최초201 응답을 보존하는 계약과 달랐다. 실제 replay 헤더와 이벤트1개를 함께 확인하도록 바로잡았다. assertion 삭제/테스트 skip 없음. 새 worktree lockfile 설치는 기존5moderate 취약점 그대로이며 패키지/lock 변경0이다.
+- [결정/다음] F-12 done은 구현/합성 연동 검증 범위다. V16 운영 migration·워크스페이스/토큰설정·스케줄·실제전송은 GO-LIVE 대기, 전체 collector process crash 별도 감시는 범위 밖이다. 단일 커밋 develop 통합/기준 동기화 후 §3 표3-1 J-1 명령 확장으로 진행한다. main/upstream/PR·운영 외부 효과 없음. X-5 체크포인트는 보존한다.
+
 ### 2026-12-04 · F-18 develop push 승인 · 후보2479090
 
 - [승인] 창업자가2479090 develop push를 명시 승인했다. evidence.founderConfirmed=2026-12-04, 실제 생성기 연결 전까지 F-18=in_progress를 유지한다. 실제 채널·저장소 생성·운영 활성화는 계속 금지다.

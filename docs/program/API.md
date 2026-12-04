@@ -1004,3 +1004,10 @@ SW 대회 준비 요청의 선택 필드 `features`는 1–5개 `{id,title,capab
 단계별 lookup/create의 입력은 고정 workspace/taskId/kind/key뿐이다. 생성 직전에 unknown을 먼저 저장한다. 응답 유실·잘못된 receipt·외부 성공 뒤 로컬 기록 실패는 다음 tick의 정확한 marker 조회로만 대사한다. unknown+absent는 생성 재시도하지 않는다. 명백한 rejected(효과 없음)만 pending으로 재개한다. receipt의 id/key/kind/workspace/taskId가 모두 일치해야 done이다. lease가 만료된 워커의 늦은 결과는 버리고 기존 자원 marker로 대사한다. 예외/토큰/provider 본문을 원장에 복사하지 않는다.
 
 `SyntheticProjectProvisionExecutor`는 zod로 정확한 입력과 task별 hash identity를 검사하며 Map에서만 자원을 표현한다. 네트워크·실제 채널·저장소·삭제는 없다. 실제 공급자의 exactly-once를 보증하는 구현이 아니며 F-18은 운영 어댑터·할당/권한·실제 대사·GO-LIVE 승인이 남아 in_progress다.
+
+
+### F-12 실패 수집 연동 검증 범위 (2026-12-04)
+
+실제 수집기 함수에서 합성 첫 목록 HTTP503을 반환시키면 failedSources와 후보 계약의 sourceHealth=failed가 생성된다. 기존 POST /v1/candidates/batches → CandidateLedger.record는 같은 트랜잭션에서 receipt와 collection.failed를 보존한다. 같은 producer/관측 시각의 중복은 이벤트1개이며 publication 실패는 후보 receipt까지 롤백한다. 관리자 수집 상태판은 기존 lastSuccessAt를 보존하고 failed를 표시한다. 분리된 workspace event feed와 outbox로만 읽고 공용 이벤트에는 출처·후보 본문을 싣지 않는다.
+
+F-12 연동 테스트는 실제 collector 함수·계약 변환·loopback API/포털·SQLite 재시작과 가짜 웹훅 전송1회를 이어 검증한다. 일반 라우터의 재전송은 최초201 응답과 Idempotent-Replayed 헤더를 보존한다. 운영 수집기 스케줄 설치, 전체 수집 프로세스 crash의 별도 감시, 실제 외부 출처 장애·웹훅 전송 검증은 포함하지 않는다. 운영 token/workspace binding·V16 migration·worker 시작·includeCollectionFailures 활성화는 GO-LIVE의 별도 승인 사항이며 기본 발송은 계속 차단된다.

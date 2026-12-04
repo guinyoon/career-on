@@ -1708,7 +1708,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "title": "수집 상태판",
    "acceptance": [
     "관리자 포털에 출처별 상태, 실패 시 웹훅 경보"
@@ -1720,13 +1720,13 @@
    "owns": [
     "web/collection-status*"
    ],
-   "notes": "관리자 포털에 워크스페이스별 수집 상태를 표시하고 X-1 outbox에서 합성 collection.failed 이벤트의 중복과 기본 발송 차단을 검증했다. 실제 후보 접수의 실패 이벤트 발행은 공유 v1 계약과 수집 원장 연결 뒤 이어서 검증한다. 운영 명령 재등록과 실제 발송은 계속 금지.",
+   "notes": "기존 실제 수집기 함수의 합성503 실패를 계약 배치→HTTP 접수→상태판→격리 이벤트→기본 발송 차단/가짜 전송1회·재시작/롤백으로 연결 검증했다. 제품 발행 코드는 이미 c4dd542에 존재해 중복 구현하지 않았다. done은 합성 연동 범위, 운영 마이그레이션·env·스케줄·실제 발송은 GO-LIVE 승인 전 금지.",
    "evidence": {
-    "command": "npm run verify",
+    "command": "npm.cmd run verify; npm.cmd run typecheck:discord; npm.cmd run test:discord; node --test test/collection-failure-events.test.mjs test/collection-status.test.mjs test/webhook-discord-outbox.test.mjs",
     "exit": 0,
-    "result": "본체 989개 중 977 통과·0 실패·12 건너뜀, MCP 24/24, CLI 34/34. 집중 13/13. 독립 리뷰 보완 반영, 실제 실패 발행 연결은 후속 작업.",
-    "date": "2026-12-03",
-    "commit": "23b0c0e"
+    "result": "core1124/1111/0/13; MCP24/24; CLI34/34; Discord297/297; focused16/16; actual collector function synthetic503 -> loopback intake/status/feed -> fake webhook once/restart/rollback; independent1+2 pass; operational activation excluded",
+    "date": "2026-12-04",
+    "commit": "4705bf1"
    }
   },
   {
