@@ -122,6 +122,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · F-3 develop 통합·CI 완료 · 구인윤c7d01de / 제브리스a9873f8
+
+- [통합/CI] 검증 트리를 바꾸지 않고 단일 커밋으로 정리해 양쪽 origin/develop push·기준 ff-only 동기화했다. 구인윤CI47327910594 success·제브리스 포크CI47327920123 success(91소스·44클래스실패0·가드30/30). 로컬 전체/독립 검토 결과는 아래 기록과 같다. 원본 검증 tip은 각 refs/archive/codex/2026-12-04/F-3-tested, 통합 tip은 F-3-integrated에 보존했다. 추가줄 credential패턴은 양쪽0건이다.
+- [정리] 제브리스 ignored build373파일을 %TEMP%/codex-F3-jebris-build에 복사·파일수 일치를 확인하고 일반 worktree remove·branch -d 완료. 합성 브라우저 검사 스크립트·카드JSON도 보존했다. 구인윤 clean·ignored node_modules만 확인했으며 이 기록 push·기준동기화 뒤 동일하게 정리한다. 실제 AI호출·운영활성화·실제 grant 파일 생성 모두0·계속 금지. F-4=in_progress·founderConfirmed=2026-12-04 유지, 실제 Tomcat/Oracle/Discord 시간 검수는 미실행이다.
+- [재개] X-4 depends_on F-4가 in_progress이므로 CODEX §3 의존 규칙에 따라 착수하지 않는다. 기존 Action 파일의 위치만 읽기 확인했으며 작업 브랜치/외부효과는 만들지 않았다. 다음 재개 가능 항목은 X-5: GUINYOON/.worktrees/career-on-X-5·feat/X-5-figma-plugin·90361fe(clean·origin/develop보다14뒤인 조회 시점)이며 기존6/6 core와 bridge RED 체크포인트를 인수해야 한다. 최신 fetch/rebase 뒤 그 후보의 별도 검증부터 시작한다. F-3 구현을 X-5 완료로 주장하지 않는다.
+
 ### 2026-12-04 · F-3 스크럼 초안 표시 완료 · 구인윤6e46fb4 / 제브리스97fe480
 
 - [범위] 기준ac94db9/3bd5c6e에서 지정 F-3 worktree만 사용했다. 기존 백엔드/Discord의 전날 KST 활동 조회·actor/project grant·모달 저장/발송 경계를 재사용하고 제브리스가 누락하던 출처일·인용·부분결과/빈기록 표시만 보완했다. 규칙 기반이며 실제 AI호출0·운영활성화0·실제 grant 파일 생성0. F-4=in_progress·founderConfirmed=2026-12-04는 유지한다.
