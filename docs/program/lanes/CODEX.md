@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-04 · X-5 CI 하위 검사 실행 보정 · 검증e6a8542
+
+- [발견/시정] X-4 최종검수 중 NODE_TEST_CONTEXT 상속으로 하위 node --test가 실제 검사를 실행하지 않고0종료하는 것을 발견했다. X-5 직접집중11/11·합성Chrome검증은 실제실행했으나476f4ef의CI초록을 하위11검사실행의증거로 사용할수없다. 자식stdout검사수 assertion으로RED 재현 후 자식환경에서만NODE_TEST_CONTEXT를제거하고 TAP reporter를고정했다. 테스트skip/검사완화가 아니라 최소11개실행을assert한다.
+- [검증] 독립 rootwrapper2/2·직접X5 wrapper1/1(실제하위>=11)·npm.cmd run verify 종료0:1135/1122통과/실패0/skip13·MCP24·CLI34. 제품플러그인코드변경0·독립차단0·diff/feature-list검사종료0. TEMP/codex-X5-wrapper-verify.log·codex-X4-wrapper-red/green/final.log. X-5수용상태done 유지·운영검수미실행·실제AI/Figma호출/활성화/grant생성0.
+- [통합/다음] 이비위험검증수정은X-4위험push확인과분리해develop통합/기준동기화/CI확인한다. 원본/수정tip archive보존후임시worktree정리. X-4제품후보는별도로in_progress·founderConfirmed미기록을유지한다.
+
 ### 2026-12-04 · X-5 오프라인 플러그인 완료 · 검증07f42f0
 
 - [지시/인수] 창업자가 요청한 의존 예외를 CODEX §3 막혔을 때에 한 줄 추가했다. X-5 원본90361fe를 refs/archive/codex/2026-12-04/X-5-original로 보존하고 최신develop에 rebase했다. B.md 충돌은 양쪽 이력을 모두 보존했다. 이후 순서는 사용자 지시대로 X-5→X-4이며 F-4는 in_progress 유지다.
