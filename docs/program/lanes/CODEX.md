@@ -123,6 +123,17 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · PS-M3 로컬 수용 검증 · Studio b4e6e5c
+
+- [구현/범위] 기존I3공고사본·owner/records/history/workspace·claim을재사용해불변공고버전/원문앵커·직무적용확인·자격근거/조건범위·공식/추론/미확인·제한된어휘매칭/미완료계획·기업별독립패키지/문항·비공개동결/새공고차이를구현했다. AI/외부제출/개인기여자동검증없음. 공개저장소에는Studio코드/원본/개인프로젝트명/PR링크/경험내용/DB/manifest를복사하지않고집계만남긴다.
+- [최신 검증] 제품b4e6e5c에서Studio build→test→drag→실제공개참조→기존양쪽연동→원본hash/복원순차종료0:core61/61·backup7·M1browser8·M2browser11·M3browser7·smoke7·실제공개참조4·기존연동4. 보호1864/기존backup1864 SHA256일치·60/12/47/13/85·공개0. 최신독립코드/문서22/22·Important0(첨부순서회귀포함). 로그TEMP/ps-m3-final3-{build,test,drag,reference,roundtrip,private}.log.
+- [판정] PS-M3의JOB8은실제마감공개공고+합성개인자료기능수용범위PASS·done. DOC-09는실제명시공백/문자제한을적용하고미명시줄바꿈/바이트를REVIEW로남기는수용범위PASS. 실제개인적격/의미적기여/현접수/지원서제출/기관계수기대조완료는아니다. 전체55조건33PASS/2REVIEW/1BLOCKED/19NOT_RUN.
+- [M2/창업자 대기] TPL-01~03실제Figma양식/토큰입력대기·M2in_progress유지(12PASS/2REVIEW/1BLOCKED). 테스트async조건조기종료를수정해M2/M3를새로검증했고이결과가이전M2비동기대기주장보다우선한다. 실제데이터유실없음. 승인M2집계42f5eae·CI47488243516success,메타05f4f8a·CI47488734629success/기준동기화완료.
+- [금지/인계] 원본/기존backup/upstream/개인runtime·실제principal발급/actorgrant설정/토큰/운영활성화·AI/PR쓰기/게시/제출/Figma원본쓰기/Studio원격변경0·계속금지. Studio docs/PS-M3-PROGRESS.md에작은커밋/재개·실제수용범위를기록했다. 새M3집계후보는로컬만,이번M2승인으로push하지않는다. 다음마일스톤은시작하지않는다.
+
+- [집계 후보 검증] 구인윤 작업worktree에서 npm.cmd run verify 최종종료0:1160/1147통과/실패0/skip13·MCP24/24·CLI34/34. feature-list118·diff종료0·독립코드/문서22/22/Important0·공개delta집계3파일만확인. 제품/계약/테스트변경0·개인PRURL/credential/원본내용패턴0. 로그TEMP/ps-m3-careeron-final-verify.log. 설치기존5moderate·package/lock변경0.
+- [검증 한계 기록] 첫구인윤전체실행에서기존합성이벤트테스트1건이개인정보가드에거부됐다. 동일파일집중11/11·최종전체재실행은통과했다. 생성UUID형합성ID에서도전화패턴오탐가능경로를별도합성값으로확인했으며보호규칙/제품/테스트를완화·변경하지않았다. 실패로그TEMP/ps-m3-careeron-verify.log·집중ps-m3-careeron-events-recheck.log보존,기존ID/가드안정화는별도후속제안으로남긴다.
+
 ### 2026-12-05 · PS-M2 집계 승인 통합·CI 완료 · 42f5eae
 
 - [승인/개인자료 검사] 창업자가42f5eae집계기록의개인자료미포함확인후develop push를명시승인했다. 추가delta3집계문서만·개인PRURL/credential/원본내용패턴0·Studio코드/DB/manifest복사0. 후보는기존독립문서Important0확인본이며제품코드변경0이다.
