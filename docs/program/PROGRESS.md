@@ -5,6 +5,22 @@
 
 ---
 
+### 2026-12-05 · W-2 develop push 승인 · 후보446f54c
+
+- 창업자가 W-2 후보446f54c와 별도 M4/M5 집계b39cae0의 develop push를 명시승인했다. W-2 evidence.founderConfirmed=2026-12-05·done(코드/합성 로컬진입 수용) 기록. 원본후보archive보존, 제품변경0·실제토큰/설정/운영연결/게시·제출·배포권한확대0.
+- Documents 상위 lock은 사용자의 지시에 따라 그대로 두고 읽기/복원/수정하지 않는다. 향후 npm 명령은 현재절대경로/Get-Location 및 npm prefix가 해당 프로젝트 루트와 일치하는지 확인한 후에만 실행한다. 이 절차는 실제운영설정을 바꾸지 않는다.
+- 승인후재검증/독립문서확인→단일승인커밋push→기준ff-only·CI확인. M4/M5집계는 W-2 통합 후 최신develop에rebase하며 기존기록/금지/대기상태를보존한다. Studio원격/원본·backup·upstream은변경하지않는다.
+- [승인후검증] 전체verify 종료0:1162/1149통과/실패0/skip13·MCP24/CLI34, feature-list118/diff0·독립승인문서Important0. 로그TEMP/w2-approved-verify.log. 제품/설정변경0이며승인후단일커밋으로push한다.
+
+
+### 2026-12-05 · W-2 로컬 후보 / PS-I5 승인 CI 완료
+
+- [PS-I5 통합] 구인윤d3486ea·제브리스ff19038 develop push/기준ff-only 완료. founderConfirmed2026-12-05·기본disabled·배치미확인/in_progress. 구인윤CI47495195540success를직접확인. 실제토큰/설정/운영연결금지는유지한다.
+- [W-2] 창립자포털의로컬Studio별도탭메뉴. 정확한127.0.0.1:port 루트만, 주소메모리/로그아웃초기화,noopener/noreferrer/no-referrer. token/데이터proxy/postMessage/자동실행/자동점검0. Studio자체same-origin세션. 실제브라우저에서발견한루트탐색403은사용자클릭정적첫화면에만한정해보완했고API/세션/Origin/Host검사는유지한다.
+- [검증] 구인윤verify1162/1149통과/실패0/skip13·MCP24·CLI34, 단위2 RED→GREEN. Studio새순차build→test→drag→실제포털/Studio합성browser6→hash/복원종료0: core62/62·backup7·M1browser8·M2browser11·M3browser7·smoke7·원본/backup1864/hash일치·60/12/47/13/85·공개0. 보안집중HTTP2·독립코드/수정검토Important0. 로그TEMP/w2-final-*.log·w2-careeron-verify.log. 초기harness실패/루트거부는Studio재개기록에보존.
+- [경계/재개] Studio W-2 PROGRESS먼저/단계별커밋. 개인프로젝트명/PR링크/경험내용/Studio코드/DB/manifest는공개저장소에복사하지않고집계만남긴다. W-2 in_progress·privacy/develop push 최종확인대기·founderConfirmed미기입. 실제token/설정/principal/actorgrant/운영연결·AI/PR쓰기/게시/제출/외부배포·원본/backup/upstream·Studio원격0. 다음M4는승인게이트까지만,그다음M5. 각Studio PROGRESS/작은커밋유지.
+
+
 ### 2026-12-05 · PS-I5 privacy 후보 승인
 
 - 창업자가 제브리스08b8f9c·구인윤집계a3761c2의 develop push를 명시승인했다. evidence.founderConfirmed=2026-12-05 기록. 후보 archive 보존 후 승인메타만 추가, 재검증/독립검토 후 push한다.

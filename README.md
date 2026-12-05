@@ -684,3 +684,8 @@ Career On을 완성 또는 자율 운영 가능이라고 표현하려면 최소�
 ## 이설 Discord 앱
 
 이설은 [`apps/discord`](apps/discord/README.md)에서 별도 프로세스로 실행합니다. 구인윤 루트 `src/`는 Node 기본 모듈과 내부 코드만 사용합니다.
+
+### W-2 local Studio entry
+Founder-only navigation opens an explicitly entered http://127.0.0.1:port root in a separate noopener/noreferrer tab. Studio performs its existing local same-origin authentication; portal tokens, user data, cookies and Studio content are not proxied. The address is held in memory and cleared on logout. There is no automatic server start or connection probe. Invalid/external URLs, path/query/fragment/credentials and localhost aliases are refused. Start Studio locally yourself before using the link; this code does not change actual env/token/principal/grant or operational settings. Studio root user navigation needs its separately guarded local shell change. API authentication/CSRF remain independent. Synthetic browser verification lives in Studio; only aggregate results are recorded here. Risk privacy requires a new founder push confirmation; PS-I5 approval does not authorize W-2.
+
+W-2 founder confirmation (2026-12-05): candidate446f54c privacy/develop push explicitly approved; evidence.founderConfirmed2026-12-05. Approval covers local-navigation code/synthetic acceptance only. Actual tokens/settings/operational connection/publication/submission/deployment remain forbidden.

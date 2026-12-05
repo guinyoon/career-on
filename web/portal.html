@@ -78,6 +78,7 @@
         <button type="button" data-view="dashboard" class="nav-item is-active"><span class="nav-icon">⌂</span><span>대시보드</span></button>
         <button type="button" data-view="work" class="nav-item"><span class="nav-icon">▤</span><span>업무함</span><span id="nav-work-count" class="nav-count">0</span></button>
         <button type="button" data-view="opportunities" class="nav-item"><span class="nav-icon">◎</span><span>공식 공모전 발굴</span></button>
+        <button type="button" data-view="studio" class="nav-item"><span class="nav-icon">▧</span><span>Portfolio Studio</span></button>
         <button type="button" data-view="calendar" class="nav-item"><span class="nav-icon">▦</span><span>캘린더</span></button>
         <button type="button" data-view="people" class="nav-item"><span class="nav-icon">♙</span><span>팀 · 직원</span></button>
         <button type="button" data-view="reports" class="nav-item"><span class="nav-icon">▥</span><span>활동 · 보고서</span></button>
@@ -109,6 +110,7 @@
       </header>
 
       <section id="admin" class="app-content" hidden>
+        <section id="studio-view" class="page-view" data-panel="studio" hidden><div id="portal-studio"></div></section>
         <section id="dashboard-view" class="page-view" data-panel="dashboard">
           <section id="portal-workspace" aria-label="공고 준비 통합 홈"></section>
           <div class="page-heading">

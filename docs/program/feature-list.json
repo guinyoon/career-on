@@ -3463,7 +3463,7 @@
    "phase": "W",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "포털에서 Portfolio Studio 열기",
    "acceptance": [
     "포털 메뉴에서 로컬 Studio로 이동, 로컬 인증 연결",
@@ -3476,8 +3476,15 @@
    "owns": [
     "web/portal-studio"
    ],
-   "evidence": null,
-   "notes": "D29 2026-12-04 창업자. PLAN.md §3.",
+   "evidence": {
+    "date": "2026-12-05",
+    "commit": "47addfe",
+    "command": "npm run verify; Studio sequential build -> test -> verify-drag -> synthetic portal/Studio browser -> read-only hash/restore",
+    "exit": 0,
+    "result": "Career-on1162/1149pass/0fail/skip13; MCP24/CLI34. Studio core62/62, backup7,M1browser8,M2browser11,M3browser7,smoke7; actual synthetic portal/Studio6 checks; root navigation HTTP2; protected/backup1864 hashes match; counts60/12/47/13/85,publish0. Independent code/security Important0.",
+    "founderConfirmed": "2026-12-05"
+   },
+   "notes": "Founder-only separate local Studio navigation; strict127.0.0.1 root, no proxy/token/data transfer, noopener/noreferrer, memory-only address cleared on logout. Studio own same-origin session; only user-activated root shell navigation exception, API guards retained. Founder approved privacy/develop push of candidate446f54c on2026-12-05; done covers code/synthetic local navigation acceptance only. No operational connection or token/settings activation authorized. Actual token/settings/principal/grants/operational connection/publication/deploy0. Personal data/code stay in Studio; aggregates only here.",
    "risk": [
     "privacy"
    ]

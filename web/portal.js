@@ -1,5 +1,6 @@
 import {renderRuntime} from './portal-view.mjs';
 import {createPortalWorkspaceView} from './portal-workspace.mjs';
+import {createStudioLaunch} from './portal-studio.mjs';
 import {createIdleSession} from './session-idle.mjs';
 import {createArchitectureMap} from './architecture-map.mjs';
 
@@ -8,7 +9,8 @@ let secret='',role='',generation=0,detailRequest=0,timer=null,latestDashboard=nu
 const idleSession=createIdleSession({onExpire:logout,idleMs:15*60*1000});
 const architectureMap=createArchitectureMap({tabs:$('architecture-map-tabs'),canvas:$('architecture-map-canvas'),svgRoot:$('architecture-map-svg'),inspector:$('architecture-map-inspector'),search:$('architecture-map-search'),moduleFilter:$('architecture-module-filter'),status:$('architecture-map-status')});
 const workspaceHome=createPortalWorkspaceView({root:$('portal-workspace'),credential:()=>secret,onNavigate:setPanel});
-const pageTitles={dashboard:'대시보드',work:'업무함',opportunities:'공식 공모전 발굴',calendar:'캘린더',people:'팀 · 직원',reports:'활동 · 보고서',system:'설정 · 시스템 상태',blueprint:'시스템 설계 지도'};
+const studioLaunch=createStudioLaunch({root:$('portal-studio')});
+const pageTitles={studio:'Portfolio Studio',dashboard:'대시보드',work:'업무함',opportunities:'공식 공모전 발굴',calendar:'캘린더',people:'팀 · 직원',reports:'활동 · 보고서',system:'설정 · 시스템 상태',blueprint:'시스템 설계 지도'};
 const operationReasons={
  manual_start_required:'창립자 시작 전',manual_start:'창립자가 시작함',manual_stop:'창립자가 중지함',
  clock_or_sleep_gap:'절전 또는 실행 공백 감지',awake_clock_unavailable:'절전 감지 확인 실패',
@@ -640,6 +642,7 @@ function renderStaff(d){
  }
 }
 function logout(){
+ studioLaunch.reset();
  workspaceHome.reset();
  $('collection-status-rows').replaceChildren();text('collection-status-summary','');
  // Browser logout only ends the viewing session. Foreground operation expires by heartbeat; background operation survives.
