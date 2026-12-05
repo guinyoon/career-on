@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · S0-16 · Claude(창업자 지시로 묶음 6 수행)
+
+- `src/department-operating-model.mjs`의 B·J 부서명을 `department-expertise.json` 기준(경영전략·운영실, 독립감사실)으로 맞추고 `npm run docs:departments`로 `docs/department-operating-model.md`를 재생성했다. 14개 부서명 불일치 0.
+- 직책명 "독립 감사실장"(role-slots, professional-contracts)은 조직 데이터라 바꾸지 않았다(D3). 필요하면 별도 결정.
+- 검증: verify 1162 중 1149 통과·0 실패·13 건너뜀, MCP 24/24, CLI 34/34.
+- 묶음 6의 X-7·F-5·P1-L·P1-K2는 Claude 작업자가 각 worktree에서 진행 중, F-13은 P1-L 뒤.
+
 ### 2026-12-05 · W-2 승인 통합 / PS-M4·M5 집계 승인
 
 - 창업자가W-2후보446f54c·M4/M5집계b39cae0 develop push를명시승인했다. W-2는승인메타만더한c6a34b0으로develop push·기준ff-only동기화. W-2done은로컬코드/합성수용범위, founderConfirmed2026-12-05. CI47499847957 completed/success를직접확인했다.

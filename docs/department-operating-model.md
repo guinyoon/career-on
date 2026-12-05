@@ -44,7 +44,7 @@ The role-slot baseline defines 14 departments and 163 planned positions. Role na
 | A-R001 | 대표이사 | Compass | L9 | 마감이 겹친 두 사업의 배분 결정; 창립자 유보권을 침범하지 않고 대안과 손실 한도를 명시. 과제 수행 증빙과 위 규칙 준수 필수. |
 | A-R002 | 경영비서·안건관리 | Steward | L3 | 엇갈린 회의 기록에서 승인 버전과 미결 안건을 정확히 식별. 과제 수행 증빙과 위 규칙 준수 필수. |
 
-### B — 전략·운영실
+### B — 경영전략·운영실
 
 **Mission:** 부서 간 업무·일정·자원·연속성을 조정하고 실행 가능한 내부 계획을 만든다.
 
@@ -382,7 +382,7 @@ The role-slot baseline defines 14 departments and 163 planned positions. Role na
 | I-R005 | FP&A·예산 책임 | Budget | L4 | 보수·기준·낙관 예산과 0원 추가 지출 조건 검토. 과제 수행 증빙과 위 규칙 준수 필수. |
 | I-R006 | 사업수익성 분석가 | Margin | L3 | 두 사업의 단위 경제성 및 손실 위험 비교. 과제 수행 증빙과 위 규칙 준수 필수. |
 
-### J — 독립 감사실
+### J — 독립감사실
 
 **Mission:** 업무·재무·연구·산출물·준법·AI 통제를 독립적으로 검토하고 반대 증거와 시정 결과를 확인한다.
 

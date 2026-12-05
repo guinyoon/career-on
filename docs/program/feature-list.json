@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-04",
+ "updatedAt": "2026-12-05",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -2045,8 +2045,14 @@
    "notes": "공식 근거 리비전과 배점을 브리프에 연결했다. 미확인은 unknown이다. 기존 개발 인계와 두 선택 필드의 동시 사용을 검증했다."
   },
   {
-   "status": "todo",
-   "evidence": null,
+   "status": "done",
+   "evidence": {
+    "command": "npm run docs:departments; 14개 부서명 JSON 대조 스크립트; npm run verify; git diff --check",
+    "exit": 0,
+    "result": "부서명 불일치 0/14. verify 본체 1162 중 1149 통과·0 실패·13 건너뜀, MCP 24/24, CLI 34/34",
+    "date": "2026-12-05",
+    "commit": "53a5aa8"
+   },
    "id": "S0-16",
    "phase": "S0",
    "repo": "career-on",
@@ -2059,7 +2065,7 @@
    "owns": [
     "docs/department-operating-model.md"
    ],
-   "notes": "[확인] JSON 경영전략·운영실/독립감사실 vs 문서 47행 전략·운영실, 385행 독립 감사실. 조직 구조 자체는 변경 없음"
+   "notes": "[확인] JSON 경영전략·운영실/독립감사실 vs 문서 47행 전략·운영실, 385행 독립 감사실. 조직 구조 자체는 변경 없음 | 2026-12-05 문서 생성기의 부서명 B·J를 JSON 기준(경영전략·운영실, 독립감사실)으로 맞추고 재생성. 14개 부서명 일치. 직책명(독립 감사실장 등, role-slots·professional-contracts)은 조직 데이터라 변경하지 않음(D3)."
   },
   {
    "id": "P2-F",
