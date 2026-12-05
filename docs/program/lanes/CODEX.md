@@ -123,6 +123,25 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · W-2 승인 통합 / PS-M4·M5 집계 승인
+
+- 창업자가W-2후보446f54c·M4/M5집계b39cae0 develop push를명시승인했다. W-2는승인메타만더한c6a34b0으로develop push·기준ff-only동기화. W-2done은로컬코드/합성수용범위, founderConfirmed2026-12-05. CI47499847957 completed/success를직접확인했다.
+- M4/M5 evidence.founderConfirmed=2026-12-05를기록했다. blocked는실규정/실제공개·제출/URL이력/배포금지·실제독해/개방결정대기때문이며,집계push승인이이를해소하지않는다. 실제게시·제출·배포·운영연결·token/설정/principal/actorgrant·학교서버/학생공개0·금지유지.
+- 최신develop에rebase하며충돌은진행기록2곳만정리하고W-2와M4/M5의승인/검증/대기기록을모두보존했다. 제품코드/계약/lock변경0·집계3문서뿐. 공개경계/독립문서검토·전체재검증후단일승인집계커밋push·기준ff-only·CI확인결과를Studio재개기록에도남긴다.
+- Documents상위lock은사용자지시대로그대로두고접근/수정/복원하지않는다. 모든npm실행전Get-Location의절대경로와npm prefix가해당projectroot인지확인한다. Studio원본/기존backup/upstream·개인runtime/Studio원격은변경하지않는다.
+- [승인후 재검증] 최신develop(c6a34b0) 위 전체verify종료0:1162/1149통과/실패0/skip13·MCP24/CLI34. feature-list118/diff0·독립승인메타/rebase문서Important0·개인PR/credential/private본문패턴0·제품/계약/lock변경0·집계3문서. 로그TEMP/ps-m4-m5-approved-verify.log. 승인후단일집계커밋push·기준동기화하고CI관측결과는Studio재개기록에남긴다.
+
+
+### 2026-12-05 · PS-M4 게이트·PS-M5 로컬 검증 / 창업자 실검수 대기
+
+- [인계] Studio에서 M4/M5 PROGRESS를먼저만들고기능별작은커밋/현재단계갱신을유지해로컬main d1e5ebe로ff-only인계했다. M4구현631192b/인계844cd1a, M5제품27e897d/문서seal9e179f9. Studio원격0·보호원본/기존backup/upstream/개인runtime보존. 공개저장소에는Studio코드/DB/manifest/원본/개인프로젝트명/PR링크/경험내용을복사하지않고집계3문서만남긴다.
+- [M4 범위] 정확snapshot/대상/가시성로컬승인의사·내용변경무효·DRAFT PDF/정적HTML/문항body-only text·관련block/근거검수·이력복원사본/로컬철회. 실제게시/제출/외부배포는422차단만,실행0. M4=7PASS/3REVIEW/1BLOCKED이며실제공고전체정책/공개snapshot·제출/URL이력·배포금지때문에전체milestone blocked. 승인게이트검증을실제공개권한/실제제출검수로승격하지않는다.
+- [M5 범위] 네폭390/768/1024/1440핵심편집/검수·Puck모바일메뉴재사용·본문skip/focus/모션·범위한정본문대비15.01:1·권한/입력·hash/version/전체파생DB새파일복원·기존네트워크/재시작복구. M5=7PASS/1REVIEW,실제외부독해0/학생·다중사용자개방결정대기로blocked. 전체55조건47PASS/6REVIEW/2BLOCKED/0NOT_RUN. fullWCAG/모든기기/실운영장애복구인증은아니다.
+- [최신 검증] Studio제품27e897d 최종2 build→test→drag→M4browser→M5browser→실규모성능→hash/복원종료0:core72/72·backup7·M1browser8·M2browser11·M3browser7·smoke7·M4browser9·M5browser6. 합성PDF4page A4/한글선택text/임베딩font/각page DRAFT·문항본문정확비교. 보호/backup1864 SHA256일치·60/12/47/13/85·공개0. 독립Important1(sidecar검사)보완후0/직접집중4/4·최종문서Important0. 로그TEMP/ps-m5-final2-*.log·ps-m4-final2-*.log.
+- [관측/실패] 현재장비의실제자료규모60/12에서검색50표본median0.45/p950.69ms·편집피드백62.72ms/저장382.57ms·60blockPDF761.60ms. 단일로컬관측이며성능향상/보장주장0. 기존포커스타이머경합을실제Tab RED→GREEN으로보완했고초기검증실패도보존했다. 별도dependency명령의작업위치오류로범위밖lock메타갱신가능성/이전내용미대조를사용자에게고지하고Studio기록에남겼다. 보호대상쓰기는0이며이부수효과를숨기지않는다. 새dependencyversion변경0·Nodefloor22.16/lock이름·engine메타만·Studioaudit0.
+- [승인/재개] W-2 446f54c는별도privacy push확인대기이며아직develop에없다. 이M4/M5집계후보도risk최종확인전미push·founderConfirmed미기입. 상태blocked는실제검수/결정대기일뿐로컬코드개발을되풀이하지않는다. M2 in_progress/Figma입력대기는그대로이며중복owns검사를약화하지않았다. 실제token/설정/운영연결/principal/actorgrant·AI/PR쓰기/학교서버/학생공개/게시·제출·외부배포/Studio원격0·계속금지. 승인후정확후보만재검증/통합하고actualreader/실공고·공개권한은창업자입력대기로남긴다.
+- [집계 후보 검증] 구인윤 npm.cmd run verify 종료0:본체1160/1147통과/실패0/skip13·MCP24/24·CLI34/34. feature-list118·diff0·독립집계문서Important0·추가줄개인PR/credential/private본문패턴0. delta집계3문서뿐이며제품/계약/package/lock변경0,기존설치5moderate는수정하지않음. 로그TEMP/ps-m4-m5-careeron-verify.log.
+
 ### 2026-12-05 · W-2 develop push 승인 · 후보446f54c
 
 - 창업자가 W-2 후보446f54c와 별도 M4/M5 집계b39cae0의 develop push를 명시승인했다. W-2 evidence.founderConfirmed=2026-12-05·done(코드/합성 로컬진입 수용) 기록. 원본후보archive보존, 제품변경0·실제토큰/설정/운영연결/게시·제출·배포권한확대0.

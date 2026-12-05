@@ -3342,7 +3342,7 @@
    "phase": "PS",
    "repo": "portfolio-studio",
    "priority": "P1",
-   "status": "todo",
+   "status": "blocked",
    "title": "Studio 검수·PDF·공개 URL 승인 게이트",
    "acceptance": [
     "게시·제출은 매번 창업자 승인",
@@ -3355,19 +3355,28 @@
    "owns": [
     "portfolio-studio/"
    ],
-   "evidence": null,
+   "evidence": {
+    "date": "2026-12-05",
+    "command": "Studio sequential build -> npm test -> verify-drag -> M4 browser -> M5 browser -> actual-scale performance -> read-only original hash/restore",
+    "exit": 0,
+    "commit": "844cd1a",
+    "implementationCommit": "631192b",
+    "verificationCommit": "27e897d",
+    "result": "M4 local approval gate only:7PASS/3REVIEW/1BLOCKED. Latest combined core72/72, backup7,M1browser8,M2browser11,M3browser7,smoke7,M4browser9,M5browser6; actual synthetic PDF4page A4/selectable Korean/embedded font/all-page DRAFT and exact question-body text. Independent Important0. Protected/backup1864 hashes match; counts60/12/47/13/85,publish0.",
+    "founderConfirmed": "2026-12-05"
+   },
    "risk": [
     "external-effect",
     "privacy"
    ],
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+   "notes": "Local gate implementation verified and merged to private Studio main; no Studio source/data copied here. Exact snapshot/target/visibility approval intent, change invalidation, draft-only exports, local recovery/revocation tested. Full milestone BLOCKED only by remaining actual institution policy/public snapshot/submission-URL history review and founder prohibition on actual publication/submission/external deployment. These were not executed. Founder approved aggregate candidateb39cae0 develop push on2026-12-05; founderConfirmed2026-12-05. Actual publication/submission/deployment/operational connection remain forbidden. Personal contribution/judgment/metrics/AI ratio/public permission unknown remain unchanged. M5 local work followed explicit founder sequence; no operational activation."
   },
   {
    "id": "PS-M5",
    "phase": "PS",
    "repo": "portfolio-studio",
    "priority": "P2",
-   "status": "todo",
+   "status": "blocked",
    "title": "Studio 안정화와 학생 개방 결정",
    "acceptance": [
     "Studio M5 조건 8개",
@@ -3379,11 +3388,19 @@
    "owns": [
     "portfolio-studio/"
    ],
-   "evidence": null,
+   "evidence": {
+    "date": "2026-12-05",
+    "command": "Studio sequential build -> npm test -> verify-drag -> M4 browser -> M5 browser -> actual-scale performance -> read-only original hash/restore",
+    "exit": 0,
+    "commit": "d1e5ebe",
+    "implementationCommit": "27e897d",
+    "result": "M5 local quality7PASS/1REVIEW(actual external reader0). All55 acceptance47PASS/6REVIEW/2BLOCKED/0NOT_RUN. Core72/72; earlier browser suites pass, M4browser9/M5browser6; originals/backup1864 hashes equal/counts60/12/47/13/85,publish0. Independent Important1 corrected, focused4/4 and final code/docs Important0. Current-device actual-scale60/12:search50 samples median0.45/p950.69ms,edit feedback62.72ms/persistence382.57ms,60block PDF761.60ms. No invented improvement/guarantee.",
+    "founderConfirmed": "2026-12-05"
+   },
    "risk": [
     "security"
    ],
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+   "notes": "Code verification complete in private Studio main. BLOCKED only awaiting actual unbriefed human-reader QA01 and founder student/multiuser-opening decision; no AI replacement for actual reader. Four viewport/keyboard/motion/focus/core palette contrast15.01:1, scoped owner/CSRF/private file/input boundaries, hash/version/new-file database restoration and earlier actual network/restart recovery verified. Full WCAG/all devices/operational durability not certified. Native backup Node>=22.16(current22.23.2), dependency versions unchanged; lock only name/engine metadata; Studio audit0. Actual personal DB new backup/restore0, original/backup/upstream unchanged. One out-of-scope npm command touched an unrelated parent lock timestamp; prior content unverified, detailed local ledger preserved, user informed. No actual tokens/settings/principals/grants/operational connection/AI/publication/submission/deployment/Studio remote. Founder approved aggregate candidateb39cae0 develop push on2026-12-05; founderConfirmed2026-12-05. Full milestone remains blocked for real reader/decision gates; no operational activation authorized."
   },
   {
    "id": "W-3",
