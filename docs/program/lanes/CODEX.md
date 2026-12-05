@@ -123,6 +123,23 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · PS-I5 privacy 후보 승인
+
+- 창업자가 제브리스08b8f9c·구인윤집계a3761c2의 develop push를 명시승인했다. evidence.founderConfirmed=2026-12-05 기록. 후보 archive 보존 후 승인메타만 추가, 재검증/독립검토 후 push한다.
+- 기본 비활성·실제 token/설정/운영연결/principal/actorgrant 금지는 유지한다. 운영배치 미확인으로 PS-I5 in_progress. W-2 → PS-M4(승인 게이트만) → PS-M5를 Studio PROGRESS/작은 단계별커밋으로 이어간다. 실제 게시·제출·외부배포/Studio원격/원본·backup·upstream 수정0 유지.
+- [승인후 재검증/통합] 제브리스46 classes/실패0·Servlet94·배포가드30/30 종료0, ff19038 develop push·기준ff-only 동기화. 구인윤 전체verify1160/1147통과/실패0/skip13·MCP24·CLI34 종료0. 독립 승인문서 Important0, 제품변경0. 로그 TEMP/ps-i5-approved-{careeron,jebris}-verify.log. 실제 토큰/설정/운영 연결은 계속금지.
+
+
+### 2026-12-05 · PS-M3 승인 push 완료 / PS-I5 로컬 후보 · 08b8f9c
+
+- [승인 통합] 창업자가 개인자료 미포함을 확인한 집계 f7f7855를 develop push/기준 ff-only 동기화했고 CI47493194883 completed/success를 직접 확인했다. 기존 집계3문서만, Studio 코드/DB/원본/개인 프로젝트명/PR 링크/경험내용 복사0.
+- [PS-I5] 별도 Studio manifest/공유 catalog 검사·기본 disabled·정확한 loopback127.0.0.1 HTTP·별도 명시 회원/Studio scoped token·redirect금지/3초/64KiB. 기존 검색/비공개 빈 draft/preview 계약 재사용. 내용과 기업별 패키지 편집은 Studio에서 한다. 응답은 건수/상태뿐이며 본문/URL/서버오류를 버린다. AI/대화저장/외부 음성 전에 규칙 라우팅, 생성 전 세션 확인·결과 불명은 같은 멱등키 명시 재확인만 제공한다.
+- [검증] 제브리스46 classes/실패0·Servlet94소스 컴파일·배포가드30/30·집중59·실제 합성 HTTP search/redirect/body-limit. 독립 Important1(공유 입력 경계) 수정 후0. Studio 새 순차 build→test→drag→실제 Java/Studio 합성SQLite7검사→원본hash/복원 종료0: core61/61·backup7·M1browser8·M2browser11·M3browser7·smoke7·원본/기존backup1864 일치·60/12/47/13/85·공개0. 새 패키지/lock변경0·audit0. 로그 TEMP/ps-i5-jebris-{baseline,test1,test2}.log·ps-i5-studio-{build,test,drag,roundtrip,private}.log.
+- [인계/제한] Studio PROGRESS 먼저/작은 단계별 커밋을 로컬main1cf5a58로 ff-only 인계했다. 제브리스 체크포인트 archive 후 단일후보08b8f9c. 학교서버↔개인PC 배치/실제연결 미확인·catalog planned·PS-I5 in_progress. privacy/develop push 창업자 확인 대기, founderConfirmed 미기입. 원본/백업/upstream/개인runtime·실제token/principal/actorgrant/운영설정·AI/PR쓰기/게시·제출/외부배포/Studio원격 변경0.
+- [재개] 창업자 지정 W-2 → PS-M4(승인 게이트까지만) → PS-M5. 각각 Studio PROGRESS를 먼저 커밋한다. 현재 제브리스/구인윤 후보2개이며 대기 포함 브랜치 제한을 지킨다. 승인 후에만 push/통합하고 다음 작업 브랜치를 만든다. 실제 운영 배치는 별도 결정이며 이 후보 승인으로 활성화하지 않는다.
+- [집계 후보 최종검사] 구인윤 npm.cmd run verify 종료0:1160/1147통과/실패0/skip13·MCP24/24·CLI34/34. feature-list118·diff0·독립 집계문서 Important0·추가줄 개인PR/credential/합성private본문 패턴0. delta는집계3문서뿐이며제품/계약/package/lock변경0. 로그 TEMP/ps-i5-careeron-verify.log. 설치기존5moderate는수정하지않았다.
+
+
 ### 2026-12-05 · PS-M3 로컬 수용 검증 · Studio b4e6e5c
 
 - [구현/범위] 기존I3공고사본·owner/records/history/workspace·claim을재사용해불변공고버전/원문앵커·직무적용확인·자격근거/조건범위·공식/추론/미확인·제한된어휘매칭/미완료계획·기업별독립패키지/문항·비공개동결/새공고차이를구현했다. AI/외부제출/개인기여자동검증없음. 공개저장소에는Studio코드/원본/개인프로젝트명/PR링크/경험내용/DB/manifest를복사하지않고집계만남긴다.

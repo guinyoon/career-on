@@ -3130,7 +3130,7 @@
    "phase": "PS",
    "repo": "jebris",
    "priority": "P2",
-   "status": "todo",
+   "status": "in_progress",
    "title": "제브리스 확장: 포트폴리오",
    "acceptance": [
     "manifest+HTTP 확장, 기본 비활성",
@@ -3145,11 +3145,18 @@
    "owns": [
     "src/main/java/jebris/extension/portfolio/"
    ],
-   "evidence": null,
+   "evidence": {
+    "date": "2026-12-05",
+    "commit": "ff19038",
+    "command": "JEBRIS_REQUIRE_NODE=1 JEBRIS_CONTRACTS_DIR=<shared contracts/v1> bash tools/run-tests.sh --fetch-servlet-api; Studio build -> test -> verify-drag -> synthetic Java/Studio roundtrip -> read-only hash/restore",
+    "exit": 0,
+    "result": "Jebris46 classes/0fail; full94 compile; deploy guard30; focused59; real synthetic HTTP redirect/body limit. Studio core61/61, backup7, M1browser8, M2browser11, M3browser7, smoke7; synthetic Java/Studio SQLite7 checks; protected/backup1864 hashes equal, counts60/12/47/13/85, publish0. Independent Important1 fixed then0. No real tokens/settings/AI/external effects.",
+    "founderConfirmed": "2026-12-05"
+   },
    "risk": [
     "privacy"
    ],
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+   "notes": "Local disabled manifest/direct loopback HTTP candidate; explicit member + separate Studio token, no Career-on routing. Existing catalog search/private draft skeleton/preview contract only; content and employer package editing remain in Studio. Aggregate-only response; session confirmation and same-key explicit retry. Operational topology/actual connection unverified, catalog planned; no real principal/actor grants/token/env changes. Founder approved candidates08b8f9c/a3761c2 privacy/develop push on2026-12-05; founderConfirmed2026-12-05. Default disabled and real token/settings/operational connection bans unchanged. Personal data/code stay in Studio; public records only contracts/code/synthetic tests/aggregates. Next W-2 -> PS-M4 gate only -> PS-M5; max2 active branches includes waiting."
   },
   {
    "id": "PS-M0",
@@ -3328,7 +3335,7 @@
     "result": "61/61 core; browser backup7/M1 8/M2 11/M3 7/smoke7; actual public reference4; integration4; originals1864 equal; M3 8PASS; no personal eligibility/submission/publication",
     "commit": "b4e6e5c"
    },
-   "notes": "PS-M3 local functional acceptance complete: source-version/anchor preservation, scoped eligibility, explicit-vs-inferred analysis, bounded lexical matching and gap plans, independent draft packs, frozen private revisions/new-version differences, actual-source question policy checks. Existing I3 posting records remain unchanged and referenced. Claims/attribution/public permission are not automatically verified. All personal data/code/source artifacts remain in Studio. New M3 aggregate candidate is local only; M2 push approval does not authorize this candidate. TPL-01~03 founder waiting and operational/principal/actor-grant/token/Figma/AI/publication bans stay in effect."
+   "notes": "PS-M3 local functional acceptance complete: source-version/anchor preservation, scoped eligibility, explicit-vs-inferred analysis, bounded lexical matching and gap plans, independent draft packs, frozen private revisions/new-version differences, actual-source question policy checks. Existing I3 posting records remain unchanged and referenced. Claims/attribution/public permission are not automatically verified. All personal data/code/source artifacts remain in Studio. Founder explicitly approved aggregate f7f7855 after privacy inspection; pushed develop, baseline synchronized, CI47493194883 succeeded2026-12-05. TPL-01~03 founder waiting and operational/principal/actor-grant/token/Figma/AI/publication bans stay in effect."
   },
   {
    "id": "PS-M4",
@@ -3438,7 +3445,9 @@
     "test/portal-workspace",
     "test-support/portal-workspace-fixture.mjs"
    ],
-   "risk": ["security"],
+   "risk": [
+    "security"
+   ],
    "evidence": {
     "command": "npm.cmd run verify; powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-portal-browser.ps1; node scripts/check-feature-list.mjs; git diff --check origin/develop...HEAD",
     "exit": 0,
