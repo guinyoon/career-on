@@ -14,13 +14,13 @@ const maxManifests = 32;
 export const SCOPES = Object.freeze([
   'opportunity:read', 'event:read', 'prep:write', 'proposal:read', 'decision:write',
   'team:read', 'team:write', 'activity:ingest', 'activity:read', 'candidate:ingest',
-  'calendar:feed', 'webhook:manage', 'project:read',
+  'calendar:feed', 'webhook:manage', 'project:read', 'portfolio:read',
   // P4-C: report and read AI Hub usage (POST/GET /v1/ai-usage). Not a read scope, so `ext:` principals
   // can never hold it; the route additionally admits only the `jebris` principal.
   'ai-usage:report',
 ]);
 const knownScopes = new Set(SCOPES);
-const principalId = /^(?:jebris|discord|(?:ext|plugin):[a-z][a-z0-9-]{0,39})$/u;
+const principalId = /^(?:jebris|discord|studio|(?:ext|plugin):[a-z][a-z0-9-]{0,39})$/u;
 const tokenDigest = /^[0-9a-f]{64}$/u;
 // Long enough to rule out guessable secrets; same alphabet as the /api principal tokens.
 const bearer = /^Bearer ([A-Za-z0-9_-]{32,256})$/u;
@@ -88,6 +88,8 @@ export function parsePrincipals(raw, {extensionManifests} = {}) {
     const manifest = kind === 'ext' ? extensions.manifests.get(entry.id.slice(4)) : null;
     if (kind === 'ext' && !manifest) return misconfigured(where + ' is an extension without a registered manifest');
     for (const scope of entry.scopes) {
+      if (kind === 'studio' && !['portfolio:read','opportunity:read','event:read'].includes(scope)) return misconfigured(where + ' Studio scopes are read-only and bounded');
+      if (scope === 'portfolio:read' && kind !== 'studio') return misconfigured(where + ' portfolio scope requires Studio');
       if (!knownScopes.has(scope)) return misconfigured(where + ' has an unknown scope');
       // Extension tokens are reachable from Jebris' router; they stay read-only
       // until write access for extensions is separately approved.

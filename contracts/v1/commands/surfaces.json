@@ -289,6 +289,17 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Page size, 1-100 (server default 50)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scholarship",
+              "sw_contest"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -2255,7 +2266,7 @@
     {
       "command": "opportunity.search",
       "name": "list_opportunities",
-      "available": false,
+      "available": true,
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2280,6 +2291,17 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Page size, 1-100 (server default 50)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scholarship",
+              "sw_contest"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -2633,6 +2655,67 @@
         "unwrap": "data",
         "envelope": "careeron-source-envelope",
         "note": "resultSchema describes canonical JSON data after unwrap; csv/table are presentation strings. --out writes locally only when explicitly requested."
+      },
+      "scopes": [
+        "opportunity:read"
+      ],
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "confirmation": "none"
+    },
+    {
+      "command": "opportunity.search",
+      "name": "opportunities",
+      "usage": "careeron opportunities [--kind KIND] [--since ISO] [--state STATE] [--cursor CURSOR] [--limit N] [--json]",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "needs_review",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^[A-Za-z0-9_=-]+$",
+            "description": "Opaque cursor from a previous page (nextCursor)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, 1-100 (server default 50)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scholarship",
+              "sw_contest"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "unwrap": "data",
+        "formats": [
+          "json"
+        ]
       },
       "scopes": [
         "opportunity:read"

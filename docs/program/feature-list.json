@@ -3021,7 +3021,7 @@
    "phase": "PS",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "증빙 내보내기 GET /v1/portfolio/evidence",
    "acceptance": [
     "활동·기여·AI 증빙을 출처 URL·activityId·aiAssisted·digest와 함께 읽기 전용 반환",
@@ -3036,18 +3036,27 @@
    "owns": [
     "src/portfolio-evidence"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npm.cmd run verify; Studio build → npm test → verify-drag → integration-roundtrip → verify-private --restore-check; independent read-only review",
+    "exit": 0,
+    "result": "Scoped Studio-only read export and private unreviewed import; project+actor grants, bounded cursor/provenance, page recorded-event counts only. No invented metrics or AI calls; native artifacts without actor attribution excluded explicitly. Producer1160/1147pass/0fail/13skip,MCP24/24,CLI34/34; Studio core30/30, backup browser7, M1 browser8, smoke7, two-server synthetic roundtrip4. Original/backup hashes1864/1864 match. Independent Important2 and consumed-page cursor regression fixed RED→GREEN; final Important0, focused Studio12/12. Founder privacy confirmation and develop push approved 2026-12-05; code/synthetic acceptance complete, no real credentials/connection.",
+    "date": "2026-12-05",
+    "commit": "9ce7a93",
+    "studioCommit": "a2fa509",
+    "founderConfirmed": "2026-12-05",
+    "approvedSource": "3719ec5"
+   },
    "risk": [
     "privacy"
    ],
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 B. F-4가 develop에 오면 AI 증빙 포함."
+   "notes": "Founder approved source3719ec5 privacy completion/develop push on2026-12-05; done covers code/synthetic acceptance. Actual env token/grant/operational activation0; connector defaults disabled. Only synthetic contracts/code/aggregate metadata in Career-on, private data and mappings in Studio only. Source/backup/upstream unchanged; Studio remotes0. Shared wiring/catalog/WorkStore/event schema changes required for these interfaces are scoped in the candidate. Studio principal actual issuance, actor grant actual configuration and operational activation remain forbidden."
   },
   {
    "id": "PS-I3",
    "phase": "PS",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "title": "공고 목록 GET /v1/opportunities와 원문 스냅숏 참조",
    "acceptance": [
     "kind·since·cursor 목록, opportunity:read",
@@ -3060,15 +3069,24 @@
    "owns": [
     "src/api-v1/opportunity-list"
    ],
-   "evidence": null,
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 A."
+   "evidence": {
+    "command": "npm.cmd run verify; Studio build → npm test → verify-drag → integration-roundtrip → verify-private --restore-check; independent read-only review",
+    "exit": 0,
+    "result": "Existing list extended kind/since/state/query-bound cursor; immutable official-source revision/digest references; MCP list and CLI opportunities enabled. Studio stores immutable posting versions without overwriting drafts. Producer1160/1147pass/0fail/13skip,MCP24/24,CLI34/34; Studio core30/30, backup browser7, M1 browser8, smoke7, two-server synthetic roundtrip4. Original/backup hashes1864/1864 match. Independent Important2 and consumed-page cursor regression fixed RED→GREEN; final Important0, focused Studio12/12. Founder privacy confirmation and develop push approved 2026-12-05; code/synthetic acceptance complete, no real credentials/connection.",
+    "date": "2026-12-05",
+    "commit": "9ce7a93",
+    "studioCommit": "a2fa509",
+    "founderConfirmed": "2026-12-05",
+    "approvedSource": "3719ec5"
+   },
+   "notes": "Founder approved source3719ec5 privacy completion/develop push on2026-12-05; done covers code/synthetic acceptance. Actual env token/grant/operational activation0; connector defaults disabled. Only synthetic contracts/code/aggregate metadata in Career-on, private data and mappings in Studio only. Source/backup/upstream unchanged; Studio remotes0. Shared wiring/catalog/WorkStore/event schema changes required for these interfaces are scoped in the candidate. Studio principal actual issuance, actor grant actual configuration and operational activation remain forbidden."
   },
   {
    "id": "PS-I4",
    "phase": "PS",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "title": "project.completed 이벤트 → Studio 경험 후보",
    "acceptance": [
     "공모전 프로젝트 완료 시 이벤트 1회",
@@ -3080,8 +3098,17 @@
    "owns": [
     "src/api-v1/project-completed"
    ],
-   "evidence": null,
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 이벤트 A, 가져오기 C."
+   "evidence": {
+    "command": "npm.cmd run verify; Studio build → npm test → verify-drag → integration-roundtrip → verify-private --restore-check; independent read-only review",
+    "exit": 0,
+    "result": "Contest completed transition and scoped work_outbox event committed atomically once. Studio completion feed creates only draft/private candidates, factual/attribution/result unknown; repeat/conflict/rollback checked. Producer1160/1147pass/0fail/13skip,MCP24/24,CLI34/34; Studio core30/30, backup browser7, M1 browser8, smoke7, two-server synthetic roundtrip4. Original/backup hashes1864/1864 match. Independent Important2 and consumed-page cursor regression fixed RED→GREEN; final Important0, focused Studio12/12. Founder privacy confirmation and develop push approved 2026-12-05; code/synthetic acceptance complete, no real credentials/connection.",
+    "date": "2026-12-05",
+    "commit": "9ce7a93",
+    "studioCommit": "a2fa509",
+    "founderConfirmed": "2026-12-05",
+    "approvedSource": "3719ec5"
+   },
+   "notes": "Founder approved source3719ec5 privacy completion/develop push on2026-12-05; done covers code/synthetic acceptance. Actual env token/grant/operational activation0; connector defaults disabled. Only synthetic contracts/code/aggregate metadata in Career-on, private data and mappings in Studio only. Source/backup/upstream unchanged; Studio remotes0. Shared wiring/catalog/WorkStore/event schema changes required for these interfaces are scoped in the candidate. Studio principal actual issuance, actor grant actual configuration and operational activation remain forbidden."
   },
   {
    "id": "PS-I5",

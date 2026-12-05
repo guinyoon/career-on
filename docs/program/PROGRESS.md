@@ -5,6 +5,21 @@
 
 ---
 
+### 2026-12-05 · PS-I2~I4 privacy 최종 확인·develop push 승인 · 후보3719ec5
+
+- [승인] 창업자가3719ec5 묶음의privacy확인과develop push를명시승인했다. 실제clock으로KST2026-12-05확인, I2~I4 done·evidence.founderConfirmed=2026-12-05를기록했다. 제품코드/수용범위변경0이며원본후보는refs/archive/codex/2026-12-05/PS-I2-I4-approved-source에보존했다.
+- [금지 유지] Studio principal 실제발급·actor grant 실제설정·운영활성화는계속금지다. connector기본disabled·실제토큰/실제grant파일/AI/PR쓰기/게시·제출/Studio원격0. 원본/백업/upstream과개인runtime을변경하지않는다. 구인윤에는코드·계약·합성fixture·집계만, 개인프로젝트명/PR링크/경험내용/Studio코드/DB/manifest는보내지않는다.
+- [승인후 재검증] npm.cmd run verify종료0:1160/1147통과/실패0/skip13·MCP24/24·CLI34/34, feature-list118항목·diff검사종료0. 독립승인문서검토Important이상0. Studio읽기전용원본보존1864/backup1864일치, 승인후제품코드변경0. 로그TEMP/ps-i-approved-verify.log. 추가줄credential/개인PRURL패턴0·개인Studio파일0.
+- [범위/진행] done은코드·합성수용이며실제기여/판단/성과/AI비율/공개권한미확인은유지한다. 승인후전체verify·프로그램/diff·독립문서검토후단일승인커밋으로push·기준ff-only·CI확인한다. 새로운운영연결/후속기능은시작하지않는다.
+
+### 2026-12-05 · PS-I2~I4 로컬 수용 후보 · 코드9ce7a93 / Studio a2fa509
+
+- [구현] I2 Studio principal의 portfolio:read와 기존프로젝트/actor grant로 활동출처·digest·AI선언을private/unreviewed로내보내고Studio에가져온다. 원장에없는성과·AI비율을생성하지않고actor귀속없는native artifact는합산하지않는다. I3 기존목록kind/since/query-boundcursor·공식source/revision/digest·MCP/CLI목록과Studio불변공고사본을연결했다. I4 기존완료transaction+work_outbox로scoped project.completed1회·Studio draft/unknown/private후보만생성한다.
+- [검증] npm.cmd run verify종료0:본체1160/1147통과/실패0/skip13·MCP24/24·CLI34/34. Studio새순차build→test→drag→양쪽합성roundtrip→hash/복원모두종료0:core30/30·backup7·M1browser8·smoke7·실제양쪽합성HTTP/browser/SQLite재시작4. 보호원본/기존백업1864/1864 SHA256일치·집계60/12/47/13/85·공개승인0유지. 로그TEMP/ps-i-careeron-finalverify.log·ps-i-final2-*.log.
+- [리뷰] 독립Important2(키순서에따른충돌·header멱등키무시)를RED재현후canonicaldigest·요청receipt/nestedtransaction으로보완했다. URL안전sourceId통일, 타owner/actor·중간충돌rollback·cursor보존·필수계약·private/unknown검사. 옛페이지cursor회귀추가RED→GREEN후최종독립Important이상0·별도Studio12/12·구인윤5/5·양쪽diff종료0. 공유schema8개는양쪽byte일치다. 기존M0/M1수용13PASS/나머지42NOT_RUN 유지.
+- [경계] 실제토큰발급/연결·운영grant/env·개인런타임접근·원격활성화·AI·실제grant파일·PR쓰기·외부게시/발송0. connector기본disabled·주입형loopbackGET·redirect금지·10초/1MiB. 개인project명/PR링크/경험내용/Studio코드/DB/manifest는구인윤에복사하지않았다. 실제기여·판단·수치·AI비율·공개권한미확인은그대로다. 구인윤에는합성fixture·코드·계약·집계만둔다.
+- [최종 확인 대기] I2privacy를포함한양쪽묶음은코드/검수/문서후보만고정했고아직push하지않았다. I2~I4=in_progress·founderConfirmed미기록. Studio재개기록docs/PS-I-PROGRESS.md를작은단계마다같은커밋에갱신했다. 독립문서검토/프로그램검사후정확SHA로최종통합확인을받는다. 승인후done/확인일·단일커밋develop push·CI/기준동기화. 실제운영연결은별도승인이다.
+
 ### 2026-12-04 · PS-M1 승인 통합·CI 완료 · 5ce35c3
 
 - [통합] 승인원본cb82370에서 제품코드 변경 없이 승인일/완료상태/집계기록 경계를 더해 5ce35c3을 origin/develop push·기준 ff-only 동기화했다. PS-M1 done·evidence.founderConfirmed=2026-12-04, CI47352498116 success(본체 verify·Discord typecheck/test·프로그램 검사). 검증/승인원본/통합 tip은 refs/archive/codex/2026-12-04에 보존했다.

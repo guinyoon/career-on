@@ -228,13 +228,13 @@ test('API errors and unavailable tools become isError results with stable codes 
     assert.ok(!result.content[0].text.includes(SYNTHETIC_TOKEN));
   }
   const errors = results.map(result => payloadOf(result).error);
-  assert.deepEqual(errors.map(error => error.code), ['unavailable', 'forbidden', 'not_found', 'not_available', 'invalid_arguments', 'invalid_arguments', 'invalid_arguments']);
+  assert.deepEqual(errors.map(error => error.code), ['unavailable', 'forbidden', 'not_found', 'not_found', 'invalid_arguments', 'invalid_arguments', 'invalid_arguments']);
   assert.equal(errors[0].retryable, true);
   assert.equal(errors[0].status, 503);
   assert.equal(errors[0].correlationId, '0b0e5c1e-1111-4222-8333-944455556666');
   assert.equal(errors[1].status, 403);
-  // Unavailable tools and invalid arguments never reach the network.
-  assert.deepEqual(stub.requests.map(r => r.path), ['/v1/events', '/v1/candidates/ledger', '/v1/opportunities/OPP-404']);
+  // Enabled list performs its read; invalid arguments never reach the network.
+  assert.deepEqual(stub.requests.map(r => r.path), ['/v1/events', '/v1/candidates/ledger', '/v1/opportunities/OPP-404', '/v1/opportunities']);
 });
 
 test('the health tool sends no token', async t => {

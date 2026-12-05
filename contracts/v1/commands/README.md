@@ -40,3 +40,5 @@ node --input-type=module -e 'import {writeFileSync} from "node:fs"; import {load
 ```
 
 The checker reads without rewriting. Its probes inject in-memory Responses and do not open sockets, export files, load real credentials or call a model. Behavior tests create and remove synthetic databases. Core dependency rules remain unchanged; no package was installed or copied. Ajv and Commander research and the parity-check trade-off are recorded in the W-3 plans. Actual AI calls remain prohibited.
+
+PS-I3: opportunity.search supplies kind/since/state/cursor/limit through the existing list GET. MCP list_opportunities and CLI opportunities now expose the list; surfaces.json includes the same schemas and CLI JSON data wrapper. No Studio private source data enters these surfaces.

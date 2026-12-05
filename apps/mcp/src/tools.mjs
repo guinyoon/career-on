@@ -117,19 +117,22 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'list_opportunities',
-    title: 'List opportunities (MCP binding not enabled)',
-    description: '[NOT AVAILABLE YET] Planned: GET /v1/opportunities list with state/deadline filters (API.md §2.2.2). This MCP binding remains disabled while the founder portal can use the scoped list route; use get_opportunity or list_events here.',
+    title: 'List scoped opportunities',
+    description: 'GET /v1/opportunities with kind/since/state/cursor filters and official version digest references. Read-only scoped list.',
     inputSchema: {
       type: 'object',
       properties: {
+        kind: {type:'string',enum:['scholarship','sw_contest']},
+        since: {type:'string',format:'date-time'},
         state: {type: 'string', enum: ['open', 'needs_review', 'closed', 'cancelled']},
         cursor: cursorSchema,
         limit: limitSchema,
       },
       additionalProperties: false,
     },
-    available: false,
+    available: true,
     route: 'GET /v1/opportunities',
+    run: async (client,args)=>(await client.get('/v1/opportunities',args)).body,
   },
   {
     name: 'get_proposal',

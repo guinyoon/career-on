@@ -37,7 +37,8 @@
         "team.vote_finalized",
         "activity.recorded",
         "collection.failed",
-        "project.provision_requested"
+        "project.provision_requested",
+        "project.completed"
       ]
     },
     "subjectRef": {
@@ -67,8 +68,16 @@
   "oneOf": [
     {
       "properties": {
-        "type": {"const": "project.provision_requested"},
-        "subjectRef": {"properties": {"kind": {"const": "task"}}}
+        "type": {
+          "const": "project.provision_requested"
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "task"
+            }
+          }
+        }
       }
     },
     {
@@ -234,6 +243,23 @@
           "additionalProperties": false
         }
       }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "project.completed"
+        },
+        "subjectRef": {
+          "properties": {
+            "kind": {
+              "const": "project"
+            }
+          },
+          "required": [
+            "revision"
+          ]
+        }
+      }
     }
   ],
   "if": {
@@ -268,23 +294,35 @@
     }
   },
   "else": {
-    "if": {"properties": {"type": {"const": "project.provision_requested"}}},
-    "then": {"properties": {"payload": {"$ref": "./project-provision-request.schema.json#/$defs/payload"}}},
-    "else": {
-    "properties": {
-      "payload": {
-        "type": "object",
-        "required": [
-          "schemaVersion"
-        ],
-        "properties": {
-          "schemaVersion": {
-            "const": 1
-          }
-        },
-        "additionalProperties": false
+    "if": {
+      "properties": {
+        "type": {
+          "const": "project.provision_requested"
+        }
       }
-    }
+    },
+    "then": {
+      "properties": {
+        "payload": {
+          "$ref": "./project-provision-request.schema.json#/$defs/payload"
+        }
+      }
+    },
+    "else": {
+      "properties": {
+        "payload": {
+          "type": "object",
+          "required": [
+            "schemaVersion"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      }
     }
   }
 }

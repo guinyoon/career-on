@@ -58,7 +58,7 @@ Claude Desktop (`claude_desktop_config.json`의 `mcpServers`에 같은 `command`
 | `get_opportunity_deadlines` | 위 응답의 마감·자격 조건·출처만 추림 | `opportunity:read` | 동작 |
 | `list_events` | `GET /v1/events?cursor=&limit=&types=` | `event:read` | 동작 (피드 미설정이면 503 `unavailable`) |
 | `get_candidate_ledger_page` | `GET /v1/candidates/ledger?limit=&cursor=` | `opportunity:read` | 제한: 백엔드가 `discord`·`jebris` 주체만 허용하므로 `plugin:` 주체는 403 |
-| `list_opportunities` | `GET /v1/opportunities` | `opportunity:read` | **아직 없음** — 호출하면 네트워크 없이 `not_available` |
+| `list_opportunities` | `GET /v1/opportunities` | `opportunity:read` | 읽기 전용 목록 제공 — kind/since/state/cursor/limit 및 공식 원문 버전 digest 참조 |
 | `get_proposal` | `GET /v1/proposals/{id}` (승인 범위·완료 기준·대회 AI 규정) | `proposal:read` | **아직 없음** |
 | `list_project_tasks` | `GET /v1/projects/{id}/tasks` | `team:read` + 프로젝트 권한 | 동작 (업무 제목·상태·마감·버전) |
 

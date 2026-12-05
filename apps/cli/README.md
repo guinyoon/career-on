@@ -33,6 +33,7 @@ node apps/cli/src/index.mjs help              # 또는 npx careeron help
 |---|---|---|---|
 | `health` | `GET /v1/health` | 없음(토큰 미전송) | 표, `--json` |
 | `whoami` | `GET /v1/principal` | 인증만 | 표, `--json` |
+| `opportunities [--kind KIND] [--since ISO] [--state STATE] [--cursor CURSOR] [--limit N] [--json]` | `GET /v1/opportunities` | `opportunity:read` | JSON 목록·공식 원문 버전 digest |
 | `opportunity <id> [--revision N]` | `GET /v1/opportunities/{id}` | `opportunity:read` | JSON (공고 원장이 연결되지 않으면 404) |
 | `deadlines <id>` | 위 응답의 마감·자격 조건·출처만 | `opportunity:read` | 표, `--json` |
 | `tasks <projectId> [--status STATUS] [--cursor C] [--limit N]` | `GET /v1/projects/{id}/tasks` | `team:read` + 프로젝트 권한 | 표, `--json` |
@@ -60,7 +61,7 @@ careeron export candidates --out -                   # '-' 또는 --out 생략 =
 
 ## 아직 없는 것
 
-- `GET /v1/opportunities` 목록, `GET /v1/proposals/{id}`: 백엔드에 경로가 없어 명령도 없다.
+- 공고 목록은 PS-I3의 opportunities 명령으로 제공한다. 기획안 CLI 조회는 여전히 별도 명령으로 제공하지 않는다.
 - 일정 ICS(`GET /v1/calendar/feeds/{token}.ics`): 경로 안의 토큰이 자격 증명이라 CLI 인자로 받지 않는다. 캘린더 앱에서 피드 URL을 직접 구독한다.
 - `GET /v1/ai-usage`: 백엔드가 `jebris` 주체만 허용한다.
 

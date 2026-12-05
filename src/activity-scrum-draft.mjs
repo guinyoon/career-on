@@ -7,7 +7,7 @@ const kstOffset = 9 * 60 * 60 * 1000;
 const actorId = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,159}$/u;
 const limit = 20;
 
-function parseActorGrants(raw, projectGrants) {
+export function parseActorGrants(raw, projectGrants) {
   if (!(projectGrants instanceof Map) || typeof raw !== 'string' || !raw.trim() || raw.length > 64_000) return null;
   let entries;
   try { entries = JSON.parse(raw); } catch { return null; }

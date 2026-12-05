@@ -557,6 +557,17 @@
             "minimum": 1,
             "maximum": 100,
             "description": "Page size, 1-100 (server default 50)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scholarship",
+              "sw_contest"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -583,7 +594,7 @@
       "bindings": {
         "mcp": {
           "name": "list_opportunities",
-          "available": false
+          "available": true
         },
         "portal": {
           "action": "opportunities",
@@ -610,6 +621,55 @@
             },
             "required": [],
             "additionalProperties": false
+          }
+        },
+        "cli": {
+          "name": "opportunities",
+          "usage": "careeron opportunities [--kind KIND] [--since ISO] [--state STATE] [--cursor CURSOR] [--limit N] [--json]",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "needs_review",
+                  "closed",
+                  "cancelled"
+                ]
+              },
+              "cursor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^[A-Za-z0-9_=-]+$",
+                "description": "Opaque cursor from a previous page (nextCursor)."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Page size, 1-100 (server default 50)."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "scholarship",
+                  "sw_contest"
+                ]
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          },
+          "output": {
+            "unwrap": "data",
+            "formats": [
+              "json"
+            ]
           }
         }
       }

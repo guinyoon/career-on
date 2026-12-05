@@ -577,7 +577,7 @@
 ### 2.2.2 기회 (opportunity)
 
 **GET `/v1/opportunities`** — scope `opportunity:read`.
-W-1 구현: query는 `state`(`open|needs_review|closed|cancelled`), `limit`(기본 50, 1–100), `cursor`만 허용한다. 설정된 OpportunityRevisionStore의 workspace에서 최신 revision을 `opportunityId` 오름차순으로 읽는다. 커서는 마지막 스캔 ID·state에 묶인 base64url이며 불일치는 400이다. state 필터는 한 번 읽은 페이지에 적용하므로 빈 페이지여도 `nextCursor`가 있으면 계속 읽는다. 목록 소스 미설정은 503이며 빈 성공으로 바꾸지 않는다. `category`·기간 검색·updatedAt 정렬은 미구현 제안이다.
+PS-I3 보완: query는 `state`(`open|needs_review|closed|cancelled`), `kind`(`scholarship|sw_contest`), `since`(offset 포함 ISO 시각, 최신 snapshot의 updatedAt 기준), `limit`(기본50,1–100), `cursor`다. 설정된 workspace의 최신 revision을 ID순으로 읽고 필터를 적용하며, 최대10,000개 scan budget을 넘으면503이다. v2커서는 ID·state·kind·since에 묶이고 다른필터/기존v1커서는400이므로 새조회부터 재개한다. 응답은 items·nextCursor·hasMore와 snapshotRefs{opportunityId,revision,digest,officialSources}; digest는 canonical JSON sha256이고 officialSources는 원장 sourceRefs의 official 항목만이다. 별도 원문본문/검증사실을 만들어내지 않는다. 소스미설정503, 계약위반500. MCP list_opportunities와 CLI opportunities가 동일GET을 제공한다. 기존 포털 query 범위는 state/cursor/limit을 유지한다.
 
 ```json
 {
@@ -1022,3 +1022,11 @@ SW 대회 준비 요청의 선택 필드 `features`는 1–5개 `{id,title,capab
 실제 수집기 함수에서 합성 첫 목록 HTTP503을 반환시키면 failedSources와 후보 계약의 sourceHealth=failed가 생성된다. 기존 POST /v1/candidates/batches → CandidateLedger.record는 같은 트랜잭션에서 receipt와 collection.failed를 보존한다. 같은 producer/관측 시각의 중복은 이벤트1개이며 publication 실패는 후보 receipt까지 롤백한다. 관리자 수집 상태판은 기존 lastSuccessAt를 보존하고 failed를 표시한다. 분리된 workspace event feed와 outbox로만 읽고 공용 이벤트에는 출처·후보 본문을 싣지 않는다.
 
 F-12 연동 테스트는 실제 collector 함수·계약 변환·loopback API/포털·SQLite 재시작과 가짜 웹훅 전송1회를 이어 검증한다. 일반 라우터의 재전송은 최초201 응답과 Idempotent-Replayed 헤더를 보존한다. 운영 수집기 스케줄 설치, 전체 수집 프로세스 crash의 별도 감시, 실제 외부 출처 장애·웹훅 전송 검증은 포함하지 않는다. 운영 token/workspace binding·V16 migration·worker 시작·includeCollectionFailures 활성화는 GO-LIVE의 별도 승인 사항이며 기본 발송은 계속 차단된다.
+
+## PS-I2~I4 로컬 경계 (2026-12-05, 코드·합성 수용 범위)
+
+- `studio` /v1 principal은 portfolio:read·opportunity:read·event:read만 허용한다. 다른 principal에 portfolio:read를 주면 fail-closed config 오류다. 기존 activity project grant와 새 CAREERON_V1_PORTFOLIO_ACTOR_GRANTS의 principal/workspace/project/actor 바인딩을 함께 검사한다. 실제 config/grant/token 생성·연결은 별도 승인 전 미실행이다.
+- GET `/v1/portfolio/evidence?projectId=&actorRef=&cursor=&limit=`: portfolio:read·Studio 전용. activity 원장의 검증된 행을 private/unreviewed portfolio-evidence 계약으로 projection한다. sourceKind/URL/activityId/digest/AI 선언(null unknown)/현재 task단계만 전달한다. counts는 해당 page 기록 수이고 개인공로·성능·AI작성비율이 아니다. native artifact는 actor 귀속 근거가 없어 합산하지 않으며 응답에 not_actor_attributed로 명시한다. scope/query-bound cursor·128KiB input/64KiB output, 최대100행. nextCursor는 다음페이지, resumeCursor는 마지막위치/hasMore와 함께 polling 재개에 쓴다. 무권한프로젝트/actor404, 미설정503, 손상원장500. 실제 AI0.
+- GET `/v1/projects/{id}/completed-events?cursor=&limit=`: Studio·event:read+portfolio:read·같은 project grant 필요. 기존 WorkStore의 공모전 completed 전환 transaction에 durable work_outbox project.completed를1개 추가한다. terminal 재전환은 거부하고 event기록실패는 상태전환도롤백한다. scoped feed는 event.schema의 project.completed·project revision·빈payload만 반환한다. 제목/개인경험은 싣지 않는다. global EventLog.append는 해당type을거부하고 공용event feed로내보내지않는다. 새 polling feed는 보존된 work_outbox를 source로 쓰며 cursor는workspace/project/마지막version에묶인다.
+- Studio 소비자는 공유계약 검증 뒤 source/owner/actor/로컬project를 고정하고 증빙을unreviewed/private, 공고를immutable revision/digest·지원자격unknown, 완료를draft/사실·역할unknown·publish:false로만보관한다. 페이지·아이템·header멱등receipt·cursor를 같은SQLite transaction에저장한다. 같은키다른본문409, 같은remote ID다른내용409·전체rollback, JSON키순서는동일내용이다. 기존 로컬claim/application/document를 덮어쓰지 않는다.
+- 연결은 기본disabled·서버전용주입형 loopback GET만 허용·redirect금지·10초/1MiB상한이다. 토큰env읽기/운영연결/자동poller는없다. UI수동응답JSON은preview+명시확인후같은도메인가져오기를쓴다. 이는실사용자증빙/운영연결검증이아니며 개인데이터는Studio에만둔다.

@@ -110,6 +110,7 @@ export class WorkStore {
    if(terminal.includes(data.status)&&this.db.prepare("SELECT 1 FROM task WHERE workspace=? AND project_id=? AND status NOT IN ('completed','cancelled') LIMIT 1").get(p.workspace,id))conflict('open tasks remain');
    const at=now();this.db.prepare('UPDATE project SET version=?,data=?,updated_at=? WHERE workspace=? AND id=?').run(v+1,JSON.stringify(data),at,p.workspace,id);
    this.record(p,'project',id,v+1,data,'project.updated',at);
+   if(data.kind==='contest'&&data.status==='completed')this.db.prepare('INSERT INTO work_outbox VALUES(?,?,?,?,?,?,?)').run('PC-'+digest([p.workspace,id,v+1]).slice(0,48),p.workspace,'project.completed',id,v+1,JSON.stringify({schemaVersion:1}),at);
    return {id,version:v+1,updatedAt:at,...data};
   });
  }

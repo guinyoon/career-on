@@ -5,6 +5,7 @@ const sample = {schemaVersion:1,status:'ok',principal:{id:'fixture'},opportunity
   items:[],tasks:[],deadlines:[],eligibility:[],sourceRefs:[],nextCursor:null,hasMore:false};
 const cases=[
  ['system.health',['health','--json'],{}],['system.principal',['whoami','--json'],{}],
+ ['opportunity.search',['opportunities','--limit','1','--json'],{limit:1}],
  ['opportunity.get',['opportunity','OPP-fixture','--revision','2'],{opportunityId:'OPP-fixture',revision:2}],
  ['opportunity.deadlines',['deadlines','OPP-fixture','--json'],{opportunityId:'OPP-fixture'}],
  ['team.tasks',['tasks','project-fixture','--status','open','--limit','1','--json'],{projectId:'project-fixture',status:'open',limit:1}],

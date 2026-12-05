@@ -161,6 +161,19 @@ const COMMANDS = {
       out(keyValues([['id', principal.id], ['kind', principal.kind], ['scopes', Array.isArray(principal.scopes) ? principal.scopes.join(', ') : '']]));
     },
   },
+  opportunities: {
+    summary: '공고 목록과 공식 원문 버전 참조 (opportunity:read)',
+    usage: 'careeron opportunities [--kind KIND] [--since ISO] [--state STATE] [--cursor CURSOR] [--limit N] [--json]',
+    options: {...commonOptions,...pagingOptions,kind:'value',since:'value',state:'value'},
+    async run({client,positionals,options,out}) {
+      noPositionals(positionals);const limit=integerOption(options.limit,'limit',1,100);
+      if(options.kind!==undefined&&!['scholarship','sw_contest'].includes(options.kind))throw new UsageError('invalid kind');
+      if(options.state!==undefined&&!['open','needs_review','closed','cancelled'].includes(options.state))throw new UsageError('invalid state');
+      if(options.since!==undefined&&(!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(options.since)||!Number.isFinite(Date.parse(options.since))))throw new UsageError('invalid since');
+      if(options.cursor!==undefined&&!cursorShape.test(options.cursor))throw new UsageError('invalid cursor');
+      out(safeJson(wrap('opportunities',(await client.get('/v1/opportunities',{kind:options.kind,since:options.since,state:options.state,cursor:options.cursor,limit})).body))+'\n');
+    },
+  },
   opportunity: {
     summary: '공고 한 건 조회, JSON (GET /v1/opportunities/{id}, opportunity:read)',
     usage: 'careeron opportunity <opportunityId> [--revision N]',
@@ -358,7 +371,7 @@ function helpText() {
     '환경 변수: ' + BASE_URL_ENV + ' (기준 URL, https 또는 loopback http), ' + TOKEN_ENV + ' (토큰; 명령행 인자로 받지 않음)',
     '',
     '명령:',
-    ...Object.entries(COMMANDS).map(([name, command]) => '  ' + name.padEnd(12) + command.summary),
+    ...Object.entries(COMMANDS).map(([name, command]) => '  ' + name.padEnd(14) + command.summary),
     '',
     '사용법:',
     ...Object.values(COMMANDS).map(command => '  ' + command.usage),

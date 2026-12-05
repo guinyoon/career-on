@@ -1,3 +1,5 @@
+import {projectCompletedRoutes} from './api-v1/project-completed.mjs';
+import {portfolioEvidenceRoutes} from './portfolio-evidence.mjs';
 import {aiUsageEvidenceRoutes} from './ai-usage-evidence.mjs';
 import {activityContributionRoutes} from './activity-contribution.mjs';
 import {activityScrumDraftRoutes} from './activity-scrum-draft.mjs';
@@ -21,7 +23,7 @@ function parseGrants(raw, principalsConfig, extensionManifests) {
         || Object.keys(entry).sort().join(',') !== 'principalId,projectId,workspace') return null;
     const {principalId, workspace, projectId} = entry;
     const principal = auth.principals.find(value => value.id === principalId);
-    if (!principal || !principal.scopes.some(scope => scope === 'activity:read' || scope === 'activity:ingest')
+    if (!principal || !principal.scopes.some(scope => scope === 'activity:read' || scope === 'activity:ingest' || scope === 'portfolio:read')
         || typeof workspace !== 'string' || !internalId.test(workspace)
         || typeof projectId !== 'string' || !internalId.test(projectId)) return null;
     const key = JSON.stringify([principalId, projectId]);
@@ -32,7 +34,7 @@ function parseGrants(raw, principalsConfig, extensionManifests) {
 }
 function missing() { throw new V1Error('not_found', 'project or task not found'); }
 
-export function activityRoutes({source, projectsDb, grants: grantsRaw, principalsConfig, extensionManifests, actorGrants, clock = Date.now}) {
+export function activityRoutes({source, projectsDb, grants: grantsRaw, principalsConfig, extensionManifests, actorGrants, portfolioActorGrants, clock = Date.now}) {
   const grants = parseGrants(grantsRaw, principalsConfig, extensionManifests);
   function requireSource() {
     if (!source || !projectsDb || !grants) throw new V1Error('unavailable', 'activity source is not configured');
@@ -69,7 +71,7 @@ export function activityRoutes({source, projectsDb, grants: grantsRaw, principal
     })};
   }
   const query = ['kind', 'since', 'cursor', 'limit'];
-  return [...aiUsageEvidenceRoutes({source,projectsDb,authorizeProject:projectWorkspace,requireTask,clock}),...activityContributionRoutes({source,authorizeProject:projectWorkspace,requireTask}),...activityScrumDraftRoutes({source,projectGrants:grants,actorGrants,authorizeProject:projectWorkspace,requireTask,clock}),{
+  return [...projectCompletedRoutes({projectsDb,authorizeProject:projectWorkspace}),...portfolioEvidenceRoutes({source,projectsDb,projectGrants:grants,actorGrants:portfolioActorGrants,authorizeProject:projectWorkspace,requireTask}),...aiUsageEvidenceRoutes({source,projectsDb,authorizeProject:projectWorkspace,requireTask,clock}),...activityContributionRoutes({source,authorizeProject:projectWorkspace,requireTask}),...activityScrumDraftRoutes({source,projectGrants:grants,actorGrants,authorizeProject:projectWorkspace,requireTask,clock}),{
     method: 'POST', path: /^\/v1\/activity$/u, scope: 'activity:ingest', write: true,
     bodyLimit: 1024 * 1024, idempotencyInHandler: true,
     handler({principal, body, headers}) {
