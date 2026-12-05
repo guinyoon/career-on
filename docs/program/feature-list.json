@@ -3237,6 +3237,7 @@
    "evidence": {
      "date": "2026-12-05",
      "studioCommit": "83a6226",
+      "ci": {"commit":"42f5eaeefbff4c871aa25c914c9f17130dc6d995","run":47488243516,"conclusion":"success"},
      "commands": [
        "Studio npm run build → npm test → node verify-drag.mjs → private hash/restore verification"
      ],
@@ -3262,7 +3263,7 @@
      "aiCalls": 0,
      "studioRemotes": 0
    },
-   "notes": "PS-M2 local implementation verified in small checkpoints. Internal templates only; actual Figma file/read permission/cache/visual mapping and actual posting text policy remain unverified. in_progress, not done. Personal data/code stay in Studio; this repository records aggregates only. Actual Studio principal issuance, actor grant configuration and operational activation remain forbidden. No new develop push approval inferred."
+   "notes": "PS-M2 local implementation verified in small checkpoints. Internal templates only; actual Figma file/read permission/cache/visual mapping and actual posting text policy remain unverified. in_progress, not done. Personal data/code stay in Studio; this repository records aggregates only. Actual Studio principal issuance, actor grant configuration and operational activation remain forbidden. Founder approved aggregate record42f5eae push on2026-12-05; privacy scan passed and develop/CI succeeded. TPL-01~03 await founder Figma inputs; DOC-09 proceeds in PS-M3."
   },
   {
    "id": "PS-M3",

@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · PS-M2 집계 승인 통합·CI 완료 · 42f5eae
+
+- [승인/개인자료 검사] 창업자가42f5eae집계기록의개인자료미포함확인후develop push를명시승인했다. 추가delta3집계문서만·개인PRURL/credential/원본내용패턴0·Studio코드/DB/manifest복사0. 후보는기존독립문서Important0확인본이며제품코드변경0이다.
+- [검증/통합] 승인후 npm.cmd run verify종료0:1160/1147통과/실패0/skip13·MCP24·CLI34. feature-list118·diff종료0. 최신origin재확인/rebase무변경후42f5eae를develop push·기준ff-only동기화했고CI47488243516success를직접확인했다. 승인원본archive보존.
+- [창업자 대기/다음] TPL-01~03실제Figma양식/토큰대기·DOC-09는PS-M3실제공고정책으로해결,PS-M2in_progress유지. PS-M3개발은새재개기록과작은커밋으로진행하되이push승인을새후보에확장하지않는다. 실제principal발급/actorgrant설정/운영활성화·Studio원격·AI/실제토큰·PR쓰기/게시·제출은계속금지다.
+
 ### 2026-12-05 · PS-M2 내부 편집기 검증 · Studio 83a6226
 
 - [구현/확인] Studio에 재개 기록을 먼저 커밋하고 기존 Puck의 블록/조작/history/Render를 재사용했다. 파생 문서 편집·키보드·체크포인트·SQLite workspace revision/409 diff·복구 보존·내부 양식 snapshot/slot/캐시·세 문서 미리보기를 작은 커밋으로 검증했다. 공개 저장소에는 Studio 코드/개인 자료를 복사하지 않고 집계만 남긴다.

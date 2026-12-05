@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-05 · PS-M2 집계 승인 통합·CI 완료 · 42f5eae
+
+- [승인/개인자료 검사] 창업자가42f5eae집계기록의개인자료미포함확인후develop push를명시승인했다. 추가delta3집계문서만·개인PRURL/credential/원본내용패턴0·Studio코드/DB/manifest복사0. 후보는기존독립문서Important0확인본이며제품코드변경0이다.
+- [검증/통합] 승인후 npm.cmd run verify종료0:1160/1147통과/실패0/skip13·MCP24·CLI34. feature-list118·diff종료0. 최신origin재확인/rebase무변경후42f5eae를develop push·기준ff-only동기화했고CI47488243516success를직접확인했다. 승인원본archive보존.
+- [창업자 대기/다음] TPL-01~03실제Figma양식/토큰대기·DOC-09는PS-M3실제공고정책으로해결,PS-M2in_progress유지. PS-M3개발은새재개기록과작은커밋으로진행하되이push승인을새후보에확장하지않는다. 실제principal발급/actorgrant설정/운영활성화·Studio원격·AI/실제토큰·PR쓰기/게시·제출은계속금지다.
+
 ### 2026-12-05 · PS-M2 내부 편집기 로컬 검증 · Studio83a6226
 - core49/49·backup7·M1browser8·M2browser11·smoke7·순차build/test/drag/hash복원 종료0. 보호1864/backup1864일치, 공개승인0·실제Figma/AI호출0·Studio원격0. 독립집중25/25·Important0.
 - M2=11PASS(내부/합성)/3REVIEW/1BLOCKED, in_progress 유지. 실제 Figma 파일/권한/캐시/시각매핑과 공고 텍스트 정책은 미검증. 코드/개인 데이터는 Studio에만 두며 집계 문서만 로컬 후보로 기록한다.
