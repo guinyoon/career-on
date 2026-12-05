@@ -3223,19 +3223,46 @@
    "phase": "PS",
    "repo": "portfolio-studio",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "Studio 편집기",
    "acceptance": [
-    "Studio M2 조건 15개"
+     "Studio M2 조건 15개"
    ],
    "depends_on": [
-    "PS-M1"
+     "PS-M1"
    ],
    "owns": [
-    "portfolio-studio/"
+     "portfolio-studio/"
    ],
-   "evidence": null,
-   "notes": "D27 2026-12-04 창업자. 기획 PORTFOLIO-STUDIO.md. 담당 C."
+   "evidence": {
+     "date": "2026-12-05",
+     "studioCommit": "83a6226",
+     "commands": [
+       "Studio npm run build → npm test → node verify-drag.mjs → private hash/restore verification"
+     ],
+     "exitCode": 0,
+     "results": {
+       "corePass": 49,
+       "coreFail": 0,
+       "coreSkip": 0,
+       "backupBrowser": 7,
+       "m1Browser": 8,
+       "m2Browser": 11,
+       "smokeIncludingDrag": 7,
+       "protectedFiles": 1864,
+       "backupEqual": 1864,
+       "acceptancePass": 11,
+       "acceptanceReview": 3,
+       "acceptanceBlocked": 1,
+       "independentFocusedPass": 25,
+       "independentImportant": 0
+     },
+     "publicationApproved": 0,
+     "actualFigmaCalls": 0,
+     "aiCalls": 0,
+     "studioRemotes": 0
+   },
+   "notes": "PS-M2 local implementation verified in small checkpoints. Internal templates only; actual Figma file/read permission/cache/visual mapping and actual posting text policy remain unverified. in_progress, not done. Personal data/code stay in Studio; this repository records aggregates only. Actual Studio principal issuance, actor grant configuration and operational activation remain forbidden. No new develop push approval inferred."
   },
   {
    "id": "PS-M3",

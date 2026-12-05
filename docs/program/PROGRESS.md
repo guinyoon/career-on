@@ -5,6 +5,12 @@
 
 ---
 
+### 2026-12-05 · PS-M2 내부 편집기 로컬 검증 · Studio83a6226
+- core49/49·backup7·M1browser8·M2browser11·smoke7·순차build/test/drag/hash복원 종료0. 보호1864/backup1864일치, 공개승인0·실제Figma/AI호출0·Studio원격0. 독립집중25/25·Important0.
+- M2=11PASS(내부/합성)/3REVIEW/1BLOCKED, in_progress 유지. 실제 Figma 파일/권한/캐시/시각매핑과 공고 텍스트 정책은 미검증. 코드/개인 데이터는 Studio에만 두며 집계 문서만 로컬 후보로 기록한다.
+- 실제Studio principal 발급·actor grant 설정·운영활성화 금지 유지. 원본/기존backup/upstream은 보존하며 구인윤 새 develop push 승인은 추정하지 않는다.
+
+
 ### 2026-12-05 · PS-I2~I4 승인 통합·CI 완료 · e828ce4
 
 - [통합] 승인원본3719ec5에서제품코드변경없이확인일/완료/금지/재검증문서만더해e828ce4를origin/develop push·기준ff-only동기화했다. I2~I4done·founderConfirmed2026-12-05·CI47462603635success(verify·Discord typecheck/test·프로그램검사). source/검증/통합tip은refs/archive/codex/2026-12-05에보존했다.

@@ -123,6 +123,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · PS-M2 내부 편집기 검증 · Studio 83a6226
+
+- [구현/확인] Studio에 재개 기록을 먼저 커밋하고 기존 Puck의 블록/조작/history/Render를 재사용했다. 파생 문서 편집·키보드·체크포인트·SQLite workspace revision/409 diff·복구 보존·내부 양식 snapshot/slot/캐시·세 문서 미리보기를 작은 커밋으로 검증했다. 공개 저장소에는 Studio 코드/개인 자료를 복사하지 않고 집계만 남긴다.
+- [검증] 최신 순차 build→test→drag→원본hash/복원 종료0: core49/49·backup7·M1browser8·M2browser11·smoke7(실제drag). 보호1864/기존backup1864 SHA256일치·기존집계60/12/47/13/85·공개승인0. 독립집중25/25·Important이상0. 로그TEMP/ps-m2-final2-{build,test,drag,private}.log. 추가패키지/lock변경0·audit취약점0.
+- [문서 검증] 제품코드무변경인기준0f63686에서 npm.cmd run verify 종료0:1160/1147통과/실패0/skip13·MCP24/24·CLI34/34. 집계작업worktree에서feature-list118·diff종료0,독립문서Important0·추가줄개인PRURL/credential패턴0·공개delta집계3파일만확인. 로그TEMP/ps-m2-careeron-verify.log.
+- [판정/대기] M2 15조건11PASS(내부/합성)·3REVIEW·1BLOCKED, PS-M2 in_progress. 실제 Figma 파일/읽기권한·실제 캐시/필드/시각대조 및 실제 공고 글자정책은 미검증이다. 토큰이 없어 내부 양식으로 진행하라는 창업자 지시를 따랐고 실제연동/전체완료로 올리지 않았다.
+- [경계/인계] 원본/기존백업/upstream/실제개인runtime·실제토큰/AI/PR쓰기/게시/배포·Studio원격/Figma원본쓰기 변경0. 실제Studio principal 발급·actor grant 설정·운영활성화는 계속금지. Studio 로컬main 인계 및 docs/PS-M2-PROGRESS.md를 재개점으로 삼는다. 이번 새 집계 문서는 로컬 후보이며 이전 I2~I4 push승인을 확장하지 않는다.
+
 ### 2026-12-05 · PS-I2~I4 승인 통합·CI 완료 · e828ce4
 
 - [통합] 승인원본3719ec5에서제품코드변경없이확인일/완료/금지/재검증문서만더해e828ce4를origin/develop push·기준ff-only동기화했다. I2~I4done·founderConfirmed2026-12-05·CI47462603635success(verify·Discord typecheck/test·프로그램검사). source/검증/통합tip은refs/archive/codex/2026-12-05에보존했다.
