@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-05 · PS-I2~I4 승인 통합·CI 완료 · e828ce4
+
+- [통합] 승인원본3719ec5에서제품코드변경없이확인일/완료/금지/재검증문서만더해e828ce4를origin/develop push·기준ff-only동기화했다. I2~I4done·founderConfirmed2026-12-05·CI47462603635success(verify·Discord typecheck/test·프로그램검사). source/검증/통합tip은refs/archive/codex/2026-12-05에보존했다.
+- [경계/인계] 실제Studioprincipal발급·actorgrant실제설정·운영활성화는계속금지다. 실제token/grant/개인runtime·원본/백업/upstream·AI/PR쓰기·게시/제출·Studio원격변경0. 공개기록은코드/계약/합성검사/집계뿐이며개인자료는Studio에만둔다. Studio PS-I-PROGRESS에CI/재개결과를기록한다. 후속기능/운영연결에는착수하지않는다.
+
 ### 2026-12-05 · PS-I2~I4 privacy 최종 확인·develop push 승인 · 후보3719ec5
 
 - [승인] 창업자가3719ec5 묶음의privacy확인과develop push를명시승인했다. 실제clock으로KST2026-12-05확인, I2~I4 done·evidence.founderConfirmed=2026-12-05를기록했다. 제품코드/수용범위변경0이며원본후보는refs/archive/codex/2026-12-05/PS-I2-I4-approved-source에보존했다.

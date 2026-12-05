@@ -3044,7 +3044,12 @@
     "commit": "9ce7a93",
     "studioCommit": "a2fa509",
     "founderConfirmed": "2026-12-05",
-    "approvedSource": "3719ec5"
+    "approvedSource": "3719ec5",
+    "ci": {
+     "commit": "e828ce45b8fa2c967d1ad134c420f5b97a05e3ca",
+     "run": 47462603635,
+     "conclusion": "success"
+    }
    },
    "risk": [
     "privacy"
@@ -3077,7 +3082,12 @@
     "commit": "9ce7a93",
     "studioCommit": "a2fa509",
     "founderConfirmed": "2026-12-05",
-    "approvedSource": "3719ec5"
+    "approvedSource": "3719ec5",
+    "ci": {
+     "commit": "e828ce45b8fa2c967d1ad134c420f5b97a05e3ca",
+     "run": 47462603635,
+     "conclusion": "success"
+    }
    },
    "notes": "Founder approved source3719ec5 privacy completion/develop push on2026-12-05; done covers code/synthetic acceptance. Actual env token/grant/operational activation0; connector defaults disabled. Only synthetic contracts/code/aggregate metadata in Career-on, private data and mappings in Studio only. Source/backup/upstream unchanged; Studio remotes0. Shared wiring/catalog/WorkStore/event schema changes required for these interfaces are scoped in the candidate. Studio principal actual issuance, actor grant actual configuration and operational activation remain forbidden."
   },
@@ -3106,7 +3116,12 @@
     "commit": "9ce7a93",
     "studioCommit": "a2fa509",
     "founderConfirmed": "2026-12-05",
-    "approvedSource": "3719ec5"
+    "approvedSource": "3719ec5",
+    "ci": {
+     "commit": "e828ce45b8fa2c967d1ad134c420f5b97a05e3ca",
+     "run": 47462603635,
+     "conclusion": "success"
+    }
    },
    "notes": "Founder approved source3719ec5 privacy completion/develop push on2026-12-05; done covers code/synthetic acceptance. Actual env token/grant/operational activation0; connector defaults disabled. Only synthetic contracts/code/aggregate metadata in Career-on, private data and mappings in Studio only. Source/backup/upstream unchanged; Studio remotes0. Shared wiring/catalog/WorkStore/event schema changes required for these interfaces are scoped in the candidate. Studio principal actual issuance, actor grant actual configuration and operational activation remain forbidden."
   },
