@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · F-5 회고 → 지식·교재 후보 · feat/F-5-retro-knowledge (Claude 단건)
+
+- [구현] `src/knowledge.mjs`에 F-11 ResultTrackingStore의 지원·결과(수동 입력)와 사람이 입력한 심사평을 `knowledge_record`(recordType result_retrospective)로 만드는 규칙 전용 경로를 추가했다. 심사평 원문 그대로+SHA-256, 출처(resultId·opportunityId·지원/최신 revision·결과 입력자/시각/증빙·심사평 입력자/일자) 보존, 고정 키워드 표 태그(주제 언급, verified false), 요약 null(사람 몫), AI 0회. resultId 멱등·변경 시 revision+1·이전 보존. JSON 데이터 루트 `knowledge/retrospectives.json`(0600·원자적 rename·손상/해시·사슬 불일치 fail-closed). 기존 SQLite knowledge_record·captureKnowledge·163직무 구조 변경 0.
+- [경로] 내부 /api에 기존 scope로 GET/POST `/api/knowledge/retrospectives`, GET `/api/knowledge/retrospective?opportunityId=`, GET `/api/academy/material-candidates`(교재 후보, needs_person_review·published false). workspace/입력자는 principal에서만. 미설정 503. 명령 카탈로그 검사는 추가를 요구하지 않아 등록하지 않았다. API.md에 절 추가.
+- [검증] npm run verify 종료0: 본체 1172/1159통과/실패0/skip13·MCP24/24·CLI34/34·카탈로그33. 집중 10/10. check-feature-list 118 일관·git diff --check 0. 합성 데이터만. 로그 TEMP/f5-verify-final.log.
+- [남음] F-11 지원·결과 입력 HTTP 경로 없음(현재 라이브러리 입력만), 교재 게시/직무 배정·아카데미 화면 연결, 실제 사용자 데이터 검증, push/통합은 승인 대기.
+
 ### 2026-12-05 · S0-16 · Claude(창업자 지시로 묶음 6 수행)
 
 - `src/department-operating-model.mjs`의 B·J 부서명을 `department-expertise.json` 기준(경영전략·운영실, 독립감사실)으로 맞추고 `npm run docs:departments`로 `docs/department-operating-model.md`를 재생성했다. 14개 부서명 불일치 0.

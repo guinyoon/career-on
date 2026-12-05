@@ -1546,7 +1546,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "회고 → 지식·아카데미 교재",
    "acceptance": [
     "결과·심사평을 knowledge_record로, 출처 보존"
@@ -1557,7 +1557,14 @@
    "owns": [
     "src/knowledge.mjs"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify; node --test test/knowledge-retrospective.test.mjs; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "1172/1159/0/13 · MCP 24/24 · CLI 34/34 · focused 10/10",
+    "date": "2026-12-05",
+    "commit": "feat/F-5-retro-knowledge 2778992 (checkpoint; final squash Task: F-5)"
+   },
+   "notes": "2026-12-05 Claude 단건(D24): 결과·심사평 → JSON knowledge_record(result_retrospective, data root knowledge/retrospectives.json), 원문 그대로·출처(resultId·opportunityId·지원/최신 revision·입력자·일자) 보존, 키워드 규칙 태그, AI 0회. /api/knowledge/retrospective(s)·/api/academy/material-candidates (knowledge:read/curate). 남음: F-11 입력 HTTP 경로, 교재 게시·직무 배정, 실제 데이터 검증"
   },
   {
    "id": "F-6",

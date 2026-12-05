@@ -18,7 +18,8 @@ import { Resources } from './resources.mjs';
 import { Management } from './management.mjs';
 import { Coordination } from './coordination.mjs';
 import { Academy } from './academy.mjs';
-import { Knowledge } from './knowledge.mjs';
+import { Knowledge,ResultRetrospectives,RetrospectiveKnowledgeStore } from './knowledge.mjs';
+import { ResultTrackingStore } from './result-tracking.mjs';
 import { Finance } from './finance.mjs';
 import { Business } from './business.mjs';
 import { Creative } from './creative.mjs';
@@ -79,14 +80,16 @@ async function json(req) {
   for await(const b of req){size+=b.length;if(size>limit) throw new DomainError(413,'request too large');parts.push(b);}
   try{return JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw new DomainError(400,'invalid JSON');}
 }
-export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null,preparationWork=null,discordWebhook=null}={}){
+export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,inspectionRoot=null,repositoryRoot=null,optimizationWatch=null,optimizationWorkspace=null,codexRuntime={prepareAccount,accountStatus,readContainerUsage,destroyAccountProfile},v1={},aiUsage=null,preparationWork=null,discordWebhook=null,retrospective=null}={}){
+  // retrospective (F-5): {results: ResultTrackingStore, knowledge: RetrospectiveKnowledgeStore, ledger?} backing
+  // /api/knowledge/retrospective* and /api/academy/material-candidates. Null answers 503 after the scope check.
   // /v1 is the external client API; it has its own principals and never reaches the /api token path.
   // The candidate ledger (P1-D2) answers 503 unless CAREERON_V1_CANDIDATE_WORKSPACE names its workspace.
   // db: durable Idempotency-Key replay and the event feed (schema V15, P0-12/P0-11).
   // aiUsage (P4-C): an AiUsageLedger backing /v1/ai-usage, the finance report's `aiUsage` and server.aiUsage
   // (canSpend/onUsage for a backend AI adapter). Null keeps all three fail closed (503 / null / canSpend false).
   if(aiUsage!==null&&!(aiUsage instanceof AiUsageLedger))throw new TypeError('aiUsage must be an AiUsageLedger or null');
-  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),finance=new Finance(store,{clock,aiUsage}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
+  const work=new WorkStore(store),ops=new Ops(store,{clock}),staff=new Staff(store),quality=new Quality(store,{clock,inspectionRoot,repositoryRoot}),people=new People(store,{clock}),providers=new Providers(store,{clock}),readiness=new ProviderReadiness(store,{clock}),resources=new Resources(store,{clock}),management=new Management(store,{clock}),coordination=new Coordination(store,{clock}),academy=new Academy(store,{clock}),knowledge=new Knowledge(store,{clock}),retrospectives=new ResultRetrospectives(store,{...(retrospective??{}),clock}),finance=new Finance(store,{clock,aiUsage}),business=new Business(store,{clock}),creative=new Creative(store,{clock}),localTools=new LocalTools(store,{clock}),reviewInbox=new ReviewInbox(store),professional=new Professional(store),evidence=new Evidence(store,{clock}),revalidation=new Revalidation(store,{clock}),dependencies=new Dependencies(store,{clock}),companyReadiness=new CompanyReadiness(store,{clock}),research=new ResearchExecution(store,{clock,fetcher:researchFetcher}),specialist=new SpecialistPractice(store,{clock}),gatekeeperPractice=new ContestGatekeeperPractice(store,{clock}),consultation=new Consultation(store,{clock}),improvement=new Improvement(store,{clock}),reconciliation=new Reconciliation(store,{clock}),contestWorkflow=new ContestWorkflow(store,{clock}),developmentWorkflow=new DevelopmentWorkflow(store,{clock}),chat=new CompanyCommunication(store,{clock}),agentAccounts=new AgentAccounts(store,{clock}),aiAssignments=new AIAssignments(store,{clock}),gptHandoffs=new GPTHandoffs(store,{clock}),specialInstructions=new SpecialInstructions(store,{clock});
   const v1Env=v1.env??process.env;
   if(v1.preparation===undefined&&v1.opportunities!==undefined&&v1Env[PREPARATION_DIR_ENV]?.trim()) {
     throw new Error('preparation and opportunity lookup must use the same opportunity source');
@@ -239,6 +242,10 @@ export function makeServer(store,{clock=()=>Date.now(),researchFetcher=fetch,ins
       if(req.method==='GET'&&u.pathname==='/api/performance')return reply(200,finance.performance(p));
       if(req.method==='GET'&&u.pathname==='/api/knowledge/report')return reply(200,knowledge.report(p));
       if(req.method==='GET'&&u.pathname==='/api/knowledge')return reply(200,{records:knowledge.list(p,u.searchParams.get('projectId'))});
+      if(req.method==='GET'&&u.pathname==='/api/knowledge/retrospectives')return reply(200,retrospectives.list(p));
+      if(req.method==='POST'&&u.pathname==='/api/knowledge/retrospectives')return reply(201,retrospectives.capture(p,await json(req)));
+      if(req.method==='GET'&&u.pathname==='/api/knowledge/retrospective')return reply(200,retrospectives.get(p,u.searchParams.get('opportunityId')));
+      if(req.method==='GET'&&u.pathname==='/api/academy/material-candidates')return reply(200,retrospectives.academyCandidates(p));
       const quarantine=/^\/api\/knowledge\/([A-Za-z0-9_-]{1,80})\/quarantine$/.exec(u.pathname);
       if(req.method==='POST'&&quarantine)return reply(200,knowledge.quarantine(p,quarantine[1],await json(req)));
       if(req.method==='GET'&&u.pathname==='/api/evidence')return reply(200,{sources:evidence.list(p,u.searchParams.get('projectId'))});
@@ -434,7 +441,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const dataRoot=resolve('.enterprise-data'),store=new Store(dataRoot);
   // Ledger file: .enterprise-data/ai-usage/ledger.jsonl; a defective CAREERON_AI_* budget variable stops startup.
   // X-2 calendar feed tokens (SHA-256 digests only): .enterprise-data/calendar-feeds/feeds.json.
-  const server=makeServer(store,{aiUsage:AiUsageLedger.atDataRoot(dataRoot),v1:{calendar:{feeds:IcsFeedStore.atDataRoot(dataRoot),opportunities:opportunityCalendarSourceFromEnv(store.db)}}});
+  // F-5 retrospectives: .enterprise-data/result-tracking/records.json (F-11) and .enterprise-data/knowledge/retrospectives.json.
+  const server=makeServer(store,{retrospective:{results:ResultTrackingStore.atDataRoot(dataRoot),knowledge:RetrospectiveKnowledgeStore.atDataRoot(dataRoot)},aiUsage:AiUsageLedger.atDataRoot(dataRoot),v1:{calendar:{feeds:IcsFeedStore.atDataRoot(dataRoot),opportunities:opportunityCalendarSourceFromEnv(store.db)}}});
   server.listen(5186,'127.0.0.1',()=>console.log('Enterprise calendar: http://127.0.0.1:5186'));
   const stop=()=>server.close(()=>{store.close();process.exit(0);});
   process.on('SIGINT',stop);process.on('SIGTERM',stop);

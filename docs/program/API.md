@@ -1030,3 +1030,19 @@ F-12 연동 테스트는 실제 collector 함수·계약 변환·loopback API/�
 - GET `/v1/projects/{id}/completed-events?cursor=&limit=`: Studio·event:read+portfolio:read·같은 project grant 필요. 기존 WorkStore의 공모전 completed 전환 transaction에 durable work_outbox project.completed를1개 추가한다. terminal 재전환은 거부하고 event기록실패는 상태전환도롤백한다. scoped feed는 event.schema의 project.completed·project revision·빈payload만 반환한다. 제목/개인경험은 싣지 않는다. global EventLog.append는 해당type을거부하고 공용event feed로내보내지않는다. 새 polling feed는 보존된 work_outbox를 source로 쓰며 cursor는workspace/project/마지막version에묶인다.
 - Studio 소비자는 공유계약 검증 뒤 source/owner/actor/로컬project를 고정하고 증빙을unreviewed/private, 공고를immutable revision/digest·지원자격unknown, 완료를draft/사실·역할unknown·publish:false로만보관한다. 페이지·아이템·header멱등receipt·cursor를 같은SQLite transaction에저장한다. 같은키다른본문409, 같은remote ID다른내용409·전체rollback, JSON키순서는동일내용이다. 기존 로컬claim/application/document를 덮어쓰지 않는다.
 - 연결은 기본disabled·서버전용주입형 loopback GET만 허용·redirect금지·10초/1MiB상한이다. 토큰env읽기/운영연결/자동poller는없다. UI수동응답JSON은preview+명시확인후같은도메인가져오기를쓴다. 이는실사용자증빙/운영연결검증이아니며 개인데이터는Studio에만둔다.
+
+## F-5 회고 → 지식·아카데미 교재 후보 (2026-12-05, 코드·합성 수용 범위)
+
+내부 `/api`(Enterprise Store principal, `src/server.mjs`)에 기존 `knowledge:read`/`knowledge:curate` scope로 4개 경로를 추가했다. 새 scope는 없다. workspace와 입력자(enteredBy)는 인증된 principal에서만 정하고 본문에서 받지 않는다. `makeServer({retrospective:{results,knowledge,ledger?}})`가 없으면 scope 검사 뒤 503(fail closed)이다. 기본 실행은 데이터 루트의 `result-tracking/records.json`(F-11)과 `knowledge/retrospectives.json`을 연결한다.
+
+| 메서드 · 경로 | Scope | 요청 | 응답 · 특이 오류 · 멱등 |
+|---|---|---|---|
+| GET `/api/knowledge/retrospectives` | `knowledge:read` | — | 200 `{records:[...]}` 결과별 최신 revision. 각 record에 `outcomeChangedSinceCapture`(F-11에 더 새 결과 입력이 있으면 true) |
+| GET `/api/knowledge/retrospective?opportunityId=` | `knowledge:read` | — | 200 `{record,revisions:[{revision,contentSha256,previousSha256,capturedAt,capturedBy}]}`. 없음 404, id 형식 400 |
+| POST `/api/knowledge/retrospectives` | `knowledge:curate` | `{opportunityId, feedback?:[{text,sourceKind(official_notice/judge_sheet/email/oral/other),sourceRef?,issuedOn?(YYYY-MM-DD)}] (0~20), submission?:{description?,ref?}}` | 201 `{record,replayed}`. 같은 내용 재요청은 `replayed:true`(같은 revision). 결과·지원 revision·최신 공고 revision·제출 설명·심사평이 바뀌면 revision+1, 이전 revision 보존. 지원 기록 없음 404, 결과 미입력/`unknown` 409, 알 수 없는 필드 400 |
+| GET `/api/academy/material-candidates` | `knowledge:read` | — | 200 `{candidates:[{candidateId,resultId,opportunityId,knowledgeRevision,outcome,feedbackCount,feedbackIds,lessonTags,label:'교재 후보',status:'needs_person_review',published:false,assignedRoles:[]}]}`. 심사평이 1개 이상인 결과만. 원문은 knowledge record에만 둔다 |
+
+- record: `kind:'knowledge_record'`, `recordType:'result_retrospective'`, `resultId:'result:<opportunityId>'`(F-11 후속 후보와 같은 키). `source`에 opportunityId·지원 revision·최신 공고 revision(ledger가 있을 때)·결과 입력자/시각/증빙 참조를 둔다. 심사평 `text`는 입력 그대로(공백·줄바꿈 포함) 저장하고 SHA-256을 함께 둔다. 이미 있던 심사평 항목은 처음 입력자·시각을 유지한다.
+- `lessonTags`는 고정 키워드 표(`LESSON_RULES`)의 주제 언급 표시다(`method:'keyword_rule'`, `meaning:'topic_mentioned'`, `verified:false`). 긍정/부정 판단이 아니다. `summary`는 항상 null·`summaryStatus:'left_for_person'`, `aiUsed:false`. 심사평을 만들어 내지 않는다(없으면 `feedbackStatus:'none_entered'`).
+- 저장은 JSON(0600, 원자적 rename)이며 SQLite `knowledge_record`(draft artifact 기반) 스키마는 바꾸지 않았다. 파일이 손상되거나 심사평 원문/해시·revision 사슬이 맞지 않으면 읽기·쓰기 모두 503으로 멈추고 파일을 덮어쓰지 않는다.
+- 범위 밖: F-11 지원·결과 입력용 HTTP 경로(아직 라이브러리만), 아카데미 교재 게시/직무 배정(163개 직무 구조 변경 없음), 명령 카탈로그 등록(카탈로그 검사가 요구하지 않음), 실제 사용자 데이터 검증.
