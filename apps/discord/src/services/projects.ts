@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../storage/atomic-file.js";
+import { assertJsonStateWritable, readWorkStoreProjects, stateSourceConfig } from "../storage/workstore-state.js";
 import type { RepositoryRef } from "./github.js";
 
 export type ProjectRepositoryRole = "frontend" | "backend" | "other";
@@ -53,7 +54,7 @@ export type StoredProject = {
 
 const DATA_FILE = resolve(process.cwd(), "data", "projects.json");
 
-async function readProjects(): Promise<StoredProject[]> {
+async function readLocalProjects(): Promise<StoredProject[]> {
   try {
     const content = await readFile(DATA_FILE, "utf8");
     return JSON.parse(content) as StoredProject[];
@@ -62,7 +63,15 @@ async function readProjects(): Promise<StoredProject[]> {
   }
 }
 
+// Default (ISEOL_STATE_SOURCE unset/json): the JSON file, unchanged. workstore: see storage/workstore-state.ts (P1-K2).
+async function readProjects(): Promise<StoredProject[]> {
+  const local = await readLocalProjects();
+  const source = stateSourceConfig();
+  return source.source === "workstore" ? readWorkStoreProjects(source, local) : local;
+}
+
 async function writeProjects(projects: StoredProject[]): Promise<void> {
+  assertJsonStateWritable("projects.json");
   await writeJsonAtomic(DATA_FILE, projects);
 }
 

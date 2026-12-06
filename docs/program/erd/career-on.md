@@ -1,6 +1,6 @@
 # 구인윤(career-on) ERD — 자동 생성
 
-생성: `node scripts/generate-erd.mjs` · 테이블 114개 · 외래키 117개
+생성: `node scripts/generate-erd.mjs` · 테이블 125개 · 외래키 122개
 실제 스키마(`src/*-schema.mjs`, `store.mjs`)로 임시 DB를 만들어 읽은 결과다. 손으로 고치지 말고 스크립트를 다시 실행한다.
 
 대부분의 테이블은 `workspace` 열로 격리되고, JSON `data` 열에 도메인 값을 담는다. 외래키가 선언되지 않은 논리 관계(예: id 참조)는 아래 그림에 나타나지 않는다.
@@ -56,6 +56,7 @@ erDiagram
   project ||--o{ development_brief : "workspace+project_id"
   development_brief ||--o{ development_stage : "workspace+project_id+project_version"
   task ||--o{ development_stage : "workspace+task_id"
+  discord_state_migration ||--o{ discord_state_migration_row : "migration_id"
   run ||--o{ draft_artifact : "workspace+run_id"
   principal ||--o{ employee : "principal_id"
   employee ||--o{ employee_ai_assignment : "workspace+employee_id"
@@ -66,6 +67,7 @@ erDiagram
   evidence_source ||--o{ evidence_quarantine : "workspace+source_id"
   evidence_source ||--o{ evidence_review : "workspace+source_id"
   project ||--o{ evidence_source : "workspace+project_id"
+  task ||--o{ external_link : "workspace+task_id"
   project ||--o{ finance_entry : "workspace+project_id"
   finance_entry ||--o{ finance_review : "workspace+entry_id"
   project ||--o{ gpt_handoff : "workspace+project_id"
@@ -77,6 +79,7 @@ erDiagram
   knowledge_record ||--o{ improvement_review : "workspace+candidate_id"
   improvement_plan ||--o{ improvement_review : "workspace+baseline_id"
   intake_receipt ||--o{ intake_receipt_digest : "workspace+batch_id"
+  project ||--o{ integration_hook : "workspace+project_id"
   issue_delegation ||--o{ issue_decision : "workspace+grant_id"
   employee ||--o{ issue_delegation : "workspace+employee_id"
   management_issue ||--o{ issue_delegation : "workspace+issue_key"
@@ -115,6 +118,7 @@ erDiagram
   run ||--o{ run_log : "workspace+run_id"
   project ||--o{ schedule_observation : "workspace+project_id"
   employee ||--o{ service_worker : "workspace+employee_id"
+  integration_source ||--o{ source_cursor : "workspace+source_id"
   project ||--o{ special_instruction : "workspace+project_id"
   special_instruction ||--o{ special_instruction_audit : "workspace+instruction_id"
   employee ||--o{ specialist_attempt : "workspace+employee_id"
@@ -122,6 +126,7 @@ erDiagram
   project ||--o{ task : "workspace+project_id"
   task ||--o{ task_grant : "workspace+task_id"
   employee ||--o{ task_grant : "workspace+employee_id"
+  team_vote ||--o{ team_vote_ballot : "workspace+vote_id"
   tool_plan ||--o{ tool_approval : "workspace+task_id+task_version"
   task ||--o{ tool_plan : "workspace+task_id"
   run_authorization ||--o{ tool_receipt : "workspace+run_id+generation"
@@ -325,6 +330,20 @@ erDiagram
 | actor | TEXT |  | Y |
 | at | TEXT |  | Y |
 | data | TEXT |  | Y |
+
+### calendar_sync
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| external_key | TEXT | 2 | Y |
+| provider | TEXT |  | Y |
+| project_id | TEXT |  | Y |
+| calendar_id | TEXT |  | Y |
+| event_id | TEXT |  | Y |
+| source | TEXT |  | Y |
+| repository | TEXT |  |  |
+| number | INTEGER |  |  |
 
 ### candidate_batch_receipt
 
@@ -631,6 +650,27 @@ erDiagram
 | project_version | INTEGER |  | Y |
 | stage | TEXT |  | Y |
 
+### discord_state_migration
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| installation_id | TEXT | 2 | Y |
+| migration_id | TEXT |  | Y |
+| source_digest | TEXT |  | Y |
+| receipt | TEXT |  | Y |
+| applied_at | TEXT |  | Y |
+
+### discord_state_migration_row
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| migration_id | TEXT | 1 | Y |
+| seq | INTEGER | 2 | Y |
+| table_name | TEXT |  | Y |
+| row_key | TEXT |  | Y |
+| row_digest | TEXT |  | Y |
+
 ### draft_artifact
 
 | 열 | 타입 | PK | NOT NULL |
@@ -747,6 +787,16 @@ erDiagram
 | actor | TEXT |  | Y |
 | at | INTEGER |  | Y |
 
+### external_link
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| task_id | TEXT | 2 | Y |
+| provider | TEXT | 3 | Y |
+| ref | TEXT |  | Y |
+| url | TEXT |  |  |
+
 ### finance_entry
 
 | 열 | 타입 | PK | NOT NULL |
@@ -853,6 +903,30 @@ erDiagram
 | workspace | TEXT | 1 | Y |
 | batch_id | TEXT | 2 | Y |
 | payload_digest | TEXT |  | Y |
+
+### integration_hook
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| project_id | TEXT | 2 | Y |
+| provider | TEXT | 3 | Y |
+| side | TEXT | 4 | Y |
+| purpose | TEXT | 5 | Y |
+| repo | TEXT |  | Y |
+| hook_id | INTEGER |  | Y |
+| created_at | TEXT |  | Y |
+
+### integration_source
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| source_id | TEXT | 2 | Y |
+| project_id | TEXT |  | Y |
+| provider | TEXT |  | Y |
+| external_ref | TEXT |  |  |
+| url | TEXT |  |  |
 
 ### issue_decision
 
@@ -1224,6 +1298,17 @@ erDiagram
 | evidence | TEXT |  | Y |
 | at | INTEGER |  | Y |
 
+### review_run
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| repo | TEXT | 2 | Y |
+| pull_number | INTEGER | 3 | Y |
+| head_sha | TEXT | 4 | Y |
+| state | TEXT |  | Y |
+| reviewed_at | TEXT |  | Y |
+
 ### reward_approval
 
 | 열 | 타입 | PK | NOT NULL |
@@ -1309,6 +1394,18 @@ erDiagram
 | observed_day | TEXT |  | Y |
 | data | TEXT |  | Y |
 
+### scrum_entry
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| project_id | TEXT | 2 | Y |
+| member_ref | TEXT | 3 | Y |
+| date_kst | TEXT | 4 | Y |
+| todo | TEXT |  | Y |
+| did | TEXT |  | Y |
+| updated_at | TEXT |  | Y |
+
 ### service_worker
 
 | 열 | 타입 | PK | NOT NULL |
@@ -1319,6 +1416,16 @@ erDiagram
 | state | TEXT |  | Y |
 | created_by | TEXT |  | Y |
 | created_at | TEXT |  | Y |
+
+### source_cursor
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| source_id | TEXT | 2 | Y |
+| cursor_kind | TEXT | 3 | Y |
+| cursor | TEXT |  | Y |
+| updated_at | TEXT |  | Y |
 
 ### special_instruction
 
@@ -1406,6 +1513,31 @@ erDiagram
 | expires_at | INTEGER |  | Y |
 | revoked_at | INTEGER |  |  |
 | evidence | TEXT |  | Y |
+
+### team_vote
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| vote_id | TEXT | 2 | Y |
+| subject_kind | TEXT |  | Y |
+| subject_id | TEXT |  | Y |
+| subject_snapshot | TEXT |  | Y |
+| eligible_refs | TEXT |  |  |
+| majority | INTEGER |  |  |
+| status | TEXT |  |  |
+| finalized | INTEGER |  | Y |
+| created_at | TEXT |  | Y |
+
+### team_vote_ballot
+
+| 열 | 타입 | PK | NOT NULL |
+|---|---|---|---|
+| workspace | TEXT | 1 | Y |
+| vote_id | TEXT | 2 | Y |
+| seq | INTEGER | 3 | Y |
+| voter_ref | TEXT |  | Y |
+| choice | TEXT |  | Y |
 
 ### tool_approval
 

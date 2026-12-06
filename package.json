@@ -69,6 +69,8 @@
     "db:migrate:v15": "node scripts/migrate-enterprise-data-v15.mjs --apply",
     "db:migrate:v15:import-ledger": "node scripts/migrate-enterprise-data-v15.mjs --import-ledger",
     "db:migrate:v15:legacy-receipts": "node scripts/migrate-enterprise-data-v15.mjs --list-legacy-receipts",
+    "db:migrate:v17:plan": "node scripts/migrate-enterprise-data-v17.mjs --plan",
+    "db:migrate:v17": "node scripts/migrate-enterprise-data-v17.mjs --apply",
     "candidates:cycle": "node scripts/candidate-ledger-cycle.mjs",
     "db:migrate:v1-staging:v12": "node scripts/migrate-v1-staging-v12.mjs --apply",
     "gpt:verify:live": "node scripts/verify-live-gpt-access.mjs",

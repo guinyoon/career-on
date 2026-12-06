@@ -631,7 +631,7 @@ PS-I3 보완: query는 `state`(`open|needs_review|closed|cancelled`), `kind`(`sc
 
 `collection.failed`는 `{schemaVersion:1,eventId,sequence,occurredAt,type:"collection.failed",subjectRef:{kind:"collection_run",id},payload:{schemaVersion:1}}`이다. 순번은 작업공간별로 증가하고, 실행 관측 시각은 UTC ISO 8601로 정규화한다. 출처·배치 ID·URL·오류 원문을 담지 않는다. 실패 접수 트랜잭션이 `(workspace,producer,observedMs)` 영수증과 이벤트를 함께 저장하므로 보존 삭제 뒤의 늦은 실패 배치도 다시 발행하지 않는다.
 
-이 저장소는 Enterprise schema V16이 필요하다. 기존 DB는 서버가 자동 변경하지 않으며, 운영자는 별도 승인 후 `scripts/migrate-enterprise-data-v16.mjs --plan`과 `--apply`로 검토·백업·검증을 수행한다. 이번 구현 검증은 임시 합성 DB만 사용한다.
+이 저장소는 Enterprise schema V17이 필요하다(V16 + P1-K2 Discord 상태 테이블). 기존 DB는 서버가 자동 변경하지 않으며, 운영자는 별도 승인 후 `scripts/migrate-enterprise-data-v17.mjs --plan`과 `--apply`로 검토·백업·검증을 수행한다. V16 스크립트는 V17 코드에서 실행을 거부한다. 이번 구현 검증은 임시 합성 DB만 사용한다.
 
 **[구현 확인] GET `/v1/events?cursor=<cursor>&limit=&types=`** — `event:read` 스코프. 기존 `after` 별칭도 받는다. `cursor`와 `after`를 동시에 보내면 400이다. `limit`은 1–100이며 기본 50이다.
 ```json

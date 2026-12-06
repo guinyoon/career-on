@@ -123,6 +123,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · P1-K2 이설 data/*.json → WorkStore 이전 · feat/P1-K2-discord-state (미push)
+
+- [한 일] erd/iseol.md §2 배치대로 스키마 V17(`src/discord-state-schema.mjs`: integration_hook·integration_source·source_cursor·external_link·team_vote·team_vote_ballot·scrum_entry·review_run·calendar_sync + 영수증 2표)을 추가했다. PROJECT·PROJECT_TASK는 기존 `project`·`task`(+`work_history`, outbox 없음)로 같은 ID를 유지해 옮긴다. `src/discord-state.mjs`·`scripts/migrate-discord-state.mjs`: `--plan`(읽기 전용, 메모리 리허설)·`--apply`(백업 후 1트랜잭션, 투영 digest 검증 뒤 COMMIT, 영수증)·`--verify`·`--rollback`(바뀐 행이 없을 때만 영수증 행 정확히 삭제). 설치별 1회: 같은 원본 재실행은 변경 없음, 바뀐 원본은 거부. `scripts/migrate-enterprise-data-v17.mjs`가 V16 스크립트를 대체한다.
+- [유지·비밀] Discord 채널·메시지·길드 ID, 스크럼 알림 날짜, 공모전 피드, GitHub 사용자 연결, 음악·음성은 apps/discord JSON에 그대로 둔다. 원본 JSON은 읽기만 한다. `google-oauth.json`·`.enc`는 열지 않고 존재 여부만 보고한다. 보고서는 필드 위치·개수·digest만 담고 값은 담지 않는다.
+- [봇] `ISEOL_STATE_SOURCE=workstore`(+`ISEOL_WORKSTORE_DB`, `ISEOL_WORKSTORE_WORKSPACE`)일 때만 프로젝트·업무를 DB에서 읽기 전용으로 읽고 Discord 필드는 JSON에서 합친다. 이 모드에서는 projects.json·project-tasks.json 쓰기를 거부한다. 기본값(미설정/json)은 동작 변화 없음.
+- [검증] 합성 데이터·임시 DB만. `npm run verify` 종료 0: 1169/1156/0/13, MCP 24/24, CLI 34/34. `npm run typecheck:discord` 0, `npm run test:discord` 302/302. `node scripts/check-feature-list.mjs` 0, `git diff --check` 0. 리허설: plan ready 36행, 8개 파일 투영 digest 일치, 재실행 무변경, rollback 36행 삭제 후 전체 표 이전 상태와 동일, 원본 바이트 불변, 합성 비밀 표식 DB·출력 부재.
+- [대기·남은 일] risk:data-migration 창업자 확인 전이라 feature-list는 `blocked`(founderConfirmed 미기입). 실제 data/ 이전·V17 운영 적용은 각각 별도 승인. 소유 밖 수정(store.mjs·schema-migration.mjs, 스키마 버전 테스트, apps/discord 2개 서비스, ERD 재생성, API.md·GO-LIVE.md 안내)은 통합 때 조율자 확인 필요. 남은 일: 나머지 엔티티 봇 읽기 전환, 쓰기 API 전환, 봇 전용 저장소(discord_binding), team_vote의 opportunity revision 연결.
+
 ### 2026-12-05 · P1-L 웹훅 unknown·pending 운영 처리 로컬 후보 · 코드 4ea74e5
 
 - [한 일] 브랜치 `feat/P1-L-webhook-pending`(origin/develop 98a1a5c 기준). `GitHubDeliveryStore`가 서명 확인된 원문·이벤트를 저장하고, P1-C 이전 표는 그 자리에서 열을 추가한다. 봇 호스트 전용 CLI `npm run github:deliveries[:prod] -- list|show|reprocess|resolve|purge`(`apps/discord/src/services/github-webhook-cli.ts`). Discord 명령으로 열지 않은 이유: 여러 서버가 기록을 공유하므로 서버 관리자 권한으로는 경계가 맞지 않는다. 관리자 경계는 호스트 셸·`data/` 접근이고, 변경 명령은 `GITHUB_DELIVERY_OPERATOR` 이름을 기록에 남긴다.

@@ -6,6 +6,8 @@
 
 근거는 [HANDOVER §6](HANDOVER.md#6-승인-범위-무엇이-허용되고-무엇이-별도-승인인가), [레인 공통 규칙](lanes/README.md), 제브리스 `AGENTS.md`·`README.md`·`tools/deploy-guard.sh`다. HANDOVER §4.1의 V15 명령은 과거 기록이다. 현재 Enterprise 목표 버전은 **V16**이며 아래 V16 스크립트를 직접 사용한다.
 
+> P1-K2(2026-12-05, 미통합·창업자 확인 대기) 이후 develop 코드는 **V17**을 목표로 하며 `scripts/migrate-enterprise-data-v16.mjs`는 그 코드에서 실행을 거부한다. 아래 V16 절차는 V16을 목표로 하는 승인 SHA의 체크아웃에서만 유효하다. V17 코드로 반영한다면 같은 절차를 `scripts/migrate-enterprise-data-v17.mjs`로 바꾸고, V17 적용과 이설 상태 이전(`scripts/migrate-discord-state.mjs`)은 각각 별도 승인을 받는다.
+
 ## 0. 승인 전 준비 — 합성 검수만 완료
 
 - [x] V16 스크립트 `scripts/migrate-enterprise-data-v16.mjs`를 확인했다. F-12 커밋 `c4dd542`에 이미 포함되어 있어 같은 스크립트로 리허설했다.

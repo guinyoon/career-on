@@ -1,6 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-export const SCHEMA_VERSION=16;
+export const SCHEMA_VERSION=17;
+const V16_DIGEST='b31b9f80483e9fdbfb6af4fcd87dd348f6147c10dc7b1857dcae3efb5ccb606b';
+// V17 (P1-K2) adds the iseol Discord state placement tables (discord-state-schema.mjs). V16 is pinned above.
 const V15_DIGEST='78d3d22e4ab522c7cf40bdc2199022c8b7565d533d7bb9068baf203aba8d57cd';
 // V16 adds workspace collection feeds and permanent failure publication receipts. V15 is pinned above.
 const V14_DIGEST='72afac2afbd3b33525b29f0f4bd92ea5fb2e7118e0869ed89f57c9427d88275f';
@@ -40,7 +42,7 @@ export function schemaManifest(schemas){
 export function inspectSchema(db,schemas){
  const {expected,digest,version}=schemaManifest(schemas),current=db.prepare('PRAGMA user_version').get().user_version,actual=objects(db);
  if(!Number.isInteger(current)||current<0||current>version)throw Error('unsupported database version');
- if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST,6:V6_DIGEST,7:V7_DIGEST,8:V8_DIGEST,9:V9_DIGEST,10:V10_DIGEST,11:V11_DIGEST,12:V12_DIGEST,13:V13_DIGEST,14:V14_DIGEST,15:V15_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
+ if(current>=1&&current<SCHEMA_VERSION){const previous=schemaManifest(schemas.slice(0,current-SCHEMA_VERSION));if(previous.digest!==({1:V1_DIGEST,2:V2_DIGEST,3:V3_DIGEST,4:V4_DIGEST,5:V5_DIGEST,6:V6_DIGEST,7:V7_DIGEST,8:V8_DIGEST,9:V9_DIGEST,10:V10_DIGEST,11:V11_DIGEST,12:V12_DIGEST,13:V13_DIGEST,14:V14_DIGEST,15:V15_DIGEST,16:V16_DIGEST})[current])throw Error('migration baseline mismatch');validate(actual,previous.expected);}else validate(actual,expected,{allowMissing:current===0});
  return {version:current,targetVersion:version,existingObjects:actual.length,expectedObjects:expected.length,missingObjects:expected.length-actual.length,schemaDigest:digest,compatible:true};
 }
 export function migrateSchema(db,schemas,{initialize=false,allowLegacyMigration=true,verifyBeforeCommit=null}={}){

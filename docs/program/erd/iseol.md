@@ -297,3 +297,24 @@ erDiagram
 2. 일회성 import 스크립트로 `projects.json`, `project-tasks.json`, `daily-scrum.json`, `contest-votes.json`을 백엔드로 옮긴다. 같은 ID를 유지하고, 다시 실행해도 결과가 같게(멱등) 만든다. 원본 파일은 보관(삭제 금지).
 3. 봇 쓰기를 API로 전환한 뒤 해당 JSON 파일 쓰기 코드를 제거한다.
 4. Discord 설정 파일은 `apps/discord` 전용 저장소(작은 SQLite 1개 권장)로 모아 동시 쓰기 문제를 없앤다.
+
+## 3. P1-K2 구현 (Enterprise schema V17) [구현 확인 · 합성 데이터만]
+
+§2의 백엔드 배치를 스키마 V17(`src/discord-state-schema.mjs`)과 설치별 1회 이전 도구(`src/discord-state.mjs`, `scripts/migrate-discord-state.mjs`)로 구현했다. 실제 `data/*.json` 이전은 창업자 승인 후에만 실행한다(risk:data-migration).
+
+| 원본 | 대상 | §2와 다른 점 |
+|---|---|---|
+| PROJECT 이름·조직·저장소 쌍 | `project` (`data.origin="iseol"`, `repositories:[{side,owner,repo,url}]`, 원래 역할 목록은 `repositoryRoles`, `kind=development`, 부서는 `--department`, 기본 H) | 같은 ID 유지 |
+| PROJECT hook id 4종 | `integration_hook(project_id, provider, side, purpose=feed\|automation, repo, hook_id)` | 단일 저장소가 두 슬롯을 쓰므로 `side` 열 추가 |
+| PROJECT Figma·Notion·Google Calendar | `integration_source` (`figma:`·`notion:`·`google-calendar:<projectId>`) + `source_cursor` (`webhook-id`, `last-version-id`, `known-comment-ids`, `last-edited-time`) | `calendarId`·`calendarUrl`도 연동 원본으로 둔다 |
+| PROJECT_TASK | `task` (`data.origin="iseol"`, 원래 시각·작성자는 `data.iseol`) + `external_link`(github-issue, google-calendar-event) | 작업마다 공급자당 1개 링크 |
+| CONTEST_VOTE | `team_vote`(카드 스냅샷은 `subject_snapshot`) + `team_vote_ballot`(`voter_ref=discord:<id>`, 순서 `seq`) | `opportunity`/revision 연결은 하지 않았다. 이설 데이터에 안정된 opportunityId가 없다 |
+| DAILY_SCRUM_RECORD | `scrum_entry` (`member_ref=discord:<id>`) | — |
+| REVIEW_STATE / CALENDAR_MAPPING | `review_run` / `calendar_sync` | — |
+| COMMIT_FEED_STATE / AUTOMATION_POLL_REPO | `integration_source`(`github-commit-feed:<key>`, `github-automation:<projectId:repo>`) + `source_cursor`(`commit-feed`, `milestones`) | `activity` 기록은 만들지 않는다 |
+
+- **옮기지 않는 것**: 길드·카테고리·채널·메시지 ID(PROJECT, TASK, VOTE, SCRUM, COMMIT_FEED의 Discord 필드), `daily-scrum.json`의 `reminderDates`, 공모전 피드 2종, `github-users.json`, 음악·음성. §2대로 apps/discord에 남으며 JSON 파일 그대로다. `discord_binding` 등 봇 전용 저장소(이관 순서 4)는 아직 없다.
+- **비밀값**: `google-oauth.json`·`google-oauth.enc`는 열지 않는다. 보고서에는 존재 여부만 적는다.
+- **영수증과 되돌리기**: `discord_state_migration`(작업공간+설치 ID당 1행, 원본 파일 SHA-256, 이전 전 표 digest)과 `discord_state_migration_row`(넣은 행의 키·digest). 같은 원본으로 다시 실행하면 변경 없음, 원본이 바뀌면 거부. `--rollback`은 영수증 행이 이전 뒤 바뀌지 않았는지 확인하고 정확히 그 행만 지운다. 바뀐 행이나 이전 뒤 생긴 하위 업무가 있으면 전체를 거부한다.
+- **검증**: 원본의 백엔드 필드 투영과 DB에서 복원한 투영의 digest가 같아야 COMMIT한다. 알 수 없는 필드, 잘못된 형태, 프로젝트 없는 업무, 기존 행 충돌은 dry-run에서 위치만 보고하고 적용을 막는다(값은 출력하지 않는다).
+- **봇 읽기**: `ISEOL_STATE_SOURCE=workstore`(+`ISEOL_WORKSTORE_DB`, `ISEOL_WORKSTORE_WORKSPACE`)일 때만 프로젝트·업무를 DB에서 읽기 전용으로 읽고 Discord 필드는 JSON에서 합친다. 이 모드에서 두 JSON 파일 쓰기는 거부한다. 기본값은 기존 JSON 동작이다. 투표·스크럼·리뷰·캘린더·피드 상태의 읽기 전환과 쓰기 API 전환(이관 순서 3)은 남은 일이다.
