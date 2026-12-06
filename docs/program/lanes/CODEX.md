@@ -123,6 +123,22 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-06 · 묶음 6 위험 항목 4건 통합 · Claude(창업자 확인)
+
+- [한 일] 창업자 확인("ㅇㅇ 진행해", 추천 정책대로, 2026-12-06) 후 P1-L → P1-K2 → X-7 → F-13 순서로 최신 develop 위에 rebase·재검증·squash·push. 각 항목 `evidence.founderConfirmed: 2026-12-06`.
+- [검증] 마지막(F-13) 기준 verify 1171 pass/0 fail/13 skip, MCP 24/24, CLI 34/34, 확장 34/34, typecheck:discord 0, test:discord 337/337, 명령 카탈로그 34, feature-list 일치, diff --check 0.
+- [충돌 정리] `apps/discord/package.json` 테스트 목록은 양쪽을 모두 남기고, §8 기록도 양쪽을 모두 남겼다.
+- [운영에서 따로 승인] P1-L 실제 재처리·삭제, P1-K2 V17 운영 적용과 실제 data/ 이전, X-7 허용 목록 설정과 principal 발급, F-13 `/recruit` 명령 등록·계정 매핑·팀원 추가 API(데이터 구조 변경).
+
+### 2026-12-06 · F-13 팀원 모집 · feat/F-13-team-recruit (Claude 단건, 미push)
+
+- [구현] `apps/discord/src/services/team-recruit.ts`(순수 상태 전이+`data/team-recruit.json` 0600 저장, 손상 시 fail-closed), `team-recruit-backend.ts`(백엔드 확인·actorRef), `team-recruit-discord.ts`(`/recruit open|mine|forget`, 모집 글 버튼, 역할 선택, 소개 모달, 리드 검토 패널, 5분 마감·보존 점검). index·register-commands·guild-reset 연결.
+- [흐름] 리드(프로젝트 카테고리 채널 관리 권한)가 프로젝트 채널에서 역할·기술·마감·인원·백엔드 프로젝트 id로 글을 올림 → 팀원이 [지원하기]로 역할+소개(선택) → 리드만 ephemeral 검토 화면에서 수락/거절 → 수락은 멱등, 프로젝트당 팀원 기록 1건, 인원이 차면 마감.
+- [개인정보] 저장 신원은 Discord 사용자 id뿐(프로필·DM·메시지 미수집). 소개는 리드 ephemeral에만, 결정 시 삭제. 공개 글은 수만, 멘션 없음. 본인 지원 취소=삭제, `/recruit forget` 전체 삭제, 마감 30일 뒤 자동 삭제, 서버 초기화 시 삭제. 이메일·전화번호 거부. 백엔드로 Discord id 미전송(F-3처럼 운영자 매핑 `TEAM_RECRUIT_ACTOR_BINDINGS`의 불투명 actorRef만).
+- [백엔드] 기존 `GET /v1/projects/{id}/tasks?limit=1`(team:read)로 프로젝트 확인(404면 게시 거부). /v1 팀원 쓰기 경로 없음 → 로컬 `needs_backend`/`needs_actor_binding`로 기록, 아무것도 보내지 않음. 제안 경로는 API.md F-13 절.
+- [검증] npm run verify 종료0: 본체 1172/1159통과/실패0/skip13·MCP24/24·CLI34/34·카탈로그33. typecheck:discord 0, test:discord 318/318(신규 21). check-feature-list·git diff --check 0. 합성 id만, 토큰·Discord 로그인·실메시지 0.
+- [남음] 창업자 대기: risk privacy라 push 확인 필요(founder push confirmation pending). /v1 팀원 쓰기 경로+스키마(data-migration), 실제 actorRef 매핑·principal·`recruit` 명령 등록 승인, 실 Discord 왕복 검증, 합류자 프로젝트 채널 권한 부여는 범위 밖.
+
 ### 2026-12-06 · X-7 라우터 Origin 예외 후보 · feat/X-7-browser-extension (push 안 함, 창업자 확인 대기)
 
 - [한 일] `src/api-v1/router.mjs`: Origin 헤더가 있는 요청은 계속 403 `forbidden`이고, 예외는 (1) `Origin`이 `CAREERON_V1_EXTENSION_ORIGINS`(쉼표 구분 `[a-p]{32}` 최대 8개, 기본 비어 있음, 형식 오류 하나면 전체 불허)의 `chrome-extension://<id>`와 정확히 일치 (2) `POST /v1/candidates/batches` (3) 주체 `plugin:browser-extension`을 모두 만족할 때뿐이다. (1)(2)는 인증 전, (3)은 인증 직후 라우트 조회 전에 검사한다. CORS 헤더·OPTIONS 처리 없음(호스트 권한 받은 확장 페이지는 CORS 대상 아님). `extensionOrigins()` 상태 노출.

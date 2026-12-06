@@ -4,6 +4,7 @@ import { writeJsonAtomic } from "../storage/atomic-file.js";
 import { ChannelType, type Guild } from "discord.js";
 import { config } from "../config.js";
 import { GitHubWebhookService, type RepositoryRef } from "./github.js";
+import { purgeGuild, TeamRecruitStore } from "./team-recruit.js";
 
 const DATA_DIR = resolve(process.cwd(), "data");
 const PROJECTS_FILE = resolve(DATA_DIR, "projects.json");
@@ -189,12 +190,17 @@ export async function resetGuildState(guild: Guild): Promise<GuildResetSummary> 
     }),
   ]);
 
+  // F-13: recruitments, applications (with notes) and memberships of this guild.
+  const removedRecruitRecords = await new TeamRecruitStore(resolve(DATA_DIR, "team-recruit.json"))
+    .update((state) => purgeGuild(state, guild.id));
+
   const clearedRecords = guildProjects.length
     + guildContestFeeds.length
     + guildAudienceFeeds.length
     + guildVotes.length
     + guildJobFeeds.length
-    + removedScrumRecords;
+    + removedScrumRecords
+    + removedRecruitRecords;
 
   return {
     deletedChannels,

@@ -1765,7 +1765,7 @@
    "phase": "F",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "팀원 모집",
    "acceptance": [
     "Discord에서 모집 → 백엔드 프로젝트 연결"
@@ -1776,10 +1776,18 @@
    "owns": [
     "apps/discord/src/services/team-recruit*"
    ],
-   "evidence": null,
+   "evidence": {
+    "command": "npm run verify; npm run typecheck:discord; npm run test:discord; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "verify core 1184/1171/0fail/13skip, MCP 24/24, CLI 34/34, extension 34/34, catalog 34; typecheck:discord 0; test:discord 337/337 (re-run 2026-12-06 on X-7 9a292b0) (new team-recruit 9 + backend 5 + discord 7 = 21); synthetic ids only, no token, no Discord login, backend fetch fake only",
+    "date": "2026-12-06",
+    "commit": "feat/F-13-team-recruit (local, not pushed)",
+    "founderConfirmed": "2026-12-06"
+   },
    "risk": [
     "privacy"
-   ]
+   ],
+   "notes": "2026-12-06 Claude 단건: /recruit open|mine|forget + 모집 글 버튼(지원·취소/삭제·리드 검토·마감), 리드 전용 수락/거절, 멱등 수락(프로젝트당 팀원 1건), 마감·인원 충족 시 닫힘, 마감 30일 뒤 삭제, 메모는 리드 ephemeral 전용·결정 시 삭제, 연락처 거부. 백엔드: 기존 GET /v1/projects/{id}/tasks로 프로젝트 확인만, 팀원 쓰기 경로 없음(Needs backend, 제안 PUT /v1/projects/{id}/members/{actorRef}), actorRef는 TEAM_RECRUIT_ACTOR_BINDINGS 운영자 매핑, Discord id 미전송.  남음: /v1 팀원 쓰기 경로+스키마, 실제 매핑·principal·명령 등록 승인, 실 Discord 검증, 합류자 채널 권한 부여 | 2026-12-06 창업자 확인(\"ㅇㅇ 진행해\", 추천 정책대로) 후 develop 통합. 운영 활성화는 GO-LIVE 별도 승인."
   },
   {
    "id": "F-14",

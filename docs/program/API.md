@@ -420,7 +420,7 @@
 
 ### 1.5.2 Discord 명령 표면 [관찰]
 
-통합본 전역 등록은 `project`, `contest`(v2), `github`, `scrum` 4개다. 등록 구현은 `apps/discord/src/register-commands.ts:1–16`에 있다. 독립 보존본의 음악·음성 명령은 이 목록에 없다.
+통합본 전역 등록은 `project`, `contest`(v2), `github`, `scrum`, `recruit`(F-13) 5개다. 등록 구현은 `apps/discord/src/register-commands.ts`에 있다. 독립 보존본의 음악·음성 명령은 이 목록에 없다.
 
 ### 1.5.3 아웃바운드 통합 [관찰]
 
@@ -1048,3 +1048,9 @@ F-12 연동 테스트는 실제 collector 함수·계약 변환·loopback API/�
 - `lessonTags`는 고정 키워드 표(`LESSON_RULES`)의 주제 언급 표시다(`method:'keyword_rule'`, `meaning:'topic_mentioned'`, `verified:false`). 긍정/부정 판단이 아니다. `summary`는 항상 null·`summaryStatus:'left_for_person'`, `aiUsed:false`. 심사평을 만들어 내지 않는다(없으면 `feedbackStatus:'none_entered'`).
 - 저장은 JSON(0600, 원자적 rename)이며 SQLite `knowledge_record`(draft artifact 기반) 스키마는 바꾸지 않았다. 파일이 손상되거나 심사평 원문/해시·revision 사슬이 맞지 않으면 읽기·쓰기 모두 503으로 멈추고 파일을 덮어쓰지 않는다.
 - 범위 밖: F-11 지원·결과 입력용 HTTP 경로(아직 라이브러리만), 아카데미 교재 게시/직무 배정(163개 직무 구조 변경 없음), 명령 카탈로그 등록(카탈로그 검사가 요구하지 않음), 실제 사용자 데이터 검증.
+
+## F-13 팀원 모집 (2026-12-06, 코드·합성 수용 범위)
+
+- Discord `/recruit open|mine|forget`과 모집 글 버튼으로 모집·지원·리드 결정을 한다. 상태는 봇의 `data/team-recruit.json`에만 있다.
+- 백엔드 프로젝트 확인은 기존 `GET /v1/projects/{projectId}/tasks?limit=1`(`team:read` + `CAREERON_V1_PROJECT_TASK_GRANTS`)만 쓴다. 새 /v1 경로는 추가하지 않았다.
+- 팀원 등록 쓰기 경로는 없다(Needs backend). [제안] `PUT /v1/projects/{projectId}/members/{actorRef}`, scope `team:write` + 프로젝트 grant, 본문 `{schemaVersion:1, role, source:"discord_recruit"}`. 같은 (프로젝트, actorRef)는 덮어쓰기 = 자연 멱등. actorRef는 봇 설정 `TEAM_RECRUIT_ACTOR_BINDINGS`의 불투명 값이고 Discord id·소개·이름은 보내지 않는다. 봇은 이 요청을 만들 수 있지만(`membershipLinkRequest`, `sent:false`) 보내지 않는다. 구현하려면 프로젝트 팀원 테이블(스키마 변경, data-migration)과 승인이 필요하다.

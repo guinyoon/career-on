@@ -24,6 +24,7 @@ Discord 안에서 프로젝트 생성부터 작업, Scrum, GitHub, Calendar, 코
 - 작업 생성 → GitHub Issue + Discord 작업 카드 + Google Calendar 일정 연결
 - 작업 완료/수정 시 GitHub Issue와 Calendar 상태 동기화
 - 버튼 기반 Daily Scrum 작성/수정/전날 TODO carry
+- `/recruit` 팀원 모집: 모집 글 → 버튼 지원 → 리드 수락/거절 → 프로젝트 팀원 기록(F-13)
 - Discord 사용자 ↔ GitHub 사용자명 1회 연결 후 재사용
 - Google Calendar 원클릭 OAuth 연결
 - GitHub Actions 기반 무료 정적분석 Code Review
@@ -656,3 +657,20 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 - 백엔드에는 대응하는 프로젝트 grant와 `CAREERON_V1_ACTIVITY_SCRUM_ACTOR_GRANTS`가 필요하다. 실제 사용자 매핑과 운영 principal 설정은 별도 승인 뒤 비밀·설정 관리 경로에 둔다.
 
 잘못된 매핑·권한 없음·응답 오류·조회 시간 초과는 수동 작성으로 돌아간다. 조회와 본문 읽기는 400ms·64KiB, 표시 초안은 근거 URL을 자르지 않는 900자 이내다. 초안 일부만 표시하면 DID 라벨에 일부임을 표시한다. 채널 권한 재조회를 포함한 실제 Discord 전체 응답 시간은 별도 검증이 필요하다.
+
+## 팀원 모집 (F-13)
+
+프로젝트 리드가 프로젝트 채널에서 `/recruit open`으로 모집 글을 올리고, 팀원은 글의 버튼으로 지원한다.
+
+- `/recruit open`: 프로젝트 카테고리 관리 권한(채널 관리)이 있는 사람만 쓴다. 모달에 역할(쉼표·줄바꿈), 필요 기술, 마감(KST `YYYY-MM-DD` 또는 `YYYY-MM-DD HH:mm`, 90일 이내), 인원(1~20, 선택), 백엔드 프로젝트 id(선택)를 적는다.
+- 모집 글: 역할·기술·인원·마감·백엔드 프로젝트·지원/합류 수만 공개한다. 멘션 알림을 보내지 않는다. 버튼은 [지원하기] [내 지원 취소·삭제] [지원자 보기 (리드)] [모집 마감 (리드)].
+- 지원: 역할을 고르고 한 줄 소개(선택, 300자)를 적는다. 소개는 리드의 비공개(ephemeral) 검토 화면에만 보이고 수락·거절하면 지워진다. 이메일·전화번호는 받지 않는다.
+- 수락·거절과 마감은 모집한 리드만 한다. 같은 사람을 다시 수락해도 팀원 기록은 프로젝트당 하나다. 인원이 차거나 마감 시각이 되면 새 지원을 막는다(5분 주기 점검). 마감 뒤에도 대기 지원자는 결정할 수 있다.
+- `/recruit mine`은 내 지원 현황만, `/recruit forget`은 이 서버의 내 지원·팀원 기록·내가 연 모집을 모두 지운다. 마감 30일 뒤 모집과 지원 기록은 자동 삭제된다. 서버 초기화(`!관리자권한초기화`)도 함께 지운다.
+- 저장: `data/team-recruit.json`(0600, 원자적 쓰기, 손상 시 덮어쓰지 않고 멈춤). 저장하는 신원은 Discord 사용자 id뿐이고 프로필·DM·메시지 본문은 읽지 않는다.
+
+백엔드 연결:
+
+- `TEAM_RECRUIT_API_URL`(loopback)과 `TEAM_RECRUIT_API_TOKEN`(team:read 주체)을 두면 모집 글의 백엔드 프로젝트 id를 기존 `GET /v1/projects/{projectId}/tasks?limit=1`로 확인한다. 404면 글을 올리지 않고, 그 밖의 실패는 "확인 못 함"으로 표시한다. 설정이 없으면 "백엔드 연결 설정 없음"이다.
+- `TEAM_RECRUIT_ACTOR_BINDINGS`는 합성 예시로 `[{"guildId":"fixture-guild","userId":"fixture-user","actorRef":"opaque:fixture"}]` 형태다. actorRef는 운영자가 정한 불투명 값이며 Discord id를 담을 수 없다. 중복이나 형식 오류가 있으면 전체를 쓰지 않는다.
+- /v1에는 아직 팀원 등록(쓰기) 경로가 없다(Needs backend). 수락하면 팀원 기록에 `needs_backend`(actorRef 있음) 또는 `needs_actor_binding`으로 남기고 백엔드에는 아무것도 보내지 않는다. 백엔드로 보낼 값은 프로젝트 id, actorRef, 역할뿐이며 Discord id·소개·이름은 보내지 않는다. 실제 매핑과 운영 principal 설정, 명령 등록은 별도 승인 대상이다.

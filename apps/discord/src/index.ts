@@ -47,6 +47,13 @@ import {
   handleProjectSettingsModal,
 } from "./services/project-experience/project-settings.js";
 import { handleProjectTaskButton, handleProjectTaskModal, handleProjectTaskSelect } from "./services/project-task-discord.js";
+import {
+  handleRecruitButton,
+  handleRecruitCommand,
+  handleRecruitModal,
+  handleRecruitSelect,
+  startTeamRecruitScheduler,
+} from "./services/team-recruit-discord.js";
 import { startWebhookServer } from "./services/webhook-server.js";
 
 const client = new Client({
@@ -70,6 +77,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   await ensureAllProjectExperiences(client);
   await ensureContestPrepAnnouncementChannels(client);
   startDailyScrumReminderScheduler(client);
+  startTeamRecruitScheduler(client);
 });
 
 client.on(Events.GuildCreate, (guild) => {
@@ -143,7 +151,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
       if (interaction.commandName === "scrum") await handleScrumCommand(interaction);
+      if (interaction.commandName === "recruit") await handleRecruitCommand(interaction);
       return;
+    }
+
+    // F-13: team recruitment post buttons, role picker and modals.
+    if ("customId" in interaction && interaction.customId.startsWith("team_recruit:")) {
+      if (interaction.isButton() && await handleRecruitButton(interaction)) return;
+      if (interaction.isStringSelectMenu() && await handleRecruitSelect(interaction)) return;
+      if (interaction.isModalSubmit() && await handleRecruitModal(interaction)) return;
     }
 
     // X-9: /project create repository picker, /project delete confirmation, GitHub connect picker.

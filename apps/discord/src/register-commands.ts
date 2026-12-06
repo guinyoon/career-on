@@ -4,6 +4,7 @@ import { githubCommand } from "./commands/github.js";
 import { config } from "./config.js";
 import { projectCommand } from "./commands/project.js";
 import { scrumCommand } from "./commands/scrum.js";
+import { recruitCommand } from "./services/team-recruit-discord.js";
 
 const rest = new REST({ version: "10" }).setToken(config.discordToken);
 const commands = [
@@ -11,6 +12,7 @@ const commands = [
   contestCommandV2.toJSON(),
   githubCommand.toJSON(),
   scrumCommand.toJSON(),
+  recruitCommand.toJSON(),
 ];
 
 await rest.put(
