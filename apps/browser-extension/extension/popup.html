@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>공고 후보 접수</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body>
+<h1>공고 후보로 접수</h1>
+<div id="setup" hidden>
+  <p>먼저 옵션에서 백엔드 주소와 후보 접수 토큰을 설정하세요.</p>
+  <button id="open-options" type="button">옵션 열기</button>
+</div>
+<div id="unsupported" class="state err" hidden>이 페이지는 접수할 수 없습니다. http/https 공고 페이지에서 다시 여세요.</div>
+<form id="form" hidden>
+  <label>원문 주소</label>
+  <div id="source-url" class="url"></div>
+  <label for="title">제목</label>
+  <input id="title" type="text" maxlength="300" required>
+  <div id="selection-box" hidden>
+    <p class="note">선택한 텍스트: <span id="selection"></span></p>
+    <button id="use-selection" type="button">선택한 텍스트를 제목으로</button>
+  </div>
+  <label for="hint">주최 기관 주소 (선택)</label>
+  <input id="hint" type="url" maxlength="2048" placeholder="https://">
+  <p class="note">접수하면 <strong>검증 대기</strong> 후보로만 기록됩니다. 공식 원문 검증 전에는 공고로 확정되지 않습니다. 보내는 값은 위 주소·제목·주최 기관 주소뿐입니다.</p>
+  <button id="submit" type="submit">후보로 접수</button>
+</form>
+<div id="result" class="state" hidden></div>
+</body>
+</html>

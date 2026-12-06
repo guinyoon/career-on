@@ -261,6 +261,40 @@
       "adapterReady": true
     },
     {
+      "name": "candidate.ingest",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "$ref": "../candidate.schema.json"
+      },
+      "scopes": [
+        "candidate:ingest"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "batchId",
+          "payloadDigest",
+          "accepted",
+          "duplicates",
+          "rejected"
+        ],
+        "properties": {}
+      },
+      "availability": "implemented",
+      "transport": {
+        "method": "POST",
+        "path": "/v1/candidates/batches",
+        "service": "careeron",
+        "authentication": "v1-service-token"
+      },
+      "adapterReady": true
+    },
+    {
       "name": "opportunity.search",
       "aliases": [],
       "designStatus": "specified",
@@ -3012,6 +3046,32 @@
         "properties": {}
       },
       "confirmation": "none"
+    }
+  ],
+  "browserExtension": [
+    {
+      "command": "candidate.ingest",
+      "name": "submit_candidate",
+      "available": true,
+      "note": "X-7: one page per batch (sourceHealth partial), Idempotency-Key = batchId, submitted only after the user confirms the form. The result is an unverified candidate pending official-source verification; the extension never marks anything verified.",
+      "method": "POST",
+      "path": "/v1/candidates/batches",
+      "scopes": [
+        "candidate:ingest"
+      ],
+      "confirmation": "required",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "batchId",
+          "payloadDigest",
+          "accepted",
+          "duplicates",
+          "rejected"
+        ],
+        "properties": {}
+      }
     }
   ],
   "extensions": {

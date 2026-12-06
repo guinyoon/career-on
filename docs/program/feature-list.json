@@ -1395,7 +1395,10 @@
    "phase": "X",
    "repo": "career-on",
    "priority": "P2",
-   "status": "todo",
+   "risk": [
+    "security"
+   ],
+   "status": "done",
    "title": "브라우저 확장: 공고 후보 접수",
    "acceptance": [
     "후보 계약으로 접수, 공식 원문 검증 대기 상태"
@@ -1406,7 +1409,15 @@
    "owns": [
     "apps/browser-extension/"
    ],
-   "evidence": null
+   "evidence": {
+    "command": "npm run verify; node scripts/check-command-catalog.mjs; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "본체 1184개 중 1171 통과(2026-12-06 P1-K2 f61cd86 위 재검증, discord 316/316), 실패 0, 건너뜀 13(Origin 예외 라우터 테스트 4건 포함). MCP 24/24, CLI 34/34, 브라우저 확장 34/34(실제 /v1 라우터+후보 원장 메모리 SQLite 5건 포함). 명령 카탈로그 34개, browser-extension 대응 일치.",
+    "date": "2026-12-06",
+    "commit": "feat/X-7-browser-extension",
+    "founderConfirmed": "2026-12-06"
+   },
+   "notes": "MV3 확장(apps/browser-extension/extension, 외부 패키지 0)이 현재 탭 주소·제목·선택 텍스트만 읽고 확인 뒤 후보 1건을 POST /v1/candidates/batches로 보낸다(candidate.ingest, Idempotency-Key=batchId, sourceHealth partial). 결과는 검증 대기뿐이다. 라우터 Origin 예외 후보: CAREERON_V1_EXTENSION_ORIGINS(기본 비어 있음)의 chrome-extension ID + plugin:browser-extension + POST /v1/candidates/batches만 허용, 그 외 Origin은 403. 창업자 push 확인 대기( 운영 allowlist·principal·토큰 설정과 실제 Chrome·Edge 확인도 승인 대기. | 2026-12-06 창업자 확인(\"ㅇㅇ 진행해\", 추천 정책대로) 후 develop 통합. 운영 활성화는 GO-LIVE 별도 승인."
   },
   {
    "id": "X-8",

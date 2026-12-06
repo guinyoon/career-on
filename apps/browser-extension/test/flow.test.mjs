@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readActivePage, readSelection, submitConfirmed, FlowError} from '../extension/lib/flow.js';
+import {saveOptions} from '../extension/lib/options-flow.js';
+import {SYNTHETIC_TOKEN, envelope, startFake} from './fake-server.mjs';
+import {fakeChrome, flowStorage} from './fake-chrome.mjs';
+
+const tab = {id: 7, url: 'https://example.org/contest/9?ref=feed#top', title: '합성 ' + String.fromCodePoint(0x202e) + '공모전'};
+
+test('the popup reads only URL, title and the selection of the active tab, sanitised', async () => {
+  const chrome = fakeChrome({tab, selection: '  선택한\n제목 '});
+  const page = await readActivePage(chrome);
+  assert.deepEqual({...page}, {sourceUrl: 'https://example.org/contest/9?ref=feed', title: '합성 공모전', selection: '선택한 제목'});
+  assert.equal(chrome.calls.scripts.length, 1);
+  assert.deepEqual(chrome.calls.scripts[0].target, {tabId: 7});
+  assert.equal(chrome.calls.scripts[0].func, readSelection);
+  // A page where scripts are not allowed still works without selection.
+  const blocked = await readActivePage(fakeChrome({tab, selectionThrows: true}));
+  assert.equal(blocked.selection, '');
+  // Unsupported pages never get a script injected.
+  const internal = fakeChrome({tab: {id: 8, url: 'chrome://settings', title: 'x'}});
+  assert.equal((await readActivePage(internal)).sourceUrl, null);
+  assert.equal(internal.calls.scripts.length, 0);
+  assert.equal((await readActivePage(fakeChrome())).sourceUrl, null);
+});
+
+test('readSelection is self-contained and capped', () => {
+  const previous = globalThis.getSelection;
+  try {
+    globalThis.getSelection = () => ({toString: () => 'a'.repeat(5000)});
+    assert.equal(readSelection().length, 4000);
+    delete globalThis.getSelection;
+    assert.equal(readSelection(), '');
+  } finally {
+    if (previous) globalThis.getSelection = previous;
+  }
+  assert.doesNotMatch(String(readSelection), /import|fetch|chrome\.|document\./u);
+});
+
+async function configured(t, override) {
+  const fake = await startFake(t, override ? (...args) => override(fake, ...args) : null);
+  const chrome = fakeChrome();
+  await saveOptions({baseUrl: fake.origin, token: SYNTHETIC_TOKEN}, chrome);
+  const storage = await flowStorage(chrome);
+  return {fake, chrome, storage};
+}
+
+test('confirmed submission goes to the configured backend and ends in pending verification', async t => {
+  const {fake, chrome, storage} = await configured(t);
+  const form = {sourceUrl: 'https://example.org/contest/9', title: '합성 공모전', organizerUrlHint: ''};
+  const result = await submitConfirmed({form, storage, permissions: chrome.permissions, fetchImpl: fetch});
+  assert.equal(result.state, 'pending_official_verification');
+  assert.equal(result.replayed, false);
+  assert.equal(await storage.loadPending(), null);
+  assert.equal(fake.requests.length, 1);
+});
+
+test('a retry after a retryable failure resends the identical batch and key', async t => {
+  let calls = 0;
+  const {fake, chrome, storage} = await configured(t, (self, req, res, text) => {
+    calls++;
+    if (calls === 1) return self.json(res, 503, envelope('unavailable', 'down', true));
+    return self.json(res, 201, {schemaVersion: 1, batchId: JSON.parse(text).batchId, payloadDigest: 'sha256:' + 'b'.repeat(64), accepted: 1, duplicates: 0, rejected: []});
+  });
+  const form = {sourceUrl: 'https://example.org/contest/9', title: '합성 공모전'};
+  const first = await submitConfirmed({form, storage, permissions: chrome.permissions, fetchImpl: fetch, now: new Date('2026-12-05T00:00:00Z')}).catch(e => e);
+  assert.equal(first.code, 'unavailable');
+  assert.ok(await storage.loadPending());
+  await submitConfirmed({form, storage, permissions: chrome.permissions, fetchImpl: fetch, now: new Date('2026-12-05T00:09:00Z')});
+  assert.equal(fake.requests.length, 2);
+  assert.equal(fake.requests[0].body, fake.requests[1].body);
+  assert.equal(fake.requests[0].headers['idempotency-key'], fake.requests[1].headers['idempotency-key']);
+  assert.equal(await storage.loadPending(), null);
+});
+
+test('a non-retryable failure drops the pending batch so the next attempt is a new one', async t => {
+  const {chrome, storage} = await configured(t, (self, req, res) => self.json(res, 422, envelope('personal_data_forbidden')));
+  const form = {sourceUrl: 'https://example.org/contest/9', title: '합성 공모전'};
+  const error = await submitConfirmed({form, storage, permissions: chrome.permissions, fetchImpl: fetch}).catch(e => e);
+  assert.equal(error.code, 'personal_data_forbidden');
+  assert.equal(await storage.loadPending(), null);
+});
+
+test('nothing is sent without configuration or host permission', async t => {
+  const empty = fakeChrome();
+  const emptyStorage = await flowStorage(empty);
+  let fetched = 0;
+  const fetchImpl = () => { fetched++; throw new Error('no'); };
+  const form = {sourceUrl: 'https://example.org/1', title: 't'};
+  assert.equal((await submitConfirmed({form, storage: emptyStorage, permissions: empty.permissions, fetchImpl}).catch(e => e)).code, 'not_configured');
+  const {fake, chrome, storage} = await configured(t);
+  chrome.origins.clear();
+  const error = await submitConfirmed({form, storage, permissions: chrome.permissions, fetchImpl}).catch(e => e);
+  assert.ok(error instanceof FlowError);
+  assert.equal(error.code, 'permission_missing');
+  assert.equal(fetched, 0);
+  assert.equal(fake.requests.length, 0);
+});

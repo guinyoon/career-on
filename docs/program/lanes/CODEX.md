@@ -123,6 +123,22 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-06 · X-7 라우터 Origin 예외 후보 · feat/X-7-browser-extension (push 안 함, 창업자 확인 대기)
+
+- [한 일] `src/api-v1/router.mjs`: Origin 헤더가 있는 요청은 계속 403 `forbidden`이고, 예외는 (1) `Origin`이 `CAREERON_V1_EXTENSION_ORIGINS`(쉼표 구분 `[a-p]{32}` 최대 8개, 기본 비어 있음, 형식 오류 하나면 전체 불허)의 `chrome-extension://<id>`와 정확히 일치 (2) `POST /v1/candidates/batches` (3) 주체 `plugin:browser-extension`을 모두 만족할 때뿐이다. (1)(2)는 인증 전, (3)은 인증 직후 라우트 조회 전에 검사한다. CORS 헤더·OPTIONS 처리 없음(호스트 권한 받은 확장 페이지는 CORS 대상 아님). `extensionOrigins()` 상태 노출.
+- [테스트] `test/api-v1-extension-origin.test.mjs` 4건: 허용 1건(201·재생·access-control 헤더 0), 조건별 단독 실패(다른 ID·대소문자·끝 슬래시·moz-extension·https·null·빈 값, 다른 candidate:ingest 주체, health·principal·배치 조회·원장·OPTIONS·GET·prep-requests·끝 슬래시 경로·없는 경로) 모두 403, 미설정·빈 값·형식 오류·중복 allowlist 403, env 경로 동작. 확장 `backend.test.mjs`는 기본 403과 allowlist 시 검증 대기 접수를 브라우저 Origin으로 확인.
+- [문서] API.md §2.1.3, GO-LIVE §5(운영 allowlist·principal·토큰은 승인), 확장 README, feature-list X-7 → in_progress·risk security·founder push confirmation pending(founderConfirmed 없음).
+- [검증] `npm run verify` 종료 0: 본체 1167/1154 통과/실패 0/건너뜀 13, MCP 24/24, CLI 34/34, 브라우저 확장 34/34. `check-command-catalog` 34개 일치, `check-feature-list` 일치, `git diff --check` 0.
+- [창업자 대기] 보안 정책 변경이라 이 예외의 develop push 여부, 운영 `CAREERON_V1_EXTENSION_ORIGINS` 값, 확장 ID 고정 방식(manifest `key` 또는 스토어), principal·토큰 발급. 실제 Chrome·Edge 확인 [미확인].
+
+### 2026-12-05 · X-7 브라우저 확장 공고 후보 접수 · feat/X-7-browser-extension (push 안 함)
+
+- [한 일] `apps/browser-extension/` 워크스페이스. 순수 MV3(Chrome·Edge), 외부 패키지 0. WXT(MIT)를 검토했으나 페이지 2개·요청 1종에 빌드 체인이 과해 채택하지 않았다(README 기록). 팝업이 현재 탭 주소·제목·선택 텍스트만 읽고(activeTab+scripting 고정 함수 1개), 확인 화면에서 "후보로 접수"를 누를 때만 후보 1건 배치를 `POST /v1/candidates/batches`로 보낸다. producer `careeron.browser-extension@0.1.0`, sourceHealth `partial`, listingId `url:sha256:…`, Idempotency-Key=batchId, 재시도는 같은 배치 재전송. 결과는 항상 검증 대기이고 검증 표시는 없다.
+- [보안] 권한 activeTab·scripting·storage, 호스트 권한은 옵션 저장 때 설정한 백엔드 호스트 하나만 optional로 요청. content script·백그라운드·원격 코드 없음, 엄격 CSP. https(루프백만 http), 리다이렉트 거부, 응답·요청 64 KiB, 10초. 토큰은 사용자가 옵션에서 입력해 storage.local에만 두고 표시·로그 0. 페이지 값은 제어·bidi·폭0 문자 제거, 길이 상한, http(s)만, 사용자 정보 URL 거부, fragment·토큰류 query 제거.
+- [카탈로그] `candidate.ingest`(write, confirmation required, candidate:ingest) 추가, 새 binding `browserExtension`과 parity 검사(`lib/commands.js` ↔ 카탈로그). surfaces.json 재생성. 카탈로그 34개.
+- [검증] `npm run verify` 종료 0: 본체 1163/1150 통과/실패 0/건너뜀 13, MCP 24/24, CLI 34/34, 브라우저 확장 33/33(가짜 chrome·127.0.0.1 가짜 서버, 실제 /v1 라우터+후보 원장 메모리 SQLite, 실행마다 합성 토큰). `check-feature-list` 일치, `git diff --check` 0.
+- [창업자 대기 → blocked] `/v1` 라우터는 Origin 헤더가 있는 요청을 모두 403 `forbidden`으로 거부한다(`src/api-v1/router.mjs`). 브라우저는 확장 POST에 `Origin: chrome-extension://<id>`를 붙이므로 실제 브라우저 접수는 지금 403이다. 확장 출처를 허용할지(예: 등록한 확장 ID만, `plugin:` 주체·candidate:ingest 경로 한정)는 보안 정책 결정이라 만들지 않았다. 테스트가 현재 거부 동작을 고정한다. 브라우저가 Origin을 붙인다는 점과 실제 Chrome·Edge 로드는 [미확인]. 운영 principal·토큰 발급도 창업자 승인 사항.
+
 ### 2026-12-05 · P1-K2 이설 data/*.json → WorkStore 이전 · feat/P1-K2-discord-state (미push)
 
 - [한 일] erd/iseol.md §2 배치대로 스키마 V17(`src/discord-state-schema.mjs`: integration_hook·integration_source·source_cursor·external_link·team_vote·team_vote_ballot·scrum_entry·review_run·calendar_sync + 영수증 2표)을 추가했다. PROJECT·PROJECT_TASK는 기존 `project`·`task`(+`work_history`, outbox 없음)로 같은 ID를 유지해 옮긴다. `src/discord-state.mjs`·`scripts/migrate-discord-state.mjs`: `--plan`(읽기 전용, 메모리 리허설)·`--apply`(백업 후 1트랜잭션, 투영 digest 검증 뒤 COMMIT, 영수증)·`--verify`·`--rollback`(바뀐 행이 없을 때만 영수증 행 정확히 삭제). 설치별 1회: 같은 원본 재실행은 변경 없음, 바뀐 원본은 거부. `scripts/migrate-enterprise-data-v17.mjs`가 V16 스크립트를 대체한다.

@@ -12,11 +12,12 @@
     "init": "node src/init.mjs",
     "import:intake": "node src/import-intake.mjs",
     "import:observations": "node src/import-observations.mjs",
-    "verify": "node scripts/verify-project.mjs && node scripts/check-command-catalog.mjs && npm test && npm run test:mcp && npm run test:cli",
+    "verify": "node scripts/verify-project.mjs && node scripts/check-command-catalog.mjs && npm test && npm run test:mcp && npm run test:cli && npm run test:browser-extension",
     "test:discord": "npm test --workspace apps/discord",
     "typecheck:discord": "npm run typecheck --workspace apps/discord",
     "test:mcp": "npm test --workspace apps/mcp",
     "test:cli": "npm test --workspace apps/cli",
+    "test:browser-extension": "npm test --workspace apps/browser-extension",
     "docs:departments": "node scripts/generate-department-operating-model.mjs",
     "docs:erd": "node scripts/generate-erd.mjs",
     "program:check": "node scripts/check-feature-list.mjs",
@@ -82,6 +83,7 @@
     "gpt:attach-messenger": "node scripts/attach-gpt-founder.mjs --attach"
   },
   "workspaces": [
+    "apps/browser-extension",
     "apps/cli",
     "apps/discord",
     "apps/mcp"

@@ -193,6 +193,7 @@ node '<승인된 코드 체크아웃>/scripts/recovery.mjs' restore-isolated '<�
 - [x] **F-14 공개 GitHub 읽기 허용(2026-12-04)**. 토큰 없는 공개 PR·head SHA·CI 상태 GET만 허용됐다. 쓰기·코멘트·머지·프로필·로그 조회는 포함하지 않는다. 제한 응답은 캐시 시각 표시 또는 대기다. 로컬 실제 읽기 검증은 API.md §2.2.10에 기록했다.
 - [ ] **F-14 운영 활성화·배포**. 승인된 환경의 `CAREERON_V1_DEVLOG_GITHUB_PUBLIC=true` 적용과 기존 사용자/workspace/activity grant를 확인한다. 공개 읽기 허용은 운영 DB·설정 접근이나 배포 실행 승인을 포함하지 않는다. AI는 비활성을 유지한다. 복구는 플래그를 끄고 앱을 재시작하는 방식이다.
 
+- [ ] **승인 X-7 브라우저 확장 후보 접수**. 라우터 Origin 예외(API.md §2.1.3)는 창업자 결정 대기 중인 제안이다. 운영 `CAREERON_V1_EXTENSION_ORIGINS`에 실제 확장 ID를 넣는 것, `plugin:browser-extension` principal(`candidate:ingest`만)과 토큰 발급, 후보 원장 workspace 연결은 각각 승인받는다. 합성 페이지 1건으로 검증 대기 후보 접수를 확인한다. 복구는 변수를 비우고 재시작(모든 Origin 다시 403), principal 토큰 비활성이다. 이미 접수된 후보는 별도 데이터 변경 승인 없이 삭제하지 않는다.
 - [ ] **승인 F-15 후보 쓰기 활성화**. `JEBRIS_POSTER_ENABLED=true`, 검토한 `JEBRIS_POSTER_OFFICIAL_HOSTS`, `candidate:ingest` 범위의 `JEBRIS_CAREERON_SERVICE_TOKEN` 설정을 승인받는다. 합성 포스터·승인된 URL 1건으로 후보 쓰기를 확인한다. 사진·인식 전체 문장은 전송하지 않고 AI 인식은 비활성을 유지한다. 복구는 ENABLED를 끄고 프로세스를 재시작한다. 이미 접수된 후보는 별도 데이터 변경 승인 없이 삭제하지 않는다.
 - [ ] **승인 NEIS 키 주입**. 창업자가 open.neis.go.kr에서 직접 발급하고 `NEIS_API_KEY`를 승인된 env 비밀 저장소에만 넣는다. 값을 복사·출력하지 않는다. 코드가 키 존재로 기능을 켜므로 **NEIS 실호출까지 승인되기 전에는 키가 주입된 프로세스를 시작하지 않는다**.
 - [ ] **승인 NEIS 실호출**. 허용 학교·기간·쿼터·재시도 상한과 시험 회원의 명시적 opt-in을 정한다. 로그인 뒤 학교 설정에서 켜고 `/api/school-calendar` 경로로 동작을 확인한다. 무단 학교 정보 저장 없이 시험일의 일상 브리핑 보류와 중요 알림 유지, 시간초과·오류 때 동작을 확인한다. 복구는 기능 비활성·env에서 키 제거 후 프로세스 재시작, 회원의 명시적 해제 경로 사용이다. 학교 행 전체 삭제는 별도 데이터 변경 승인 대상이다.

@@ -13,6 +13,13 @@
 //     (the rightmost entry is used as the client address, e.g. for the bad-token limiter).
 // The server itself never terminates TLS and keeps listening on 127.0.0.1. Any defect in either variable
 // disables remote access entirely (loopback keeps working). Bearer tokens are still required.
+//
+// Browser Origin (X-7, proposal pending founder decision). Any request carrying an Origin header is refused
+// with 403, except when ALL hold: the Origin is exactly `chrome-extension://<id>` for an id listed in
+// CAREERON_V1_EXTENSION_ORIGINS (comma-separated, ids [a-p]{32}; unset/empty or any malformed entry allows
+// nothing), the request is POST /v1/candidates/batches, and the authenticated principal is
+// `plugin:browser-extension`. No CORS headers are sent and OPTIONS is not handled: an extension page with a
+// granted host permission is not subject to CORS, and ordinary web pages must keep failing.
 import {randomUUID} from 'node:crypto';
 import {isIP} from 'node:net';
 import {V1Error, V1_SCHEMA_VERSION, errorEnvelope} from './errors.mjs';
@@ -27,6 +34,24 @@ import {collectionFailureEventSource} from '../events/collection-failures.mjs';
 
 export const ALLOWED_HOSTS_ENV = 'CAREERON_V1_ALLOWED_HOSTS';
 export const TRUSTED_PROXIES_ENV = 'CAREERON_V1_TRUSTED_PROXIES';
+export const EXTENSION_ORIGINS_ENV = 'CAREERON_V1_EXTENSION_ORIGINS';
+export const BROWSER_EXTENSION_PRINCIPAL = 'plugin:browser-extension';
+export const BROWSER_EXTENSION_ROUTE = Object.freeze({method: 'POST', path: '/v1/candidates/batches'});
+const extensionId = /^[a-p]{32}$/u;
+const maxExtensionOrigins = 8;
+
+/**
+ * Parse the browser-extension Origin allowlist. Fail closed: unset or empty allows nothing, and any
+ * malformed entry also allows nothing (state 'misconfigured'). Reasons never include the values.
+ */
+export function parseExtensionOrigins(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return {state: 'unconfigured', origins: new Set()};
+  const ids = String(raw).split(',').map(entry => entry.trim());
+  if (ids.length > maxExtensionOrigins || ids.some(id => !extensionId.test(id)) || new Set(ids).size !== ids.length) {
+    return {state: 'misconfigured', origins: new Set()};
+  }
+  return {state: 'ok', origins: new Set(ids.map(id => 'chrome-extension://' + id))};
+}
 const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/u;
 const maxAllowedHosts = 8, maxTrustedProxies = 8;
 
@@ -141,6 +166,7 @@ export function createV1Api({
   extensionManifests = env[EXTENSION_MANIFESTS_ENV],
   allowedHosts = env[ALLOWED_HOSTS_ENV],
   trustedProxies = env[TRUSTED_PROXIES_ENV],
+  extensionOrigins = env[EXTENSION_ORIGINS_ENV],
   clock = () => Date.now(),
   db = null,
   opportunities,
@@ -157,6 +183,7 @@ export function createV1Api({
 } = {}) {
   const auth = parsePrincipals(principalsConfig, {extensionManifests});
   const remote = parseRemoteAccess(allowedHosts, trustedProxies);
+  const browserOrigins = parseExtensionOrigins(extensionOrigins);
   const replay = idempotency instanceof IdempotencyStore || idempotency instanceof SqliteIdempotencyStore ? idempotency
     : db ? new SqliteIdempotencyStore(db, {clock, ...idempotency}) : new IdempotencyStore({clock, ...idempotency});
   const limiter = authFailures instanceof AuthFailureLimiter ? authFailures : new AuthFailureLimiter({clock, ...authFailures});
@@ -168,9 +195,15 @@ export function createV1Api({
     const correlationId = correlationIdFor(req.headers['x-correlation-id']);
     try {
       const {client} = admitRequest(req, remote);
-      // Service-to-service only: a browser Origin means a page is calling /v1.
-      if (req.headers.origin !== undefined) throw new V1Error('forbidden', 'browser origins are not accepted');
       const url = new URL(req.url, 'http://localhost');
+      // Service-to-service only: a browser Origin means a page is calling /v1. The single exception is the
+      // allowlisted browser extension submitting a candidate batch (header comment); its principal is checked
+      // right after authentication, before any route lookup.
+      const fromExtension = req.headers.origin !== undefined;
+      if (fromExtension && !(typeof req.headers.origin === 'string' && browserOrigins.origins.has(req.headers.origin)
+        && req.method === BROWSER_EXTENSION_ROUTE.method && url.pathname === BROWSER_EXTENSION_ROUTE.path)) {
+        throw new V1Error('forbidden', 'browser origins are not accepted');
+      }
       const pathMatches = routes.map(route => [route, route.path.exec(url.pathname)]).filter(([, match]) => match);
       const exact = pathMatches.find(([route]) => route.method === req.method);
 
@@ -188,6 +221,7 @@ export function createV1Api({
           throw error;
         }
         limiter.success(client);
+        if (fromExtension && principal.id !== BROWSER_EXTENSION_PRINCIPAL) throw new V1Error('forbidden', 'browser origins are not accepted');
         if (!pathMatches.length) throw new V1Error('not_found', 'not found');
         if (!exact) {
           throw new V1Error('method_not_allowed', 'method not allowed', {headers: {Allow: [...new Set(pathMatches.map(([route]) => route.method))].join(', ')}});
@@ -259,5 +293,5 @@ export function createV1Api({
     }
   }
 
-  return {handle, authState: () => auth.state, remoteAccess: () => remote.state, idempotency: replay, authFailures: limiter};
+  return {handle, authState: () => auth.state, remoteAccess: () => remote.state, extensionOrigins: () => browserOrigins.state, idempotency: replay, authFailures: limiter};
 }

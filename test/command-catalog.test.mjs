@@ -5,6 +5,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {TOOLS} from '../apps/mcp/src/tools.mjs';
 import {main} from '../apps/cli/src/cli.mjs';
 import {DEVLOG_INTENTS} from '../src/ext/devlog.mjs';
+import {EXTENSION_COMMANDS} from '../apps/browser-extension/extension/lib/commands.js';
 const dir = new URL('../contracts/v1/commands/', import.meta.url);
 const json = name => JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
 async function module() { return import(new URL('catalog.mjs', dir)); }
@@ -13,7 +14,7 @@ async function observations() {
   const exit = await main(['help'], {env: {}, stdout: s => { cliHelp += s; }, stderr: () => { throw Error('unexpected stderr'); },
     fetchImpl: () => { throw Error('catalog checks must never connect'); }});
   assert.equal(exit, 0);
-  return {tools: TOOLS, cliHelp, devlogIntents: DEVLOG_INTENTS,
+  return {tools: TOOLS, cliHelp, devlogIntents: DEVLOG_INTENTS, browserExtensionCommands: EXTENSION_COMMANDS,
     manifest: JSON.parse(readFileSync(new URL('../contracts/v1/fixtures/valid/extension-manifest/devlog.json', import.meta.url)))};
 }
 test('W-3 provides a versioned command catalog before adapters can consume it', () => {
@@ -79,6 +80,24 @@ test('devlog intent, endpoint and permission drift are blocked', async () => {
     const seen = await observations(); change(seen);
     assert.ok(checkSurfaces(json('catalog.json'), seen).some(x => x.includes('devlog')));
   }
+});
+test('X-7 browser extension commands cannot drift and cannot bind unimplemented or non-v1 commands', async () => {
+  const {checkSurfaces, validateCatalog} = await module();
+  for (const change of [s => { s.browserExtensionCommands = []; },
+    s => { s.browserExtensionCommands = s.browserExtensionCommands.map(c => ({...c, path: '/v1/other'})); },
+    s => { s.browserExtensionCommands = s.browserExtensionCommands.map(c => ({...c, scope: 'opportunity:read'})); },
+    s => { s.browserExtensionCommands = [...s.browserExtensionCommands, {command: 'prep.request', name: 'x', method: 'POST', path: '/v1/prep-requests', scope: 'prep:write'}]; }]) {
+    const seen = await observations(); change(seen);
+    assert.ok(checkSurfaces(json('catalog.json'), seen).some(x => x.includes('browser extension')));
+  }
+  const ingest = json('catalog.json').commands.find(c => c.name === 'candidate.ingest');
+  assert.deepEqual([ingest.effect, ingest.confirmation, ingest.scopes], ['write', 'required', ['candidate:ingest']]);
+  const planned = json('catalog.json');
+  planned.commands.find(c => c.name === 'portfolio.build').bindings.browserExtension = {name: 'x', available: true};
+  assert.ok(validateCatalog(planned).some(x => x.includes('browser extension')));
+  const unconfirmed = json('catalog.json');
+  unconfirmed.commands.find(c => c.name === 'candidate.ingest').confirmation = 'none';
+  assert.ok(validateCatalog(unconfirmed).some(x => x.includes('confirmation')));
 });
 test('devlog userRef input is the existing opaque v1 identity contract', () => {
   const common = JSON.parse(readFileSync(new URL('../contracts/v1/common.schema.json',import.meta.url)));

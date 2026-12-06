@@ -41,7 +41,7 @@ export function validateCatalog(catalog) {
     if (c.unresolved || (!c.resultSchema?.$ref && !c.resultSchema?.required?.length)) issue('incomplete result contract');
     if (c.transport?.method === 'GET' && c.effect !== 'read') issue('GET must be read');
     if (!record(c.bindings)) { issue('missing bindings'); continue; }
-    if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris','portal'].includes(k))) issue('unknown binding');
+    if (Object.keys(c.bindings).some(k => !['mcp','cli','jebris','portal','browserExtension'].includes(k))) issue('unknown binding');
     if (c.bindings.mcp) {
       const b = c.bindings.mcp;
       if (typeof b.name !== 'string' || typeof b.available !== 'boolean') issue('invalid MCP binding');
@@ -57,6 +57,13 @@ export function validateCatalog(catalog) {
     }
     if (c.bindings.portal && (c.availability !== 'implemented' || typeof c.bindings.portal.action !== 'string' || !record(c.bindings.portal.inputSchema))) issue('invalid portal availability or binding');
     if (c.bindings.jebris && (c.availability !== 'implemented' || c.bindings.jebris.intent !== c.name)) issue('invalid jebris availability or intent');
+    // X-7: the browser extension submits on an explicit confirm click; it never receives a read surface.
+    if (c.bindings.browserExtension) {
+      const b = c.bindings.browserExtension;
+      if (typeof b.name !== 'string' || typeof b.available !== 'boolean') issue('invalid browser extension binding');
+      if (b.available && c.availability !== 'implemented') issue('availability cannot enable an unimplemented browser extension binding');
+      if (c.transport?.authentication !== 'v1-service-token') issue('browser extension binding requires a v1 service token');
+    }
   }
   return errors;
 }
@@ -65,15 +72,16 @@ export function buildSurfaces(catalog) {
   if (errors.length) throw new Error(errors.join('\n'));
   return {schemaVersion:1,
     commands:catalog.commands.map(c=>({name:c.name,aliases:c.aliases??[],designStatus:c.designStatus??"specified",implementationDependsOn:c.implementationDependsOn??[],inputSchema:c.inputSchema,scopes:c.scopes,confirmation:c.confirmation,effect:c.effect,resultSchema:c.resultSchema,availability:c.availability,transport:c.transport,
-      adapterReady:Boolean(c.bindings.portal||c.bindings.cli||c.bindings.jebris||c.bindings.mcp?.available)})),
+      adapterReady:Boolean(c.bindings.portal||c.bindings.cli||c.bindings.jebris||c.bindings.mcp?.available||c.bindings.browserExtension?.available)})),
     portal:catalog.commands.filter(c=>c.bindings.portal).map(c=>({command:c.name,...c.bindings.portal,scopes:c.scopes,confirmation:c.confirmation,resultSchema:c.resultSchema})),
     mcp:catalog.commands.filter(c => c.bindings.mcp).map(c => ({command:c.name,...c.bindings.mcp,inputSchema:c.bindings.mcp.inputSchema??c.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
     cli:catalog.commands.filter(c => c.bindings.cli).map(c => ({command:c.name,...c.bindings.cli,inputSchema:c.bindings.cli.inputSchema,scopes:c.scopes,resultSchema:c.resultSchema,confirmation:c.confirmation})),
+    browserExtension:catalog.commands.filter(c => c.bindings.browserExtension).map(c => ({command:c.name,...c.bindings.browserExtension,method:c.transport.method,path:c.transport.path,scopes:c.scopes,confirmation:c.confirmation,resultSchema:c.resultSchema})),
     extensions:Object.fromEntries(Object.entries(catalog.extensions).map(([id,template]) => [id,{...template,
       intents:catalog.commands.filter(c => c.bindings.jebris?.extension === id).map(c => c.name),
       permissions:[...new Set(catalog.commands.filter(c => c.bindings.jebris?.extension === id).flatMap(c => c.scopes))]}]))};
 }
-export function checkSurfaces(catalog, {tools, cliHelp, devlogIntents, manifest}) {
+export function checkSurfaces(catalog, {tools, cliHelp, devlogIntents, manifest, browserExtensionCommands}) {
   const errors = validateCatalog(catalog);
   if (errors.length) return errors;
   const generated = buildSurfaces(catalog);
@@ -87,6 +95,12 @@ export function checkSurfaces(catalog, {tools, cliHelp, devlogIntents, manifest}
   if (!same(sorted([...new Set(generated.cli.map(c => c.name))]),sorted(actualNames))) errors.push('CLI command names differ');
   for (const c of generated.cli) if (!cliHelp.split('\n').some(line => line.trim() === c.usage)) errors.push('CLI usage differs: ' + c.name);
   if (!same(generated.extensions.devlog.intents,devlogIntents)) errors.push('devlog backend intents differ');
+  // X-7: apps/browser-extension/extension/lib/commands.js declares exactly the catalog's browserExtension bindings.
+  const expectedExtension = generated.browserExtension.filter(b => b.available)
+    .map(b => ({command:b.command,name:b.name,method:b.method,path:b.path,scope:b.scopes[0] ?? null})).sort((a,b) => a.command.localeCompare(b.command));
+  const actualExtension = (browserExtensionCommands ?? []).map(b => ({command:b.command,name:b.name,method:b.method,path:b.path,scope:b.scope ?? null}))
+    .sort((a,b) => a.command.localeCompare(b.command));
+  if (!same(expectedExtension,actualExtension)) errors.push('browser extension commands differ');
   for (const key of ['schemaVersion','id','version','displayName','keywords','intents','permissions','endpoint','auth','outputs','ai','timeoutMs']) {
     const a = generated.extensions.devlog[key], b = manifest[key];
     if (!same(key==='permissions'?sorted(a):a,key==='permissions'?sorted(b):b)) errors.push('devlog manifest differs: ' + key);

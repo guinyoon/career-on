@@ -472,6 +472,8 @@
 
 **[구현 확인] 원격 접근** — 기본값은 루프백이다. 원격 요청은 `CAREERON_V1_ALLOWED_HOSTS`에 등록된 DNS 이름을 사용하고, 루프백이나 `CAREERON_V1_TRUSTED_PROXIES`에 등록된 프록시 IP에서 전달돼야 한다. 프록시는 `X-Forwarded-Proto: https`를 설정하고 실제 요청 주소를 `X-Forwarded-For` 끝에 추가한다. 설정이 유효하지 않으면 원격 경로가 거부된다. `CAREERON_V1_EXTENSION_MANIFESTS`는 확장 manifest의 JSON 배열이며 확장 토큰의 권한은 해당 manifest의 `permissions` 범위 안으로 제한된다.
 
+**[X-7 제안, 창업자 결정 대기] 브라우저 Origin** — `/v1`은 `Origin` 헤더가 있는 요청을 403 `forbidden`으로 거부한다. 예외는 다음 세 조건을 **모두** 만족할 때 하나뿐이다. (1) `Origin`이 `CAREERON_V1_EXTENSION_ORIGINS`(쉼표 구분 확장 ID, 각 `[a-p]{32}`, 최대 8개)에 있는 ID의 `chrome-extension://<id>`와 정확히 같다. (2) 요청이 `POST /v1/candidates/batches`다. (3) 인증된 주체가 `plugin:browser-extension`이다. 변수가 비어 있거나 항목 하나라도 형식이 틀리면 아무 Origin도 허용하지 않는다. 경로·메서드는 인증 전에, 주체는 인증 직후 라우트 조회 전에 검사한다. CORS 헤더는 보내지 않고 OPTIONS도 처리하지 않는다(호스트 권한을 받은 확장 페이지는 CORS 대상이 아니고, 일반 웹 페이지는 계속 실패해야 한다). 운영 값 설정은 창업자 승인 사항이다(GO-LIVE §5).
+
 ### 2.1.4 오류 봉투
 ```json
 {

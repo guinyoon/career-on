@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "career-on 공고 후보 접수",
+  "short_name": "career-on 후보",
+  "version": "0.1.0",
+  "description": "보고 있는 공고 페이지의 주소·제목을 career-on 후보 원장에 검증 대기 상태로 접수합니다.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "공고 후보로 접수",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https: http://127.0.0.1:* http://localhost:*; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  }
+}
