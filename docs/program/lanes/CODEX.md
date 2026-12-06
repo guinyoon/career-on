@@ -123,6 +123,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-05 · P1-L 웹훅 unknown·pending 운영 처리 로컬 후보 · 코드 4ea74e5
+
+- [한 일] 브랜치 `feat/P1-L-webhook-pending`(origin/develop 98a1a5c 기준). `GitHubDeliveryStore`가 서명 확인된 원문·이벤트를 저장하고, P1-C 이전 표는 그 자리에서 열을 추가한다. 봇 호스트 전용 CLI `npm run github:deliveries[:prod] -- list|show|reprocess|resolve|purge`(`apps/discord/src/services/github-webhook-cli.ts`). Discord 명령으로 열지 않은 이유: 여러 서버가 기록을 공유하므로 서버 관리자 권한으로는 경계가 맞지 않는다. 관리자 경계는 호스트 셸·`data/` 접근이고, 변경 명령은 `GITHUB_DELIVERY_OPERATOR` 이름을 기록에 남긴다.
+- [재처리] `--confirm <id>`가 있어야 실행한다. 같은 ID는 원자적 claim으로 한 번만 재처리한다. 실패하면 unknown으로 남고 자동 재시도는 없다. 받은 지 30분 안 된 pending은 처리 중으로 보고 거절한다. GitHub redeliver API는 호출하지 않는다(같은 delivery ID라 중복으로 무시됨, README에 수동 절차).
+- [보존] 30일 확정(`GITHUB_DELIVERY_RETENTION_DAYS`, 7~365, 잘못된 값이면 시작 실패). 새 배달을 받을 때 자동 삭제하고, `purge`는 기본 dry-run이며 `--apply --confirm purge`와 운영자 이름이 있어야 지운다. 정책은 `apps/discord/README.md` "웹훅 배달 기록 운영"과 GO-LIVE §5에 적었다.
+- [검증] `npm run verify` 종료 0: 1162/1149 통과/실패 0/skip 13, MCP 24/24, CLI 34/34. `npm run typecheck:discord` 종료 0. `npm run test:discord` 토큰 없이 311/311(기존 297 + 새 14). `node scripts/check-feature-list.mjs` 종료 0. `git diff --check` 종료 0. 변이 확인: 재처리 claim 조건을 빼면 동시 claim 테스트가 실패했다(복원함). 합성 DB와 주입 dispatcher만 썼다.
+- [남은 일] 창업자 push 확인 대기. risk:external-effect라 founderConfirmed를 적지 않았고, check-feature-list 규칙상 확인 전까지 status는 done이 아닌 in_progress다. 실제 재처리, 운영 DB 조회·삭제, Docker 안에서의 CLI 실행, Discord 로그인은 하지 않았다. 운영 재처리와 `purge --apply`는 건마다 별도 승인 대상이다.
+
 ### 2026-12-05 · F-5 회고 → 지식·교재 후보 · feat/F-5-retro-knowledge (Claude 단건)
 
 - [구현] `src/knowledge.mjs`에 F-11 ResultTrackingStore의 지원·결과(수동 입력)와 사람이 입력한 심사평을 `knowledge_record`(recordType result_retrospective)로 만드는 규칙 전용 경로를 추가했다. 심사평 원문 그대로+SHA-256, 출처(resultId·opportunityId·지원/최신 revision·결과 입력자/시각/증빙·심사평 입력자/일자) 보존, 고정 키워드 표 태그(주제 언급, verified false), 요약 null(사람 몫), AI 0회. resultId 멱등·변경 시 revision+1·이전 보존. JSON 데이터 루트 `knowledge/retrospectives.json`(0600·원자적 rename·손상/해시·사슬 불일치 fail-closed). 기존 SQLite knowledge_record·captureKnowledge·163직무 구조 변경 0.

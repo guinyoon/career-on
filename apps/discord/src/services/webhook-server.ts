@@ -15,7 +15,8 @@ import {
   exchangeGoogleAuthorizationCode,
 } from "./calendar/google-oauth.js";
 import { GitHubScheduleSyncService } from "./github-schedule-sync.js";
-import { GitHubDeliveryStore, shouldReviewPullRequestAction, verifyGitHubSignature } from "./github-webhook.js";
+import { GitHubDeliveryStore, deliveryRetentionMs, shouldReviewPullRequestAction, verifyGitHubSignature } from "./github-webhook.js";
+import { DEFAULT_DELIVERY_DATABASE, resolveDeliveryRetentionDays } from "./github-webhook-operations.js";
 import { refreshProjectHubForProject } from "./project-experience/project-hub.js";
 import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
@@ -253,7 +254,7 @@ async function notifyGitHubAutomation(client: Client, project: StoredProject, si
   if (channel instanceof TextChannel) await channel.send(text).catch(() => undefined);
 }
 
-async function dispatchGitHubAutomation(client: Client, event: string, payload: any): Promise<void> {
+export async function dispatchGitHubAutomation(client: Client, event: string, payload: any): Promise<void> {
   const fullName = payload?.repository?.full_name;
   if (typeof fullName !== "string") return;
   const resolved = await projectForRepository(fullName);
@@ -388,9 +389,10 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   const dispatchGitHub = options.dispatchGitHub ?? ((event, payload) => dispatchGitHubAutomation(client, event, payload));
   let deliveries: GitHubDeliveryStore | undefined;
   if (githubEnabled) {
-    const path = options.deliveryDatabase ?? "data/github-deliveries.sqlite";
+    const path = options.deliveryDatabase ?? (process.env.GITHUB_DELIVERY_DATABASE?.trim() || DEFAULT_DELIVERY_DATABASE);
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    deliveries = new GitHubDeliveryStore(path);
+    // Invalid GITHUB_DELIVERY_RETENTION_DAYS fails closed at startup instead of silently forgetting deliveries.
+    deliveries = new GitHubDeliveryStore(path, { retentionMs: deliveryRetentionMs(resolveDeliveryRetentionDays()) });
   }
 
   let googleCallbackPath = "/google/oauth/callback";

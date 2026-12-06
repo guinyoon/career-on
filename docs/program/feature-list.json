@@ -2525,7 +2525,7 @@
    "phase": "P1",
    "repo": "career-on",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "title": "GitHub 웹훅 unknown·pending 배달 기록의 운영 처리",
    "acceptance": [
     "unknown 배달 목록 조회와 수동 재처리 절차",
@@ -2538,8 +2538,15 @@
     "apps/discord/src/services/github-webhook*"
    ],
    "reqs": [],
-   "notes": "P1-C 후속",
-   "evidence": null,
+   "notes": "P1-C 후속 | 2026-12-05 feat/P1-L-webhook-pending 로컬 후보(origin/develop 98a1a5c 기준). 운영 CLI apps/discord/src/services/github-webhook-cli.ts(npm run github:deliveries[:prod]) — Discord 명령은 여러 서버가 기록을 공유해 쓰지 않고 봇 호스트 셸·data/ 접근을 관리자 경계로, 변경 명령은 GITHUB_DELIVERY_OPERATOR 감사 기록. 원문 저장 시작(이전 기록은 재처리 불가·resolve만). GitHub redeliver API 미호출(같은 delivery ID는 중복 처리). 30일 보존 정책: README '웹훅 배달 기록 운영'·GO-LIVE §5.  실제 재처리·운영 기록 조회/삭제·Docker 내 실행 미검증. | 2026-12-06 창업자 확인(\"ㅇㅇ 진행해\", 추천 정책대로) 후 develop 통합. 운영 활성화는 GO-LIVE 별도 승인.",
+   "evidence": {
+    "command": "npm run verify; npm run typecheck:discord; npm run test:discord; node scripts/check-feature-list.mjs; git diff --check",
+    "exit": 0,
+    "result": "verify 1162/1149 pass/0 fail/13 skip, MCP 24/24, CLI 34/34; typecheck:discord exit 0; test:discord 311/311 without tokens (baseline 297 + 14 new in tests/github-webhook-operations.test.ts). Synthetic SQLite and injected dispatcher only: list/show read-only, reprocess requires --confirm <id> + GITHUB_DELIVERY_OPERATOR and applies once (atomic claim, concurrent second claim refused, failed reprocess stays unknown and is not retried, dispatcher open failure leaves row untouched, fresh pending < 30 min refused), resolve, purge dry-run default / --apply --confirm purge, retention 30d default 7..365, legacy P1-C table migrated in place. Real redelivery, GitHub API write, Discord login, operating DB read/purge: 0.",
+    "date": "2026-12-06",
+    "commit": "4ea74e5",
+    "founderConfirmed": "2026-12-06"
+   },
    "risk": [
     "external-effect"
    ]

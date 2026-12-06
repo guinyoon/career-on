@@ -531,6 +531,57 @@ ISEOL_PORT=8787
 
 ---
 
+## 웹훅 배달 기록 운영
+
+서명이 확인된 GitHub 웹훅은 `data/github-deliveries.sqlite`에 delivery ID, 이벤트 이름, 받은 원문, 처리 결과를 남깁니다. 같은 delivery ID는 한 번만 처리합니다.
+
+| 상태 | 뜻 |
+|---|---|
+| `pending` | 받았고 처리 중이거나, 처리 중 프로세스가 멈췄습니다 |
+| `completed` | 처리가 끝났거나 운영자가 직접 확인하고 닫았습니다 |
+| `unknown` | 처리 중 오류가 났습니다. Discord 알림·PR 리뷰·Calendar 반영이 일부 실행됐을 수 있습니다 |
+
+### 조회와 처리 (봇 호스트에서만)
+
+봇 호스트의 셸과 `data/` 접근 권한이 곧 관리자 권한입니다. Discord 명령으로는 열지 않습니다. 여러 서버가 같은 기록을 공유하기 때문입니다. `list`, `show`, `purge` dry-run은 읽기 전용입니다. `reprocess`, `resolve`, `purge --apply`는 `GITHUB_DELIVERY_OPERATOR`(운영자 이름)가 있어야 실행되고, 그 이름이 기록에 남습니다.
+
+```bash
+# Docker: 실행 중인 컨테이너 안에서 같은 data 볼륨으로 실행
+docker compose exec iseol npm run github:deliveries:prod -- list
+# Docker 없이
+npm run github:deliveries --workspace apps/discord -- list
+
+npm run github:deliveries --workspace apps/discord -- show <delivery-id>
+GITHUB_DELIVERY_OPERATOR=<이름> npm run github:deliveries --workspace apps/discord -- reprocess <delivery-id> --confirm <delivery-id>
+GITHUB_DELIVERY_OPERATOR=<이름> npm run github:deliveries --workspace apps/discord -- resolve <delivery-id> --confirm <delivery-id>
+npm run github:deliveries --workspace apps/discord -- purge              # dry-run
+GITHUB_DELIVERY_OPERATOR=<이름> npm run github:deliveries --workspace apps/discord -- purge --apply --confirm purge
+```
+
+`list`는 delivery ID, 상태, 이벤트, 저장소, action, 받은 시각, 경과 일수, 삭제까지 남은 일수, 원문 저장 여부, 재처리 이력만 보여 줍니다. 원문 본문은 출력하지 않습니다.
+
+### unknown·pending 수동 처리 절차
+
+1. `list`로 대상을 찾고 `show <id>`로 재처리 가능 여부를 봅니다.
+2. 외부 효과를 먼저 대사합니다. 해당 저장소의 Discord 로그 채널, PR 리뷰 코멘트, Calendar 일정에 이미 반영됐는지 확인합니다.
+3. 이미 반영됐으면 `resolve <id> --confirm <id>`로 닫습니다. 다시 실행하지 않습니다.
+4. 반영되지 않았으면 `reprocess <id> --confirm <id>`로 저장된 원문을 봇의 로컬 처리기로 **한 번만** 다시 실행합니다. Discord에 로그인해 알림·리뷰·Calendar 반영을 실제로 다시 실행하므로, 확인 문구 없이는 실행하지 않습니다.
+   - 같은 delivery ID는 재처리를 한 번만 허용합니다. 동시에 두 번 실행해도 하나만 진행됩니다.
+   - 재처리가 실패하면 `unknown`으로 남습니다. 자동으로 다시 시도하지 않습니다. 2단계로 돌아가 직접 확인하고 `resolve`로 닫습니다.
+   - `pending`은 받은 지 30분이 지나야 재처리할 수 있습니다. 그 전에는 봇이 아직 처리 중일 수 있습니다. 봇이 멈추지 않았는데 30분 넘게 pending이면 봇 로그를 먼저 확인합니다.
+   - 원문이 없는 기록(P1-L 이전에 받은 것)은 재처리할 수 없습니다. 확인 후 `resolve`로 닫습니다.
+5. 이 CLI는 GitHub의 redeliver API를 부르지 않습니다. GitHub 저장소 설정 → Webhooks → Recent Deliveries의 Redeliver는 같은 delivery ID로 다시 보내므로, 기록이 남아 있는 동안에는 중복으로 보고 무시합니다. 원문을 다시 받아야 하는 예외 상황이면 창업자 승인 후 진행하고 결과를 기록합니다.
+
+### 보존 정책 (30일)
+
+- 모든 상태의 기록은 받은 시각부터 `GITHUB_DELIVERY_RETENTION_DAYS`일(기본 30일) 동안 보존합니다. 값은 7~365 정수만 허용하고, 잘못된 값이면 봇이 시작하지 않습니다.
+- GitHub의 재전송 가능 기간은 며칠이라 30일이면 모든 재전송을 중복으로 걸러냅니다. 7일보다 짧으면 GitHub가 다시 보낸 배달을 처음 받은 것으로 보고 두 번 처리할 수 있어서 허용하지 않습니다.
+- 봇은 새 배달을 받을 때 보존 기간이 지난 기록을 자동으로 지웁니다. `unknown`도 30일이 지나면 지워지므로 `list`의 `purge-in` 값을 보고 그 전에 처리합니다.
+- 원문에는 저장소·사용자 이름 같은 GitHub 메타데이터가 들어 있습니다. 원문은 `data/`(Git·Docker 빌드 제외, 디렉터리 0700)에만 있고 보존 기간 뒤 함께 지워집니다.
+- `purge`는 기본 dry-run으로 삭제 예정 건수를 상태별로 보여 줍니다. `--days N`으로 기준을 바꿔 볼 수 있습니다(7~365). 실제 삭제는 `--apply --confirm purge`와 운영자 이름이 있어야 합니다.
+
+---
+
 ## 문제 해결
 
 ### 무엇이 빠졌는지 모르겠음
