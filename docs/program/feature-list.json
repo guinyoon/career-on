@@ -2544,7 +2544,7 @@
     "exit": 0,
     "result": "verify 1162/1149 pass/0 fail/13 skip, MCP 24/24, CLI 34/34; typecheck:discord exit 0; test:discord 311/311 without tokens (baseline 297 + 14 new in tests/github-webhook-operations.test.ts). Synthetic SQLite and injected dispatcher only: list/show read-only, reprocess requires --confirm <id> + GITHUB_DELIVERY_OPERATOR and applies once (atomic claim, concurrent second claim refused, failed reprocess stays unknown and is not retried, dispatcher open failure leaves row untouched, fresh pending < 30 min refused), resolve, purge dry-run default / --apply --confirm purge, retention 30d default 7..365, legacy P1-C table migrated in place. Real redelivery, GitHub API write, Discord login, operating DB read/purge: 0.",
     "date": "2026-12-06",
-    "commit": "4ea74e5",
+    "commit": "bdabd6f",
     "founderConfirmed": "2026-12-06"
    },
    "risk": [
