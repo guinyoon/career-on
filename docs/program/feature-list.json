@@ -1781,7 +1781,7 @@
     "exit": 0,
     "result": "verify core 1184/1171/0fail/13skip, MCP 24/24, CLI 34/34, extension 34/34, catalog 34; typecheck:discord 0; test:discord 337/337 (re-run 2026-12-06 on X-7 9a292b0) (new team-recruit 9 + backend 5 + discord 7 = 21); synthetic ids only, no token, no Discord login, backend fetch fake only",
     "date": "2026-12-06",
-    "commit": "feat/F-13-team-recruit (local, not pushed)",
+    "commit": "1119b61",
     "founderConfirmed": "2026-12-06"
    },
    "risk": [
