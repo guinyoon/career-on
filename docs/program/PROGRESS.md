@@ -3,11 +3,23 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 Discord debate slash adapter
+
+- [구현] `/debate start`는 owner allowlist를 통과한 사용자만 서버 채널에 thread root를 만들고 작업 ID·주제·revision·첫 bot role로 session을 연다. `/debate result`는 해당 owner의 발언/공동 결론을 보여주고 `accept/revise/reject` 버튼을 session ID + `pendingEventId`에 묶는다.
+- [경계/미완료] Adapter/builder는 앱 진입점과 registration list에 연결하지 않았고 `register-commands` 실행도 하지 않았다. 실제 Discord 게시·토큰·모델 호출은 0. 결과 버튼 action은 기존 owner controller가 DB transaction 안에서 stale version을 재검사한다.
+- [검증] `git diff --check`, JSON·feature-list consistency 확인. PR CI에서 typecheck/test 예정.
+- [다음] CI 이후 runtime controller composition과 per-role turn publication/outbox; 실계정 등록은 별도 승인 대기.
+
+### 2026-12-08 · BOT-01 owner session controller · PR #14 통합
+
+- [확인] PR #14 CI `48049795807` 성공(verify, Discord typecheck/test, progress tracker), merge `34f81b3f16c5183cc870c400a928815cd3a8008f`.
+- [남음] controller는 현재 slash adapter와 아직 결합되지 않았다. owner/session/pendingEventId guard 코드가 develop에 존재한다.
+
 ### 2026-12-08 · BOT-01 owner-only debate session controller
 
 - [구현] Owner controller가 owner allowlist를 기준으로 session start/read/decide를 감싼다. start 시 bot IDs는 controller 설정에서만 들어오고 bot IDs를 owner allowlist에서 제외한다. session 조회는 다른 owner의 ID를 `not_found`로 숨긴다.
 - [안전성] decide는 Discord button/action이 받은 `pendingEventId`를 요구하고 debate DB transaction 안에서 현재 값과 비교해 stale action을 거부한다. 실제 slash command/버튼 등록과 앱 wiring은 넣지 않았다.
-- [검증] 구조·feature-list·diff 검사 후 CI에서 Discord typecheck/test 실행 예정. 실제 토큰·login·AI/provider·외부 Discord 발행은 하지 않는다.
+- [검증] PR #14 CI `48049795807`에서 verify·Discord typecheck/test 통과. 실제 토큰·login·AI/provider·외부 Discord 발행은 하지 않는다.
 - [다음] CI 통과 시 owner slash interaction adapter(등록은 실행하지 않음), per-role turn publication/outbox를 진행한다.
 
 ### 2026-12-08 · BOT-01 mention 입력을 agent run으로 전달
