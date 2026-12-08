@@ -3,11 +3,18 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 full application composition 통합 · PR #18
+
+- [확인] 첫 CI run `48053490517`은 Discord typecheck에서 required `botUserIds` 인자 누락으로 실패했다. 수정 commit `e437f1b`를 올렸고 run `48053939236`의 verify·typecheck·test·progress tracker가 모두 통과했다. PR #18 merge commit `7cbeb4b543fbb2bdfba50c2e932483b83f71fa0e`.
+- [구현] two-client/agent ID 대조, SQLite store 세 종류, owner slash adapter, mention runtime, per-role publication dispatcher를 dormant application bundle로 조립했다. 생성 시 로그인하지 않으며 `start()`만 message/interaction listener를 연결한다.
+- [남음/금지] `index.ts`가 구성하지 않으며 command builder도 registration list에 추가하지 않았다. 실제 계정/login·token/provider·모델 호출·운영 활성화·휴대폰 E2E는 미실시. BOT-01은 `in_progress`.
+- [다음] 구현 코어는 준비됐으며 실환경 전에는 synthetic transport로 모든 inbox→runner→outbox→owner decision을 검증하고 command registry/disabled startup 연결을 마무리한다. 운영 연결은 별도 승인 후.
+
 ### 2026-12-08 · BOT-01 application composition bundle
 
 - [구현] One dormant bundle composes the two already-created clients, SQLite debate/inbox/publication stores, owner controller, slash adapter, injected agent runner, mention bridge, and per-role publication dispatcher. It checks client-object and bot-agent ID separation.
 - [경계] Constructor/start never call `Client.login()` and command registration remains separate. `start()` only attaches message/interaction handlers. Provider execution requires the caller to inject agent adapters and start this instance. `index.ts` still does not construct it.
-- [검증] feature-list/JSON/whitespace checks 통과. 첫 CI `48053490517`에서 Discord typecheck가 `botUserIds` adapter 옵션 누락을 지적해 추가했다. 새 PR run에서 typecheck/test 재확인 대기. No instance/DB/Discord/provider calls occurred.
+- [검증] feature-list/JSON/whitespace checks 통과. 첫 CI `48053490517`에서 required `botUserIds` adapter option 누락이 잡혀 수정했다. PR #18 CI rerun `48053939236`에서 verify/typecheck/test/progress tracker 통과. No instance/DB/Discord/provider calls occurred.
 - [다음] CI 확인 후 app startup config boundary and real user command registration plan, keeping default disabled; actual tokens/provider require separate authorization.
 
 ### 2026-12-08 · BOT-01 publication recovery · PR #17 통합
