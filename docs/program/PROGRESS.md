@@ -7,7 +7,7 @@
 
 - [구현] One dormant bundle composes the two already-created clients, SQLite debate/inbox/publication stores, owner controller, slash adapter, injected agent runner, mention bridge, and per-role publication dispatcher. It checks client-object and bot-agent ID separation.
 - [경계] Constructor/start never call `Client.login()` and command registration remains separate. `start()` only attaches message/interaction handlers. Provider execution requires the caller to inject agent adapters and start this instance. `index.ts` still does not construct it.
-- [검증] feature-list/JSON/whitespace checks; app typecheck/test pending CI. No instance was constructed, no DB files were created by this session, and no Discord/provider calls occurred.
+- [검증] feature-list/JSON/whitespace checks 통과. 첫 CI `48053490517`에서 Discord typecheck가 `botUserIds` adapter 옵션 누락을 지적해 추가했다. 새 PR run에서 typecheck/test 재확인 대기. No instance/DB/Discord/provider calls occurred.
 - [다음] CI 확인 후 app startup config boundary and real user command registration plan, keeping default disabled; actual tokens/provider require separate authorization.
 
 ### 2026-12-08 · BOT-01 publication recovery · PR #17 통합

@@ -126,7 +126,7 @@
 ### 2026-12-08 · BOT-01 application composition bundle · 작업 브랜치
 
 - `DualBotDebateApplication` composes injected clients/agents with durable stores, owner controller, command adapter, mention runtime and turn dispatcher. It validates account mapping and only attaches listeners on explicit `start()`; it never logs in/registers commands.
-- Not instantiated; no DB or external activity. Local typecheck/test not run; feature-list/JSON/whitespace checks only. CI pending.
+- Not instantiated; no DB or external activity. First CI `48053490517` caught the missing required `botUserIds` adapter input; patched. PR rerun pending. Local typecheck/test not run; feature-list/JSON/whitespace checks passed.
 
 ### 2026-12-08 · BOT-01 publication recovery · PR #17 통합
 

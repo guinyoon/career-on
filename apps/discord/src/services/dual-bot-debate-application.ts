@@ -61,6 +61,7 @@ export class DualBotDebateApplication {
     );
     this.commandAdapter = new DebateDiscordAdapter({
       controller: ownerController,
+      botUserIds: options.botUserIds,
       resolveOwner: options.resolveOwner,
     });
     this.publisher = new DualBotDebatePublicationDispatcher(
