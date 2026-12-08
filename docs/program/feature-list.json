@@ -3610,6 +3610,101 @@
     "commit": "jebris:066f53f (tested ca6e825; same tree)"
    },
    "notes": "D29 2026-12-04 창업자. PLAN.md §3. Synthetic standalone verification complete. Founder explicitly authorized J-2 while J-1 remains in_progress for live verification/scrum evidence display; operations remain prohibited."
+  },
+  {
+   "id": "MRO-01",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "모바일 원격 명령 카탈로그와 내구성 원장",
+   "reqs": ["REQ-MRO-002", "REQ-MRO-003", "REQ-MRO-004", "REQ-MRO-005"],
+   "acceptance": [
+    "원격 작업·공장 명령은 공통 카탈로그에서 scope·입력·승인·버전을 정의한다",
+    "동일 오너 멱등 키는 모든 입구에서 작업 1건만 만든다",
+    "유효기간이 지난 명령은 PC 재접속 뒤에도 실행하지 않는다",
+    "오너 승인과 대상 작업 버전이 일치해야 위험 작업을 배차한다",
+    "lease 만료·중복 완료·온라인 heartbeat·오프라인 상태를 합성 검사한다"
+   ],
+   "depends_on": ["W-3"],
+   "owns": [
+    "contracts/v1/commands/catalog.json",
+    "contracts/v1/commands/surfaces.json",
+    "contracts/v1/commands/README.md",
+    "apps/discord/src/services/mobile-command-ledger.ts"
+   ],
+   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat 합성 검사를 추가했다. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
+  },
+  {
+   "id": "MRO-02",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "todo",
+   "title": "Windows 공장 outbound relay와 명령 작업자",
+   "reqs": ["REQ-MRO-006", "REQ-MRO-007", "REQ-MRO-008"],
+   "acceptance": [
+    "PC는 인증된 outbound 연결로만 명령을 받고 heartbeat를 보낸다",
+    "localhost:7790과 Chrome debugging 9333을 외부에 bind·공개하지 않는다",
+    "오프라인·재접속·대기 명령 만료·중복 클릭·작업 버전 변경을 합성 검증한다"
+   ],
+   "depends_on": ["MRO-01"],
+   "owns": ["src/remote-bridge/", "apps/discord/src/services/remote-worker*"],
+   "notes": "외부 relay 서비스·네트워크 배포는 도입 승인을 받기 전까지 구성하지 않는다. 로컬 adapter와 가짜 transport부터 만든다."
+  },
+  {
+   "id": "MRO-03",
+   "phase": "W",
+   "repo": "all",
+   "priority": "P1",
+   "status": "todo",
+   "title": "모바일 Discord·제브리스·포털 명령 카드",
+   "reqs": ["REQ-MRO-001", "REQ-MRO-002", "REQ-MRO-004", "REQ-MRO-005", "REQ-MRO-008"],
+   "acceptance": [
+    "Discord·제브리스·포털·CLI/MCP가 같은 command name·input·result를 사용한다",
+    "모바일 진행상황·공장 상태·작업 재개/중지·검수 결과·승인 버튼을 제공한다",
+    "모든 확인 버튼은 command ID·카탈로그 버전·대상 ID/버전에 묶인다",
+    "읽기 전용 명령은 즉시 처리하고 쓰기·외부 효과는 정확한 오너 확인을 요구한다"
+   ],
+   "depends_on": ["MRO-02"],
+   "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/", "jebris/src/main/java/jebris/extension/commands/"],
+   "notes": "모바일 크기·터치·오프라인·재접속·중복 클릭·권한 우회 검증은 별도 수용 단계로 둔다."
+  },
+  {
+   "id": "BOT-01",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "기존 이설 + 신규 구인윤 두 Discord 봇 협업 원장",
+   "reqs": ["REQ-MRO-009", "REQ-MRO-010"],
+   "acceptance": [
+    "Discord 계정은 기존 이설과 신규 구인윤 두 개이며 공유 작업 ID·내구성 토론 기록을 쓴다",
+    "각 봇의 고유 ID·차례·작업·채널·기획 버전·발행 이벤트를 검증한다",
+    "반박·답변·수정·검토를 교대로 기록하고 중복·오래된 메시지·제3 봇은 거부한다",
+    "반복 주장·회차 상한·취소로 종료하고 최종 승인 전에는 오너 결정을 기다린다"
+   ],
+   "depends_on": ["W-3"],
+   "owns": ["apps/discord/src/services/dual-bot-debate*", "apps/discord/tests/dual-bot-debate.test.ts"],
+   "notes": "로컬 상태 엔진·SQLite·모의 agent runner·역할 입력 시뮬레이터를 구현했다. 실제 Discord 계정 등록/이벤트 연결과 AI 호출 adapter는 미구현이므로 in_progress."
+  },
+  {
+   "id": "BOT-02",
+   "phase": "P4",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "두 봇 GPT 계정 라우팅과 Codex 개발 도구 연결",
+   "reqs": ["REQ-MRO-011", "REQ-MRO-012"],
+   "acceptance": [
+    "이설·구인윤 각각 별도 provider account/model 설정을 유지한다",
+    "기본 GPT 모델을 사용하고 사용자 명령은 허용목록 모델만 일회성으로 선택한다",
+    "Codex 실행은 일반 답변과 구분한 개발 작업으로 시작·취소·로그·결과를 공유한다",
+    "키 미설정·공급자 오류·시간초과·예산 제한 시 안전하게 실패하고 재시도 정책을 기록한다"
+   ],
+   "depends_on": ["BOT-01", "P4-B"],
+   "owns": ["apps/discord/src/services/ai-routing/", "apps/discord/src/services/codex-executor/"],
+   "notes": "계정 API 키와 운영 연결은 GO-LIVE 승인 전까지 입력·호출하지 않는다. 로컬 fake provider와 contract부터 구현한다."
   }
  ]
 }

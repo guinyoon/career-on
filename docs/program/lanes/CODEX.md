@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · 모바일 원격 운영 + 두 봇 프로토타입 · `feat/CONTEST-AUTO-14-contest-lifecycle`
+
+- [구현] 공모전 포털 버튼의 기획 시작/개발 시작 동작·결과 표시, 이설/구인윤 토론 상태 엔진·SQLite 트랜잭션·별도 계정 mock runner·로컬 역할 입력 시뮬레이터, 모바일 command ledger를 추가했다. 공통 catalog planned 항목 5개와 generated surfaces, 요구사항 MRO-001~012 및 MRO/BOT feature 추적을 기록했다.
+- [검증] `apps/discord` typecheck 0, test 351/351, catalog checker 39 commands/offline parity, feature-list 123항목 consistent, 로컬 토론 CLI 합성 완료. 실AI·Discord 로그인·봇 등록·네트워크·Codex 실행 0.
+- [남은 일] PR #7에 커밋 push 완료, merge/deploy는 안 했다. Discord slash/message adapter, 두 Discord 앱/토큰 설정, provider API·사용자 모델 선택·Codex executor, 실제 remote API/인증 outbound PC worker와 모바일 adapters/UI가 미구현이라 MRO-01/BOT-01은 in_progress, 나머지 새 항목은 todo. localhost:7790/9333 공개·운영 활성화 금지 유지.
+
 ### 2026-12-06 · 묶음 6 위험 항목 4건 통합 · Claude(창업자 확인)
 
 - [한 일] 창업자 확인("ㅇㅇ 진행해", 추천 정책대로, 2026-12-06) 후 P1-L → P1-K2 → X-7 → F-13 순서로 최신 develop 위에 rebase·재검증·squash·push. 각 항목 `evidence.founderConfirmed: 2026-12-06`.
