@@ -123,10 +123,10 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · MRO-01 worker lease clock consistency · 작업 브랜치
+### 2026-12-09 · MRO-01 worker lease clock consistency · PR #26 `016ccad`
 
 - Fixed `MobileCommandWorker.processOne()` to settle completion/failure using the supplied operation time plus actual elapsed wall time. A caller using a synthetic timestamp no longer compares its lease with the machine's unrelated epoch.
-- No local tests/typecheck were run and no test files were changed. CI review is pending; MRO-01 remains `in_progress`.
+- PR #26 CI `48099888438` passed and merge commit is `016ccad27790ca29a8317205f92cc9ee44c69be8`. No local tests/typecheck were run and no test files were changed; MRO-01 remains `in_progress` for API/client integration.
 
 ### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · PR #24 `cf94506`
 
