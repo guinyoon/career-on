@@ -6,12 +6,13 @@ import { MobileCommandLedger, type CommandPrincipal } from "../src/services/mobi
 
 const owner: CommandPrincipal = { subject: "founder-1", source: "portal", scopes: ["factory:read", "task:control", "command:approve"] };
 const stranger: CommandPrincipal = { subject: "stranger-1", source: "portal", scopes: ["factory:read", "task:control", "command:approve"] };
+const jebris: CommandPrincipal = { subject: "founder-1", source: "jebris", scopes: ["factory:read", "task:control"] };
 
 async function withApi(run: (baseUrl: string, ledger: MobileCommandLedger, setNow: (value: number) => void) => Promise<void>): Promise<void> {
   let clock = 10_000;
   const ledger = new MobileCommandLedger(":memory:");
   const principals = createBearerTokenResolver([
-    { token: "owner-token", value: owner }, { token: "stranger-token", value: stranger },
+    { token: "owner-token", value: owner }, { token: "stranger-token", value: stranger }, { token: "jebris-token", value: jebris },
   ]);
   const workers = createBearerTokenResolver([{ token: "pc-token", value: { workerId: "pc-main" } }]);
   const server = createServer(createMobileCommandApi({ ledger, resolvePrincipal: principals, resolveWorker: workers, now: () => clock }));
@@ -24,6 +25,32 @@ async function withApi(run: (baseUrl: string, ledger: MobileCommandLedger, setNo
     ledger.close();
   }
 }
+
+test("Jebris and portal use the common request contract and share idempotency while approval stays owner-only", async () => {
+  await withApi(async (baseUrl, ledger) => {
+    const body = {
+      schemaVersion: 1, requestId: "jebris-request-0001", idempotencyKey: "shared-intent-0001",
+      command: "task.resume", payload: { taskId: "task-shared", version: 9 }, issuedAt: 10_000, ttlMs: 60_000,
+    };
+    assert.equal((await request(baseUrl, "/v1/mobile/entry", undefined, "POST", body)).status, 401);
+    assert.equal((await request(baseUrl, "/v1/mobile/entry", "jebris-token", "GET")).status, 405);
+    assert.equal((await request(baseUrl, "/v1/mobile/entry", "jebris-token", "POST", { ...body, ttlMs: 999 })).status, 400);
+    const jebrisResult = await request(baseUrl, "/v1/mobile/entry", "jebris-token", "POST", body);
+    assert.equal(jebrisResult.status, 202);
+    const result = await jebrisResult.json() as { commandId: string; status: string; command: string; catalogVersion: number; requiresConfirmation: boolean };
+    assert.equal(result.command, "task.resume");
+    assert.equal(result.catalogVersion, 1);
+    assert.equal(result.status, "awaiting_confirmation");
+    assert.equal(result.requiresConfirmation, true);
+    assert.equal((await request(baseUrl, `/v1/mobile/commands/${result.commandId}/confirm`, "jebris-token", "POST", { catalogVersion: 1 })).status, 403);
+
+    const portalRetry = await request(baseUrl, "/v1/mobile/entry", "owner-token", "POST", { ...body, requestId: "portal-retry-0001" });
+    assert.equal(portalRetry.status, 202);
+    assert.equal((await portalRetry.json() as { commandId: string }).commandId, result.commandId);
+    assert.equal(ledger.pendingApprovals(owner, 5, 10_000).length, 1);
+    assert.equal((await request(baseUrl, `/v1/mobile/commands/${result.commandId}/confirm`, "owner-token", "POST", { catalogVersion: 1 })).status, 200);
+  });
+});
 
 async function request(baseUrl: string, path: string, token: string | undefined, method = "GET", body?: unknown): Promise<Response> {
   return fetch(`${baseUrl}${path}`, {

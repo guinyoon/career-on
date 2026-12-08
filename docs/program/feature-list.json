@@ -3668,8 +3668,8 @@
     "읽기 전용 명령은 즉시 처리하고 쓰기·외부 효과는 정확한 오너 확인을 요구한다"
    ],
    "depends_on": ["MRO-02"],
-   "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/"],
-   "notes": "Discord /remote 요청이 canonical mobileCommandCatalog/MobileCommandLedger를 쓰는 공통 transport adapter에 연결됐다. adapter는 제브리스·포털·CLI/MCP 입구도 제공하나 실제 각 제품 호출은 아직 미연결. 앱 활성화와 모바일 실기기 검수도 미완료다."
+   "owns": ["apps/discord/src/commands/remote*", "apps/discord/src/services/mobile-command-api.ts", "apps/discord/src/services/mobile-ops-runtime.ts", "web/portal-mobile-ops/", "src/main/java/jebris/extension/Mobile*", "src/main/java/jebris/service/AssistantService.java", "src/test/java/jebris/extension/Mobile*", "src/test/java/jebris/service/MobileOperationsAssistantTest.java"],
+   "notes": "Discord /remote와 Jebris가 POST /v1/mobile/entry를 통해 common mobile entry adapter/MobileCommandLedger를 호출한다. Jebris는 disabled-by-default·member ID allowlist·별도 token을 요구하고 command:approve를 받지 않는다. 합성 HTTP/API/Java caller 검증만 실행했다. 포털/CLI/MCP 호출 경로, 전체 W-3 catalog parity, 실제 owner/token 설정, worker/실기기 검수는 미완료다. opportunity.search의 두 입력 계약 차이도 해결 전까지 Jebris mobile entry에서 제외했다."
   },
   {
    "id": "BOT-01",

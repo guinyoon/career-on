@@ -416,7 +416,13 @@
 | GET `/healthz` | 리스너가 시작된 경우 | 연동 상태 JSON, `Cache-Control: no-store` |
 | GET `/google/oauth/callback` 또는 설정된 콜백 경로 | Google 기능과 일회용 OAuth state | 연결 결과. 토큰은 암호화한 `google-oauth.enc`에 보관 |
 | POST `/github/events` | GitHub 기능, HMAC 서명, 이벤트와 delivery 헤더 | 최대 2 MiB. 신규 또는 동일 전달 202, 충돌 409, 서명 오류 401, 잘못된 JSON/헤더 400, 초과 413, 저장소 오류 503 |
+| POST `/v1/mobile/entry` | `mobileOps.apiOptions` 구성, Bearer principal. source는 token resolver에서 결정; canonical `{schemaVersion,requestId,idempotencyKey,command,payload,issuedAt?,ttlMs?}` | common entry adapter가 catalog/scope/payload/TTL/멱등을 검증하고 202 결과 envelope 또는 4xx/503 오류를 반환. Jebris token은 별도 owner 승인 identity가 있어야 하며 `command:approve`가 없음 |
+| POST `/v1/mobile/commands` · GET `/v1/mobile/commands/pending` · GET `/v1/mobile/commands/{id}` · POST `/v1/mobile/commands/{id}/confirm` | mobile API Bearer principal; confirmation은 같은 owner subject + `command:approve` + 표시한 catalog version | SQLite command 원장의 레거시 submit, owner pending list, subject-scoped status, version-bound confirmation |
+| GET `/v1/mobile/workers/{workerId}` | mobile API Bearer principal + `factory:read` | heartbeat 기반 online/lastSeen 상태 |
+| POST `/v1/remote/workers/{workerId}/heartbeat` 또는 `/claim` · POST `/v1/remote/commands/{id}/result` | worker Bearer credential; worker ID 및 lease token 확인 | outbound worker가 heartbeat/claim/result를 사용한다. 이 리스너는 listener를 직접 bind하지 않으며 `WEBHOOK_HOST` 기본값은 `127.0.0.1`; 외부 연결은 별도 HTTPS proxy가 필요 |
 | 그 외 | — | 404 |
+
+모바일 API는 해당 자격이 설정되고 Discord integration server가 시작될 때만 주입된다. 사용자 command route는 `MOBILE_OPS_OWNER_API_TOKEN` 또는 `MOBILE_OPS_JEBRIS_API_TOKEN`, worker route는 worker ID/token pair가 필요하다. 실제 자격·owner mapping과 외부 proxy는 기본 미설정/off이다. Jebris caller는 `JEBRIS_MOBILE_COMMAND_API`와 `JEBRIS_MOBILE_COMMAND_OWNER_MEMBER_IDS`가 추가로 있어야 활성화된다. 운영 활성화와 실기기 검증은 별도 승인 대상이다.
 
 ### 1.5.2 Discord 명령 표면 [관찰]
 

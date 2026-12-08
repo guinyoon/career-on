@@ -13,13 +13,17 @@ export function createMobileOpsRuntime(
   ownerApiToken = config.mobileOpsOwnerApiToken,
   workerId = config.mobileOpsWorkerId,
   workerToken = config.mobileOpsWorkerToken,
+  jebrisApiToken = config.mobileOpsJebrisApiToken,
 ) {
-  if (!ownerIdsCsv.trim() && !ownerApiToken && !workerId && !workerToken) return undefined;
+  if (!ownerIdsCsv.trim() && !ownerApiToken && !workerId && !workerToken && !jebrisApiToken) return undefined;
   const ownerIds = [...new Set(ownerIdsCsv.split(",").map((id) => id.trim()).filter(Boolean))];
   if (ownerIds.some((id) => !discordIdSchema.safeParse(id).success)) {
     throw new Error("MOBILE_OPS_OWNER_DISCORD_IDS must contain valid Discord user IDs");
   }
   if (Boolean(workerId) !== Boolean(workerToken)) throw new Error("MOBILE_OPS_WORKER_ID and MOBILE_OPS_WORKER_TOKEN must be configured together");
+  if (jebrisApiToken && !ownerApiToken && ownerIds.length === 0) throw new Error("MOBILE_OPS_JEBRIS_API_TOKEN requires an owner approval identity");
+  if (jebrisApiToken && !ownerApiToken && ownerIds.length !== 1) throw new Error("MOBILE_OPS_JEBRIS_API_TOKEN requires exactly one Discord owner or a separate owner API token");
+  if (ownerApiToken && jebrisApiToken && ownerApiToken === jebrisApiToken) throw new Error("MOBILE_OPS owner and Jebris API tokens must be distinct");
   const owners = new Set(ownerIds);
   const ledger = new MobileCommandLedger(databasePath);
   const adapter = new MobileOpsDiscordAdapter({
@@ -35,16 +39,20 @@ export function createMobileOpsRuntime(
   });
   const ownerSubject = ownerIds[0] ? `discord:${ownerIds[0]}` : "mobile-owner";
   let apiOptions: MobileCommandApiOptions | undefined;
-  if (ownerApiToken || workerToken) {
+  if (ownerApiToken || workerToken || jebrisApiToken) {
+    const entries: Array<{ token: string; value: CommandPrincipal }> = [
+      ...(ownerApiToken ? [{ token: ownerApiToken, value: {
+        subject: ownerSubject, source: "portal" as const,
+        scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control", "command:approve"],
+      } }] : []),
+      ...(jebrisApiToken ? [{ token: jebrisApiToken, value: {
+        subject: ownerSubject, source: "jebris" as const,
+        scopes: ["factory:read", "team:read", "review:read", "task:control", "factory:control"],
+      } }] : []),
+    ];
     apiOptions = {
       ledger,
-      resolvePrincipal: ownerApiToken ? createBearerTokenResolver([{
-        token: ownerApiToken,
-        value: {
-          subject: ownerSubject, source: "portal",
-          scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control", "command:approve"],
-        },
-      }]) : () => undefined,
+      resolvePrincipal: entries.length ? createBearerTokenResolver<CommandPrincipal>(entries) : () => undefined,
       resolveWorker: workerToken && workerId ? createBearerTokenResolver([{ token: workerToken, value: { workerId } }]) : () => undefined,
     };
   }

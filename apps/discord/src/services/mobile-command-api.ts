@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { MobileCommandError, MobileCommandLedger, type CommandPrincipal } from "./mobile-command-ledger.js";
+import { CommonCommandEntryAdapter } from "./mobile-entry-adapters/common-command-entry.js";
 
 const MAX_BODY_BYTES = 16_384;
 const submitSchema = z.object({
@@ -26,6 +27,7 @@ export interface MobileCommandApiOptions {
 /** HTTP handler for a TLS-terminated gateway. It creates no server and binds no socket. */
 export function createMobileCommandApi(options: MobileCommandApiOptions) {
   const now = options.now ?? Date.now;
+  const commonEntry = new CommonCommandEntryAdapter({ ledger: options.ledger, now });
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     response.setHeader("cache-control", "no-store");
     response.setHeader("content-type", "application/json; charset=utf-8");
@@ -82,6 +84,22 @@ export function createMobileCommandApi(options: MobileCommandApiOptions) {
 
       const principal = authenticatePrincipal(request, options.resolvePrincipal);
       if (!principal) return send(response, 401, { error: "authentication_required" });
+      if (path === "/v1/mobile/entry" && request.method === "POST") {
+        const source = principal.source;
+        const entry = source === "jebris" ? commonEntry.fromJebris.bind(commonEntry)
+          : source === "portal" ? commonEntry.fromPortal.bind(commonEntry)
+            : source === "discord" ? commonEntry.fromDiscord.bind(commonEntry)
+              : source === "cli" ? commonEntry.fromCli.bind(commonEntry)
+                : commonEntry.fromMcp.bind(commonEntry);
+        const result = await entry(principal, await readJson(request));
+        const errorStatus = result.error?.retryable ? 503
+          : result.error?.code === "invalid_principal" || result.error?.code === "principal_source_mismatch" ? 401
+          : result.error?.code === "insufficient_scope" ? 403
+            : result.error?.code === "unknown_command" ? 404
+              : result.error?.code === "idempotency_conflict" || result.error?.code === "expired_request" ? 409
+                : result.error ? 400 : undefined;
+        return send(response, errorStatus ?? 202, result);
+      }
       if (path === "/v1/mobile/commands" && request.method === "POST") {
         const parsed = submitSchema.safeParse(await readJson(request));
         if (!parsed.success) return send(response, 400, { error: "invalid_command" });
@@ -113,7 +131,7 @@ export function createMobileCommandApi(options: MobileCommandApiOptions) {
         if (!workerId || !/^[A-Za-z0-9._:-]{1,120}$/u.test(workerId)) return send(response, 400, { error: "invalid_worker_id" });
         return send(response, 200, options.ledger.workerStatus(workerId, now()));
       }
-      if (path === "/v1/mobile/commands" || confirmRoute || commandRoute || workerStatusRoute) return methodNotAllowed(response);
+      if (path === "/v1/mobile/entry" || path === "/v1/mobile/commands" || confirmRoute || commandRoute || workerStatusRoute) return methodNotAllowed(response);
       return send(response, 404, { error: "route_not_found" });
     } catch (error) {
       if (error instanceof MobileCommandError) {

@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · MRO-03 Jebris 공통 모바일 명령 입구 · Jebris `98979d8`
+
+- [구인윤] `POST /v1/mobile/entry`를 source-bound `CommonCommandEntryAdapter`에 연결했다. Jebris token의 principal은 설정 시 `jebris` source와 `factory:read`, `team:read`, `review:read`, `task:control`, `factory:control`만 받으며 승인 scope는 없다. 같은 owner subject·intent key를 Jebris/portal이 재사용하면 원장 작업 하나에 합쳐지고, Jebris 단독 token은 owner 승인 identity가 없거나 Discord owner가 둘 이상인데 별도 owner API token이 없으면 시작을 거부한다.
+- [제브리스] 모바일 명령 client와 규칙 라우터를 AssistantService에 연결했다. HTTPS 고정 경로 `/v1/mobile/entry` 및 상태 조회만 쓰고, owner member ID allowlist와 기본 off를 적용한다. 공장 상태/일시정지, 팀 업무 목록, 검수 결과, 버전이 명시된 작업 재개/중지, 요청 상태 확인을 처리한다. 재개·중지·공장 변경은 owner 승인을 안내하고, Jebris는 승인할 수 없다. member ID·대화·일정은 백엔드로 보내지 않고, 규칙 명령은 AI 호출 경로보다 먼저 끝난다. 신규 OSS 패키지 없이 JDK HttpClient와 기존 JSON 유틸을 재사용한다.
+- [검증] Discord workspace `npm run typecheck` 종료0, `npm test` 406/406. `npm run program:check` 123개 항목과 명령 카탈로그 39개 parity 통과. 제브리스는 `JEBRIS_REQUIRE_NODE=1`, 명시한 공유 contracts 경로에서 전체 96 Java 소스 compile + `tools/run-tests.ps1 -FetchServletApi` 49/49, 18 shared fixtures 및 catalog parity 통과. JDK17 Servlet API 6.0.0은 프로젝트 SHA256 검증 downloader로 빌드 캐시에만 받았다. Discord API 경로는 합성 bearer와 127.0.0.1, Java caller는 주입 transport로만 검사했다.
+- [남은 일/금지] W-3 전체 catalog와 mobile ledger의 payload parity, `opportunity.search` 기존 J-1 입력 계약 차이, 포털/CLI/MCP caller, 모바일 UI/실기기·실환경 확인은 남아 MRO-03은 in_progress다. `MOBILE_OPS_JEBRIS_API_TOKEN`, owner ID/member allowlist, HTTPS proxy, Discord login/명령 등록, worker 실행·AI 호출은 전혀 설정하지 않았다. 기존 J-1 및 J-2 상태는 바꾸지 않는다. Jebris 후보는 local commit `98979d8`이며 별도 PR 절차를 진행한다.
+
 ### 2026-12-08 · 모바일/Discord 상호 연결 계약 · `feat/CONTEST-AUTO-14-contest-lifecycle`
 
 - [확인] 창업자 지시에 따라 동일 worktree에서 읽기·쓰기 경계를 분리해 Codex 작업 원장과 공통 명령 입구를 병렬 구현했다. `03e8a71` 공통 어댑터는 새 카탈로그를 복제하지 않고 기존 `mobileCommandCatalog`·`MobileCommandLedger`를 주입받아 Discord/포털/제브리스/CLI/MCP 공통 요청 envelope, scope·payload·멱등성·만료·오류 변환을 제공한다. `5834810`/`543b082`/`08e191e` Codex 개발 작업 도메인은 SQLite 영속화, allowlist·scope·멱등 제출·원자 worker claim·취소·재시작 복구·로그/결과 상한과 주입 실행기 경계를 만든다. 새 `/codex request|status|cancel` 명령은 작업 원장으로 연결되나 host worker가 없으면 비활성이다. `/remote`는 공통 어댑터를 통과하도록 연결했다.

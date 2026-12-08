@@ -54,6 +54,18 @@ test("mobile runtime maps synthetic API and worker credentials to one durable ow
   runtime.close();
   assert.throws(() => createMobileOpsRuntime("not-a-discord-id", ":memory:"), /valid Discord user IDs/u);
   assert.throws(() => createMobileOpsRuntime("", ":memory:", "", "pc-test", ""), /configured together/u);
+  assert.throws(() => createMobileOpsRuntime("", ":memory:", "same-test-token", "", "", "same-test-token"), /must be distinct/u);
+  assert.throws(() => createMobileOpsRuntime("", ":memory:", "", "", "", "synthetic-jebris-api"), /owner approval identity/u);
+  assert.throws(() => createMobileOpsRuntime(`${ownerId},12345678901234568`, ":memory:", "", "", "", "synthetic-jebris-api"), /exactly one Discord owner/u);
+  const jebrisRuntime = createMobileOpsRuntime(ownerId, ":memory:", "", "", "", "synthetic-jebris-api");
+  assert.ok(jebrisRuntime?.apiOptions);
+  const jebrisPrincipal = jebrisRuntime.apiOptions.resolvePrincipal("synthetic-jebris-api");
+  assert.equal(jebrisPrincipal?.source, "jebris");
+  assert.equal(jebrisPrincipal?.scopes.includes("command:approve"), false);
+  assert.equal(jebrisPrincipal?.scopes.includes("opportunity:read"), false);
+  assert.equal(jebrisPrincipal?.scopes.includes("work:read"), false);
+  assert.equal(jebrisRuntime.apiOptions.resolvePrincipal("synthetic-owner-api"), undefined);
+  jebrisRuntime.close();
 });
 
 test("Discord requests are owner-gated, idempotent, and require command-specific scope and version", async () => {
