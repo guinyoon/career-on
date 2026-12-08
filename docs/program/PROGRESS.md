@@ -3,12 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
-### 2026-12-09 · BOT-01 default-off startup gate · 작업 브랜치
+### 2026-12-09 · BOT-01 default-off startup gate · PR #22 `34e71a3`
 
 - [구현] config의 `DUAL_BOT_DEBATE_ENABLED`는 정확히 `true`일 때만 활성로 읽고, `startDualBotDebateIfEnabled()`는 비활성 시 앱 factory도 호출하지 않는다.
 - [경계] 기존 `index.ts`와 slash registration list는 변경하지 않았다. 기본 설정으로 로그인·listener·명령 등록·provider 호출은 발생하지 않는다. 활성 호스트 연결은 아직 없다.
-- [검증] 로컬 테스트/타입검사는 실행하지 않았다. PR CI 대기.
-- [다음] CI 확인 후 gate 계약을 기록한다. 실제 이설/구인윤 클라이언트·agent 공급자·운영 시작은 별도 구현/승인 대기.
+- [검증] 로컬 테스트/타입검사는 실행하지 않았다. PR #22 CI `48096137143` 통과 후 merge commit `34e71a33478c550eedfa76098e59787232a2b20c`로 develop 반영.
+- [다음] 실제 이설/구인윤 클라이언트·agent 공급자·운영 시작은 별도 구현/승인 대기. BOT-01은 `in_progress`.
 
 ### 2026-12-09 · BOT-01 synthetic transport demo · PR #20 `bb6b046`
 

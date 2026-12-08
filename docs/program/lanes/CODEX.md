@@ -123,10 +123,10 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · BOT-01 default-off app startup gate · 작업 브랜치
+### 2026-12-09 · BOT-01 default-off app startup gate · PR #22 `34e71a3`
 
-- Added `DUAL_BOT_DEBATE_ENABLED`, which is true only for the exact string `true`, plus `startDualBotDebateIfEnabled()`; the factory is not called when disabled. Existing command registry and `index.ts` remain untouched, so this does not register commands or log in clients.
-- No local test/typecheck was run. CI review is pending. Actual clients/provider adapters and an enabled host startup remain unconfigured and unauthorized.
+- `DUAL_BOT_DEBATE_ENABLED` is true only for the exact string `true`; `startDualBotDebateIfEnabled()` does not call the factory in the disabled case. Existing command registry and `index.ts` remain untouched, so this does not register commands or log in clients.
+- PR #22 CI `48096137143` passed and merge commit is `34e71a33478c550eedfa76098e59787232a2b20c`. No local test/typecheck was run. Actual clients/provider adapters and an enabled host startup remain unconfigured and unauthorized.
 
 ### 2026-12-09 · BOT-01 synthetic transport demo · PR #20 `bb6b046`
 
