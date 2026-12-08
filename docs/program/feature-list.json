@@ -3641,7 +3641,7 @@
    "phase": "W",
    "repo": "career-on",
    "priority": "P0",
-   "status": "todo",
+   "status": "in_progress",
    "title": "Windows 공장 outbound relay와 명령 작업자",
    "reqs": ["REQ-MRO-006", "REQ-MRO-007", "REQ-MRO-008"],
    "acceptance": [
@@ -3651,7 +3651,7 @@
    ],
    "depends_on": ["MRO-01"],
    "owns": ["src/remote-bridge/", "apps/discord/src/services/remote-worker*"],
-   "notes": "외부 relay 서비스·네트워크 배포는 도입 승인을 받기 전까지 구성하지 않는다. 로컬 adapter와 가짜 transport부터 만든다."
+   "notes": "SQLite API handler와 HTTPS outbound PC client를 구현했다. 합성 127.0.0.1 API/relay 연결만 검증했으며 실제 host route, bearer 설정, 실행 handler, 외부 relay 배포는 미연결·미승인 상태다."
   },
   {
    "id": "MRO-03",

@@ -60,10 +60,10 @@ npm run debate:demo -- --session <세션ID>
 
 이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. 실제 Discord 봇 연결이나 모델 응답은 제공하지 않는다.
 
-모바일 원격 운영의 공통 원장 초안(`mobile-command-ledger.ts`)도 추가되어 있다. 입구별 멱등 키 공유, scope 확인, 작업 버전 바인딩, 위험 명령 오너 확인, 만료/lease/재배차, PC heartbeat를 로컬 SQLite에서 검증한다. `MobileCommandWorker`는 allowlist handler만 부르고 실행 직전에 대상 작업 버전을 다시 확인한다. 아직 Discord·제브리스·포털 HTTP 어댑터나 PC outbound relay를 연결하지 않았으며 공개 포트도 열지 않는다. 회귀 테스트는 다음 명령으로 실행한다.
+모바일 원격 운영의 공통 원장(`mobile-command-ledger.ts`), 인증 콜백을 받는 HTTP handler(`mobile-command-api.ts`), PC 쪽 HTTPS outbound client(`mobile-outbound-relay.ts`)를 구현했다. API는 모바일 명령 제출·소유자 확인·상태 조회와 PC heartbeat/claim/result를 SQLite 원장에 연결한다. PC client는 로컬 listener를 열지 않고 heartbeat→claim→allowlist handler→result 순서로 동작한다. 토큰→principal/worker 매핑, HTTPS 종료, 실제 host route, Discord/제브리스/포털 버튼 연결은 아직 실행 환경에 연결하지 않았다. 이 코드는 운영 수신기가 아니며 외부에 배포되지 않았다. API 통합 테스트는 가짜 토큰과 `127.0.0.1` 임시 포트만 사용한다. 회귀 테스트는 다음 명령으로 실행한다.
 
 ```powershell
-node --import tsx --test tests/mobile-command-ledger.test.ts
+npm test
 ```
 
 ---

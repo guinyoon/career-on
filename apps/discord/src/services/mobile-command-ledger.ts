@@ -218,6 +218,17 @@ export class MobileCommandLedger {
     });
   }
 
+  expire(commandId: string, workerId: string, leaseToken: string, now = Date.now()): RemoteCommand {
+    return this.exclusive(() => {
+      const command = this.find(commandId);
+      if (!command) throw new MobileCommandError("command_not_found");
+      if (command.status !== "leased" || command.leaseOwner !== workerId || command.leaseToken !== leaseToken) throw new MobileCommandError("lease_mismatch");
+      if (command.expiresAt > now) throw new MobileCommandError("command_not_expired");
+      this.update(commandId, { status: "expired", leaseOwner: null, leaseToken: null, leaseUntil: null });
+      return this.find(commandId)!;
+    });
+  }
+
   get(commandId: string, principal: CommandPrincipal): RemoteCommand | undefined {
     const command = this.find(commandId);
     if (command && command.subject !== principal.subject) throw new MobileCommandError("command_owner_mismatch");
