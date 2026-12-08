@@ -1,0 +1,136 @@
+import { z } from "zod";
+import { mobileCommandCatalog, type RemoteCommand } from "./mobile-command-ledger.js";
+
+const workerIdSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u);
+const relayJobSchema = z.object({
+  commandId: z.string().min(8).max(160),
+  leaseToken: z.string().min(16).max(200),
+  command: z.string().min(1).max(100),
+  catalogVersion: z.number().int().positive(),
+  payload: z.unknown(),
+  targetId: z.string().min(1).max(160).optional(),
+  targetVersion: z.number().int().nonnegative().optional(),
+  expiresAt: z.number().int().positive(),
+  ownerConfirmed: z.boolean(),
+}).strict();
+
+const MAX_RELAY_BODY = 32_768;
+const MAX_RESULT_BYTES = 8192;
+
+export interface OutboundRelayOptions {
+  baseUrl: string;
+  bearerToken: string;
+  workerId: string;
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+  timeoutMs?: number;
+}
+
+export type OutboundRelayHandler = (command: RemoteCommand) => unknown | Promise<unknown>;
+export type ReadRelayTargetVersion = (targetId: string) => number | undefined | Promise<number | undefined>;
+
+export interface RelayTickResult {
+  state: "idle" | "completed" | "failed" | "expired";
+  commandId?: string;
+  code?: string;
+}
+
+/** PC-initiated HTTPS long poll. This module never opens a listener or accepts inbound sockets. */
+export class MobileOutboundRelay {
+  private readonly baseUrl: URL;
+  private readonly fetchImpl: typeof fetch;
+  private readonly now: () => number;
+  private readonly timeoutMs: number;
+
+  constructor(
+    private readonly options: OutboundRelayOptions,
+    private readonly handlers: Record<string, OutboundRelayHandler>,
+    private readonly readTargetVersion: ReadRelayTargetVersion,
+  ) {
+    this.baseUrl = new URL(options.baseUrl);
+    if (this.baseUrl.protocol !== "https:" || this.baseUrl.username || this.baseUrl.password || this.baseUrl.search || this.baseUrl.hash) {
+      throw new Error("relay_requires_clean_https_url");
+    }
+    if (!options.bearerToken.trim() || options.bearerToken.length > 4096) throw new Error("relay_token_required");
+    if (!workerIdSchema.safeParse(options.workerId).success) throw new Error("invalid_worker_id");
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.now = options.now ?? Date.now;
+    this.timeoutMs = Math.min(Math.max(options.timeoutMs ?? 5000, 250), 15_000);
+  }
+
+  async tick(): Promise<RelayTickResult> {
+    await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/heartbeat`, { at: this.now() }, true);
+    const response = await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/claim`, { waitMs: 0 }, true);
+    if (response.status === 204) return { state: "idle" };
+    if (response.status !== 200) throw new Error("relay_claim_failed");
+
+    const parsed = relayJobSchema.safeParse(response.body);
+    if (!parsed.success) throw new Error("relay_command_invalid");
+    const job = parsed.data;
+    const definition = mobileCommandCatalog[job.command];
+    const parsedPayload = definition?.payload.safeParse(job.payload);
+    const reject = async (code: string, state: RelayTickResult["state"] = "failed") => {
+      await this.ack(job.commandId, job.leaseToken, state, undefined, code);
+      return { state, commandId: job.commandId, code } satisfies RelayTickResult;
+    };
+    if (!definition || definition.version !== job.catalogVersion || !parsedPayload?.success) return reject("catalog_or_payload_mismatch");
+    if (definition.requiresConfirmation && !job.ownerConfirmed) return reject("owner_confirmation_missing");
+    if (definition.targetVersionRequired && (!job.targetId || job.targetVersion === undefined)) return reject("target_version_missing");
+    if (job.expiresAt <= this.now()) return reject("command_expired", "expired");
+
+    const handler = this.handlers[job.command];
+    if (!handler) return reject("handler_unavailable");
+    const command = {
+      id: job.commandId, subject: "relay-principal", source: "discord", idempotencyKey: job.commandId,
+      command: job.command, catalogVersion: job.catalogVersion, payload: parsedPayload.data,
+      ...(job.targetId ? { targetId: job.targetId } : {}),
+      ...(job.targetVersion !== undefined ? { targetVersion: job.targetVersion } : {}),
+      status: "leased", createdAt: this.now(), expiresAt: job.expiresAt, attempts: 1,
+    } satisfies RemoteCommand;
+    if (job.targetId && job.targetVersion !== undefined) {
+      const currentVersion = await this.readTargetVersion(job.targetId);
+      if (currentVersion !== job.targetVersion) return reject("stale_target_version");
+    }
+    try {
+      const result = await handler(command);
+      const serialized = JSON.stringify(result ?? null);
+      if (Buffer.byteLength(serialized, "utf8") > MAX_RESULT_BYTES) return reject("result_too_large");
+      await this.ack(job.commandId, job.leaseToken, "completed", JSON.parse(serialized));
+      return { state: "completed", commandId: job.commandId };
+    } catch {
+      return reject("worker_error");
+    }
+  }
+
+  private ack(commandId: string, leaseToken: string, state: RelayTickResult["state"], result?: unknown, errorCode?: string): Promise<{ status: number; body?: unknown }> {
+    return this.request("POST", `/v1/remote/commands/${encodeURIComponent(commandId)}/result`, {
+      leaseToken, state, ...(result !== undefined ? { result } : {}), ...(errorCode ? { errorCode } : {}),
+    }, true);
+  }
+
+  private async request(method: "POST", path: string, body: unknown, allowNoContent = false): Promise<{ status: number; body?: unknown }> {
+    const url = new URL(path, this.baseUrl);
+    if (url.origin !== this.baseUrl.origin || !url.pathname.startsWith("/v1/remote/")) throw new Error("relay_path_rejected");
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method, redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+        headers: {
+          authorization: `Bearer ${this.options.bearerToken}`,
+          accept: "application/json",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("relay_unavailable");
+    }
+    if (response.status === 204 && allowNoContent) return { status: 204 };
+    if (response.status < 200 || response.status >= 300) throw new Error("relay_request_rejected");
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > MAX_RELAY_BODY) throw new Error("relay_response_too_large");
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); } catch { throw new Error("relay_response_invalid_json"); }
+    return { status: response.status, body: parsed };
+  }
+}
