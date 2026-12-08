@@ -90,6 +90,9 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     githubWebhookSecret: read(env, "GITHUB_WEBHOOK_SECRET"),
     mobileOpsOwnerDiscordIds: read(env, "MOBILE_OPS_OWNER_DISCORD_IDS"),
     mobileOpsDatabase: read(env, "MOBILE_OPS_DATABASE") || "data/mobile-commands.sqlite",
+    mobileOpsOwnerApiToken: read(env, "MOBILE_OPS_OWNER_API_TOKEN"),
+    mobileOpsWorkerId: read(env, "MOBILE_OPS_WORKER_ID"),
+    mobileOpsWorkerToken: read(env, "MOBILE_OPS_WORKER_TOKEN"),
   };
 }
 

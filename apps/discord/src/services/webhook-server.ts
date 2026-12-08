@@ -492,8 +492,8 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   return server;
 }
 
-export function startWebhookServer(client: Client): NodeJS.Timeout {
-  startIntegrationHttpServer(client);
+export function startWebhookServer(client: Client, mobileApi?: MobileCommandApiOptions): NodeJS.Timeout {
+  startIntegrationHttpServer(client, mobileApi ? { mobileApi } : {});
   let running = false;
 
   const run = async () => {

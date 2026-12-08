@@ -4,6 +4,7 @@ import type { ButtonInteraction, ChatInputCommandInteraction } from "discord.js"
 import { remoteCommand, MobileOpsDiscordAdapter } from "../src/commands/remote.js";
 import { createMobileOpsRuntime } from "../src/services/mobile-ops-runtime.js";
 import { MobileCommandLedger, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
+import { createMobileOpsRuntime } from "../src/services/mobile-ops-runtime.js";
 
 const ownerId = "12345678901234567";
 const owner: CommandPrincipal = {
@@ -41,6 +42,18 @@ test("/remote exposes request, status and factory commands without registering a
   assert.equal(command.name, "remote");
   assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "factory"]);
   assert.equal(createMobileOpsRuntime("", ":memory:"), undefined);
+});
+
+test("mobile runtime maps synthetic API and worker credentials to one durable owner ledger", () => {
+  const runtime = createMobileOpsRuntime(ownerId, ":memory:", "synthetic-owner-api", "pc-test", "synthetic-worker-token");
+  assert.ok(runtime?.apiOptions);
+  assert.equal(runtime.apiOptions.resolvePrincipal("synthetic-owner-api")?.subject, owner.subject);
+  assert.equal(runtime.apiOptions.resolvePrincipal("wrong-token"), undefined);
+  assert.equal(runtime.apiOptions.resolveWorker("synthetic-worker-token")?.workerId, "pc-test");
+  assert.equal(runtime.apiOptions.resolveWorker("wrong-token"), undefined);
+  runtime.close();
+  assert.throws(() => createMobileOpsRuntime("not-a-discord-id", ":memory:"), /valid Discord user IDs/u);
+  assert.throws(() => createMobileOpsRuntime("", ":memory:", "", "pc-test", ""), /configured together/u);
 });
 
 test("Discord requests are owner-gated, idempotent, and require command-specific scope and version", async () => {

@@ -98,3 +98,16 @@ test("아무 명령이 없으면 idle을 반환하고 로컬 listener를 열지 
   assert.deepEqual(await relay.tick(), { state: "idle" });
   assert.equal(fake.calls.length, 2);
 });
+
+test("relay worker loop waits while idle and shuts down promptly on abort", async () => {
+  const fake = queuedFetch([response(204), response(204)]);
+  const relay = new MobileOutboundRelay({
+    baseUrl: "https://relay.example", bearerToken: "synthetic-token", workerId: "pc-main", fetchImpl: fake.fetchImpl,
+  }, {}, () => undefined);
+  const controller = new AbortController();
+  const running = relay.run({ signal: controller.signal, idleDelayMs: 30_000 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  controller.abort();
+  await running;
+  assert.equal(fake.calls.length, 2);
+});

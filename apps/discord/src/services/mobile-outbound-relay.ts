@@ -35,6 +35,12 @@ export interface RelayTickResult {
   code?: string;
 }
 
+export interface RelayLoopOptions {
+  signal: AbortSignal;
+  idleDelayMs?: number;
+  onError?: (code: string, retryInMs: number) => void;
+}
+
 /** PC-initiated HTTPS long poll. This module never opens a listener or accepts inbound sockets. */
 export class MobileOutboundRelay {
   private readonly baseUrl: URL;
@@ -102,6 +108,25 @@ export class MobileOutboundRelay {
     }
   }
 
+  /** Long-running PC worker loop with bounded backoff and explicit cancellation. */
+  async run(options: RelayLoopOptions): Promise<void> {
+    const idleDelayMs = Math.min(Math.max(options.idleDelayMs ?? 1500, 100), 30_000);
+    let consecutiveFailures = 0;
+    while (!options.signal.aborted) {
+      try {
+        const result = await this.tick();
+        consecutiveFailures = 0;
+        if (result.state === "idle") await wait(idleDelayMs, options.signal);
+      } catch (error) {
+        if (options.signal.aborted) break;
+        consecutiveFailures = Math.min(consecutiveFailures + 1, 8);
+        const retryInMs = Math.min(30_000, 250 * 2 ** (consecutiveFailures - 1));
+        options.onError?.(error instanceof Error ? error.message : "relay_unavailable", retryInMs);
+        await wait(retryInMs, options.signal);
+      }
+    }
+  }
+
   private ack(commandId: string, leaseToken: string, state: RelayTickResult["state"], result?: unknown, errorCode?: string): Promise<{ status: number; body?: unknown }> {
     return this.request("POST", `/v1/remote/commands/${encodeURIComponent(commandId)}/result`, {
       leaseToken, state, ...(result !== undefined ? { result } : {}), ...(errorCode ? { errorCode } : {}),
@@ -133,4 +158,17 @@ export class MobileOutboundRelay {
     try { parsed = JSON.parse(text); } catch { throw new Error("relay_response_invalid_json"); }
     return { status: response.status, body: parsed };
   }
+}
+
+function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, milliseconds);
+    function done(): void {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done, { once: true });
+  });
 }

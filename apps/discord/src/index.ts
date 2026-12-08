@@ -70,7 +70,7 @@ const mobileOps = createMobileOpsRuntime();
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
-  startWebhookServer(client);
+  startWebhookServer(client, mobileOps?.apiOptions);
   startContestFeedPolling(client);
   startContestAudienceFeedPolling(client);
   startJobFeedPolling(client);

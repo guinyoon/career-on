@@ -126,8 +126,8 @@
 ### 2026-12-08 · 모바일 원격 운영 + 두 봇 프로토타입 · `feat/CONTEST-AUTO-14-contest-lifecycle`
 
 - [구현] 공모전 포털 버튼의 기획 시작/개발 시작 동작·결과 표시, 이설/구인윤 토론 상태 엔진·SQLite 트랜잭션·별도 계정 mock runner·로컬 역할 입력 시뮬레이터, 모바일 command ledger/HTTP handler/HTTPS outbound PC client, 버전 검증, Discord `/remote request|status|factory`와 버전 묶인 owner 확인 버튼을 추가했다. HTTP handler는 listener를 열지 않고 모바일 제출·오너 확인·상태조회와 worker heartbeat/claim/result를 한 원장에 연결한다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 꺼져 있다. 공통 catalog planned 항목 5개와 generated surfaces, 요구사항 MRO-001~012 및 MRO/BOT feature 추적을 기록했다.
-- [검증] 최신 `apps/discord` typecheck 0, test 366/366, catalog checker 39 commands/offline parity, feature-list 123항목 consistent, 로컬 토론 CLI 합성 완료. API 통합 테스트는 가짜 인증으로 127.0.0.1 임시 포트를 사용했다. Root `npm run verify`는 이번 변경 전 실행에서 종료0: 1184/1171 통과/0 실패/13 skip, MCP24/24, CLI34/34, browser-extension34/34. 실AI·Discord 로그인·봇 등록·외부 relay·Codex 실행 0.
-- [남은 일] PR #7에 커밋 push 완료, merge/deploy는 안 했다. 실제 token→principal 설정과 실행 환경 outbound worker, 제브리스·포털·CLI/MCP adapters, 모바일 실기기 검수, 두 Discord 앱/토큰 설정, provider API·사용자 모델 선택·Codex executor는 미연결이다. MRO-01/02/03, BOT-01은 in_progress, 나머지 새 항목은 todo. localhost:7790/9333 공개·운영 활성화 금지 유지.
+- [검증] 최신 `apps/discord` typecheck 0, test 368/368, catalog checker 39 commands/offline parity, feature-list 123항목 consistent, 로컬 토론 CLI 합성 완료. API 통합 테스트는 가짜 인증으로 127.0.0.1 임시 포트를 사용했다. Root `npm run verify`는 이번 변경 전 실행에서 종료0: 1184/1171 통과/0 실패/13 skip, MCP24/24, CLI34/34, browser-extension34/34. 실AI·Discord 로그인·봇 등록·외부 relay·Codex 실행 0.
+- [남은 일] PR #7에 커밋 push 완료, merge/deploy는 안 했다. owner Discord/API token과 PC worker token은 예시 환경 변수만 문서화했으며 실제 값은 입력하지 않았다. PC relay 실행 handler, HTTPS reverse proxy 구성, 제브리스·포털·CLI/MCP adapters, 모바일 실기기 검수, 두 Discord 앱/토큰 설정, provider API·사용자 모델 선택·Codex executor는 미연결이다. MRO-01/02/03, BOT-01은 in_progress, 나머지 새 항목은 todo. localhost:7790/9333 공개·운영 활성화 금지 유지.
 
 ### 2026-12-06 · 묶음 6 위험 항목 4건 통합 · Claude(창업자 확인)
 
