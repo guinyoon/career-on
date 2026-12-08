@@ -3687,7 +3687,7 @@
    ],
    "depends_on": ["W-3"],
    "owns": ["apps/discord/src/services/dual-bot-debate*", "apps/discord/tests/dual-bot-debate.test.ts"],
-   "notes": "로컬 상태 엔진·SQLite·모의 agent runner·역할 입력 시뮬레이터를 구현했다. 실제 Discord 계정 등록/이벤트 연결과 AI 호출 adapter는 미구현이므로 in_progress."
+   "notes": "로컬 상태 엔진·SQLite·모의 agent runner·입력 시뮬레이터·2계정 Discord 명시 멘션 bridge adapter를 구현했다. 실제 두 계정 연결과 provider 호출 adapter는 미구현이므로 in_progress."
   },
   {
    "id": "BOT-02",
