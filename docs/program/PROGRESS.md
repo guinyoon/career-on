@@ -3,12 +3,19 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · MRO-03/BOT-01 Career On·Jebris 반영
+
+- [확인] Career On PR #8 (`48043763908` CI success)와 Jebris PR #1 (`48043810006` CI success)이 모두 squash merge되었다. Career On develop merge commit은 `b6976cbb5ca692b623108d2a09fbe531f69d3fcf`, Jebris develop merge commit은 `4b19a8905fe7f8b258c439dd352c6c6aed215dab`이다. Career On 선행 scope가 먼저 반영된 뒤 Jebris 읽기 명령을 병합했다.
+- [구현 상태] 모바일 명령 parity와 Jebris `company.status`/`opportunity.search`, 영속 mention inbox 및 Discord bridge adapter가 통합됐다. Mention inbox는 callback 주입형으로 유지되어 실제 Discord 계정과 모델 provider에는 연결하지 않았다.
+- [남음/금지] MRO-03/BOT-01은 계속 `in_progress`: 두 계정 실환경 연결, 토큰·등록, provider callback, 실기기 검수는 미완료. 실제 AI/Codex 호출과 운영 활성화는 0. Jebris의 기존 미커밋 contract fixture 3개는 건드리지 않았다.
+- [다음] 별도 opt-in이 가능한 debate runtime composition을 구현하고 합성 event로 adapter 연결을 검증한다. 실제 로그인·토큰·provider는 사용하지 않는다.
+
 ### 2026-12-08 · MRO-03 모바일 계약 parity + BOT-01 영속 멘션 inbox · Career On/Jebris 로컬 검증
 
 - [구현] Career On 모바일 ledger coverage를 공통 catalog 8개 이름과 정확히 대조하고 모든 선택 입력·타입 오류를 샘플 검증한다. Jebris owner principal에는 `company.status`/`opportunity.search` 읽기 scopes만 추가했으며 `command:approve`는 없다. Jebris는 빈 payload로 두 읽기 명령을 공통 원장에 제출하고, 기존 gateway는 집계 현황 및 최대 5개 공개 공고 요약만 제공한다. 멤버 ID는 payload에 넣지 않는다.
 - [토론 경계] SQLite mention inbox가 session/task/revision/root/guild/channel/actor/recipient를 확인하고 Discord event ID를 중복 제거한다. 처리 실패는 claim을 풀어 재시도하고 120초 넘은 processing claim을 회수한다. 완료된 중복 메시지는 재전송하지 않는 at-most-once 응답 정책이다. 모델/Discord client는 주입 경계로 유지한다.
 - [검증] Career On Discord 집중 22/22 및 typecheck; Jebris 전체 96소스 컴파일·49/49 테스트 클래스. Jebris의 세 미커밋 contract fixture는 이번 변경에서 수정·stage하지 않았다.
-- [남음/금지] MRO-03/BOT-01은 `in_progress`. 실제 봇 계정·토큰·Discord 등록, 실제 모델/AI/Codex 호출, worker/proxy/운영 활성화는 없고 실제 기기 검수와 provider/client callback 연결도 남아 있다. Career On/Jebris 변경은 각각 PR로 올리고 순서 의존성을 유지한다.
+- [남음/금지] MRO-03/BOT-01은 `in_progress`. 실제 봇 계정·토큰·Discord 등록, 실제 모델/AI/Codex 호출, worker/proxy/운영 활성화는 없고 실제 기기 검수와 runtime composition 연결도 남아 있다. 두 변경은 후속 기록에서 PR #8과 #1로 병합되었다.
 
 ### 2026-12-08 · MRO-03 포털·CLI·MCP 공통 모바일 입구 · Career On 작업 브랜치
 
