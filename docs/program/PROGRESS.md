@@ -3,12 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
-### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · 작업 브랜치
+### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · PR #24 `cf94506`
 
 - [구현] `debate:transport-demo`를 low-level runtime 조립에서 실제 `DualBotDebateApplication` 사용으로 바꿨다. 합성 `/debate start` interaction을 거쳐 오너 멘션 → durable inbox → 고정된 두 agent → 역할별 outbox 발행 → 요약 응답을 흘린다. startup gate는 데모에서만 명시적으로 켜며, 전부 로컬 EventEmitter와 memory SQLite다.
 - [경계] 실제 Discord client/login·명령 등록·provider/AI·파일 DB 쓰기 없음. 운영 `index.ts`는 수정하지 않았다.
-- [검증] 로컬 테스트·타입검사·데모 실행은 하지 않았다. CI 대기.
-- [다음] CI를 확인하고, BOT-01은 계속 `in_progress`; 실제 계정/agent adapter 연결은 아직 남는다.
+- [검증] 로컬 테스트·타입검사·데모 실행은 하지 않았다. PR #24 CI `48098146145` 통과 후 merge commit `cf945067504f6cc86ab754a5941fd464d31dc310`으로 develop 반영.
+- [다음] BOT-01은 계속 `in_progress`; 실제 계정/agent adapter 연결, command registry 연결, 실환경 검수는 남는다.
 
 ### 2026-12-09 · BOT-01 default-off startup gate · PR #22 `34e71a3`
 
