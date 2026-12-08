@@ -3,12 +3,25 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 per-role turn publication outbox
+
+- [구현] Agent runner가 저장된 turn을 idempotent callback으로 재제출하고 새로 기록된 turn도 outbox로 넘길 수 있다. SQLite outbox는 본문을 복제하지 않고 event/session receipt만 저장하며 역할 계정 client로 root message 답글을 보낸다.
+- [안전성] 발행은 명시 호출형이다. 중복 event는 한 row로 합치고, 발행 중 프로세스가 사라지거나 Discord 응답이 불명확하면 `uncertain` terminal로 두어 자동 재전송하지 않는다. failed send의 재검토/재시도는 별도 오너 동작으로 남는다.
+- [검증] 구조·JSON·feature-list·diff 검사만 완료, typecheck/테스트는 PR CI 대기. dispatcher는 앱 진입점에 연결하거나 호출하지 않았다.
+- [다음] CI에서 Discord types 검증 후 pending/uncertain 조회와 오너의 explicit retry decision, 그다음 런타임 wiring(비활성).
+
+### 2026-12-08 · BOT-01 `/debate` adapter + owner controller 통합
+
+- [확인] PR #13 CI `48048903293` 성공, merge `0b4bc8d9d2965ab4abad84805f5ab6231fa60f4c`; PR #14 CI `48049795807` 성공, merge `34f81b3f16c5183cc870c400a928815cd3a8008f`; PR #15 CI `48050618984` 성공, merge `330362ac36573990cf672174ca4652d99df1526b`. 세 CI 모두 verify·Discord typecheck/test·progress tracker 성공.
+- [구현] mention 입력을 agent context로 넘기는 경계, owner-only session controller, `/debate start`/`result` 및 version-bound decision button adapter를 develop에 반영했다.
+- [한계] slash adapter는 registration list/index에 넣지 않았다. real Discord login/token, command registration, AI/provider 호출과 mobile/device QA는 0이다. BOT-01은 계속 in_progress.
+
 ### 2026-12-08 · BOT-01 Discord debate slash adapter
 
 - [구현] `/debate start`는 owner allowlist를 통과한 사용자만 서버 채널에 thread root를 만들고 작업 ID·주제·revision·첫 bot role로 session을 연다. `/debate result`는 해당 owner의 발언/공동 결론을 보여주고 `accept/revise/reject` 버튼을 session ID + `pendingEventId`에 묶는다.
 - [경계/미완료] Adapter/builder는 앱 진입점과 registration list에 연결하지 않았고 `register-commands` 실행도 하지 않았다. 실제 Discord 게시·토큰·모델 호출은 0. 결과 버튼 action은 기존 owner controller가 DB transaction 안에서 stale version을 재검사한다.
-- [검증] `git diff --check`, JSON·feature-list consistency 확인. PR CI에서 typecheck/test 예정.
-- [다음] CI 이후 runtime controller composition과 per-role turn publication/outbox; 실계정 등록은 별도 승인 대기.
+- [검증] PR #15 CI `48050618984`에서 typecheck/test 통과.
+- [다음] runtime controller composition과 per-role turn publication/outbox; 실계정 등록은 별도 승인 대기.
 
 ### 2026-12-08 · BOT-01 owner session controller · PR #14 통합
 

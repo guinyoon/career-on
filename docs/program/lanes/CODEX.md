@@ -123,9 +123,19 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 turn publication outbox · 작업 브랜치
+
+- Debate runner의 idempotent turn callback 재생과 per-role Discord client 발행용 SQLite outbox/dispatcher를 추가했다. Content는 debate store에만 두고 receipt만 별도 DB에 저장한다. expired claim과 불명확 send는 `uncertain`으로 종료해 자동 duplicate-send를 피한다.
+- dispatcher는 호출하지 않았고 app wiring도 없다. local typecheck/test 미실행, feature-list/whitespace 확인만 수행. CI pending.
+
+### 2026-12-08 · BOT-01 `/debate` adapter·owner controller 통합 · `34f81b3` / `330362a`
+
+- PR #13·14·15 CI runs `48048903293`, `48049795807`, `48050618984` 모두 verify, Discord typecheck/test, progress tracker 성공. Owner mention context, transaction-bound decision controller, slash adapter/builder를 develop에 반영했다.
+- Slash adapter는 app/registration 미연결이다. 운영 계정/token/provider/실기기 확인 금지 상태 유지.
+
 ### 2026-12-08 · BOT-01 slash command adapter · 작업 브랜치
 
-- `/debate start`와 `/debate result`, owner-only decision buttons를 만드는 adapter/builder를 추가했다. Builder와 adapter는 아직 index/registration에 연결하지 않았고 실제 Discord write/API는 실행하지 않았다. CI 전 미검증.
+- `/debate start`와 `/debate result`, owner-only decision buttons를 만드는 adapter/builder를 추가했다. PR #15 CI `48050618984` 통과. Builder와 adapter는 아직 index/registration에 연결하지 않았고 실제 Discord write/API는 실행하지 않았다.
 
 ### 2026-12-08 · BOT-01 owner session controller · PR #14 통합
 
