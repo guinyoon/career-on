@@ -3651,7 +3651,7 @@
    ],
    "depends_on": ["MRO-01"],
    "owns": ["src/remote-bridge/", "apps/discord/src/services/remote-worker*"],
-   "notes": "SQLite API handler와 HTTPS outbound PC client를 구현했다. 합성 127.0.0.1 API/relay 연결만 검증했으며 실제 host route, bearer 설정, 실행 handler, 외부 relay 배포는 미연결·미승인 상태다."
+   "notes": "SQLite API handler와 HTTPS outbound PC client를 구현하고 기존 integration server에 선택 주입 route를 추가했다. 합성 127.0.0.1 API/relay 연결만 검증했으며 실제 bearer/principal 설정, 실행 handler, 외부 relay 배포는 미연결·미승인 상태다."
   },
   {
    "id": "MRO-03",
