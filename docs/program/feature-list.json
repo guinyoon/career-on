@@ -3634,7 +3634,7 @@
     "contracts/v1/commands/README.md",
     "apps/discord/src/services/mobile-command-ledger.ts"
    ],
-   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat·실행 직전 대상 버전 검사 worker를 추가했다. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
+   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat·실행 직전 대상 버전 검사 worker를 추가했다. 2026-12-09: worker의 명시 입력 시각과 완료/실패 lease 시각이 시스템 epoch를 혼용하지 않도록 실제 경과 시간 기준으로 수정, PR CI 대기. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
   },
   {
    "id": "MRO-02",

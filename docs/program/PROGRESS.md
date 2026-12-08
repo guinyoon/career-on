@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · MRO-01 worker lease clock consistency · 작업 브랜치
+
+- [수정] `MobileCommandWorker.processOne()`의 완료·실패 시각을 입력된 원장 시각에 실제 경과 시간만 더하도록 바꿨다. 합성 시각으로 시작한 lease를 호스트 epoch와 비교해 즉시 만료시키던 불일치를 없앴다.
+- [범위] MRO-01 `apps/discord/src/services/mobile-command-ledger.ts` 한 파일. 외부 연결·worker 활성화 없음.
+- [검증] 로컬 테스트/타입검사 미실행, 테스트 파일 미수정. PR CI 대기.
+- [다음] CI/review 후 남은 catalog·worker 원장 경계를 계속 검토. MRO-01은 `in_progress`.
+
 ### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · PR #24 `cf94506`
 
 - [구현] `debate:transport-demo`를 low-level runtime 조립에서 실제 `DualBotDebateApplication` 사용으로 바꿨다. 합성 `/debate start` interaction을 거쳐 오너 멘션 → durable inbox → 고정된 두 agent → 역할별 outbox 발행 → 요약 응답을 흘린다. startup gate는 데모에서만 명시적으로 켜며, 전부 로컬 EventEmitter와 memory SQLite다.
