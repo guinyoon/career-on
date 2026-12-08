@@ -123,10 +123,10 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · BOT-01 synthetic transport demo · 작업 브랜치
+### 2026-12-09 · BOT-01 synthetic transport demo · PR #20 `bb6b046`
 
-- In progress on `feat/BOT-01-synthetic-app-demo`: added `npm run debate:transport-demo`, an in-process owner mention → durable inbox → two fixed synthetic agents → per-role outbox dispatch → owner summary walkthrough using memory SQLite and fake Discord clients.
-- No test or typecheck command has been run locally. The command performs no network, login, provider call, command registration, or file-backed database write. CI review is pending after branch publication.
+- Added `npm run debate:transport-demo`, an in-process owner mention → durable inbox → two fixed synthetic agents → per-role outbox dispatch → owner summary walkthrough using memory SQLite and fake Discord clients.
+- PR #20 CI run `48094200667` passed (`verify`, Discord typecheck/tests, and progress tracker); squash merge `bb6b0460cbfe0ded8005202d52617b045944eb4b`. No local tests/typecheck were run. The demo performs no network, login, provider call, command registration, or file-backed database write.
 - BOT-01 remains `in_progress`; command registration, default-disabled app startup wiring, real account/provider configuration, and live-device verification remain separate unfinished work.
 
 ### 2026-12-08 · BOT-01 app bundle 통합 · PR #18 `7cbeb4b`
