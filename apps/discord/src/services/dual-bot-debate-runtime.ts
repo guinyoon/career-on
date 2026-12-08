@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import type { DebateRole, DebateSession, DebateStore, DualBotDebateRunner } from "./dual-bot-debate.js";
+import type { DebateRole, DebateRunOptions, DebateSession, DebateStore, DualBotDebateRunner } from "./dual-bot-debate.js";
 import {
   DualBotDebateMentionInbox,
   type DebateMentionBinding,
@@ -79,9 +79,10 @@ export function resolveActiveDebateBinding(store: DebateStore, event: BotMention
 /** Turns one accepted mention into a bounded two-agent run; callers choose when it is enabled. */
 export function createDebateRunnerMentionProcessor(
   runner: Pick<DualBotDebateRunner, "runUntilOwnerDecision">,
+  options: Pick<DebateRunOptions, "onTurn"> = {},
 ): (session: DebateSession, event: BotMentionEvent) => Promise<string> {
   return async (session, event) => {
-    const result = await runner.runUntilOwnerDecision(session.id, { ownerPrompt: event.content });
+    const result = await runner.runUntilOwnerDecision(session.id, { ownerPrompt: event.content, onTurn: options.onTurn });
     const lines = ["공동 검토 결과", result.report?.conclusion ?? "토론 결과를 정리하지 못했습니다."];
     for (const actor of ["iseol", "guinyoon"] as const) {
       const lastTurn = [...result.turns].reverse().find((turn) => turn.actor === actor);

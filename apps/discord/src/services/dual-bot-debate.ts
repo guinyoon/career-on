@@ -282,6 +282,12 @@ export interface DebateAgent {
   generate(context: DebateAgentContext): Promise<unknown>;
 }
 
+export interface DebateRunOptions {
+  ownerPrompt?: string;
+  /** Must durably and idempotently queue the turn by eventId; publication happens separately. */
+  onTurn?: (session: DebateSession, turn: DebateTurn) => Promise<void> | void;
+}
+
 /** Runs two independently configured agents. Provider integrations implement generate(). */
 export class DualBotDebateRunner {
   constructor(
@@ -299,9 +305,12 @@ export class DualBotDebateRunner {
     }
   }
 
-  async runUntilOwnerDecision(sessionId: string, options: { ownerPrompt?: string } = {}): Promise<DebateSession> {
+  async runUntilOwnerDecision(sessionId: string, options: DebateRunOptions = {}): Promise<DebateSession> {
     let session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
+    if (options.onTurn) {
+      for (const turn of session.turns) await options.onTurn(structuredClone(session), turn);
+    }
     for (let call = 0; session.status === "active"; call += 1) {
       if (call >= session.maxRounds * 2 + 2) throw new Error("debate_call_limit_exceeded");
       const actor = session.nextActor;
@@ -334,6 +343,8 @@ export class DualBotDebateRunner {
       });
       if (!result.accepted) throw new Error(`debate_turn_rejected:${result.reason ?? "unknown"}`);
       session = result.session;
+      const acceptedTurn = session.turns.at(-1);
+      if (acceptedTurn && options.onTurn) await options.onTurn(structuredClone(session), acceptedTurn);
     }
     return session;
   }
