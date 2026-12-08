@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { DualBotDebate, InMemoryDebateStore } from "../src/services/dual-bot-debate.js";
+import { DualBotDebate, InMemoryDebateStore, SQLiteDebateStore } from "../src/services/dual-bot-debate.js";
 
 function fixture() {
   let next = 0;
@@ -91,4 +94,25 @@ test("오너는 수정을 요청해 다시 토론할 수 있다", () => {
   assert.equal(revised.status, "active");
   assert.equal(revised.round, 0);
   assert.equal(revised.decision?.note, "비용 근거도 추가");
+});
+
+test("SQLite 저장소는 프로세스 재시작 뒤에도 토론 상태를 복구한다", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dual-bot-debate-"));
+  const path = join(dir, "state.sqlite");
+  try {
+    const firstStore = new SQLiteDebateStore(path);
+    const service = new DualBotDebate(firstStore, () => "persisted-id");
+    const created = service.start({
+      taskId: "task-persisted", ownerId: "owner-1", guildId: "guild-1", channelId: "channel-1",
+      sourceMessageId: "message-root", sourceRevision: "brief-1",
+      botUserIds: { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" },
+    });
+    firstStore.close();
+
+    const reopened = new SQLiteDebateStore(path);
+    assert.deepEqual(reopened.get(created.id), created);
+    reopened.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

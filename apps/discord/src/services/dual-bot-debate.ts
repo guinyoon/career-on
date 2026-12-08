@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
@@ -65,6 +68,41 @@ export class InMemoryDebateStore implements DebateStore {
   }
   put(session: DebateSession): void {
     this.sessions.set(session.id, structuredClone(session));
+  }
+}
+
+/** Local durable store for the prototype. It contains debate content and Discord IDs. */
+export class SQLiteDebateStore implements DebateStore {
+  private readonly db: DatabaseSync;
+
+  constructor(path: string) {
+    const absolutePath = resolve(path);
+    mkdirSync(dirname(absolutePath), { recursive: true });
+    this.db = new DatabaseSync(absolutePath);
+    this.db.exec(`
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS dual_bot_debates (
+        session_id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+  }
+
+  get(id: string): DebateSession | undefined {
+    const row = this.db.prepare("SELECT payload FROM dual_bot_debates WHERE session_id = ?").get(id) as { payload?: string } | undefined;
+    return row?.payload ? JSON.parse(row.payload) as DebateSession : undefined;
+  }
+
+  put(session: DebateSession): void {
+    this.db.prepare(`
+      INSERT INTO dual_bot_debates (session_id, payload, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(session_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+    `).run(session.id, JSON.stringify(session), Date.now());
+  }
+
+  close(): void {
+    this.db.close();
   }
 }
 
