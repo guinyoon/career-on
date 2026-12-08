@@ -3669,7 +3669,7 @@
    ],
    "depends_on": ["MRO-02"],
    "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/"],
-   "notes": "Discord /remote 요청·승인대기 목록·상태·공장 명령과 owner 확인 버튼을 구현했다. 제브리스·포털·CLI/MCP 연결, 앱 활성화, 모바일 실기기 검수는 미완료다."
+   "notes": "Discord /remote 요청이 canonical mobileCommandCatalog/MobileCommandLedger를 쓰는 공통 transport adapter에 연결됐다. adapter는 제브리스·포털·CLI/MCP 입구도 제공하나 실제 각 제품 호출은 아직 미연결. 앱 활성화와 모바일 실기기 검수도 미완료다."
   },
   {
    "id": "BOT-01",
@@ -3704,8 +3704,8 @@
     "키 미설정·공급자 오류·시간초과·예산 제한 시 안전하게 실패하고 재시도 정책을 기록한다"
    ],
    "depends_on": ["BOT-01", "P4-B"],
-   "owns": ["apps/discord/src/services/ai-routing/", "apps/discord/src/services/codex-executor/"],
-   "notes": "2026-12-08: /model Discord 명령과 요청 단위 모델 선택 계약, 이설·구인윤 별도 GPT accountRef, 허용목록 custom model 검증을 구현했다. 기존 GUINYOON GPT 프로그램 adapter·Codex executor·사용자 모델 계정 목록 연결은 아직 주입되지 않아 실요청은 fail-closed. 토큰/API 직접 호출/실행은 하지 않았다."
+   "owns": ["apps/discord/src/services/model-selection.ts", "apps/discord/src/commands/model.ts", "apps/discord/src/commands/codex.ts", "apps/discord/src/services/codex-executor/"],
+   "notes": "2026-12-08: /model 요청 단위 선택 계약·별도 GPT accountRef·custom allowlist와 owner allowlist/applicationId 판별, /codex 작업 UX 및 SQLite job domain(범위·권한·멱등·원자 claim·취소·재시작 복구·로그 제한)을 구현했다. 기존 GUINYOON GPT는 작업별 ChatGPT Plus 수동 handoff이며 Discord founder principal 매핑이 없어 adapter 미연결·미실행 상태. Codex executor도 미주입. 사용자 모델 계정 목록과 실제 실행은 후속. 토큰/API 직접 호출/실행은 하지 않았다."
   }
  ]
 }

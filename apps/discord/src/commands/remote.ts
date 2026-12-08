@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import { z } from "zod";
 import { MobileCommandError, MobileCommandLedger, type CommandPrincipal } from "../services/mobile-command-ledger.js";
+import { CommonCommandEntryAdapter } from "../services/mobile-entry-adapters/common-command-entry.js";
 
 export const remoteCommand = new SlashCommandBuilder()
   .setName("remote")
@@ -33,6 +34,7 @@ export const remoteCommand = new SlashCommandBuilder()
 
 export interface MobileOpsDiscordAdapterOptions {
   ledger: MobileCommandLedger;
+  entryAdapter?: CommonCommandEntryAdapter;
   resolvePrincipal: (discordUserId: string) => CommandPrincipal | undefined;
   now?: () => number;
 }
@@ -43,7 +45,11 @@ const confirmIdSchema = z.string().regex(confirmIdPattern);
 /** Discord entry adapter. Caller owns activation and injects the owner identity mapping. */
 export class MobileOpsDiscordAdapter {
   private readonly now: () => number;
-  constructor(private readonly options: MobileOpsDiscordAdapterOptions) { this.now = options.now ?? Date.now; }
+  private readonly entryAdapter: CommonCommandEntryAdapter;
+  constructor(private readonly options: MobileOpsDiscordAdapterOptions) {
+    this.now = options.now ?? Date.now;
+    this.entryAdapter = options.entryAdapter ?? new CommonCommandEntryAdapter({ ledger: options.ledger, now: this.now });
+  }
 
   async handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
     if (interaction.commandName !== "remote") return;
@@ -56,22 +62,30 @@ export class MobileOpsDiscordAdapter {
         const taskId = interaction.options.getString("task_id");
         const version = interaction.options.getInteger("version");
         const payload = command === "factory.pause" ? {} : { taskId, version };
-        const queued = this.options.ledger.submit(principal, {
+        const queued = await this.entryAdapter.fromDiscord(principal, {
+          schemaVersion: 1,
+          requestId: interaction.id,
           idempotencyKey: `discord:${interaction.id}`,
-          command, payload,
-        }, this.now());
-        if (queued.status === "awaiting_confirmation") {
-          const customId = `mro:confirm:v1:${queued.id}:${queued.catalogVersion}`;
+          command,
+          payload,
+          issuedAt: this.now(),
+        });
+        if (queued.error || !queued.commandId) {
+          await interaction.reply({ content: `원격 명령을 등록하지 못했어요: ${queued.error?.code ?? "request_failed"}`, ephemeral: true });
+          return;
+        }
+        if (queued.requiresConfirmation && queued.status === "awaiting_confirmation") {
+          const customId = `mro:confirm:v1:${queued.commandId}:${queued.catalogVersion}`;
           const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder().setCustomId(customId).setLabel("요청 승인").setStyle(ButtonStyle.Danger),
           );
           await interaction.reply({
-            content: `명령 **${queued.command}**를 등록했어요. 대상과 버전을 확인한 뒤 승인해 주세요.\n명령 ID: \`${queued.id}\`\n대상 버전: ${queued.targetVersion ?? "공장 전체"}`,
+            content: `명령 **${queued.command}**를 등록했어요. 대상과 버전을 확인한 뒤 승인해 주세요.\n명령 ID: \`${queued.commandId}\`\n대상 버전: ${(payload as { version?: number }).version ?? "공장 전체"}`,
             components: [row], ephemeral: true,
           });
           return;
         }
-        await interaction.reply({ content: `읽기 명령을 접수했어요.\n명령 ID: \`${queued.id}\``, ephemeral: true });
+        await interaction.reply({ content: `읽기 명령을 접수했어요.\n명령 ID: \`${queued.commandId}\``, ephemeral: true });
         return;
       }
       if (subcommand === "status") {

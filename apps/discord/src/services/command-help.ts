@@ -1,7 +1,10 @@
 import { EmbedBuilder } from "discord.js";
 import { contestCommandV2 } from "../commands/contest-v2.js";
+import { codexCommand } from "../commands/codex.js";
 import { githubCommand } from "../commands/github.js";
+import { modelCommand } from "../commands/model.js";
 import { projectCommand } from "../commands/project.js";
+import { remoteCommand } from "../commands/remote.js";
 import { scrumCommand } from "../commands/scrum.js";
 
 type HelpOption = {
@@ -24,6 +27,9 @@ const commands: HelpCommand[] = [
   contestCommandV2,
   githubCommand,
   scrumCommand,
+  remoteCommand,
+  modelCommand,
+  codexCommand,
 ];
 
 function commandUsageLines(command: HelpCommand): string[] {

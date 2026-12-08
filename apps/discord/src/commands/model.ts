@@ -14,7 +14,8 @@ export const modelCommand = new SlashCommandBuilder()
 
 export interface ModelDiscordAdapterOptions {
   router: ModelRequestRouter;
-  resolveBot: (interaction: ChatInputCommandInteraction) => "iseol" | "guinyoon";
+  resolvePrincipal: (discordUserId: string) => boolean;
+  resolveBot: (interaction: ChatInputCommandInteraction) => "iseol" | "guinyoon" | undefined;
   makeRequestId?: () => string;
 }
 
@@ -24,6 +25,15 @@ export class ModelDiscordAdapter {
 
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
     if (interaction.commandName !== "model") return;
+    if (!this.options.resolvePrincipal(interaction.user.id)) {
+      await interaction.reply({ content: "모델 선택은 등록된 소유자만 사용할 수 있습니다.", ephemeral: true });
+      return;
+    }
+    const bot = this.options.resolveBot(interaction);
+    if (!bot) {
+      await interaction.reply({ content: "이 Discord 앱에는 모델 경로가 연결되어 있지 않습니다.", ephemeral: true });
+      return;
+    }
     const rawProvider = interaction.options.getString("provider");
     const modelId = interaction.options.getString("model_id")?.trim();
     const request = interaction.options.getString("request")?.trim();
@@ -36,7 +46,6 @@ export class ModelDiscordAdapter {
       return;
     }
 
-    const bot = this.options.resolveBot(interaction);
     if (!rawProvider && !modelId) {
       const catalog = await this.options.router.catalog({ bot, userId: interaction.user.id });
       const routes = catalog.routes.map((route) => {
@@ -59,7 +68,7 @@ export class ModelDiscordAdapter {
     }
     if (!request) {
       await interaction.reply({
-        content: `이번 요청의 모델을 **${selectionLabel(parsed.data)}**로 지정할 수 있습니다. 실제 작업은 다음 업무 명령에서 실행됩니다. 기본값은 GPT로 유지됩니다.`,
+        content: `모델 선택은 저장되지 않습니다. 이번 요청에 적용하려면 모델과 요청을 함께 입력해 주세요.\n선택: **${selectionLabel(parsed.data)}**\n예: /model provider:Codex request:코드 검토\n기본값은 GPT로 유지됩니다.`,
         ephemeral: true,
       });
       return;

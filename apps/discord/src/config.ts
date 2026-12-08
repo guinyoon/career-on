@@ -93,6 +93,8 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     mobileOpsOwnerApiToken: read(env, "MOBILE_OPS_OWNER_API_TOKEN"),
     mobileOpsWorkerId: read(env, "MOBILE_OPS_WORKER_ID"),
     mobileOpsWorkerToken: read(env, "MOBILE_OPS_WORKER_TOKEN"),
+    modelOwnerDiscordIds: read(env, "MODEL_OWNER_DISCORD_IDS"),
+    guinyoonDiscordClientId: read(env, "GUINYOON_DISCORD_CLIENT_ID"),
   };
 }
 

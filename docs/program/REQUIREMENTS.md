@@ -425,8 +425,8 @@
 | REQ-MRO-008 | 휴대폰 | 끊김·복구 표시 | 공장 heartbeat가 오래되면 오프라인으로 표시하고 재접속 뒤 상태를 동기화해야 한다. | Must | heartbeat 시간 임계값 초과 → offline; 재접속 뒤 유효 명령과 결과만 동기화한다. | — | 창업자 결정 2026-12-08 | backend, discord, jebris | 부분 [합성 heartbeat 검사, UI/relay 미구현] | v0.2 | Codex |
 | REQ-MRO-009 | Discord 사용자 | 정확히 두 봇 | Discord 봇 계정은 기존 이설과 신규 구인윤 두 개여야 하고 역할·계정·작업 기록을 분리해야 한다. | Must | 등록된 두 ID 이외의 봇 발언 및 계정 혼용 → 거부. | 기존 이설 1개 | 창업자 결정 2026-12-08 | discord | 부분 [계정 분리 토론 도메인, 실제 계정 연결 미구현] | v0.2 | Codex |
 | REQ-MRO-010 | 이설·구인윤 | 토론·반박·재검토 | 두 봇은 근거를 포함해 독립 의견·반박·수정·검토를 주고받고 반복·회차 상한에 종료해야 한다. | Must | 합성 4턴에서 반박·수정·검토·공동 보고를 남기고 자동 승인 없이 오너 결정을 기다린다. | — | 창업자 결정 2026-12-08 | discord | 부분 [SQLite runner·시뮬레이터 구현, Discord adapter 미구현] | v0.2 | Codex |
-| REQ-MRO-011 | 이설·구인윤 | 독립 모델 계정 | 두 봇은 서로 다른 AI 계정 설정과 모델 경로를 사용하며 기본 GPT 설정을 가져야 한다. | Must | synthetic config에서 두 accountRef/model route 구분; 설정 누락 시 provider call 0회. | — | 창업자 결정 2026-12-08 | discord | 미구현 [adapter interface만] | v0.2 | Codex |
-| REQ-MRO-012 | 창업자 | 사용자 모델 선택·Codex 실행 | 사용자 지시 모델 선택과 Codex 개발 실행은 일반 대화와 분리해 작업 ID·권한·취소·로그를 기록해야 한다. | Must | 미허용 모델·범위 밖 Codex 작업 → 실행 0건; 취소/실패가 원장에 반영된다. | — | 창업자 결정 2026-12-08 | discord, backend | 미구현 | v0.2 | Codex |
+| REQ-MRO-011 | 이설·구인윤 | 독립 모델 계정 | 두 봇은 서로 다른 AI 계정 설정과 모델 경로를 사용하며 기본 GPT 설정을 가져야 한다. | Must | synthetic config에서 두 accountRef/model route 구분; 설정 누락 시 provider call 0회. | — | 창업자 결정 2026-12-08 | discord | 부분 [/model 선택 계약·별도 refs, 실제 GPT 어댑터/계정 연결은 미완] | v0.2 | Codex |
+| REQ-MRO-012 | 창업자 | 사용자 모델 선택·Codex 실행 | 사용자 지시 모델 선택과 Codex 개발 실행은 일반 대화와 분리해 작업 ID·권한·취소·로그를 기록해야 한다. | Must | 미허용 모델·범위 밖 Codex 작업 → 실행 0건; 취소/실패가 원장에 반영된다. | — | 창업자 결정 2026-12-08 | discord, backend | 부분 [/model 요청 선택·/codex job domain과 disabled UX, 실행 worker·계정 연결·운영 검수 미완] | v0.2 | Codex |
 
 ---
 

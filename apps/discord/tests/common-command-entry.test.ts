@@ -71,6 +71,18 @@ test("invalid envelopes, principals, scopes, payloads and expired requests get s
   } finally { ledger.close(); }
 });
 
+test("request TTL is measured from its issue time instead of being extended on submission", async () => {
+  const ledger = makeLedger();
+  try {
+    const adapter = new CommonCommandEntryAdapter({ ledger, now: () => 10_000 });
+    const result = await adapter.submit(context(), request({ issuedAt: 9_000, ttlMs: 5_000 }));
+    assert.equal(result.createdAt, 10_000);
+    assert.equal(result.expiresAt, 14_000);
+    const expired = await adapter.submit(context(), request({ idempotencyKey: "expired-0001", issuedAt: 9_000, ttlMs: 1_000 }));
+    assert.equal(expired.error?.code, "expired_request");
+  } finally { ledger.close(); }
+});
+
 test("idempotency conflicts and ledger failures map to stable non-sensitive errors", async () => {
   const ledger = makeLedger();
   try {

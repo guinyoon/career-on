@@ -43,6 +43,15 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.mobileOpsOwnerApiToken, "");
   assert.equal(empty.mobileOpsWorkerId, "");
   assert.equal(empty.mobileOpsWorkerToken, "");
+  assert.equal(empty.modelOwnerDiscordIds, "");
+  assert.equal(empty.guinyoonDiscordClientId, "");
+});
+
+test("model owner IDs and second Discord application ID are optional configuration only", () => {
+  const configured = createConfig({ MODEL_OWNER_DISCORD_IDS: "12345678901234567", GUINYOON_DISCORD_CLIENT_ID: "23456789012345678" }, noStoredToken);
+  assert.equal(configured.modelOwnerDiscordIds, "12345678901234567");
+  assert.equal(configured.guinyoonDiscordClientId, "23456789012345678");
+  assert.equal(createConfig({}, noStoredToken).modelOwnerDiscordIds, "");
 });
 
 test("reading the Discord token without DISCORD_TOKEN fails with the original message", () => {

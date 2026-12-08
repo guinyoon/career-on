@@ -10,6 +10,7 @@ import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { ModelDiscordAdapter } from "./commands/model.js";
+import { CodexDiscordAdapter } from "./commands/codex.js";
 import { config } from "./config.js";
 import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
@@ -77,7 +78,14 @@ const modelRouter = new InHouseModelRequestRouter({
   },
   gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
 });
-const modelAdapter = new ModelDiscordAdapter({ router: modelRouter, resolveBot: () => "iseol" });
+const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
+const modelAdapter = new ModelDiscordAdapter({
+  router: modelRouter,
+  resolvePrincipal: (userId) => modelOwnerIds.has(userId),
+  resolveBot: (interaction) => interaction.applicationId === config.discordClientId ? "iseol"
+    : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? "guinyoon" : undefined,
+});
+const codexAdapter = new CodexDiscordAdapter();
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
@@ -171,6 +179,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
       }
       if (interaction.commandName === "model") await modelAdapter.handle(interaction);
+      if (interaction.commandName === "codex") await codexAdapter.handle(interaction);
       return;
     }
 

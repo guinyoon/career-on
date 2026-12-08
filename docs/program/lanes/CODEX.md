@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · 모바일/Discord 상호 연결 계약 · `feat/CONTEST-AUTO-14-contest-lifecycle`
+
+- [확인] 창업자 지시에 따라 동일 worktree에서 읽기·쓰기 경계를 분리해 Codex 작업 원장과 공통 명령 입구를 병렬 구현했다. `03e8a71` 공통 어댑터는 새 카탈로그를 복제하지 않고 기존 `mobileCommandCatalog`·`MobileCommandLedger`를 주입받아 Discord/포털/제브리스/CLI/MCP 공통 요청 envelope, scope·payload·멱등성·만료·오류 변환을 제공한다. `5834810`/`543b082`/`08e191e` Codex 개발 작업 도메인은 SQLite 영속화, allowlist·scope·멱등 제출·원자 worker claim·취소·재시작 복구·로그/결과 상한과 주입 실행기 경계를 만든다. 새 `/codex request|status|cancel` 명령은 작업 원장으로 연결되나 host worker가 없으면 비활성이다. `/remote`는 공통 어댑터를 통과하도록 연결했다.
+- [GPT 경계] 기존 GUINYOON GPT는 자동 API 호출이 아니라 작업별 ChatGPT Plus 수동 handoff다. handoff에는 employee/task/version과 `work:write`, `agent-account:manage`가 필요하고 Discord 사용자에서 founder principal로 가는 승인된 identity path가 없다. 그래서 Discord 자유 문장을 GPT handoff에 직접 연결하지 않고 `/model`의 기본 GPT도 미연결로 표시하도록 수정했다. Codex 계정 로그인/실행 및 provider 호출은 하지 않았다.
+- [검증] 최신 `apps/discord` typecheck 통과; 전체 404/404 통과. 첫 병렬 실행은 기존 `ux-time-flows` 임시 폴더 정리 `EBUSY` 1건이 있었고, 그 파일 단독 10/10 및 전체 재실행 404/404 통과. 루트 `npm run verify` 종료0: syntax 568, core dependency 876 imports 허용, architecture 214 modules/0 missing/0 cycles, catalog 39 parity; core/MCP/CLI/browser extension 전부 통과, browser-extension 34/34. feature-list 123개 consistency와 `git diff --check` 통과. 변경은 PR #7에 push 전이다.
+- [남은 일] `/remote` Discord 외 portal/Jebris/CLI/MCP 실제 호출, mobile API/outbound relay 운영 adapter, 두 Discord 계정 런타임·두 번째 앱 명령 등록·공동 토론 provider 연결, GPT handoff를 위한 별도 승인된 Discord→founder principal과 task-aware UI, Codex 작업자/실행기 활성화 및 `recoverInterruptedJobs()` startup hook, 사용자 모델 계정 카탈로그, 실기기·실환경 검수가 남아 있다. `MODEL_OWNER_DISCORD_IDS`, 두 번째 app ID는 비어 있다. 실제 Discord 로그인·등록·owner ID 설정·토큰/모델 호출·Codex 실행·production/relay activation은 하지 않는다. 전체 MRO/BOT 항목은 in_progress다.
+
 ### 2026-12-08 · 모바일 원격 운영 + 두 봇 프로토타입 · `feat/CONTEST-AUTO-14-contest-lifecycle`
 
 - [구현] 공모전 포털 버튼의 기획 시작/개발 시작 동작·결과 표시, 이설/구인윤 토론 상태 엔진·SQLite 트랜잭션·별도 계정 mock runner·로컬 역할 입력 시뮬레이터·명시 멘션 Discord bridge adapter, 모바일 command ledger/HTTP handler/HTTPS outbound PC client, 버전 검증, Discord `/remote request|approvals|status|factory`와 버전 묶인 owner 확인 버튼을 추가했다. HTTP handler는 listener를 열지 않고 모바일 제출·오너 확인·승인대기 목록·상태조회와 worker heartbeat/claim/result를 한 원장에 연결한다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 꺼져 있다. 공통 catalog planned 항목 5개와 generated surfaces, 요구사항 MRO-001~012 및 MRO/BOT feature 추적을 기록했다.

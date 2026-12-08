@@ -132,7 +132,9 @@ export class CommonCommandEntryAdapter {
     if (request.issuedAt !== undefined && (request.issuedAt > now + 60_000 || now - request.issuedAt > 15 * 60_000)) {
       return failed(request.requestId, "expired_request", false, definition.name, definition.version);
     }
-    if (request.issuedAt !== undefined && request.ttlMs !== undefined && request.issuedAt + request.ttlMs <= now) {
+    const remainingTtl = request.ttlMs === undefined ? undefined
+      : request.issuedAt === undefined ? request.ttlMs : request.issuedAt + request.ttlMs - now;
+    if (remainingTtl !== undefined && remainingTtl < 1_000) {
       return failed(request.requestId, "expired_request", false, definition.name, definition.version);
     }
 
@@ -141,7 +143,7 @@ export class CommonCommandEntryAdapter {
         idempotencyKey: request.idempotencyKey,
         command: definition.name,
         payload: parsedPayload.data,
-        ...(request.ttlMs !== undefined ? { ttlMs: request.ttlMs } : {}),
+        ...(remainingTtl !== undefined ? { ttlMs: remainingTtl } : {}),
       }, now);
       return {
         schemaVersion: 1,

@@ -67,7 +67,7 @@ test("Discord requests are owner-gated, idempotent, and require command-specific
 
     const invalid = commandFake(ownerId, "request", { action: "task.resume", task_id: "task-1" });
     await adapter.handleCommand(invalid.interaction);
-    assert.match(String(invalid.replies[0]?.content), /invalid_command_payload/u);
+    assert.match(String(invalid.replies[0]?.content), /invalid_payload/u);
 
     const request = commandFake(ownerId, "request", { action: "task.resume", task_id: "task-1", version: 4 });
     await adapter.handleCommand(request.interaction);

@@ -64,11 +64,15 @@ npm run debate:demo -- --session <세션ID>
 
 Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했다. 대기 승인 목록은 owner 본인 명령만 반환하고, 확인 버튼에는 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID 입력, 봇 명령 등록, HTTPS endpoint 구성은 운영 활성화 단계로 남아 있다.
 
+`/remote` 요청은 공통 command entry adapter를 통해 기존 `mobileCommandCatalog`와 `MobileCommandLedger`를 이용한다. 이 adapter는 Discord·포털·제브리스·CLI·MCP가 같은 입력 검증, scope, 멱등성, 만료 및 결과 envelope를 공유할 수 있도록 transport 중립 입구를 제공한다. Discord는 기본 idempotency key로 interaction ID를 써서 해당 입구의 재전송을 막는다. 서로 다른 입구의 같은 의도를 한 번만 만들려면 호출자들이 같은 intent key를 전달해야 한다. 현재 실제로 연결된 입구는 Discord `/remote`뿐이며 나머지는 별도 연결이 남아 있다.
+
 ## 모델 선택과 GPT/Codex 경로 (BOT-02)
 
-`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다.
+`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 호출자는 `MODEL_OWNER_DISCORD_IDS` allowlist에 있어야 하고, 봇 역할은 interaction의 application ID로 결정한다. 두 번째 앱 ID·오너 목록이 비어 있으면 요청을 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다. 현재 GPT 경로는 기본으로 표시되지만 host runtime 어댑터가 없어서 상태는 미연결이다.
 
-GPT 어댑터의 계약은 기존 GUINYOON 프로그램으로 연결하도록 주입되며 OpenAI API 직접 호출은 하지 않는다. 현재 Discord 런타임에는 해당 프로그램 호출 adapter와 Codex 실행 adapter가 아직 주입되지 않아, 모델 목록/선택만 동작하고 실제 요청은 닫힌 상태로 실패한다. Codex 실행 권한·취소·작업 로그·개발 worktree 연결, 사용자 추가 모델 계정 검색 연결은 후속 구현이다. 토큰 입력, 모델 호출, Codex 실행, Discord 명령 원격 등록은 수행하지 않았다.
+GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.
+
+`/codex request|status|cancel`은 작업을 일반 채팅과 분리해 scope·workspace/action allowlist·작업 ID·멱등성·상태·취소·로그 제한을 적용하는 SQLite-backed Codex job domain에 연결되도록 했다. 실행 claim은 트랜잭션에서 원자 처리하며, 호스트는 시작 때 `recoverInterruptedJobs()`를 호출해 이전 worker가 남긴 running/cancelling job을 종료 상태로 복구해야 한다. 현재 Discord host에는 allowlist/principal resolver/executor가 주입되지 않았으므로 명령은 비활성 응답을 하고, Codex 프로세스 실행은 하지 않는다. 모델 목록/선택과 작업 원장은 합성 검증만 수행했다. 토큰 입력, 모델 호출, Codex 실행, Discord 명령 원격 등록은 수행하지 않았다.
 
 ```powershell
 npm test
