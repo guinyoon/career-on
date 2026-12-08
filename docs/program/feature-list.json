@@ -3669,7 +3669,7 @@
    ],
    "depends_on": ["MRO-02"],
    "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/"],
-   "notes": "Discord /remote 요청·상태·공장 명령과 owner 확인 버튼을 구현했다. 제브리스·포털·CLI/MCP 연결, 앱 활성화, 모바일 실기기 검수는 미완료다."
+   "notes": "Discord /remote 요청·승인대기 목록·상태·공장 명령과 owner 확인 버튼을 구현했다. 제브리스·포털·CLI/MCP 연결, 앱 활성화, 모바일 실기기 검수는 미완료다."
   },
   {
    "id": "BOT-01",

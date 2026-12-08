@@ -235,6 +235,14 @@ export class MobileCommandLedger {
     return command;
   }
 
+  pendingApprovals(principal: CommandPrincipal, limit = 5, now = Date.now()): RemoteCommand[] {
+    if (!principal.scopes.includes("command:approve")) throw new MobileCommandError("owner_approval_required");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 25) throw new MobileCommandError("invalid_list_limit");
+    const rows = this.db.prepare("SELECT * FROM mobile_commands WHERE subject=? AND status='awaiting_confirmation' AND expires_at>? ORDER BY created_at,id LIMIT ?")
+      .all(principal.subject, now, limit) as Record<string, unknown>[];
+    return rows.map((row) => this.fromRow(row));
+  }
+
   private find(commandId: string): RemoteCommand | undefined {
     const row = this.db.prepare("SELECT * FROM mobile_commands WHERE id=?").get(commandId) as Record<string, unknown> | undefined;
     return row ? this.fromRow(row) : undefined;

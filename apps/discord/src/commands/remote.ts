@@ -25,6 +25,8 @@ export const remoteCommand = new SlashCommandBuilder()
   .addSubcommand((subcommand) => subcommand.setName("status")
     .setDescription("원격 명령 진행 상태를 확인합니다")
     .addStringOption((option) => option.setName("command_id").setDescription("명령 ID").setRequired(true)))
+  .addSubcommand((subcommand) => subcommand.setName("approvals")
+    .setDescription("승인 대기 명령을 다시 불러옵니다"))
   .addSubcommand((subcommand) => subcommand.setName("factory")
     .setDescription("PC 작업자 온라인 상태를 확인합니다")
     .addStringOption((option) => option.setName("worker_id").setDescription("PC 작업자 ID").setRequired(true)));
@@ -76,6 +78,23 @@ export class MobileOpsDiscordAdapter {
         const commandId = interaction.options.getString("command_id", true);
         const command = this.options.ledger.get(commandId, principal);
         await interaction.reply({ content: command ? formatCommand(command) : "명령을 찾을 수 없습니다.", ephemeral: true });
+        return;
+      }
+      if (subcommand === "approvals") {
+        const pending = this.options.ledger.pendingApprovals(principal, 5, this.now());
+        if (pending.length === 0) {
+          await interaction.reply({ content: "승인 대기 중인 원격 명령이 없습니다.", ephemeral: true });
+          return;
+        }
+        const row = new ActionRowBuilder<ButtonBuilder>();
+        const lines = pending.map((command) => {
+          row.addComponents(new ButtonBuilder()
+            .setCustomId(`mro:confirm:v1:${command.id}:${command.catalogVersion}`)
+            .setLabel(command.command.slice(0, 80))
+            .setStyle(ButtonStyle.Danger));
+          return `• **${command.command}** · \`${command.id}\` · 버전 ${command.targetVersion ?? "공장"}`;
+        });
+        await interaction.reply({ content: `승인 대기 명령\n${lines.join("\n")}`, components: [row], ephemeral: true });
         return;
       }
       if (subcommand === "factory") {

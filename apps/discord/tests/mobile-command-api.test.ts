@@ -47,6 +47,8 @@ test("mobile API authenticates submit, requires owner approval, and only returns
     const command = await submitted.json() as { id: string; status: string; leaseToken?: string };
     assert.equal(command.status, "awaiting_confirmation");
     assert.equal("leaseToken" in command, false);
+    const pending = await request(baseUrl, "/v1/mobile/commands/pending", "owner-token");
+    assert.deepEqual((await pending.json() as { commands: Array<{ id: string }> }).commands.map((item) => item.id), [command.id]);
     assert.equal((await request(baseUrl, `/v1/mobile/commands/${command.id}`, "stranger-token")).status, 403);
     assert.equal((await request(baseUrl, `/v1/mobile/commands/${command.id}/confirm`, "owner-token", "POST", { catalogVersion: 2 })).status, 409);
     assert.equal((await request(baseUrl, `/v1/mobile/commands/${command.id}/confirm`, "owner-token", "POST", { catalogVersion: 1 })).status, 200);

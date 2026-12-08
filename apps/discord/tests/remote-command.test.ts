@@ -40,7 +40,7 @@ function buttonFake(userId: string, customId: string) {
 test("/remote exposes request, status and factory commands without registering anything at runtime", () => {
   const command = remoteCommand.toJSON();
   assert.equal(command.name, "remote");
-  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "factory"]);
+  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "approvals", "factory"]);
   assert.equal(createMobileOpsRuntime("", ":memory:"), undefined);
 });
 
@@ -111,5 +111,24 @@ test("/remote status and factory status stay private and expose only the owner's
     const factory = commandFake(ownerId, "factory", { worker_id: "pc-main" });
     await adapter.handleCommand(factory.interaction);
     assert.match(String(factory.replies[0]?.content), /오프라인/u);
+  } finally { ledger.close(); }
+});
+
+test("/remote approvals reloads only unexpired owner commands and keeps each approval bound to its version", async () => {
+  const ledger = new MobileCommandLedger(":memory:");
+  const adapter = new MobileOpsDiscordAdapter({ ledger, resolvePrincipal: (id) => id === ownerId ? owner : undefined, now: () => 10_000 });
+  try {
+    ledger.submit(owner, { idempotencyKey: "pending-approval-0001", command: "task.resume", payload: { taskId: "task-1", version: 2 } }, 10_000);
+    ledger.submit(owner, { idempotencyKey: "pending-approval-0002", command: "factory.pause", payload: {} }, 10_000);
+    ledger.submit(owner, { idempotencyKey: "expired-approval-0001", command: "task.stop", payload: { taskId: "task-old", version: 1 }, ttlMs: 1_000 }, 0);
+    const approvals = commandFake(ownerId, "approvals");
+    await adapter.handleCommand(approvals.interaction);
+    assert.equal(approvals.replies.length, 1);
+    assert.match(String(approvals.replies[0]?.content), /task.resume/u);
+    assert.match(String(approvals.replies[0]?.content), /factory.pause/u);
+    assert.doesNotMatch(String(approvals.replies[0]?.content), /task-old/u);
+    const rows = approvals.replies[0]?.components as Array<{ components: Array<{ toJSON: () => { custom_id: string } }> }>;
+    assert.equal(rows[0]?.components.length, 2);
+    assert.ok(rows[0]?.components.every((button) => /^mro:confirm:v1:.+:1$/u.test(button.toJSON().custom_id)));
   } finally { ledger.close(); }
 });

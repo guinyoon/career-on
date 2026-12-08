@@ -62,7 +62,7 @@ npm run debate:demo -- --session <세션ID>
 
 모바일 원격 운영의 공통 원장(`mobile-command-ledger.ts`), 인증 콜백을 받는 HTTP handler(`mobile-command-api.ts`), PC 쪽 HTTPS outbound client(`mobile-outbound-relay.ts`)를 구현했다. API는 모바일 명령 제출·소유자 확인·상태 조회와 PC heartbeat/claim/result를 SQLite 원장에 연결한다. PC client는 로컬 listener를 열지 않고 heartbeat→claim→allowlist handler→result 순서로 동작하며 idle 대기·최대 30초 재시도·취소 신호를 지원한다. `MOBILE_OPS_OWNER_API_TOKEN` 또는 PC worker 자격 증명을 설정하면 기존 integration server에 handler가 주입되며 기본은 `/v1/mobile`·`/v1/remote`를 닫는다. server 기본 bind는 127.0.0.1이고, 외부 연결에는 승인된 HTTPS reverse proxy가 별도로 필요하다. 현재 token·proxy·PC worker handler 설정은 비어 있으며 외부 배포는 하지 않았다. API 통합 테스트는 가짜 토큰과 `127.0.0.1` 임시 포트만 사용한다. 회귀 테스트는 다음 명령으로 실행한다.
 
-Discord 모바일 입구 `/remote request|status|factory`도 구현했다. 쓰기 명령은 작업 ID/버전을 받고 owner 전용 확인 버튼에 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID 입력, 봇 명령 등록, HTTPS endpoint 구성은 운영 활성화 단계로 남아 있다.
+Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했다. 대기 승인 목록은 owner 본인 명령만 반환하고, 확인 버튼에는 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID 입력, 봇 명령 등록, HTTPS endpoint 구성은 운영 활성화 단계로 남아 있다.
 
 ```powershell
 npm test

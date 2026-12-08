@@ -88,6 +88,9 @@ export function createMobileCommandApi(options: MobileCommandApiOptions) {
         const command = options.ledger.submit(principal, parsed.data, now());
         return send(response, 202, publicCommand(command));
       }
+      if (path === "/v1/mobile/commands/pending" && request.method === "GET") {
+        return send(response, 200, { commands: options.ledger.pendingApprovals(principal, 5, now()).map(publicCommand) });
+      }
       const confirmRoute = path.match(/^\/v1\/mobile\/commands\/([^/]+)\/confirm$/u);
       if (confirmRoute && request.method === "POST") {
         const commandId = decodeSegment(confirmRoute[1]!);
