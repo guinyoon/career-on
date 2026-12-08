@@ -19,7 +19,7 @@ function planningView(kit){
  return section;
 }
 export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fetchImpl=fetch}){
- let active=false,epoch=0,controller=null,busy='',items=[],nextCursor=null,filter='',selected=null,checklist=null,plan=null,record=null,proposals=[],pending=null,decided=false,message='',isError=false;
+ let active=false,epoch=0,controller=null,busy='',items=[],nextCursor=null,filter='',selected=null,checklist=null,plan=null,record=null,proposals=[],pending=null,decided=false,decisionResult=null,message='',isError=false;
  let school='',team='',minutes='',buffer='0',selectedDeadline='',requestRef='';
  const requestKeys=new Map(),decisionKeys=new Map();
  const tell=(text,error=false)=>{message=text;isError=error;};
@@ -35,13 +35,13 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
  }
  async function loadList(append=false){await run(async current=>{
   const data=await request('opportunities',{limit:20,...(filter?{state:filter}:{}),...(append&&nextCursor?{cursor:nextCursor}:{})});if(!current())return;
-  if(!append){items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;decided=false;}
+  if(!append){items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;decided=false;decisionResult=null;}
   const seen=new Set(items.map(x=>x.opportunityId));items.push(...data.items.filter(x=>!seen.has(x.opportunityId)));nextCursor=data.nextCursor;tell(items.length?'공고를 선택해 준비 내용을 확인하세요.':'등록된 공고가 없습니다.');
  });}
  async function choose(item){await run(async current=>{
   const [op,docs]=await Promise.all([request('opportunity',{opportunityId:item.opportunityId}),request('checklist',{opportunityId:item.opportunityId})]);if(!current())return;
   if(op.revision!==docs.revision)throw Object.assign(Error('revision mismatch'),{code:'revision_conflict'});
-  selected=op;checklist=docs;plan=null;record=null;proposals=[];pending=null;decided=false;selectedDeadline=(op.deadlines.find(x=>x.type==='application'&&x.state==='confirmed')??op.deadlines.find(x=>x.state==='confirmed'))?.deadlineId??'';tell('공식 조건과 서류를 확인한 뒤 준비안을 만드세요.');
+  selected=op;checklist=docs;plan=null;record=null;proposals=[];pending=null;decided=false;decisionResult=null;selectedDeadline=(op.deadlines.find(x=>x.type==='application'&&x.state==='confirmed')??op.deadlines.find(x=>x.state==='confirmed'))?.deadlineId??'';tell('공식 조건과 서류를 확인한 뒤 기획을 시작하세요.');
  });}
  async function reopen(id){await run(async current=>{
   const saved=await request('request',{requestId:id});const docs=await Promise.all(saved.proposalIds.map(proposalId=>request('proposal',{proposalId})));if(!current())return;
@@ -59,7 +59,7 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
   const data=await request(choice.action,choice.payload);if(!current())return;
   if(choice.action==='prepare'){
    record=data;requestRef=data.requestId;pending=null;const docs=await Promise.all(data.proposalIds.map(proposalId=>request('proposal',{proposalId})));if(!current())return;proposals=docs;decided=false;tell('준비안이 저장되었습니다. 두 기획안을 비교해 결정하세요.');
-  }else{pending=null;decided=true;tell(data.pendingWorkIntentId?'결정을 기록했습니다. 업무 생성은 검토를 기다리고 있습니다.':data.createdTaskIds.length?'결정을 기록하고 업무 '+data.createdTaskIds.length+'건을 연결했습니다.':'결정을 기록했습니다. 새 업무는 생성되지 않았습니다.');}
+  }else{pending=null;decided=true;decisionResult=data;tell(data.pendingWorkIntentId?'개발 시작 요청을 접수했습니다. 업무 연결을 기다리고 있습니다.':data.createdTaskIds.length?'개발 업무 '+data.createdTaskIds.length+'건을 시작했습니다.':'결정을 기록했습니다. 연결된 개발 업무는 없습니다.');}
  });}
  const field=(label,type,value,onChange,id)=>{const wrap=node('label',label,'workspace-field'),input=node('input');input.type=type;input.value=value;if(id)input.id=id;input.addEventListener('input',()=>onChange(input.value));wrap.append(input);return{wrap,input};};
  function render(){
@@ -91,23 +91,24 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
    const form=node('form','','workspace-prepare-form'),level=node('select');level.id='workspace-school';const levelLabel=node('label','학교급(선택)');
    for(const [value,label]of[['','입력하지 않음'],['elementary_school','초등학교'],['middle_school','중학교'],['high_school','고등학교'],['university','대학교'],['other','기타']]){const option=node('option',label);option.value=value;option.selected=school===value;level.append(option);}level.addEventListener('change',()=>{school=level.value;});levelLabel.append(level);
    const size=field('팀 인원(선택)','number',team,v=>{team=v;},'workspace-team-size');size.input.min='1';size.input.max='1000';
-   const prepare=node('button','준비안 만들기','button button-primary');prepare.id='workspace-prepare';prepare.type='submit';prepare.disabled=!!busy||selected.state!=='open'||selected.verifiedAt===null;form.append(levelLabel,size.wrap,prepare);form.addEventListener('submit',e=>{e.preventDefault();askPrepare();});right.append(form);
+   const prepare=node('button','기획 시작','button button-primary');prepare.id='workspace-prepare';prepare.type='submit';prepare.disabled=!!busy||selected.state!=='open'||selected.verifiedAt===null;form.append(levelLabel,size.wrap,prepare);form.addEventListener('submit',e=>{e.preventDefault();askPrepare();});right.append(form);
   }else right.append(node('h3',record?'저장된 준비 요청':'공고를 선택해 주세요.'),node('p',record?'아래 기획안은 저장된 준비 요청의 내용입니다. 다른 공고의 일정과 서류를 함께 표시하지 않습니다.':'일정과 서류를 확인하고 기획안 비교를 시작할 수 있습니다.','muted'));
   columns.append(left,right);outer.append(columns);
   if(record){const context=node('p','준비 요청 '+record.requestId,'workspace-reference');context.id='workspace-reference';outer.append(context);}
+  if(decisionResult){const result=node('section','','workspace-decision-result');result.id='workspace-decision-result';result.append(node('h3','개발 연결 결과'),node('p',decisionResult.createdTaskIds?.length?'생성된 업무: '+decisionResult.createdTaskIds.join(', '):decisionResult.pendingWorkIntentId?'대기 중인 개발 요청: '+decisionResult.pendingWorkIntentId:'개발 업무가 생성되지 않았습니다.'));outer.append(result);}
   if(proposals.length){outer.append(node('h3','기획안 비교'));const comparison=node('div','','workspace-comparison');
    for(const p of proposals){const card=node('article','','workspace-proposal');card.dataset.proposalId=p.proposalId;card.append(node('p','기획안 v'+p.version+' · 공고 v'+p.opportunityRevision,'muted'),node('h4',p.goal),node('p',p.currentApproach));
     card.append(node('h5','대안과 차이'),list(p.alternatives,a=>a.title+' · '+a.tradeoffs),node('h5','진행 단계'),list(p.trialSteps,s=>s.description),node('h5','확인 근거'),list(p.evidence,e=>e.claim),node('h5','가정'),list(p.assumptions));
     card.append(node('h5','포함 범위'),list(p.scope?.in),node('h5','제외 범위'),list(p.scope?.out),node('h5','완료 기준'),list(p.doneCriteria),node('p','예상 '+p.cost.timeHours+'시간 · '+p.cost.moneyKrw+'원'),node('p','대회 AI 규정: '+({true:'허용',false:'불허',unknown:'미확인'}[p.contestAiRules.allowed]??p.contestAiRules.allowed)));
     if(p.planningKit)card.append(planningView(p.planningKit));
-    const actions=node('div','','workspace-actions');for(const [decision,label]of[['approve','개발 범위 승인'],['rework','보완 요청'],['defer','보류'],['reject','반려']]){const b=button(label,()=>askDecision(p,decision),'',decision!=='approve');b.dataset.decision=decision;b.disabled=!!busy||decided;actions.append(b);}card.append(actions);comparison.append(card);
+    const actions=node('div','','workspace-actions');for(const [decision,label]of[['approve','개발 시작'],['rework','보완 요청'],['defer','보류'],['reject','반려']]){const b=button(label,()=>askDecision(p,decision),'',decision!=='approve');b.dataset.decision=decision;b.disabled=!!busy||decided;actions.append(b);}card.append(actions);comparison.append(card);
    }outer.append(comparison);
   }
   root.replaceChildren(outer);
-  if(pending){const dialog=node('dialog','','workspace-confirm');dialog.id='workspace-confirm-dialog';dialog.setAttribute('aria-labelledby','workspace-confirm-title');const heading=node('h3',pending.title);heading.id='workspace-confirm-title';dialog.append(heading,node('p',pending.description),node('p',pending.action==='prepare'?'준비 요청을 저장하고 비교할 기획안을 만듭니다.':'선택한 버전에 대한 결정을 기록합니다. 외부 제출이나 게시를 실행하지 않습니다.'));
+  if(pending){const dialog=node('dialog','','workspace-confirm');dialog.id='workspace-confirm-dialog';dialog.setAttribute('aria-labelledby','workspace-confirm-title');const heading=node('h3',pending.title);heading.id='workspace-confirm-title';dialog.append(heading,node('p',pending.description),node('p',pending.action==='prepare'?'공고 버전에 연결된 기획안을 생성합니다.':'선택한 버전에 대한 결정을 기록합니다. 외부 제출이나 게시를 실행하지 않습니다.'));
    const note=node('p',isError?message:'','workspace-status');note.setAttribute('role','status');dialog.append(note);
    const actions=node('div','','workspace-actions'),cancel=button('취소',()=>{pending=null;render();},'workspace-cancel',true),yes=button(busy?'처리 중':'확인하고 진행',confirm,'workspace-confirm');cancel.disabled=!!busy;yes.disabled=!!busy;actions.append(cancel,yes);dialog.append(actions);dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy){pending=null;render();}});root.append(dialog);dialog.showModal();
   }
  }
- return{start(){epoch++;controller?.abort();controller=new AbortController();active=true;items=[];nextCursor=null;selected=null;record=null;proposals=[];pending=null;plan=null;busy='';message='';isError=false;render();loadList();},reset(){active=false;epoch++;controller?.abort();controller=null;items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;requestKeys.clear();decisionKeys.clear();school='';team='';minutes='';buffer='0';requestRef='';root.replaceChildren();}};
+ return{start(){epoch++;controller?.abort();controller=new AbortController();active=true;items=[];nextCursor=null;selected=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;busy='';message='';isError=false;render();loadList();},reset(){active=false;epoch++;controller?.abort();controller=null;items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;requestKeys.clear();decisionKeys.clear();school='';team='';minutes='';buffer='0';requestRef='';root.replaceChildren();}};
 }

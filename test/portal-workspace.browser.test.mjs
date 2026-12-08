@@ -22,6 +22,8 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  await browser.wait("document.querySelectorAll('.workspace-opportunity').length===1");
  await browser.evaluate("document.querySelector('.workspace-opportunity').click()");
  await browser.wait("!!document.getElementById('workspace-prepare') && !document.getElementById('workspace-prepare').disabled");
+ assert.equal(await browser.evaluate("document.getElementById('workspace-prepare').textContent"),'기획 시작');
+ assert.equal(await browser.evaluate("document.getElementById('workspace-prepare').textContent"),'기획 시작');
  assert.equal(await browser.evaluate("document.getElementById('portal-workspace').querySelectorAll('script').length"),0);
  assert.ok(await browser.evaluate("document.getElementById('portal-workspace').textContent.includes('<script>fixture</script>')"));
  assert.ok(await browser.evaluate("document.getElementById('portal-workspace').textContent.includes('미확인')"));
@@ -41,6 +43,7 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  const home=await browser.call('Page.captureScreenshot',{format:'png'});writeFileSync(join(tmpdir(),'codex-W1-home.png'),Buffer.from(home.data,'base64'));
  await browser.evaluate("document.querySelector('.workspace-comparison').scrollIntoView({block:'start'})");
  const desktop=await browser.call('Page.captureScreenshot',{format:'png'});writeFileSync(join(tmpdir(),'codex-W1-desktop.png'),Buffer.from(desktop.data,'base64'));
+ assert.equal(await browser.evaluate("document.querySelector('[data-decision=approve]').textContent"),'개발 시작');
  await browser.evaluate("document.querySelector('[data-decision=approve]').click()");await browser.wait("!!document.getElementById('workspace-confirm-dialog')?.open");
  assert.equal(f.db.prepare('SELECT count(*) AS n FROM prep_decision').get().n,0);
  await browser.evaluate("document.getElementById('workspace-confirm').click()");
