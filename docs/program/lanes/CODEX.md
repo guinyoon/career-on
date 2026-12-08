@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 mention runtime composition · 작업 브랜치
+
+- `createDualBotDebateRuntime`가 두 client + durable inbox + session binding + processor를 묶되 명시적인 `start()` 전에는 listener를 연결하지 않도록 구현했다. 같은 client 객체를 두 역할에 재사용하면 생성 실패한다. 앱 entry point에는 아직 연결하지 않았다.
+- 실제 계정·토큰·login·AI/provider·등록은 호출하지 않는다. 테스트/typecheck는 아직 실행하지 않았으므로 CI 전에는 미검증이다. 다음: PR CI 결과 확인 후 opt-in runtime config와 binding index.
+
 ### 2026-12-08 · MRO-03/BOT-01 PR 통합 · `b6976cb` / `4b19a89`
 
 - Career On PR #8 CI run `48043763908`과 Jebris PR #1 CI run `48043810006`이 성공하고 양쪽 `develop`에 병합됐다. Career On merge `b6976cbb5ca692b623108d2a09fbe531f69d3fcf`; Jebris merge `4b19a8905fe7f8b258c439dd352c6c6aed215dab`.

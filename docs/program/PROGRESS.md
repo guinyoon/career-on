@@ -3,12 +3,19 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 durable mention runtime composition
+
+- [구현] `createDualBotDebateRuntime`가 전달받은 두 distinct Discord client, debate/inbox store, binding resolver, provider-free processor를 durable mention inbox와 Discord bridge로 묶는다. 생성 시 listener를 붙이지 않고 `start()` 호출 때만 연결하며 반복 start/stop은 멱등이다. 실제 앱 시작 경로에는 연결하지 않았다.
+- [경계] 두 client 객체가 같으면 실패한다. 토큰·로그인·명령 등록·provider/AI 호출·DB 경로 생성은 이 composition 계층에서 하지 않는다. 저장소와 callback 소유권은 호출자에게 남긴다.
+- [검증] `git diff --check`와 feature-list consistency 확인. 앱 typecheck/테스트는 이 단계에서 로컬로 재실행하지 않았고 PR CI 결과 전에는 통합 상태로 간주하지 않는다.
+- [다음] PR CI에서 typecheck/회귀 검증 확인 후, 별도 opt-in startup/config와 session binding index를 구현한다. 실제 계정·provider 연결은 계속 비활성.
+
 ### 2026-12-08 · MRO-03/BOT-01 Career On·Jebris 반영
 
 - [확인] Career On PR #8 (`48043763908` CI success)와 Jebris PR #1 (`48043810006` CI success)이 모두 squash merge되었다. Career On develop merge commit은 `b6976cbb5ca692b623108d2a09fbe531f69d3fcf`, Jebris develop merge commit은 `4b19a8905fe7f8b258c439dd352c6c6aed215dab`이다. Career On 선행 scope가 먼저 반영된 뒤 Jebris 읽기 명령을 병합했다.
 - [구현 상태] 모바일 명령 parity와 Jebris `company.status`/`opportunity.search`, 영속 mention inbox 및 Discord bridge adapter가 통합됐다. Mention inbox는 callback 주입형으로 유지되어 실제 Discord 계정과 모델 provider에는 연결하지 않았다.
 - [남음/금지] MRO-03/BOT-01은 계속 `in_progress`: 두 계정 실환경 연결, 토큰·등록, provider callback, 실기기 검수는 미완료. 실제 AI/Codex 호출과 운영 활성화는 0. Jebris의 기존 미커밋 contract fixture 3개는 건드리지 않았다.
-- [다음] 별도 opt-in이 가능한 debate runtime composition을 구현하고 합성 event로 adapter 연결을 검증한다. 실제 로그인·토큰·provider는 사용하지 않는다.
+- [다음] runtime composition은 후속 작업으로 구현을 시작했다. 합성 event 통합 검증과 실제 로그인·토큰·provider 연결은 미완료다.
 
 ### 2026-12-08 · MRO-03 모바일 계약 parity + BOT-01 영속 멘션 inbox · Career On/Jebris 로컬 검증
 
