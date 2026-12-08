@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { DualBotDebate, InMemoryDebateStore } from "../src/services/dual-bot-debate.js";
+
+function fixture() {
+  let next = 0;
+  const service = new DualBotDebate(new InMemoryDebateStore(), () => `debate-${++next}`);
+  const session = service.start({
+    taskId: "task-1", ownerId: "owner-1", guildId: "guild-1", channelId: "channel-1",
+    sourceMessageId: "owner-message-1", sourceRevision: "brief-v3",
+    botUserIds: { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" }, maxRounds: 2,
+  });
+  let pendingEventId = session.pendingEventId;
+  let messageNumber = 0;
+  const turn = (overrides: Record<string, unknown> = {}) => ({
+    eventId: pendingEventId, taskId: "task-1", guildId: "guild-1", channelId: "channel-1", sourceRevision: "brief-v3",
+    messageId: `message-${++messageNumber}`, replyToMessageId: "owner-message-1", actor: "iseol",
+    actorUserId: "iseol-bot-1", body: "근거가 있는 조사 제안입니다.", kind: "proposal", evidence: ["source:public-1"],
+    ...overrides,
+  });
+  const append = (overrides: Record<string, unknown> = {}) => {
+    const result = service.append(session.id, turn(overrides));
+    if (result.accepted) pendingEventId = result.session.pendingEventId;
+    return result;
+  };
+  return { service, session, turn, append };
+}
+
+test("두 봇은 지정된 계정·작업·채널·요청 메시지 문맥에서만 교대로 발언한다", () => {
+  const { session, append } = fixture();
+  assert.equal(append().accepted, true);
+  const wrongSpeaker = append({ actor: "guinyoon", actorUserId: "someone-else" });
+  assert.equal(wrongSpeaker.accepted, false);
+  assert.equal(wrongSpeaker.reason, "bot_identity_mismatch");
+  const wrongThread = append({ replyToMessageId: "other-message" });
+  assert.equal(wrongThread.reason, "context_mismatch");
+  const staleBrief = append({ sourceRevision: "brief-v2" });
+  assert.equal(staleBrief.reason, "context_mismatch");
+  const unissued = append({ eventId: "invented-event" });
+  assert.equal(unissued.reason, "unissued_event");
+  const guinyoon = append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "challenge", body: "MVP 범위가 큽니다." });
+  assert.equal(guinyoon.accepted, true);
+  assert.equal(guinyoon.session.nextActor, "iseol");
+});
+
+test("재전송은 한 번만 기록되고 작업 ID가 다른 이벤트는 거절한다", () => {
+  const { service, session, turn } = fixture();
+  const first = turn();
+  const accepted = service.append(session.id, first);
+  assert.equal(accepted.session.turns.length, 1);
+  const retry = service.append(session.id, first);
+  assert.equal(retry.accepted, true);
+  assert.equal(retry.duplicate, true);
+  assert.equal(retry.session.turns.length, 1);
+  assert.equal(service.append(session.id, { ...first, body: "바뀐 내용" }).reason, "event_id_reused");
+  assert.equal(service.append(session.id, { ...first, eventId: accepted.session.pendingEventId, taskId: "task-2" }).reason, "context_mismatch");
+});
+
+test("한 쪽이 반박하면 상대가 답하고, 반복 상한에서 오너 결정을 기다린다", () => {
+  const { service, session, append } = fixture();
+  append();
+  append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "challenge", body: "범위가 큽니다." });
+  append({ kind: "revision", body: "핵심 기능은 유지하고 부가 기능을 제외합니다." });
+  const result = append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "review", body: "수정안은 현실적입니다." });
+  assert.equal(result.session.status, "owner_decision");
+  assert.equal(result.session.report?.ownerDecisionRequired, true);
+  assert.throws(() => service.decide(session.id, "not-owner", "accept"), /owner_only/);
+  const accepted = service.decide(session.id, "owner-1", "accept");
+  assert.equal(accepted.status, "cancelled");
+  assert.equal(accepted.decision?.value, "accept");
+});
+
+test("반복 논점은 자동 승인이 아니라 창업자 검토로 종료한다", () => {
+  const { service, session, append } = fixture();
+  append({ body: "같은 제안" });
+  append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "challenge", body: "다른 의견" });
+  append({ body: "같은 제안" });
+  const end = append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "challenge", body: "다른 의견" });
+  assert.equal(end.session.status, "owner_decision");
+  assert.match(end.session.report?.conclusion ?? "", /반복/);
+});
+
+test("오너는 수정을 요청해 다시 토론할 수 있다", () => {
+  const { service, session, append } = fixture();
+  append();
+  append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "challenge" });
+  append({ kind: "revision" });
+  const ready = append({ actor: "guinyoon", actorUserId: "guinyoon-bot-1", kind: "review" });
+  const revised = service.decide(session.id, "owner-1", "revise", "비용 근거도 추가");
+  assert.equal(ready.session.status, "owner_decision");
+  assert.equal(revised.status, "active");
+  assert.equal(revised.round, 0);
+  assert.equal(revised.decision?.note, "비용 근거도 추가");
+});

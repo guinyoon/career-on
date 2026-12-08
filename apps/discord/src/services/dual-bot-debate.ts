@@ -1,0 +1,177 @@
+import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
+
+/**
+ * Offline-first orchestration contract for the Iseol ↔ GUINYOON debate.
+ * Provider calls and Discord sends deliberately live behind adapters; this
+ * module owns identity, turn order, stale-message rejection and termination.
+ */
+export const debateTurnSchema = z.object({
+  eventId: z.string().min(1).max(120),
+  taskId: z.string().min(1).max(120),
+  guildId: z.string().min(1).max(120),
+  channelId: z.string().min(1).max(120),
+  sourceRevision: z.string().min(1).max(120),
+  messageId: z.string().min(1).max(120),
+  replyToMessageId: z.string().min(1).max(120),
+  actor: z.enum(["iseol", "guinyoon"]),
+  actorUserId: z.string().min(1).max(120),
+  body: z.string().trim().min(1).max(6000),
+  kind: z.enum(["proposal", "challenge", "revision", "review"]),
+  evidence: z.array(z.string().trim().min(1).max(500)).max(12).default([]),
+});
+
+export type DebateRole = "iseol" | "guinyoon";
+export type DebateStatus = "active" | "owner_decision" | "cancelled";
+export type DebateKind = z.infer<typeof debateTurnSchema>["kind"];
+export type DebateTurn = z.infer<typeof debateTurnSchema> & { sequence: number };
+
+export interface DebateSession {
+  id: string;
+  taskId: string;
+  ownerId: string;
+  botUserIds: Record<DebateRole, string>;
+  guildId: string;
+  channelId: string;
+  sourceMessageId: string;
+  sourceRevision: string;
+  pendingEventId: string;
+  status: DebateStatus;
+  nextActor: DebateRole;
+  round: number;
+  maxRounds: number;
+  lastProgressKeyByActor: Partial<Record<DebateRole, string>>;
+  turns: DebateTurn[];
+  report?: {
+    conclusion: string;
+    resolvedChallenges: string[];
+    unresolvedRisks: string[];
+    ownerDecisionRequired: true;
+  };
+  decision?: { ownerId: string; value: "accept" | "revise" | "reject"; note?: string };
+}
+
+export interface DebateStore {
+  get(id: string): DebateSession | undefined;
+  put(session: DebateSession): void;
+}
+
+export class InMemoryDebateStore implements DebateStore {
+  private readonly sessions = new Map<string, DebateSession>();
+  get(id: string): DebateSession | undefined {
+    const value = this.sessions.get(id);
+    return value ? structuredClone(value) : undefined;
+  }
+  put(session: DebateSession): void {
+    this.sessions.set(session.id, structuredClone(session));
+  }
+}
+
+export interface StartDebateInput {
+  taskId: string;
+  ownerId: string;
+  botUserIds: Record<DebateRole, string>;
+  guildId: string;
+  channelId: string;
+  sourceMessageId: string;
+  sourceRevision: string;
+  firstActor?: DebateRole;
+  maxRounds?: number;
+}
+
+export class DualBotDebate {
+  constructor(private readonly store: DebateStore, private readonly id: () => string = randomUUID) {}
+
+  start(input: StartDebateInput): DebateSession {
+    const parsed = z.object({
+      taskId: z.string().min(1).max(120), ownerId: z.string().min(1).max(120),
+      botUserIds: z.object({ iseol: z.string().min(1).max(120), guinyoon: z.string().min(1).max(120) })
+        .refine((ids) => ids.iseol !== ids.guinyoon, "two_distinct_bot_accounts_required")
+        .refine((ids) => ids.iseol !== input.ownerId && ids.guinyoon !== input.ownerId, "owner_must_be_human_account"),
+      guildId: z.string().min(1).max(120), channelId: z.string().min(1).max(120),
+      sourceMessageId: z.string().min(1).max(120), sourceRevision: z.string().min(1).max(120),
+      firstActor: z.enum(["iseol", "guinyoon"]).default("iseol"),
+      maxRounds: z.number().int().min(1).max(8).default(4),
+    }).parse(input);
+    const session: DebateSession = {
+      id: this.id(), ...parsed, pendingEventId: this.id(), status: "active", nextActor: parsed.firstActor,
+      round: 0, maxRounds: parsed.maxRounds, turns: [], lastProgressKeyByActor: {},
+    };
+    this.store.put(session);
+    return session;
+  }
+
+  /** Accepts only the expected bot identity and an exact in-thread reply. */
+  append(sessionId: string, rawTurn: unknown): { accepted: boolean; duplicate: boolean; session: DebateSession; reason?: string } {
+    const session = this.store.get(sessionId);
+    if (!session) throw new Error("debate_not_found");
+    const parsed = debateTurnSchema.safeParse(rawTurn);
+    if (!parsed.success) return { accepted: false, duplicate: false, session, reason: "invalid_turn" };
+    const turn = parsed.data;
+    const existingTurn = session.turns.find((item) => item.eventId === turn.eventId);
+    if (existingTurn) {
+      const { sequence: _sequence, ...storedPayload } = existingTurn;
+      return isDeepStrictEqual(storedPayload, turn)
+        ? { accepted: true, duplicate: true, session }
+        : { accepted: false, duplicate: false, session, reason: "event_id_reused" };
+    }
+    if (turn.eventId !== session.pendingEventId) return { accepted: false, duplicate: false, session, reason: "unissued_event" };
+    const expectedBotUserId = session.botUserIds[turn.actor];
+    if (turn.actorUserId !== expectedBotUserId) {
+      return { accepted: false, duplicate: false, session, reason: "bot_identity_mismatch" };
+    }
+    const mismatch = turn.taskId !== session.taskId || turn.guildId !== session.guildId
+      || turn.channelId !== session.channelId || turn.replyToMessageId !== session.sourceMessageId;
+    if (mismatch || turn.sourceRevision !== session.sourceRevision) return { accepted: false, duplicate: false, session, reason: "context_mismatch" };
+    if (session.status !== "active") return { accepted: false, duplicate: false, session, reason: "session_closed" };
+    if (turn.actor !== session.nextActor) return { accepted: false, duplicate: false, session, reason: "unexpected_actor" };
+
+    const next = structuredClone(session);
+    next.turns.push({ ...turn, sequence: next.turns.length + 1 });
+    const challengeCount = next.turns.filter((item) => item.kind === "challenge").length;
+    const hasSubstantiveResponse = next.turns.some((item) => item.kind === "revision" || item.kind === "review");
+    const progressKey = `${turn.kind}:${turn.body.toLocaleLowerCase("ko-KR").replace(/\s+/g, " ").slice(0, 120)}`;
+    const stalled = next.lastProgressKeyByActor[turn.actor] === progressKey;
+    next.lastProgressKeyByActor[turn.actor] = progressKey;
+    next.round += turn.actor === "guinyoon" ? 1 : 0;
+    next.nextActor = turn.actor === "iseol" ? "guinyoon" : "iseol";
+    next.pendingEventId = this.id();
+
+    if ((challengeCount > 0 && hasSubstantiveResponse && turn.kind === "review")
+      || next.round >= next.maxRounds || stalled) {
+      next.status = "owner_decision";
+      next.report = {
+        conclusion: stalled ? "같은 논점이 반복되어 토론을 멈췄습니다." : "양쪽 의견과 근거를 정리했습니다.",
+        resolvedChallenges: next.turns.flatMap((item, index) => item.kind === "challenge"
+          && next.turns.slice(index + 1).some((reply) => reply.actor !== item.actor && (reply.kind === "revision" || reply.kind === "review"))
+          ? [item.body] : []),
+        unresolvedRisks: next.turns.flatMap((item, index) => item.kind === "challenge"
+          && !next.turns.slice(index + 1).some((reply) => reply.actor !== item.actor && (reply.kind === "revision" || reply.kind === "review"))
+          ? [item.body] : []),
+        ownerDecisionRequired: true,
+      };
+    }
+    this.store.put(next);
+    return { accepted: true, duplicate: false, session: next };
+  }
+
+  decide(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string): DebateSession {
+    const session = this.store.get(sessionId);
+    if (!session) throw new Error("debate_not_found");
+    if (session.ownerId !== ownerId) throw new Error("owner_only");
+    if (session.status !== "owner_decision") throw new Error("decision_not_ready");
+    const next = structuredClone(session);
+    next.decision = { ownerId, value, ...(note ? { note: note.slice(0, 1000) } : {}) };
+    if (value !== "revise") next.status = "cancelled";
+    else {
+      next.status = "active";
+      next.round = 0;
+      next.lastProgressKeyByActor = {};
+      next.report = undefined;
+      next.pendingEventId = this.id();
+    }
+    this.store.put(next);
+    return next;
+  }
+}
