@@ -20,6 +20,7 @@ import { DEFAULT_DELIVERY_DATABASE, resolveDeliveryRetentionDays } from "./githu
 import { refreshProjectHubForProject } from "./project-experience/project-hub.js";
 import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
+import { createMobileCommandApi, type MobileCommandApiOptions } from "./mobile-command-api.js";
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -378,6 +379,7 @@ type IntegrationHttpOptions = {
   githubSecret?: string;
   deliveryDatabase?: string;
   dispatchGitHub?: (event: string, payload: unknown) => Promise<void>;
+  mobileApi?: MobileCommandApiOptions;
 };
 
 export function startIntegrationHttpServer(client: Client, options: IntegrationHttpOptions = {}): Server {
@@ -387,6 +389,7 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   const githubEnabled = Boolean(githubSecret);
   const host = options.host ?? resolveWebhookHost();
   const dispatchGitHub = options.dispatchGitHub ?? ((event, payload) => dispatchGitHubAutomation(client, event, payload));
+  const mobileApi = options.mobileApi ? createMobileCommandApi(options.mobileApi) : undefined;
   let deliveries: GitHubDeliveryStore | undefined;
   if (githubEnabled) {
     const path = options.deliveryDatabase ?? (process.env.GITHUB_DELIVERY_DATABASE?.trim() || DEFAULT_DELIVERY_DATABASE);
@@ -409,6 +412,12 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
         "cache-control": "no-store",
       });
       res.end(JSON.stringify(integrationHealthPayload()));
+      return;
+    }
+
+    if (path.startsWith("/v1/mobile/") || path.startsWith("/v1/remote/")) {
+      if (!mobileApi) { res.writeHead(404).end("not found"); return; }
+      void mobileApi(req, res);
       return;
     }
 
@@ -483,8 +492,8 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   return server;
 }
 
-export function startWebhookServer(client: Client): NodeJS.Timeout {
-  startIntegrationHttpServer(client);
+export function startWebhookServer(client: Client, mobileApi?: MobileCommandApiOptions): NodeJS.Timeout {
+  startIntegrationHttpServer(client, mobileApi ? { mobileApi } : {});
   let running = false;
 
   const run = async () => {

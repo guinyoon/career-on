@@ -9,7 +9,7 @@ import {chromiumFixture} from '../test-support/chromium-fixture.mjs';
 import {createPortalWorkspace} from '../src/portal-workspace.mjs';
 import {makePortal,ManualOperation} from '../src/manual-company-portal.mjs';
 test('Chromium founder workspace completes preparation, schedule, comparison and lost-response approval replay',{skip:process.env.GUINYOON_BROWSER_TEST!=='1',timeout:40000},async t=>{
- const f=await workspaceFixture(t,{componentSearch:{async search(){return {status:'ready',byCapability:{ui:[{repository:'fixture/ui',sourceUrl:'https://github.com/fixture/ui',license:'MIT',stars:50,checkedAt:'2026-12-03T00:00:00Z',lastPushedAt:'2026-12-01T00:00:00Z',private:false,archived:false,fork:false,disabled:false}]}};}}}),gateway=createPortalWorkspace({env:f.env});const keys=[];let loseFirst=true;
+ const f=await workspaceFixture(t,{componentSearch:{async search(){return {status:'ready',byCapability:{ui:[{repository:'fixture/ui',sourceUrl:'https://github.com/fixture/ui',license:'MIT',stars:50,checkedAt:'2026-12-03T00:00:00Z',lastPushedAt:'2026-12-01T00:00:00Z',private:false,archived:false,fork:false,disabled:false}]}};}}});const mobileToken='synthetic_portal_mobile_entry_token_0123456789';let mobileEntryBody;const gateway=createPortalWorkspace({env:{...f.env,CAREERON_PORTAL_MOBILE_ENTRY_ENABLED:'true',CAREERON_PORTAL_MOBILE_ENTRY_API:f.base,CAREERON_PORTAL_MOBILE_ENTRY_TOKEN:mobileToken},fetchImpl:async(url,options)=>{const parsed=new URL(url);if(parsed.pathname==='/v1/mobile/entry'){assert.equal(options.headers.Authorization,'Bearer '+mobileToken);mobileEntryBody=JSON.parse(options.body);return Response.json({commandId:'synthetic-command-01',command:mobileEntryBody.command,status:'awaiting_confirmation',requiresConfirmation:true},{status:202});}return fetch(url,options);}});const keys=[];let loseFirst=true;
  const server=makePortal({adminSecret:'A'.repeat(32),operation:new ManualOperation({run:()=>({})}),readStatus:()=>({staff:0,active:0,projects:0,openIssues:0}),readStaff:()=>({}),workspaceRequest:async(action,input)=>{
   if(action==='decide')keys.push(input.idempotencyKey);const result=await gateway(action,input);
   if(action==='proposal'&&result.status===200)result.body.contestAiRules.allowed=result.body.proposalId===f.db.prepare('SELECT proposal_id FROM prep_proposal ORDER BY ordinal LIMIT 1').get()?.proposal_id;
@@ -20,8 +20,20 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  assert.equal(await browser.evaluate("document.getElementById('portal-workspace').textContent"),'');
  await browser.evaluate("document.getElementById('login-open').click();document.getElementById('secret').value='A'.repeat(32);document.getElementById('login-form').requestSubmit();");
  await browser.wait("document.querySelectorAll('.workspace-opportunity').length===1");
+ const workspaceText=await browser.evaluate("document.getElementById('portal-workspace').textContent");assert.ok(workspaceText.includes('공통 모바일 명령'),workspaceText);
+ assert.deepEqual(await browser.evaluate("({command:!!document.getElementById('workspace-mobile-command'),payload:!!document.getElementById('workspace-mobile-payload'),form:!!document.getElementById('workspace-mobile-form')})"),{command:true,payload:true,form:true});
+ await browser.evaluate("document.getElementById('workspace-mobile-command').value='task.resume'");
+ await browser.evaluate("document.getElementById('workspace-mobile-command').dispatchEvent(new Event('change',{bubbles:true}))");
+ await browser.evaluate("document.getElementById('workspace-mobile-payload').value=JSON.stringify({taskId:'task-synthetic',version:3})");
+ await browser.evaluate("document.getElementById('workspace-mobile-payload').dispatchEvent(new Event('input',{bubbles:true}))");
+ await browser.evaluate("document.getElementById('workspace-mobile-form').requestSubmit()");
+ await browser.wait("document.getElementById('workspace-status').textContent.includes('owner 확인 필요')");
+ assert.equal(mobileEntryBody.command,'task.resume');assert.equal(mobileEntryBody.payload.version,3);assert.ok(mobileEntryBody.idempotencyKey);
+ assert.equal(await browser.evaluate("document.getElementById('portal-workspace').textContent.includes("+JSON.stringify(mobileToken)+")"),false,'mobile bearer stays on the server');
  await browser.evaluate("document.querySelector('.workspace-opportunity').click()");
  await browser.wait("!!document.getElementById('workspace-prepare') && !document.getElementById('workspace-prepare').disabled");
+ assert.equal(await browser.evaluate("document.getElementById('workspace-prepare').textContent"),'기획 시작');
+ assert.equal(await browser.evaluate("document.getElementById('workspace-prepare').textContent"),'기획 시작');
  assert.equal(await browser.evaluate("document.getElementById('portal-workspace').querySelectorAll('script').length"),0);
  assert.ok(await browser.evaluate("document.getElementById('portal-workspace').textContent.includes('<script>fixture</script>')"));
  assert.ok(await browser.evaluate("document.getElementById('portal-workspace').textContent.includes('미확인')"));
@@ -41,6 +53,7 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  const home=await browser.call('Page.captureScreenshot',{format:'png'});writeFileSync(join(tmpdir(),'codex-W1-home.png'),Buffer.from(home.data,'base64'));
  await browser.evaluate("document.querySelector('.workspace-comparison').scrollIntoView({block:'start'})");
  const desktop=await browser.call('Page.captureScreenshot',{format:'png'});writeFileSync(join(tmpdir(),'codex-W1-desktop.png'),Buffer.from(desktop.data,'base64'));
+ assert.equal(await browser.evaluate("document.querySelector('[data-decision=approve]').textContent"),'개발 시작');
  await browser.evaluate("document.querySelector('[data-decision=approve]').click()");await browser.wait("!!document.getElementById('workspace-confirm-dialog')?.open");
  assert.equal(f.db.prepare('SELECT count(*) AS n FROM prep_decision').get().n,0);
  await browser.evaluate("document.getElementById('workspace-confirm').click()");
@@ -48,7 +61,7 @@ test('Chromium founder workspace completes preparation, schedule, comparison and
  assert.equal(keys.length,1);await sleep(300);assert.equal(keys.length,1,'no automatic approval resend');
  assert.equal(f.db.prepare('SELECT count(*) AS n FROM prep_decision').get().n,1);
  await browser.evaluate("document.getElementById('workspace-confirm').click()");
- await browser.wait("!document.getElementById('workspace-confirm-dialog') && document.getElementById('workspace-status').textContent.includes('결정을 기록')");
+ await browser.wait("!document.getElementById('workspace-confirm-dialog') && (document.getElementById('workspace-status').textContent.includes('결정을 기록') || document.getElementById('workspace-status').textContent.includes('업무 연결을 기다리고 있습니다'))");
  assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);assert.equal(f.db.prepare('SELECT count(*) AS n FROM prep_decision').get().n,1);
  assert.equal(f.db.prepare('SELECT count(*) AS n FROM prep_pending_work').get().n,1);
  f.opportunities.ingest({...f.opportunities.get('OPP-1'),opportunityId:'OPP-2',title:'다른 공고의 일정'});

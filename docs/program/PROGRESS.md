@@ -3,6 +3,30 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · MRO-03 포털·CLI·MCP 공통 모바일 입구 · Career On 작업 브랜치
+
+- [구현] 포털에 창업자 인증 뒤 별도 서버 자격 증명으로 공통 entry 요청/상태 확인 UI를 추가했다. 브라우저로 토큰을 보내지 않고 명령 allowlist, JSON 객체, 재사용 idempotency key를 적용한다. CLI와 MCP도 각각 별도 opt-in·별도 bearer로 동일 `/v1/mobile/entry`·status 경로만 호출한다. 기존 CLI/MCP GET-only client는 그대로 유지했고 MCP 요청 도구는 owner 확인 대기 원장에만 접수한다.
+- [경계] 공유 entry client는 `src/` zero-dependency 규칙 안에 둔다. CLI/MCP adapter 명령은 domain catalog 밖의 명시적 transport utility로 제한하고, 넘기는 실제 명령 이름/입력 검증은 기존 모바일 API/catalog가 담당한다. 모든 새 ingress token은 비어 있고 모든 adapter 기본 비활성이다.
+- [검증] 루트 `npm run verify` 성공: 구문·코어 경계·architecture 검사, 39개 command catalog parity, core 전체 테스트, mobile client, MCP, CLI, browser extension을 통과했다. Discord 모바일 집중 회귀 21/21·typecheck, CLI 35/35, MCP 26/26, Chromium 포털 흐름과 mobile entry 결합 검수, portal/client 13개 테스트도 통과했다. 브라우저/API는 합성 토큰·localhost/fake transport만 사용.
+- [검증/남음] PR #7 CI run `48032959586` success(verify, Discord typecheck/test, progress tracker). MRO-03은 `in_progress`. 두 실제 Discord 계정과 포털/제브리스/CLI/MCP 실환경 설정, 실제 토큰·owner ID·worker/proxy 활성화, 실제 휴대폰 검수는 남았다. AI/model 호출·Codex 실행·운영 활성화·외부 효과·merge/deploy는 0.
+
+### 2026-12-08 · MRO-03 Jebris 공통 모바일 입구 · `jebris:6aa2005`
+
+- Discord mobile API에 `POST /v1/mobile/entry`를 연결하고 source를 bearer principal에서만 결정하게 했다. Jebris token은 별도 owner approval 경로 및 최소 scope가 필요하며 `command:approve`는 받지 않는다. API 재시도는 동일 owner subject와 idempotency key로 하나의 원장 항목을 재사용한다.
+- Jebris에 disabled-by-default HTTPS client와 member allowlist 기반 규칙 라우터를 연결했다. 공장 상태/정지, 팀 업무 목록, 검수 결과, 버전 지정 작업 재개/중지, 요청 상태 조회를 지원하며 승인 효과는 Discord/portal에서 확인하도록 안내한다. 외부 입력, 대화 기록, 개인 일정 전송 및 AI 호출 없음. 새로운 라이브러리는 추가하지 않았다.
+- 검증: Discord typecheck 0, 406/406 tests; `program:check` 123; catalog 39 parity. Jebris full compile 96 source, 49/49 tests를 공유 contracts 지정/standalone 두 모드에서 통과했고 CI run `48026846117`도 성공. pinned standalone projection 18개 명령/input schema의 shared-source drift 검사 포함. 합성 API는 127.0.0.1 임시 서버, Java client transport는 주입 fake.
+- 남음: W-3/mobile catalog 전체 payload parity, `opportunity.search` contract mismatch, portal/CLI/MCP adapters, external owner/token/proxy setup, live/phone testing. 계속 기본 비활성이고 MRO-03=in_progress. Jebris commit `6aa2005` PR #1, Career On commit `05c03e8` PR #7; 둘 다 open. merge/deploy 없음. 다음은 공통 entry를 portal/CLI/MCP에서 호출하는 일이다.
+
+### 2026-12-08 · MRO/BOT 로컬 기반 구현 · `career-on-CONTEST-AUTO-14`
+
+- [구현] 공모전 포털 액션 버튼 문구를 기획 시작/개발 시작으로 바꾸고, 응답에서 생성 task ID 또는 pending intent ID를 표시한다. 기존 proposal.decide 계약을 유지한다.
+- [구현] 두 봇 토론 상태 엔진: 이설·구인윤 Discord ID 분리, 발언 차례, 작업/길드/채널/기획 revision/루트 답글/발행 event ID 검증, 중복 이벤트 멱등, 반복 주장·회차 상한, 공동 보고서와 창업자 승인 대기, 수정 재개. SQLite 저장은 `BEGIN IMMEDIATE`로 직렬화한다. 독립 agent adapter port와 local role-entry CLI demo 포함.
+- [구현] 공통 명령 카탈로그에 `factory.status`, `factory.pause`, `task.resume`, `task.stop`, `review.results` 계획 항목을 추가해 surfaces를 재생성했다. Discord mobile command ledger는 기존 catalog scope/confirmation을 테스트로 대조하고, 다중 입구 멱등 키·오너 승인·명령 만료·target version·worker lease/재배차·heartbeat를 합성 SQLite로 검증한다. 로컬 worker는 허용 handler만 호출하고 실행 직전 최신 작업 버전을 다시 읽어 stale 작업은 차단한다.
+- [검증] `apps/discord`에서 `npm run typecheck` 종료0, `npm test` 353/353, 토론+원격 ledger 집중 검사 16/16. 백엔드 `npm run verify` 종료0: 본체 1184/1171 pass/0 fail/13 skip, MCP24/24, CLI34/34, browser-extension34/34. `node scripts/check-command-catalog.mjs` 종료0, 39개 명령/surfaces parity. 로컬 CLI 시뮬레이션 제안→반박→수정→검토→승인 완료. 실제 모델·Discord·네트워크·Codex 호출은 0.
+- [한계] Discord slash/message handler, 두 실계정 등록, OpenAI/GPT API와 Codex 실행 어댑터, `/v1` 원격 ledger endpoint, PC 인증 outbound relay, Discord/Jebris/portal/CLI/MCP 연결, 모바일 UI/E2E는 미완. 계획 명령은 카탈로그에서 `planned`로 유지한다. localhost:7790·9333 공개/운영 활성화 없음.
+- [기록] 창업자 핵심 기준 MRO-001~012와 기능 MRO-01~03/BOT-01~02를 문서에 추가했다. MRO-01과 BOT-01은 부분 구현으로 `in_progress`, 나머지는 `todo`. 로컬 후보를 PR #7에 연속 push했으며 merge/deploy하지 않았다. 현재 HEAD `f349ca5`.
+- [다음] 실제 환경 없이 가능한 후속 코드: queue API projection과 shared contract fixture, `/회의`·`/공장`·`/작업` Discord adapters, fake transport 기반 outbound worker protocol, mobile card/action version envelope, fake GPT provider adapter/model override/Codex executor allowlist. 각 단계 테스트 후 소규모 커밋으로 이어간다.
+
 ---
 
 ### 2026-12-05 · W-2 승인 통합 / PS-M4·M5 집계 승인

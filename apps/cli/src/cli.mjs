@@ -7,6 +7,7 @@ import {open, stat} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {BASE_URL_ENV, ConfigError, TOKEN_ENV, loadConfig} from './config.mjs';
 import {ApiError, createApiClient, redact} from './http-client.mjs';
+import {createMobileEntryClient, MobileEntryError} from '../../../src/mobile-entry-client.mjs';
 import {
   DEADLINE_COLUMNS, EVENT_COLUMNS, UNTRUSTED_NOTE, cleanText, csv, deadlineRows, eventRows, keyValues, projectDeadlines, safeJson, table,
 } from './format.mjs';
@@ -39,6 +40,8 @@ export class UsageError extends Error {
 const commonOptions = {json: 'flag', help: 'flag'};
 const pagingOptions = {cursor: 'value', limit: 'value'};
 const exportOptions = {format: 'value', out: 'value', force: 'flag', 'max-pages': 'value'};
+const mobileOptions = {...commonOptions, payload: 'value', key: 'value', 'ttl-ms': 'value'};
+const mobileCommands = new Set(['company.status','factory.status','factory.pause','team.tasks','review.results','task.resume','task.stop','opportunity.search']);
 
 function parseArgs(args, spec) {
   const options = {}, positionals = [];
@@ -251,6 +254,30 @@ const COMMANDS = {
       out(safeJson(wrap('candidate-ledger-page', await readCandidatePage(client, {cursor, limit}))) + '\n');
     },
   },
+  mobile: {
+    summary: '공통 모바일 명령 요청/상태 조회 (별도 opt-in·전용 토큰 필요; 쓰기 요청은 owner 확인 후 배차)',
+    usage: 'careeron mobile submit <command> --payload JSON --key IDEMPOTENCY_KEY [--ttl-ms 1000-900000] | careeron mobile status <commandId>',
+    options: mobileOptions,
+    auth: false,
+    async run({mobileEntryClient, positionals, options, out}) {
+      if (!mobileEntryClient) throw new UsageError('모바일 명령 제출은 별도 opt-in이 필요합니다');
+      const [action, value, ...extra] = positionals;
+      if (extra.length) throw new UsageError('unexpected argument');
+      if (action === 'status') {
+        if (!value || options.payload !== undefined || options.key !== undefined || options['ttl-ms'] !== undefined) throw new UsageError('status needs exactly one command id');
+        out(safeJson(await mobileEntryClient.status(value)) + '\n');
+        return;
+      }
+      if (action !== 'submit' || !value) throw new UsageError('expected submit <command> or status <commandId>');
+      if (!mobileCommands.has(value)) throw new UsageError('command is not in the mobile command catalog');
+      if (typeof options.key !== 'string' || options.payload === undefined) throw new UsageError('submit needs --payload JSON and --key IDEMPOTENCY_KEY');
+      let payload;
+      try { payload = JSON.parse(options.payload); } catch { throw new UsageError('--payload must be valid JSON'); }
+      if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) throw new UsageError('--payload must be a JSON object');
+      const ttlMs = integerOption(options['ttl-ms'], 'ttl-ms', 1_000, 900_000);
+      out(safeJson(await mobileEntryClient.submit({command: value, payload, idempotencyKey: options.key, ttlMs})) + '\n');
+    },
+  },
   export: {
     summary: '파일(또는 표준 출력)로 내보내기: events·deadlines(json|csv), opportunity·candidates(json)',
     usage: 'careeron export <events|deadlines|opportunity|candidates> [opportunityId] [--format json|csv] [--out PATH|-] [--force] [--types a,b] [--revision N] [--max-pages N]',
@@ -366,9 +393,10 @@ class FileError extends Error {
 
 function helpText() {
   const lines = [
-    'careeron — career-on /v1 API 읽기 전용 CLI (조회·내보내기)',
+    'careeron — career-on /v1 API 조회·내보내기 CLI; 모바일 제출은 별도 opt-in 필요',
     '',
     '환경 변수: ' + BASE_URL_ENV + ' (기준 URL, https 또는 loopback http), ' + TOKEN_ENV + ' (토큰; 명령행 인자로 받지 않음)',
+    '모바일 entry: CAREERON_CLI_MOBILE_ENTRY_ENABLED=true와 CAREERON_CLI_MOBILE_ENTRY_TOKEN 별도 설정 필요 (기본 비활성)',
     '',
     '명령:',
     ...Object.entries(COMMANDS).map(([name, command]) => '  ' + name.padEnd(14) + command.summary),
@@ -389,9 +417,10 @@ function helpText() {
  */
 export async function main(argv, {env = process.env, stdout, stderr, fetchImpl, cwd = process.cwd(), now = () => new Date()} = {}) {
   // Defence in depth: whatever reaches the terminal passes through redaction of the configured token.
-  const secret = typeof env[TOKEN_ENV] === 'string' && env[TOKEN_ENV].length >= 8 ? env[TOKEN_ENV] : null;
-  const out = text => stdout(redact(text, secret));
-  const err = text => stderr(redact(text, secret));
+  const secrets = [env[TOKEN_ENV], env.CAREERON_CLI_MOBILE_ENTRY_TOKEN].filter(value => typeof value === 'string' && value.length >= 8);
+  const redactOutput = text => secrets.reduce((value, secret) => redact(value, secret), text);
+  const out = text => stdout(redactOutput(text));
+  const err = text => stderr(redactOutput(text));
   const fail = (message, code, usage) => {
     err('careeron: ' + cleanText(message, 500) + '\n' + (usage ? 'usage: ' + usage + '\n' : ''));
     return code;
@@ -410,12 +439,22 @@ export async function main(argv, {env = process.env, stdout, stderr, fetchImpl, 
   if (parsed.options.help) { out('usage: ' + command.usage + '\n' + command.summary + '\n'); return EXIT.ok; }
 
   let config;
-  try { config = loadConfig(env, {requireToken: command.auth !== false}); } catch (error) {
+  let mobileEntryClient;
+  try {
+    config = loadConfig(env, {requireToken: command.auth !== false});
+    if (name === 'mobile') {
+      if (env.CAREERON_CLI_MOBILE_ENTRY_ENABLED !== 'true') throw new ConfigError('mobile entry is disabled');
+      const token = env.CAREERON_CLI_MOBILE_ENTRY_TOKEN;
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,256}$/u.test(token)) throw new ConfigError('CAREERON_CLI_MOBILE_ENTRY_TOKEN is required and must have the expected format');
+      if (token === env[TOKEN_ENV]) throw new ConfigError('CAREERON_CLI_MOBILE_ENTRY_TOKEN must be separate from CAREERON_API_TOKEN');
+      mobileEntryClient = createMobileEntryClient({base: config.base, token, timeoutMs: config.timeoutMs, maxResponseBytes: Math.min(config.maxResponseBytes, 65_536), ...(fetchImpl ? {fetchImpl} : {})});
+    }
+  } catch (error) {
     return fail(error instanceof ConfigError ? error.message : 'configuration could not be read', EXIT.usage);
   }
   const client = createApiClient({...config, ...(fetchImpl ? {fetchImpl} : {})});
   try {
-    await command.run({client, positionals: parsed.positionals, options: parsed.options, out, err, cwd, exportedAt: now().toISOString()});
+    await command.run({client, mobileEntryClient, positionals: parsed.positionals, options: parsed.options, out, err, cwd, exportedAt: now().toISOString()});
     return EXIT.ok;
   } catch (error) {
     if (error instanceof UsageError) return fail(error.message, EXIT.usage, command.usage);
@@ -426,6 +465,12 @@ export async function main(argv, {env = process.env, stdout, stderr, fetchImpl, 
       if (error.retryable) message += ' (retryable)';
       if (error.correlationId) message += ' [correlationId ' + error.correlationId + ']';
       return fail(message, EXIT.failed);
+    }
+    if (error instanceof MobileEntryError) {
+      const parts = ['mobile entry ' + error.code];
+      if (error.status) parts.push('HTTP ' + error.status);
+      if (error.retryable) parts.push('(retryable; reuse the same --key)');
+      return fail(parts.join(' '), EXIT.failed);
     }
     if (error instanceof FileError) return fail(error.message, EXIT.failed);
     // Unexpected failure: a fixed message, internals are not exposed.

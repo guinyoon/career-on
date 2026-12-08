@@ -85,13 +85,21 @@ export function checkSurfaces(catalog, {tools, cliHelp, devlogIntents, manifest,
   const errors = validateCatalog(catalog);
   if (errors.length) return errors;
   const generated = buildSurfaces(catalog);
-  if (!same(sorted(generated.mcp.map(t => t.name)),sorted(tools.map(t => t.name)))) errors.push('MCP tool names differ');
+  // Mobile entry tools are transport adapters for catalog commands, not a second
+  // command catalog. Keep the adapter surface explicit and verify its exact names.
+  const mobileTools = tools.filter(tool => tool.mobileEntry === true);
+  const domainTools = tools.filter(tool => tool.mobileEntry !== true);
+  if (!same(sorted(mobileTools.map(t => t.name)),['careeron_mobile_status','careeron_mobile_submit'])) errors.push('mobile entry adapter tools differ');
+  if (!same(sorted(generated.mcp.map(t => t.name)),sorted(domainTools.map(t => t.name)))) errors.push('MCP tool names differ');
   for (const expected of generated.mcp) {
     const actual = tools.find(t => t.name === expected.name);
     if (!actual || !same(actual.inputSchema,expected.inputSchema) || actual.available !== expected.available) errors.push('MCP input or availability differs: ' + expected.name);
   }
   const commandSection = cliHelp.split('명령:\n')[1]?.split('\n사용법:')[0] ?? '';
-  const actualNames = [...commandSection.matchAll(/^  ([a-z]+)\s/gmu)].map(m => m[1]);
+  const listedNames = [...commandSection.matchAll(/^  ([a-z]+)\s/gmu)].map(m => m[1]);
+  const adapterNames = listedNames.filter(name => name === 'mobile');
+  const actualNames = listedNames.filter(name => name !== 'mobile');
+  if (!same(adapterNames,['mobile'])) errors.push('mobile entry CLI adapter differs');
   if (!same(sorted([...new Set(generated.cli.map(c => c.name))]),sorted(actualNames))) errors.push('CLI command names differ');
   for (const c of generated.cli) if (!cliHelp.split('\n').some(line => line.trim() === c.usage)) errors.push('CLI usage differs: ' + c.name);
   if (!same(generated.extensions.devlog.intents,devlogIntents)) errors.push('devlog backend intents differ');

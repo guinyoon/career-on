@@ -1289,6 +1289,201 @@
       "adapterReady": false
     },
     {
+      "name": "factory.status",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "online"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/factory"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "factory.pause",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:control"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/factory/pause"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "task.resume",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "task:control"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/resume"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "task.stop",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "task:control"
+      ],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/stop"
+      },
+      "adapterReady": false
+    },
+    {
+      "name": "review.results",
+      "aliases": [],
+      "designStatus": "specified",
+      "implementationDependsOn": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "additionalProperties": false
+      },
+      "scopes": [
+        "review:read"
+      ],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
+      "availability": "planned",
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/reviews/{taskId}"
+      },
+      "adapterReady": false
+    },
+    {
       "name": "portfolio.build",
       "aliases": [],
       "designStatus": "specified",

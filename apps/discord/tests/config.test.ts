@@ -38,6 +38,36 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.discordGuildId, "");
   assert.equal(empty.publicBaseUrl, "");
   assert.equal(empty.googleRefreshToken, "");
+  assert.equal(empty.mobileOpsOwnerDiscordIds, "");
+  assert.equal(empty.mobileOpsDatabase, "data/mobile-commands.sqlite");
+  assert.equal(empty.mobileOpsOwnerApiToken, "");
+  assert.equal(empty.mobileOpsJebrisApiToken, "");
+  assert.equal(empty.mobileOpsCliApiToken, "");
+  assert.equal(empty.mobileOpsMcpApiToken, "");
+  assert.equal(empty.mobileOpsWorkerId, "");
+  assert.equal(empty.mobileOpsWorkerToken, "");
+  assert.equal(empty.modelOwnerDiscordIds, "");
+  assert.equal(empty.guinyoonDiscordClientId, "");
+});
+
+test("model owner IDs and second Discord application ID are optional configuration only", () => {
+  const configured = createConfig({ MODEL_OWNER_DISCORD_IDS: "12345678901234567", GUINYOON_DISCORD_CLIENT_ID: "23456789012345678" }, noStoredToken);
+  assert.equal(configured.modelOwnerDiscordIds, "12345678901234567");
+  assert.equal(configured.guinyoonDiscordClientId, "23456789012345678");
+  assert.equal(createConfig({}, noStoredToken).modelOwnerDiscordIds, "");
+});
+
+test("Jebris mobile command token is optional and remains unset by default", () => {
+  assert.equal(createConfig({ MOBILE_OPS_JEBRIS_API_TOKEN: "synthetic-jebris-token" }, noStoredToken).mobileOpsJebrisApiToken, "synthetic-jebris-token");
+  assert.equal(createConfig({}, noStoredToken).mobileOpsJebrisApiToken, "");
+});
+
+test("CLI and MCP mobile command tokens are separate optional credentials", () => {
+  const configured = createConfig({ MOBILE_OPS_CLI_API_TOKEN: "synthetic-cli-token", MOBILE_OPS_MCP_API_TOKEN: "synthetic-mcp-token" }, noStoredToken);
+  assert.equal(configured.mobileOpsCliApiToken, "synthetic-cli-token");
+  assert.equal(configured.mobileOpsMcpApiToken, "synthetic-mcp-token");
+  assert.equal(createConfig({}, noStoredToken).mobileOpsCliApiToken, "");
+  assert.equal(createConfig({}, noStoredToken).mobileOpsMcpApiToken, "");
 });
 
 test("reading the Discord token without DISCORD_TOKEN fails with the original message", () => {

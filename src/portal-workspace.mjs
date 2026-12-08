@@ -2,7 +2,9 @@
 import {validateContract} from './contract-validate.mjs';
 import {USER_REF} from './api-v1/personal-data.mjs';
 import {ERROR_CODES} from './api-v1/errors.mjs';
+import {createMobileEntryClient, MobileEntryError, parseMobileEntryBase} from './mobile-entry-client.mjs';
 export const PORTAL_WORKSPACE_COMMANDS=Object.freeze({opportunities:'opportunity.search',opportunity:'opportunity.get',checklist:'prep.checklist',plan:'prep.plan',prepare:'prep.request',request:'proposal.list',proposal:'proposal.get',decide:'proposal.decide'});
+const MOBILE_COMMANDS=new Set(['company.status','factory.status','factory.pause','team.tasks','review.results','task.resume','task.stop','opportunity.search']);
 const oid=/^[A-Za-z0-9][A-Za-z0-9._:@-]{0,159}$/u,key=/^[A-Za-z0-9_-]{8,80}$/u,pid=/^PRP-[a-f0-9]{40}$/u;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const exact=(x,required,optional=[])=>object(x)&&required.every(k=>Object.hasOwn(x,k))&&Object.keys(x).every(k=>required.includes(k)||optional.includes(k));
@@ -57,7 +59,25 @@ function project(action,body,x){
 }
 export function createPortalWorkspace({env=process.env,fetchImpl=fetch,timeoutMs=3000}={}){
  const configuration=configure(env);
+ let mobileEntryClient=null;
+ if(env.CAREERON_PORTAL_MOBILE_ENTRY_ENABLED==='true'){
+  try{
+   const token=env.CAREERON_PORTAL_MOBILE_ENTRY_TOKEN,base=parseMobileEntryBase(env.CAREERON_PORTAL_MOBILE_ENTRY_API);
+   if(/^[A-Za-z0-9_-]{32,256}$/u.test(token??'')&&token!==env.CAREERON_PORTAL_WORKSPACE_TOKEN)mobileEntryClient=createMobileEntryClient({base,token,timeoutMs,maxResponseBytes:65536,fetchImpl});
+  }catch{}
+ }
  return async(action,input={})=>{
+  if(action==='mobileSubmit'||action==='mobileStatus'){
+   if(!mobileEntryClient)return fail('workspace_unavailable',503);
+   if(action==='mobileSubmit'){
+    if(!exact(input,['command','payload','idempotencyKey'],['ttlMs'])||!MOBILE_COMMANDS.has(input.command)||!object(input.payload)||!matches(/^[A-Za-z0-9._:-]{8,160}$/u,input.idempotencyKey)||input.ttlMs!==undefined&&(!Number.isSafeInteger(input.ttlMs)||input.ttlMs<1000||input.ttlMs>900000))return fail('invalid_field');
+    try{return{status:202,body:await mobileEntryClient.submit({command:input.command,payload:input.payload,idempotencyKey:input.idempotencyKey,ttlMs:input.ttlMs})};}
+    catch(error){if(error instanceof MobileEntryError){const code=error.retryable?'outcome_unknown':error.code;return fail(Object.hasOwn(ERROR_CODES,code)?code:'workspace_unavailable',Object.hasOwn(ERROR_CODES,code)?ERROR_CODES[code]:503);}return fail('outcome_unknown',503);}
+   }
+   if(!exact(input,['commandId'])||!matches(/^[A-Za-z0-9._:-]{1,160}$/u,input.commandId))return fail('invalid_field');
+   try{return{status:200,body:await mobileEntryClient.status(input.commandId)};}
+   catch(error){const code=error instanceof MobileEntryError?error.code:'workspace_unavailable';return fail(Object.hasOwn(ERROR_CODES,code)?code:'workspace_unavailable',Object.hasOwn(ERROR_CODES,code)?ERROR_CODES[code]:503);}
+  }
   if(!Object.hasOwn(PORTAL_WORKSPACE_COMMANDS,action))return fail('invalid_field');
   if(!configuration)return fail('workspace_unavailable',503);
   const {base,token,userRef}=configuration,request=description(action,input,userRef);

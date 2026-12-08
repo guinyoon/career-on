@@ -3610,6 +3610,102 @@
     "commit": "jebris:066f53f (tested ca6e825; same tree)"
    },
    "notes": "D29 2026-12-04 창업자. PLAN.md §3. Synthetic standalone verification complete. Founder explicitly authorized J-2 while J-1 remains in_progress for live verification/scrum evidence display; operations remain prohibited."
+  },
+  {
+   "id": "MRO-01",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "모바일 원격 명령 카탈로그와 내구성 원장",
+   "reqs": ["REQ-MRO-002", "REQ-MRO-003", "REQ-MRO-004", "REQ-MRO-005"],
+   "acceptance": [
+    "원격 작업·공장 명령은 공통 카탈로그에서 scope·입력·승인·버전을 정의한다",
+    "동일 오너 멱등 키는 모든 입구에서 작업 1건만 만든다",
+    "유효기간이 지난 명령은 PC 재접속 뒤에도 실행하지 않는다",
+    "오너 승인과 대상 작업 버전이 일치해야 위험 작업을 배차한다",
+    "PC worker는 실행 직전에 대상 작업 버전을 재확인하고 stale action은 실행하지 않는다",
+    "lease 만료·중복 완료·온라인 heartbeat·오프라인 상태를 합성 검사한다"
+   ],
+   "depends_on": ["W-3"],
+   "owns": [
+    "contracts/v1/commands/catalog.json",
+    "contracts/v1/commands/surfaces.json",
+    "contracts/v1/commands/README.md",
+    "apps/discord/src/services/mobile-command-ledger.ts"
+   ],
+   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat·실행 직전 대상 버전 검사 worker를 추가했다. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
+  },
+  {
+   "id": "MRO-02",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "Windows 공장 outbound relay와 명령 작업자",
+   "reqs": ["REQ-MRO-006", "REQ-MRO-007", "REQ-MRO-008"],
+   "acceptance": [
+    "PC는 인증된 outbound 연결로만 명령을 받고 heartbeat를 보낸다",
+    "localhost:7790과 Chrome debugging 9333을 외부에 bind·공개하지 않는다",
+    "오프라인·재접속·대기 명령 만료·중복 클릭·작업 버전 변경을 합성 검증한다"
+   ],
+   "depends_on": ["MRO-01"],
+   "owns": ["src/remote-bridge/", "apps/discord/src/services/remote-worker*"],
+   "notes": "SQLite API handler와 HTTPS outbound PC client를 구현하고 기존 integration server에 선택 주입 route를 추가했다. 합성 127.0.0.1 API/relay 연결만 검증했으며 실제 bearer/principal 설정, 실행 handler, 외부 relay 배포는 미연결·미승인 상태다."
+  },
+  {
+   "id": "MRO-03",
+   "phase": "W",
+   "repo": "all",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "모바일 Discord·제브리스·포털 명령 카드",
+   "reqs": ["REQ-MRO-001", "REQ-MRO-002", "REQ-MRO-004", "REQ-MRO-005", "REQ-MRO-008"],
+   "acceptance": [
+    "Discord·제브리스·포털·CLI/MCP가 같은 command name·input·result를 사용한다",
+    "모바일 진행상황·공장 상태·작업 재개/중지·검수 결과·승인 버튼을 제공한다",
+    "모든 확인 버튼은 command ID·카탈로그 버전·대상 ID/버전에 묶인다",
+    "읽기 전용 명령은 즉시 처리하고 쓰기·외부 효과는 정확한 오너 확인을 요구한다"
+   ],
+   "depends_on": ["MRO-02"],
+   "owns": ["apps/discord/src/commands/remote*", "apps/discord/src/services/mobile-command-api.ts", "apps/discord/src/services/mobile-ops-runtime.ts", "web/portal-mobile-ops/", "src/main/java/jebris/extension/Mobile*", "src/main/java/jebris/service/AssistantService.java", "src/test/java/jebris/extension/Mobile*", "src/test/java/jebris/service/MobileOperationsAssistantTest.java"],
+   "notes": "Discord /remote, Jebris, portal, CLI, MCP가 POST /v1/mobile/entry와 동일 상태 조회 경로를 사용하는 공통 adapter를 구현했다. Portal/CLI/MCP caller는 server-only 또는 별도 token 기반이고 기본 비활성이다. CLI/MCP의 기존 GET-only client는 유지하며 새 entry client는 HTTPS/loopback, redirect·응답 크기 제한과 idempotency를 적용한다. MCP submit은 owner 확인 대기 원장에만 접수한다. Jebris는 별도 token·member allowlist를 요구하고 command:approve를 받지 않는다. 합성 HTTP/API/Java·Chromium 검증만 실행했다. 실제 owner/token 설정, worker/실기기 검수는 미완료다. opportunity.search의 기존 Jebris 입력 계약 차이는 정리 전까지 Jebris entry에서 제외했다."
+  },
+  {
+   "id": "BOT-01",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "기존 이설 + 신규 구인윤 두 Discord 봇 협업 원장",
+   "reqs": ["REQ-MRO-009", "REQ-MRO-010"],
+   "acceptance": [
+    "Discord 계정은 기존 이설과 신규 구인윤 두 개이며 공유 작업 ID·내구성 토론 기록을 쓴다",
+    "각 봇의 고유 ID·차례·작업·채널·기획 버전·발행 이벤트를 검증한다",
+    "반박·답변·수정·검토를 교대로 기록하고 중복·오래된 메시지·제3 봇은 거부한다",
+    "반복 주장·회차 상한·취소로 종료하고 최종 승인 전에는 오너 결정을 기다린다"
+   ],
+   "depends_on": ["W-3"],
+   "owns": ["apps/discord/src/services/dual-bot-debate*", "apps/discord/tests/dual-bot-debate.test.ts"],
+   "notes": "로컬 상태 엔진·SQLite·모의 agent runner·입력 시뮬레이터·2계정 Discord 명시 멘션 bridge adapter를 구현했다. 실제 두 계정 연결과 provider 호출 adapter는 미구현이므로 in_progress."
+  },
+  {
+   "id": "BOT-02",
+   "phase": "P4",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "in_progress",
+   "title": "두 봇 GPT 계정 라우팅과 Codex 개발 도구 연결",
+   "reqs": ["REQ-MRO-011", "REQ-MRO-012"],
+   "acceptance": [
+    "이설·구인윤 각각 별도 provider account/model 설정을 유지한다",
+    "기본 GPT 모델을 사용하고 사용자 명령은 허용목록 모델만 일회성으로 선택한다",
+    "Codex 실행은 일반 답변과 구분한 개발 작업으로 시작·취소·로그·결과를 공유한다",
+    "키 미설정·공급자 오류·시간초과·예산 제한 시 안전하게 실패하고 재시도 정책을 기록한다"
+   ],
+   "depends_on": ["BOT-01", "P4-B"],
+   "owns": ["apps/discord/src/services/model-selection.ts", "apps/discord/src/commands/model.ts", "apps/discord/src/commands/codex.ts", "apps/discord/src/services/codex-executor/"],
+   "notes": "2026-12-08: /model 요청 단위 선택 계약·별도 GPT accountRef·custom allowlist와 owner allowlist/applicationId 판별, /codex 작업 UX 및 SQLite job domain(범위·권한·멱등·원자 claim·취소·재시작 복구·로그 제한)을 구현했다. 기존 GUINYOON GPT는 작업별 ChatGPT Plus 수동 handoff이며 Discord founder principal 매핑이 없어 adapter 미연결·미실행 상태. Codex executor도 미주입. 사용자 모델 계정 목록과 실제 실행은 후속. 토큰/API 직접 호출/실행은 하지 않았다."
   }
  ]
 }

@@ -44,6 +44,40 @@ Get-Content -Raw -Encoding UTF8 .\research-leads.json | npm run --silent opportu
 
 `--research-only`는 입력만 읽고 등록 수집처를 조회하지 않는다. 같은 공식 공고 링크 후보와 같은 제목을 가진 항목은 `possibleDuplicates`로 함께 표시한다. 각 후보의 원래 링크와 출처는 유지하며, 자격과 마감은 공식 원문 확인 전까지 미검증이다.
 
+## 두 봇 토론 로컬 시뮬레이터
+
+이설과 구인윤의 제안·반박·수정·검토 흐름을 Discord 토큰이나 AI API 없이 직접 시험할 수 있다. `apps/discord`에서 실행한다.
+
+```powershell
+npm run debate:demo
+```
+
+주제를 입력하고 차례로 이설/구인윤 발언을 작성한다. 유형은 `제안`, `반박`, `수정`, `검토`다. 같은 논점 반복이나 최대 회차에 도달하면 공동 보고서를 만들고 오너 결정(승인·수정·거절)을 기다린다. 세션은 `data/dual-bot-debate-demo.sqlite`에 저장된다. 종료 후 세션 ID로 이어서 실행할 수 있다.
+
+```powershell
+npm run debate:demo -- --session <세션ID>
+```
+
+이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 실제 계정이 구성된 경우 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 현재 두 Discord Client, agent provider, `onMention` 구현은 주입되지 않았으므로 bridge는 시작되지 않으며 실제 Discord 로그인·모델 응답은 없다.
+
+모바일 원격 운영의 공통 원장(`mobile-command-ledger.ts`), 인증 콜백을 받는 HTTP handler(`mobile-command-api.ts`), PC 쪽 HTTPS outbound client(`mobile-outbound-relay.ts`)를 구현했다. API는 모바일 명령 제출·소유자 확인·상태 조회와 PC heartbeat/claim/result를 SQLite 원장에 연결한다. PC client는 로컬 listener를 열지 않고 heartbeat→claim→allowlist handler→result 순서로 동작하며 idle 대기·최대 30초 재시도·취소 신호를 지원한다. `MOBILE_OPS_OWNER_API_TOKEN` 또는 PC worker 자격 증명을 설정하면 기존 integration server에 handler가 주입되며 기본은 `/v1/mobile`·`/v1/remote`를 닫는다. 공통 entry `POST /v1/mobile/entry`는 token에서 유래한 source로 Jebris/portal/Discord/CLI/MCP 입력을 같은 catalog·scope·TTL·idempotency 검증에 통과시킨다. Jebris token(`MOBILE_OPS_JEBRIS_API_TOKEN`)은 정확히 하나의 Discord owner ID 또는 별도 owner API token이 있어야 허용되고 `command:approve` scope를 받지 않는다. 기본 설정은 비어 있으며 endpoint는 비활성이다. server 기본 bind는 127.0.0.1이고, 외부 연결에는 승인된 HTTPS reverse proxy가 별도로 필요하다. 실제 token·proxy·PC worker handler 설정은 하지 않았고 외부 배포도 하지 않았다. API 통합 테스트는 가짜 토큰과 `127.0.0.1` 임시 포트만 사용한다. 회귀 테스트는 다음 명령으로 실행한다.
+
+Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했다. 대기 승인 목록은 owner 본인 명령만 반환하고, 확인 버튼에는 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID 입력, 봇 명령 등록, HTTPS endpoint 구성은 운영 활성화 단계로 남아 있다.
+
+`/remote`와 `/v1/mobile/entry`는 공통 command entry adapter를 통해 기존 `mobileCommandCatalog`와 `MobileCommandLedger`를 이용한다. 서로 다른 입구의 같은 의도는 같은 owner subject와 intent key를 사용하면 하나의 원장 항목으로 합쳐진다. Discord는 interaction ID를 쓴다. Jebris token은 별도 owner 승인 identity가 있을 때만 설정할 수 있고 승인 자체는 owner Discord/portal 자격으로 해야 한다. Jebris 애플리케이션의 HTTP client/명령 호출 연결, CLI/MCP 및 포털 화면 연결, endpoint 운영 설정은 남아 있다.
+
+## 모델 선택과 GPT/Codex 경로 (BOT-02)
+
+`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 호출자는 `MODEL_OWNER_DISCORD_IDS` allowlist에 있어야 하고, 봇 역할은 interaction의 application ID로 결정한다. 두 번째 앱 ID·오너 목록이 비어 있으면 요청을 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다. 현재 GPT 경로는 기본으로 표시되지만 host runtime 어댑터가 없어서 상태는 미연결이다.
+
+GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.
+
+`/codex request|status|cancel`은 작업을 일반 채팅과 분리해 scope·workspace/action allowlist·작업 ID·멱등성·상태·취소·로그 제한을 적용하는 SQLite-backed Codex job domain에 연결되도록 했다. 실행 claim은 트랜잭션에서 원자 처리하며, 호스트는 시작 때 `recoverInterruptedJobs()`를 호출해 이전 worker가 남긴 running/cancelling job을 종료 상태로 복구해야 한다. 현재 Discord host에는 allowlist/principal resolver/executor가 주입되지 않았으므로 명령은 비활성 응답을 하고, Codex 프로세스 실행은 하지 않는다. 모델 목록/선택과 작업 원장은 합성 검증만 수행했다. 토큰 입력, 모델 호출, Codex 실행, Discord 명령 원격 등록은 수행하지 않았다.
+
+```powershell
+npm test
+```
+
 ---
 
 ## 5분 빠른 시작

@@ -14,6 +14,8 @@ import {
   verifyGitHubSignature,
 } from "../src/services/github-webhook.js";
 import { resolveWebhookHost, startIntegrationHttpServer } from "../src/services/webhook-server.js";
+import { createBearerTokenResolver } from "../src/services/mobile-command-api.js";
+import { MobileCommandLedger, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
 import {
   buildAutomationWebhookUrl,
   discordGitHubWebhookTarget,
@@ -109,6 +111,43 @@ test("integration http server binds to loopback unless WEBHOOK_HOST is set", asy
     await new Promise<void>((resolve) => server.close(() => resolve()));
     if (previous === undefined) delete process.env.WEBHOOK_HOST;
     else process.env.WEBHOOK_HOST = previous;
+  }
+});
+
+test("integration server leaves mobile operations closed unless an authenticated API is explicitly injected", async () => {
+  const disabled = startIntegrationHttpServer({} as Client, { host: "127.0.0.1", port: 0, githubSecret: "" });
+  try {
+    await once(disabled, "listening");
+    const address = disabled.address();
+    assert(address && typeof address !== "string");
+    assert.equal((await fetch(`http://127.0.0.1:${address.port}/v1/mobile/commands`)).status, 404);
+  } finally {
+    await new Promise<void>((resolve) => disabled.close(() => resolve()));
+  }
+
+  const ledger = new MobileCommandLedger(":memory:");
+  const principal: CommandPrincipal = { subject: "founder-test", source: "portal", scopes: ["factory:read"] };
+  const server = startIntegrationHttpServer({} as Client, {
+    host: "127.0.0.1", port: 0, githubSecret: "",
+    mobileApi: {
+      ledger,
+      resolvePrincipal: createBearerTokenResolver([{ token: "synthetic-owner", value: principal }]),
+      resolveWorker: createBearerTokenResolver([{ token: "synthetic-pc", value: { workerId: "pc-test" } }]),
+    },
+  });
+  try {
+    await once(server, "listening");
+    const address = server.address();
+    assert(address && typeof address !== "string");
+    assert.equal(address.address, "127.0.0.1");
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+    assert.equal((await fetch(`${baseUrl}/v1/mobile/workers/pc-test`)).status, 401);
+    const status = await fetch(`${baseUrl}/v1/mobile/workers/pc-test`, { headers: { authorization: "Bearer synthetic-owner" } });
+    assert.equal(status.status, 200);
+    assert.deepEqual(await status.json(), { online: false });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    ledger.close();
   }
 });
 

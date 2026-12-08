@@ -88,6 +88,16 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     googleRedirectUri: read(env, "GOOGLE_REDIRECT_URI"),
     geminiApiKey: read(env, "GEMINI_API_KEY"),
     githubWebhookSecret: read(env, "GITHUB_WEBHOOK_SECRET"),
+    mobileOpsOwnerDiscordIds: read(env, "MOBILE_OPS_OWNER_DISCORD_IDS"),
+    mobileOpsDatabase: read(env, "MOBILE_OPS_DATABASE") || "data/mobile-commands.sqlite",
+    mobileOpsOwnerApiToken: read(env, "MOBILE_OPS_OWNER_API_TOKEN"),
+    mobileOpsJebrisApiToken: read(env, "MOBILE_OPS_JEBRIS_API_TOKEN"),
+    mobileOpsCliApiToken: read(env, "MOBILE_OPS_CLI_API_TOKEN"),
+    mobileOpsMcpApiToken: read(env, "MOBILE_OPS_MCP_API_TOKEN"),
+    mobileOpsWorkerId: read(env, "MOBILE_OPS_WORKER_ID"),
+    mobileOpsWorkerToken: read(env, "MOBILE_OPS_WORKER_TOKEN"),
+    modelOwnerDiscordIds: read(env, "MODEL_OWNER_DISCORD_IDS"),
+    guinyoonDiscordClientId: read(env, "GUINYOON_DISCORD_CLIENT_ID"),
   };
 }
 

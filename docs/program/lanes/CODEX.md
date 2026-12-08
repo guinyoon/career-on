@@ -123,6 +123,34 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · MRO-03 포털·CLI·MCP 공통 모바일 입구 · Career On 작업 브랜치
+
+- [구현] 포털은 창업자 인증 뒤 server-only 별도 token으로 공통 entry에 submit/status를 전달한다. CLI·MCP는 기존 GET-only API client와 분리된 별도 HTTPS/loopback client를 사용하고 각각 기본 비활성·별도 token opt-in이다. 재시도 idempotency key, allowlist, TTL, status ID 검증을 적용했다. MCP submit은 queued write로 표시하며 원장 접수만 한다.
+- [계약/경계] 공통 envelope와 transport client는 `src/mobile-entry-client.mjs`에 두어 zero-dependency core import 규칙을 지킨다. CLI `mobile`과 MCP `careeron_mobile_*`는 domain command가 아니라 명시적으로 catalog parity 검사되는 entry transport utility이며, 실제 command/payload 판정은 기존 shared mobile catalog/API가 맡는다. 입력 catalog 차이가 남은 `opportunity.search`는 제브리스 경로에 새로 허용하지 않았다.
+- [검증] 루트 `npm run verify` 종료0: syntax·core dependency·architecture, 39 command catalog, core·MCP·CLI·browser-extension suites 통과. Discord focused 21/21 및 typecheck, CLI 35/35, MCP 26/26, portal/mobile client 13개와 합성 Chromium 통합 흐름 통과. 이전 승인 재시도 화면 검증은 실제 pending work intent 안내문에 맞췄다.
+- [검증/남음] PR #7 CI run `48032959586` success(verify, Discord typecheck/test, progress tracker). MRO-03은 `in_progress`; 실 token/owner/worker/proxy와 Discord 등록·두 실제 앱·전화기·실환경 확인은 하지 않았다. 실제 AI/model/Codex 실행, 운영 연결, 외부 효과, merge/deploy도 없다.
+
+### 2026-12-08 · MRO-03 Jebris 공통 모바일 명령 입구 · Jebris `6aa2005`
+
+- [구인윤] `POST /v1/mobile/entry`를 source-bound `CommonCommandEntryAdapter`에 연결했다. Jebris token의 principal은 설정 시 `jebris` source와 `factory:read`, `team:read`, `review:read`, `task:control`, `factory:control`만 받으며 승인 scope는 없다. 같은 owner subject·intent key를 Jebris/portal이 재사용하면 원장 작업 하나에 합쳐지고, Jebris 단독 token은 owner 승인 identity가 없거나 Discord owner가 둘 이상인데 별도 owner API token이 없으면 시작을 거부한다.
+- [제브리스] 모바일 명령 client와 규칙 라우터를 AssistantService에 연결했다. HTTPS 고정 경로 `/v1/mobile/entry` 및 상태 조회만 쓰고, owner member ID allowlist와 기본 off를 적용한다. 공장 상태/일시정지, 팀 업무 목록, 검수 결과, 버전이 명시된 작업 재개/중지, 요청 상태 확인을 처리한다. 재개·중지·공장 변경은 owner 승인을 안내하고, Jebris는 승인할 수 없다. member ID·대화·일정은 백엔드로 보내지 않고, 규칙 명령은 AI 호출 경로보다 먼저 끝난다. 신규 OSS 패키지 없이 JDK HttpClient와 기존 JSON 유틸을 재사용한다.
+- [검증] Discord workspace `npm run typecheck` 종료0, `npm test` 406/406. `npm run program:check` 123개 항목과 명령 카탈로그 39개 parity 통과. 제브리스 전체 96 Java 소스 compile + 49/49 테스트를 공유 contracts 지정/standalone 두 모드에서 통과했고, CI run `48026846117`도 성공했다. pinned projection은 Jebris가 소비하는 W-3/Studio/mobile 명령 18개와 input schema를 포함하며 shared-source drift를 비교한다. JDK17 Servlet API 6.0.0은 프로젝트 SHA256 검증 downloader로 빌드 캐시에만 받았다. Discord API 경로는 합성 bearer와 127.0.0.1, Java caller는 주입 transport로만 검사했다.
+- [남은 일/금지] W-3 전체 catalog와 mobile ledger의 payload parity, `opportunity.search` 기존 J-1 입력 계약 차이, 포털/CLI/MCP caller, 모바일 UI/실기기·실환경 확인은 남아 MRO-03은 in_progress다. `MOBILE_OPS_JEBRIS_API_TOKEN`, owner ID/member allowlist, HTTPS proxy, Discord login/명령 등록, worker 실행·AI 호출은 전혀 설정하지 않았다. 기존 J-1 및 J-2 상태는 바꾸지 않는다. Jebris commit `6aa2005`은 PR #1, Career On commit `05c03e8`은 PR #7에 있다. 두 PR은 open 상태이며 merge/deploy하지 않았다.
+
+### 2026-12-08 · 모바일/Discord 상호 연결 계약 · `feat/CONTEST-AUTO-14-contest-lifecycle`
+
+- [확인] 창업자 지시에 따라 동일 worktree에서 읽기·쓰기 경계를 분리해 Codex 작업 원장과 공통 명령 입구를 병렬 구현했다. `03e8a71` 공통 어댑터는 새 카탈로그를 복제하지 않고 기존 `mobileCommandCatalog`·`MobileCommandLedger`를 주입받아 Discord/포털/제브리스/CLI/MCP 공통 요청 envelope, scope·payload·멱등성·만료·오류 변환을 제공한다. `5834810`/`543b082`/`08e191e` Codex 개발 작업 도메인은 SQLite 영속화, allowlist·scope·멱등 제출·원자 worker claim·취소·재시작 복구·로그/결과 상한과 주입 실행기 경계를 만든다. 새 `/codex request|status|cancel` 명령은 작업 원장으로 연결되나 host worker가 없으면 비활성이다. `/remote`는 공통 어댑터를 통과하도록 연결했다.
+- [GPT 경계] 기존 GUINYOON GPT는 자동 API 호출이 아니라 작업별 ChatGPT Plus 수동 handoff다. handoff에는 employee/task/version과 `work:write`, `agent-account:manage`가 필요하고 Discord 사용자에서 founder principal로 가는 승인된 identity path가 없다. 그래서 Discord 자유 문장을 GPT handoff에 직접 연결하지 않고 `/model`의 기본 GPT도 미연결로 표시하도록 수정했다. Codex 계정 로그인/실행 및 provider 호출은 하지 않았다.
+- [검증] 최신 `apps/discord` typecheck 통과; 전체 404/404 통과. 첫 병렬 실행은 기존 `ux-time-flows` 임시 폴더 정리 `EBUSY` 1건이 있었고, 그 파일 단독 10/10 및 전체 재실행 404/404 통과. 루트 `npm run verify` 종료0: syntax 568, core dependency 876 imports 허용, architecture 214 modules/0 missing/0 cycles, catalog 39 parity; core/MCP/CLI/browser extension 전부 통과, browser-extension 34/34. feature-list 123개 consistency와 `git diff --check` 통과. 변경은 PR #7에 push 전이다.
+- [남은 일] `/remote` Discord 외 portal/Jebris/CLI/MCP 실제 호출, mobile API/outbound relay 운영 adapter, 두 Discord 계정 런타임·두 번째 앱 명령 등록·공동 토론 provider 연결, GPT handoff를 위한 별도 승인된 Discord→founder principal과 task-aware UI, Codex 작업자/실행기 활성화 및 `recoverInterruptedJobs()` startup hook, 사용자 모델 계정 카탈로그, 실기기·실환경 검수가 남아 있다. `MODEL_OWNER_DISCORD_IDS`, 두 번째 app ID는 비어 있다. 실제 Discord 로그인·등록·owner ID 설정·토큰/모델 호출·Codex 실행·production/relay activation은 하지 않는다. 전체 MRO/BOT 항목은 in_progress다.
+
+### 2026-12-08 · 모바일 원격 운영 + 두 봇 프로토타입 · `feat/CONTEST-AUTO-14-contest-lifecycle`
+
+- [구현] 공모전 포털 버튼의 기획 시작/개발 시작 동작·결과 표시, 이설/구인윤 토론 상태 엔진·SQLite 트랜잭션·별도 계정 mock runner·로컬 역할 입력 시뮬레이터·명시 멘션 Discord bridge adapter, 모바일 command ledger/HTTP handler/HTTPS outbound PC client, 버전 검증, Discord `/remote request|approvals|status|factory`와 버전 묶인 owner 확인 버튼을 추가했다. HTTP handler는 listener를 열지 않고 모바일 제출·오너 확인·승인대기 목록·상태조회와 worker heartbeat/claim/result를 한 원장에 연결한다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 꺼져 있다. 공통 catalog planned 항목 5개와 generated surfaces, 요구사항 MRO-001~012 및 MRO/BOT feature 추적을 기록했다.
+- [검증] 최신 `apps/discord` typecheck 0, test 373/373, catalog checker 39 commands/offline parity, feature-list 123항목 consistent, 로컬 토론 CLI 합성 완료. API 통합 테스트는 가짜 인증으로 127.0.0.1 임시 포트를 사용했다. Root `npm run verify`는 이번 변경 전 실행에서 종료0: 1184/1171 통과/0 실패/13 skip, MCP24/24, CLI34/34, browser-extension34/34. 실AI·Discord 로그인·봇 등록·외부 relay·Codex 실행 0.
+- [모델 선택 갱신] `/model` slash command와 요청 단위 provider 선택 경계 구현. 기본 GPT는 봇별 별도 accountRef로 기존 GUINYOON GPT 프로그램에 위임하도록 두었고, `codex` 및 연결 목록에 등록된 custom model ID를 명시 선택할 수 있다. GPT API 직접 호출 없음. Discord host runtime에는 GPT program/Codex/custom 실행 어댑터가 아직 주입되지 않아 실제 요청은 fail-closed이며 모델 목록 확인만 가능하다. BOT-02는 in_progress로 갱신. `apps/discord` typecheck와 379 tests 통과, feature-list 검사·diff check 통과.
+- [남은 일] PR #7에 커밋 push 완료, merge/deploy는 안 했다. owner Discord/API token과 PC worker token은 예시 환경 변수만 문서화했으며 실제 값은 입력하지 않았다. mention bridge에 두 실제 Discord client와 agent callback 연결, PC relay factory action handler, HTTPS reverse proxy 구성, 제브리스·포털·CLI/MCP adapters, 모바일 실기기 검수, 두 Discord 앱/토큰 설정, 실제 GPT 프로그램 adapter·Codex executor·custom model 계정 카탈로그는 미연결이다. MRO-01/02/03, BOT-01/02는 in_progress, 나머지 새 항목은 todo. localhost:7790/9333 공개·운영 활성화 금지 유지.
+
 ### 2026-12-06 · 묶음 6 위험 항목 4건 통합 · Claude(창업자 확인)
 
 - [한 일] 창업자 확인("ㅇㅇ 진행해", 추천 정책대로, 2026-12-06) 후 P1-L → P1-K2 → X-7 → F-13 순서로 최신 develop 위에 rebase·재검증·squash·push. 각 항목 `evidence.founderConfirmed: 2026-12-06`.
