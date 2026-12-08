@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 runtime composition + binding resolver 통합 · `4c203ca` / `e2e03df`
+
+- PR #10 (`48046052467`)과 #11 (`48046815627`)의 verify, Discord typecheck/test, progress tracker가 모두 성공하고 squash merge되었다. 런타임 composition은 explicit start만 지원하고, binding은 unique active guild/channel/root session에 한정한다.
+- production index/login/provider에는 연결하지 않았다. 실계정·token·command registration·AI/Codex 호출·기기 검수는 미실시. BOT-01은 계속 `in_progress`; 다음은 owner session interaction과 provider-free turn/publish 계약이다.
+
 ### 2026-12-08 · BOT-01 active session binding resolver · 작업 브랜치
 
 - DebateStore에 정확한 guild/channel/root를 가진 활성 session 조회를 넣고, runtime 기본 resolver는 결과가 1개일 때만 binding을 반환한다. task/revision/actor는 inbox가 재확인한다. SQLite query는 파라미터 바인딩이다.
-- source 수동 검토·diff whitespace·feature-list 검사만 완료했다. CI 전 typecheck/테스트는 미검증. 실제 token/login/provider 호출 없음.
+- PR #11 CI `48046815627`에서 typecheck·tests 통과. 실제 token/login/provider 호출 없음.
 
 ### 2026-12-08 · BOT-01 mention runtime composition · 작업 브랜치
 

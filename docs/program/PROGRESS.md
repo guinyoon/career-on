@@ -3,18 +3,25 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 durable mention runtime + session resolver 통합
+
+- [확인] PR #10 CI `48046052467` 성공, merge `4c203caf5ceb9f08f30f6319cf3c20863e371e6e`; PR #11 CI `48046815627` 성공, merge `e2e03df2204040fbefd939efe4e499237db46c7c`. 두 run 모두 Career On verify, Discord typecheck/test, progress tracker 성공.
+- [구현] 주입식 durable inbox + 두 Discord client bridge composition 및 정확히 하나인 active guild/channel/root session resolver를 통합했다. `start()` 전에는 listener가 없으며 기본 resolver는 모호한 세션을 거부한다.
+- [한계/금지] 앱 `index.ts`에서 composition factory를 호출하지 않으며 client login, 실토큰, command registration, 실제 GPT/Codex/provider 연결, 휴대폰/실기기 검수는 안 했다. BOT-01은 `in_progress`다.
+- [다음] owner가 토론 session을 만드는 interaction과 provider-free processor boundary, 역할별 turn publication 계약을 추가하고 합성 transport로 검증한다. 그다음 실계정·실환경 활성화는 별도 승인 대기.
+
 ### 2026-12-08 · BOT-01 활성 토론 session binding resolver
 
 - [구현] DebateStore에 활성 session의 guild·channel·root message 조회를 추가했다. SQLite는 저장 payload의 세 key를 bound parameter로 비교하고, in-memory store도 동일 조건으로 조회한다. runtime composition에서 custom resolver가 없으면 이를 이용한다.
 - [보안 경계] resolver가 일치하는 활성 session을 정확히 하나 찾을 때만 binding을 내준다. guild 누락, session 0개/복수는 거부해 오래된 root나 모호한 thread가 토론에 연결되지 않도록 한다. inbox가 task/revision/next actor까지 다시 확인한다.
-- [검증] source diff 수동 검토, `git diff --check`, feature-list consistency 확인. 앱 typecheck/테스트는 CI에서 확인 예정.
+- [검증] PR #11 CI `48046815627`에서 앱 typecheck·tests와 전체 verify 통과.
 - [다음] CI 확인 후 mention callback이 외부 provider 없이도 event를 받아 turn 원장에 기록하는 경계와 owner 시작/승인 interaction을 만든다. 실제 AI/provider·Discord token/login은 계속 금지.
 
 ### 2026-12-08 · BOT-01 durable mention runtime composition
 
 - [구현] `createDualBotDebateRuntime`가 전달받은 두 distinct Discord client, debate/inbox store, binding resolver, provider-free processor를 durable mention inbox와 Discord bridge로 묶는다. 생성 시 listener를 붙이지 않고 `start()` 호출 때만 연결하며 반복 start/stop은 멱등이다. 실제 앱 시작 경로에는 연결하지 않았다.
 - [경계] 두 client 객체가 같으면 실패한다. 토큰·로그인·명령 등록·provider/AI 호출·DB 경로 생성은 이 composition 계층에서 하지 않는다. 저장소와 callback 소유권은 호출자에게 남긴다.
-- [검증] `git diff --check`와 feature-list consistency 확인. 앱 typecheck/테스트는 이 단계에서 로컬로 재실행하지 않았고 PR CI 결과 전에는 통합 상태로 간주하지 않는다.
+- [검증] PR #10 CI `48046052467`에서 앱 typecheck·tests와 전체 verify 통과.
 - [다음] session binding resolver는 후속 작업으로 구현했다. PR CI에서 두 단계 변경을 검증하고, 별도 opt-in startup/config와 provider-free turn handler를 진행한다.
 
 ### 2026-12-08 · MRO-03/BOT-01 Career On·Jebris 반영
