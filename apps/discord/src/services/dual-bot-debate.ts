@@ -58,6 +58,7 @@ export interface DebateSession {
 
 export interface DebateStore {
   get(id: string): DebateSession | undefined;
+  findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[];
   put(session: DebateSession): void;
   runExclusive<T>(id: string, operation: () => T): T;
 }
@@ -67,6 +68,12 @@ export class InMemoryDebateStore implements DebateStore {
   get(id: string): DebateSession | undefined {
     const value = this.sessions.get(id);
     return value ? structuredClone(value) : undefined;
+  }
+  findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
+    return [...this.sessions.values()]
+      .filter((session) => session.status === "active" && session.guildId === guildId
+        && session.channelId === channelId && session.sourceMessageId === rootMessageId)
+      .map((session) => structuredClone(session));
   }
   put(session: DebateSession): void {
     this.sessions.set(session.id, structuredClone(session));
@@ -97,6 +104,16 @@ export class SQLiteDebateStore implements DebateStore {
   get(id: string): DebateSession | undefined {
     const row = this.db.prepare("SELECT payload FROM dual_bot_debates WHERE session_id = ?").get(id) as { payload?: string } | undefined;
     return row?.payload ? JSON.parse(row.payload) as DebateSession : undefined;
+  }
+
+  findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
+    const rows = this.db.prepare(`SELECT payload FROM dual_bot_debates
+      WHERE json_extract(payload, '$.status') = 'active'
+        AND json_extract(payload, '$.guildId') = ?
+        AND json_extract(payload, '$.channelId') = ?
+        AND json_extract(payload, '$.sourceMessageId') = ?`)
+      .all(guildId, channelId, rootMessageId) as Array<{ payload: string }>;
+    return rows.map(({ payload }) => JSON.parse(payload) as DebateSession);
   }
 
   put(session: DebateSession): void {
