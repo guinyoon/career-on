@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-05",
+ "updatedAt": "2026-12-08",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -3669,7 +3669,8 @@
    ],
    "depends_on": ["MRO-02"],
    "owns": ["apps/discord/src/commands/remote*", "apps/discord/src/services/mobile-command-api.ts", "apps/discord/src/services/mobile-ops-runtime.ts", "web/portal-mobile-ops/", "src/main/java/jebris/extension/Mobile*", "src/main/java/jebris/service/AssistantService.java", "src/test/java/jebris/extension/Mobile*", "src/test/java/jebris/service/MobileOperationsAssistantTest.java"],
-   "notes": "Discord /remote, Jebris, portal, CLI, MCP가 POST /v1/mobile/entry와 동일 상태 조회 경로를 사용하는 공통 adapter를 구현했다. Portal/CLI/MCP caller는 server-only 또는 별도 token 기반이고 기본 비활성이다. CLI/MCP의 기존 GET-only client는 유지하며 새 entry client는 HTTPS/loopback, redirect·응답 크기 제한과 idempotency를 적용한다. MCP submit은 owner 확인 대기 원장에만 접수한다. Jebris는 별도 token·member allowlist·`work:read`·`opportunity:read`를 받고 `command:approve`는 받지 않는다. `company.status`와 `opportunity.search`는 `{}` payload로 공통 원장에 제출하며 고정 gateway의 최소 집계 결과만 반환한다. 합성 HTTP/API/Java·Chromium 검증만 실행했다. 실제 owner/token 설정, worker/실기기 검수는 미완료다."
+   "notes": "Career On PR #8 CI run 48043763908 성공, merge b6976cbb5ca692b623108d2a09fbe531f69d3fcf. Jebris PR #1 CI run 48043810006 성공, merge 4b19a8905fe7f8b258c439dd352c6c6aed215dab. Discord /remote, Jebris, portal, CLI, MCP가 POST /v1/mobile/entry와 동일 상태 조회 경로를 사용하는 공통 adapter를 구현했다. Portal/CLI/MCP caller는 server-only 또는 별도 token 기반이고 기본 비활성이다. CLI/MCP의 기존 GET-only client는 유지하며 새 entry client는 HTTPS/loopback, redirect·응답 크기 제한과 idempotency를 적용한다. MCP submit은 owner 확인 대기 원장에만 접수한다. Jebris는 별도 token·member allowlist·`work:read`·`opportunity:read`를 받고 `command:approve`는 받지 않는다. `company.status`와 `opportunity.search`는 `{}` payload로 공통 원장에 제출하며 고정 gateway의 최소 집계 결과만 반환한다. 실제 owner/token 설정, worker/실기기 검수는 미완료다."
+
   },
   {
    "id": "BOT-01",
@@ -3687,7 +3688,8 @@
    ],
    "depends_on": ["W-3"],
    "owns": ["apps/discord/src/services/dual-bot-debate*", "apps/discord/tests/dual-bot-debate.test.ts"],
-   "notes": "로컬 상태 엔진·SQLite·모의 agent runner·입력 시뮬레이터·2계정 Discord 명시 멘션 bridge adapter를 구현했다. 실제 두 계정 연결과 provider 호출 adapter는 미구현이므로 in_progress."
+   "notes": "Career On #8 CI run 48043763908 성공, merge b6976cbb5ca692b623108d2a09fbe531f69d3fcf. 로컬 상태 엔진·SQLite·모의 agent runner·입력 시뮬레이터·2계정 Discord 명시 멘션 bridge adapter와 durable SQLite mention inbox를 구현했다. Inbox callback은 production composition root 및 실제 Discord 계정/provider에 연결하지 않았다. 토큰·등록·AI 호출·운영 활성화와 실기기 검수는 미완료이므로 in_progress."
+
   },
   {
    "id": "BOT-02",

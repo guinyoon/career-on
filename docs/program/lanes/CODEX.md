@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · MRO-03/BOT-01 PR 통합 · `b6976cb` / `4b19a89`
+
+- Career On PR #8 CI run `48043763908`과 Jebris PR #1 CI run `48043810006`이 성공하고 양쪽 `develop`에 병합됐다. Career On merge `b6976cbb5ca692b623108d2a09fbe531f69d3fcf`; Jebris merge `4b19a8905fe7f8b258c439dd352c6c6aed215dab`.
+- MRO-03은 공통 catalog payload parity와 Jebris `company.status`/`opportunity.search`를 반영했다. BOT-01은 SQLite mention inbox의 중복·재시도 경계와 두 클라이언트 bridge adapter를 추가했다. Inbox callback은 아직 production composition root에 연결되지 않았다.
+- 둘 다 `in_progress`: 실제 계정·토큰·명령 등록·provider 연결·실기기 검수는 하지 않았다. Jebris의 세 기존 dirty fixture는 보존했다. 다음은 tokenless 합성 검증이 가능한 runtime composition이며 실제 로그인/API 호출은 금지 상태다.
+
 ### 2026-12-08 · MRO-03 입력 parity + BOT-01 mention inbox · Career On/Jebris
 
 - [구현] 공통 모바일 ledger 8개 command 이름과 payload 예시·타입을 Career On 카탈로그 테스트에서 대조한다. Jebris 규칙 라우터에 `company.status`, `opportunity.search`를 추가해 `{}`를 공통 entry로 제출하며, 고정 gateway의 집계 현황과 최대 5개 열린 공고 제목만 돌려준다. Career On Jebris ingress에는 `work:read`와 `opportunity:read`만 보태고 승인 scope는 계속 제외했다.
