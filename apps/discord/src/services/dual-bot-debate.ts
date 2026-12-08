@@ -58,6 +58,7 @@ export interface DebateSession {
 export interface DebateStore {
   get(id: string): DebateSession | undefined;
   put(session: DebateSession): void;
+  runExclusive<T>(id: string, operation: () => T): T;
 }
 
 export class InMemoryDebateStore implements DebateStore {
@@ -68,6 +69,9 @@ export class InMemoryDebateStore implements DebateStore {
   }
   put(session: DebateSession): void {
     this.sessions.set(session.id, structuredClone(session));
+  }
+  runExclusive<T>(_id: string, operation: () => T): T {
+    return operation();
   }
 }
 
@@ -99,6 +103,18 @@ export class SQLiteDebateStore implements DebateStore {
       INSERT INTO dual_bot_debates (session_id, payload, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(session_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
     `).run(session.id, JSON.stringify(session), Date.now());
+  }
+
+  runExclusive<T>(_id: string, operation: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   close(): void {
@@ -142,6 +158,10 @@ export class DualBotDebate {
 
   /** Accepts only the expected bot identity and an exact in-thread reply. */
   append(sessionId: string, rawTurn: unknown): { accepted: boolean; duplicate: boolean; session: DebateSession; reason?: string } {
+    return this.store.runExclusive(sessionId, () => this.appendLocked(sessionId, rawTurn));
+  }
+
+  private appendLocked(sessionId: string, rawTurn: unknown): { accepted: boolean; duplicate: boolean; session: DebateSession; reason?: string } {
     const session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
     const parsed = debateTurnSchema.safeParse(rawTurn);
@@ -195,6 +215,10 @@ export class DualBotDebate {
   }
 
   decide(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string): DebateSession {
+    return this.store.runExclusive(sessionId, () => this.decideLocked(sessionId, ownerId, value, note));
+  }
+
+  private decideLocked(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string): DebateSession {
     const session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
     if (session.ownerId !== ownerId) throw new Error("owner_only");

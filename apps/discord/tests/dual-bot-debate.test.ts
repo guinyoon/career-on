@@ -107,10 +107,21 @@ test("SQLite 저장소는 프로세스 재시작 뒤에도 토론 상태를 복�
       sourceMessageId: "message-root", sourceRevision: "brief-1",
       botUserIds: { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" },
     });
+    const firstTurn = {
+      eventId: created.pendingEventId, taskId: created.taskId, guildId: created.guildId,
+      channelId: created.channelId, sourceRevision: created.sourceRevision,
+      messageId: "message-first", replyToMessageId: created.sourceMessageId,
+      actor: "iseol", actorUserId: "iseol-bot-1", kind: "proposal", body: "저장 확인 제안", evidence: [],
+    };
+    const accepted = service.append(created.id, firstTurn);
+    assert.equal(accepted.accepted, true);
     firstStore.close();
 
     const reopened = new SQLiteDebateStore(path);
-    assert.deepEqual(reopened.get(created.id), created);
+    assert.deepEqual(reopened.get(created.id), accepted.session);
+    const retry = new DualBotDebate(reopened).append(created.id, firstTurn);
+    assert.equal(retry.duplicate, true);
+    assert.equal(retry.session.turns.length, 1);
     reopened.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
