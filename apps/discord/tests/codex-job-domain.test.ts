@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   CodexJobError,
   CodexJobService,
   InMemoryCodexJobStore,
+  SQLiteCodexJobStore,
   createCodexJobCommandAdapter,
   type CodexExecutor,
   type CodexJobPrincipal,
@@ -13,10 +17,10 @@ const owner: CodexJobPrincipal = { subject: "owner:1", scopes: ["codex:run", "co
 const request = { idempotencyKey: "request-0001", workspaceId: "career-on", action: "review", task: "Review the current change." };
 const allowlist = { "career-on": ["review", "implement", "test"] as const, "portfolio-studio": ["review"] as const };
 
-function service(executor?: CodexExecutor) {
+function service(executor?: CodexExecutor, store = new InMemoryCodexJobStore()) {
   let next = 0;
   return new CodexJobService({
-    store: new InMemoryCodexJobStore(), allowlist, executor,
+    store, allowlist, executor,
     now: () => 1_000 + next++, createId: () => "codex-job-" + (++next),
   });
 }
@@ -34,6 +38,46 @@ test("submission is scoped, validates allowlisted workspace/action, and is idemp
   assert.throws(() => jobs.submit(owner, { ...request, idempotencyKey: "request-0002", workspaceId: "unlisted-workspace" }), /workspace_not_allowed/u);
   assert.throws(() => jobs.submit(owner, { ...request, idempotencyKey: "request-0003", action: "deploy" }));
   assert.throws(() => jobs.submit({ subject: "viewer", scopes: ["codex:read"] }, request), /insufficient_scope/u);
+});
+
+test("SQLite ledger persists state and deduplicates the same owner/key across connections", async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "codex-job-store-"));
+  const databasePath = join(directory, "jobs.sqlite");
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const firstStore = new SQLiteCodexJobStore(databasePath);
+  const firstService = service({
+    execute: async ({ log }) => {
+      log("fake execution persisted");
+      return { outcome: "fake-only" };
+    },
+  }, firstStore);
+  const created = firstService.submit(owner, request);
+  assert.equal(created.duplicate, false);
+
+  const secondStore = new SQLiteCodexJobStore(databasePath);
+  const secondService = service(undefined, secondStore);
+  const replay = secondService.submit(owner, request);
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.job.id, created.job.id);
+  assert.equal((await firstService.run(created.job.id)).status, "succeeded");
+  assert.throws(() => secondService.submit(owner, { ...request, task: "different payload" }),
+    (error: unknown) => error instanceof CodexJobError && error.code === "idempotency_conflict");
+
+  firstStore.close();
+  secondStore.close();
+  const reopenedStore = new SQLiteCodexJobStore(databasePath);
+  try {
+    const reopenedService = service(undefined, reopenedStore);
+    const restored = reopenedService.get(owner, created.job.id);
+    assert.equal(restored.status, "succeeded");
+    assert.equal(restored.task, request.task);
+    assert.deepEqual(restored.result, { outcome: "fake-only" });
+    assert.equal(restored.logs[0]?.text, "fake execution persisted");
+    assert.equal(reopenedService.submit(owner, request).duplicate, true);
+  } finally {
+    reopenedStore.close();
+  }
 });
 
 test("unconfigured executor fails closed and queued jobs can be cancelled by owner only", async () => {

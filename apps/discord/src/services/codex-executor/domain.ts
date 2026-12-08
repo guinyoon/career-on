@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 const identifier = z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
@@ -51,6 +54,7 @@ export interface CodexJobStore {
   get(id: string): CodexJob | undefined;
   put(job: CodexJob): void;
   findByIdempotency(subject: string, key: string): CodexJob | undefined;
+  runExclusive<T>(operation: () => T): T;
 }
 
 export class InMemoryCodexJobStore implements CodexJobStore {
@@ -64,6 +68,72 @@ export class InMemoryCodexJobStore implements CodexJobStore {
     const job = [...this.jobs.values()].find((item) => item.subject === subject && item.idempotencyKey === key);
     return job ? structuredClone(job) : undefined;
   }
+  runExclusive<T>(operation: () => T): T { return operation(); }
+}
+
+/** Durable local job ledger. SQLite transactions serialize the idempotency check and insert. */
+export class SQLiteCodexJobStore implements CodexJobStore {
+  private readonly db: DatabaseSync;
+
+  constructor(path: string) {
+    if (path !== ":memory:") {
+      const absolutePath = resolve(path);
+      mkdirSync(dirname(absolutePath), { recursive: true });
+      this.db = new DatabaseSync(absolutePath);
+    } else {
+      this.db = new DatabaseSync(path);
+    }
+    this.db.exec(`
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS codex_jobs (
+        job_id TEXT PRIMARY KEY,
+        subject TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        UNIQUE(subject, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS codex_jobs_subject_updated
+        ON codex_jobs(subject, updated_at DESC);
+    `);
+  }
+
+  get(id: string): CodexJob | undefined {
+    const row = this.db.prepare("SELECT payload FROM codex_jobs WHERE job_id = ?").get(id) as { payload?: string } | undefined;
+    return row?.payload ? JSON.parse(row.payload) as CodexJob : undefined;
+  }
+
+  put(job: CodexJob): void {
+    this.db.prepare(`
+      INSERT INTO codex_jobs (job_id, subject, idempotency_key, payload, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(job_id) DO UPDATE SET
+        subject = excluded.subject,
+        idempotency_key = excluded.idempotency_key,
+        payload = excluded.payload,
+        updated_at = excluded.updated_at
+    `).run(job.id, job.subject, job.idempotencyKey, JSON.stringify(job), job.updatedAt);
+  }
+
+  findByIdempotency(subject: string, key: string): CodexJob | undefined {
+    const row = this.db.prepare("SELECT payload FROM codex_jobs WHERE subject = ? AND idempotency_key = ?")
+      .get(subject, key) as { payload?: string } | undefined;
+    return row?.payload ? JSON.parse(row.payload) as CodexJob : undefined;
+  }
+
+  runExclusive<T>(operation: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = operation();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  close(): void { this.db.close(); }
 }
 
 export interface CodexExecutorContext {
@@ -146,25 +216,27 @@ export class CodexJobService {
   submit(principal: CodexJobPrincipal, rawInput: unknown): { job: CodexJob; duplicate: boolean } {
     this.assertPrincipal(principal, "codex:run");
     const input = codexJobRequestSchema.parse(rawInput);
-    const prior = this.options.store.findByIdempotency(principal.subject, input.idempotencyKey);
-    if (prior) {
-      if (prior.workspaceId !== input.workspaceId || prior.action !== input.action || prior.task !== input.task) {
-        throw new CodexJobError("idempotency_conflict");
+    return this.options.store.runExclusive(() => {
+      const prior = this.options.store.findByIdempotency(principal.subject, input.idempotencyKey);
+      if (prior) {
+        if (prior.workspaceId !== input.workspaceId || prior.action !== input.action || prior.task !== input.task) {
+          throw new CodexJobError("idempotency_conflict");
+        }
+        return { job: prior, duplicate: true };
       }
-      return { job: prior, duplicate: true };
-    }
-    const actions = Object.hasOwn(this.options.allowlist, input.workspaceId)
-      ? this.options.allowlist[input.workspaceId]
-      : undefined;
-    if (!actions) throw new CodexJobError("workspace_not_allowed");
-    if (!actions.includes(input.action)) throw new CodexJobError("action_not_allowed");
-    const now = this.now();
-    const job: CodexJob = {
-      id: this.createId(), subject: principal.subject, ...input,
-      status: "queued", createdAt: now, updatedAt: now, logs: [], logsTruncated: false,
-    };
-    this.options.store.put(job);
-    return { job: structuredClone(job), duplicate: false };
+      const actions = Object.hasOwn(this.options.allowlist, input.workspaceId)
+        ? this.options.allowlist[input.workspaceId]
+        : undefined;
+      if (!actions) throw new CodexJobError("workspace_not_allowed");
+      if (!actions.includes(input.action)) throw new CodexJobError("action_not_allowed");
+      const now = this.now();
+      const job: CodexJob = {
+        id: this.createId(), subject: principal.subject, ...input,
+        status: "queued", createdAt: now, updatedAt: now, logs: [], logsTruncated: false,
+      };
+      this.options.store.put(job);
+      return { job: structuredClone(job), duplicate: false };
+    });
   }
 
   get(principal: CodexJobPrincipal, jobId: string): CodexJob {
