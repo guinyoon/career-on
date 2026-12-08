@@ -8,7 +8,7 @@
 - Discord mobile API에 `POST /v1/mobile/entry`를 연결하고 source를 bearer principal에서만 결정하게 했다. Jebris token은 별도 owner approval 경로 및 최소 scope가 필요하며 `command:approve`는 받지 않는다. API 재시도는 동일 owner subject와 idempotency key로 하나의 원장 항목을 재사용한다.
 - Jebris에 disabled-by-default HTTPS client와 member allowlist 기반 규칙 라우터를 연결했다. 공장 상태/정지, 팀 업무 목록, 검수 결과, 버전 지정 작업 재개/중지, 요청 상태 조회를 지원하며 승인 효과는 Discord/portal에서 확인하도록 안내한다. 외부 입력, 대화 기록, 개인 일정 전송 및 AI 호출 없음. 새로운 라이브러리는 추가하지 않았다.
 - 검증: Discord typecheck 0, 406/406 tests; `program:check` 123; catalog 39 parity. Jebris full compile 96 source, 49/49 tests, shared fixtures 18, contract parity. 합성 API는 127.0.0.1 임시 서버, Java client transport는 주입 fake.
-- 남음: W-3/mobile catalog JSON parity, `opportunity.search` contract mismatch, portal/CLI/MCP adapters, external owner/token/proxy setup, live/phone testing. 계속 기본 비활성이고 MRO-03=in_progress. 다음은 카탈로그 parity를 테스트로 고정한 다음 portal/CLI/MCP에서 공통 entry를 호출하는 것이다.
+- 남음: W-3/mobile catalog JSON parity, `opportunity.search` contract mismatch, portal/CLI/MCP adapters, external owner/token/proxy setup, live/phone testing. 계속 기본 비활성이고 MRO-03=in_progress. Jebris commit `98979d8` PR #1, Career On commit `05c03e8` PR #7; CI 확인 대기. 다음은 카탈로그 parity를 테스트로 고정한 다음 portal/CLI/MCP에서 공통 entry를 호출하는 것이다.
 
 ### 2026-12-08 · MRO/BOT 로컬 기반 구현 · `career-on-CONTEST-AUTO-14`
 
