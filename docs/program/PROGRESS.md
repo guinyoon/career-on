@@ -7,10 +7,10 @@
 
 - [구현] 공모전 포털 액션 버튼 문구를 기획 시작/개발 시작으로 바꾸고, 응답에서 생성 task ID 또는 pending intent ID를 표시한다. 기존 proposal.decide 계약을 유지한다.
 - [구현] 두 봇 토론 상태 엔진: 이설·구인윤 Discord ID 분리, 발언 차례, 작업/길드/채널/기획 revision/루트 답글/발행 event ID 검증, 중복 이벤트 멱등, 반복 주장·회차 상한, 공동 보고서와 창업자 승인 대기, 수정 재개. SQLite 저장은 `BEGIN IMMEDIATE`로 직렬화한다. 독립 agent adapter port와 local role-entry CLI demo 포함.
-- [구현] 공통 명령 카탈로그에 `factory.status`, `factory.pause`, `task.resume`, `task.stop`, `review.results` 계획 항목을 추가해 surfaces를 재생성했다. Discord mobile command ledger는 기존 catalog scope/confirmation을 테스트로 대조하고, 다중 입구 멱등 키·오너 승인·명령 만료·target version·worker lease/재배차·heartbeat를 합성 SQLite로 검증한다.
-- [검증] `apps/discord`에서 `npm run typecheck` 종료0, `npm test` 351/351, dual-bot 및 mobile ledger 14/14 집중 검사. `node scripts/check-command-catalog.mjs` 종료0, 39개 명령/surfaces parity. 로컬 CLI 시뮬레이션 제안→반박→수정→검토→승인 완료. 실제 모델·Discord·네트워크·Codex 호출은 0.
+- [구현] 공통 명령 카탈로그에 `factory.status`, `factory.pause`, `task.resume`, `task.stop`, `review.results` 계획 항목을 추가해 surfaces를 재생성했다. Discord mobile command ledger는 기존 catalog scope/confirmation을 테스트로 대조하고, 다중 입구 멱등 키·오너 승인·명령 만료·target version·worker lease/재배차·heartbeat를 합성 SQLite로 검증한다. 로컬 worker는 허용 handler만 호출하고 실행 직전 최신 작업 버전을 다시 읽어 stale 작업은 차단한다.
+- [검증] `apps/discord`에서 `npm run typecheck` 종료0, `npm test` 353/353, 토론+원격 ledger 집중 검사 16/16. 백엔드 `npm run verify` 종료0: 본체 1184/1171 pass/0 fail/13 skip, MCP24/24, CLI34/34, browser-extension34/34. `node scripts/check-command-catalog.mjs` 종료0, 39개 명령/surfaces parity. 로컬 CLI 시뮬레이션 제안→반박→수정→검토→승인 완료. 실제 모델·Discord·네트워크·Codex 호출은 0.
 - [한계] Discord slash/message handler, 두 실계정 등록, OpenAI/GPT API와 Codex 실행 어댑터, `/v1` 원격 ledger endpoint, PC 인증 outbound relay, Discord/Jebris/portal/CLI/MCP 연결, 모바일 UI/E2E는 미완. 계획 명령은 카탈로그에서 `planned`로 유지한다. localhost:7790·9333 공개/운영 활성화 없음.
-- [기록] 창업자 핵심 기준 MRO-001~012와 기능 MRO-01~03/BOT-01~02를 문서에 추가했다. MRO-01과 BOT-01은 부분 구현으로 `in_progress`, 나머지는 `todo`. 로컬 후보를 PR #7에 연속 push했으며 merge/deploy하지 않았다. 현재 HEAD `fc45930`.
+- [기록] 창업자 핵심 기준 MRO-001~012와 기능 MRO-01~03/BOT-01~02를 문서에 추가했다. MRO-01과 BOT-01은 부분 구현으로 `in_progress`, 나머지는 `todo`. 로컬 후보를 PR #7에 연속 push했으며 merge/deploy하지 않았다. 현재 HEAD `f349ca5`.
 - [다음] 실제 환경 없이 가능한 후속 코드: queue API projection과 shared contract fixture, `/회의`·`/공장`·`/작업` Discord adapters, fake transport 기반 outbound worker protocol, mobile card/action version envelope, fake GPT provider adapter/model override/Codex executor allowlist. 각 단계 테스트 후 소규모 커밋으로 이어간다.
 
 ---
