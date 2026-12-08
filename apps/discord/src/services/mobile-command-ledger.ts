@@ -285,3 +285,50 @@ export class MobileCommandLedger {
     };
   }
 }
+
+export type MobileCommandHandler = (command: RemoteCommand) => unknown | Promise<unknown>;
+export type CurrentTargetVersion = (targetId: string) => number | undefined | Promise<number | undefined>;
+
+/** Local PC executor. It has no socket listener; a later outbound relay can feed the same ledger. */
+export class MobileCommandWorker {
+  constructor(
+    private readonly ledger: MobileCommandLedger,
+    private readonly handlers: Record<string, MobileCommandHandler>,
+    private readonly readTargetVersion: CurrentTargetVersion,
+  ) {}
+
+  async processOne(workerId: string, now = Date.now()): Promise<{ commandId: string; status: CommandStatus } | undefined> {
+    this.ledger.heartbeat(workerId, now);
+    const command = this.ledger.claim(workerId, now);
+    if (!command) return undefined;
+    const settleFailed = (code: string) => this.ledger.fail(command.id, workerId, command.leaseToken!, code, Date.now());
+    try {
+      if (command.targetId && command.targetVersion !== undefined) {
+        const currentVersion = await this.readTargetVersion(command.targetId);
+        if (currentVersion === undefined || currentVersion !== command.targetVersion) {
+          const failed = settleFailed("stale_target_version");
+          return { commandId: failed.id, status: failed.status };
+        }
+      }
+      const handler = this.handlers[command.command];
+      if (!handler) {
+        const failed = settleFailed("handler_unavailable");
+        return { commandId: failed.id, status: failed.status };
+      }
+      const result = await handler(command);
+      const completed = this.ledger.complete(command.id, workerId, command.leaseToken!, result, Date.now());
+      return { commandId: completed.id, status: completed.status };
+    } catch {
+      try {
+        const current = this.ledger.get(command.id, { subject: command.subject, source: command.source, scopes: [] });
+        if (current?.status === "leased") {
+          const failed = settleFailed("worker_error");
+          return { commandId: failed.id, status: failed.status };
+        }
+        return { commandId: command.id, status: current?.status ?? "failed" };
+      } catch {
+        return { commandId: command.id, status: "failed" };
+      }
+    }
+  }
+}

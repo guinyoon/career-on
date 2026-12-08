@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MobileCommandError, MobileCommandLedger, mobileCommandCatalog, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
+import { MobileCommandError, MobileCommandLedger, MobileCommandWorker, mobileCommandCatalog, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
 
 const sharedCatalog = JSON.parse(readFileSync(new URL("../../../contracts/v1/commands/catalog.json", import.meta.url), "utf8")) as {
   commands: Array<{ name: string; scopes: string[]; confirmation: "none" | "required" }>;
@@ -97,5 +97,37 @@ test("heartbeat로 PC online/offline을 표시하고 상태 정보를 제한한�
     assert.equal(store.workerStatus("pc-main", 2000).online, true);
     assert.equal(store.workerStatus("pc-main", 40_000).online, false);
     assert.throws(() => store.heartbeat("pc-main", 1000, { dump: "x".repeat(3000) }), /worker_details_too_large/);
+  } finally { store.close(); }
+});
+
+test("PC worker는 대상 버전을 다시 확인하고 오래된 버튼 작업을 실행하지 않는다", async () => {
+  const store = ledger();
+  try {
+    const now = Date.now();
+    const command = store.submit(founder, {
+      idempotencyKey: "stale-target-001", command: "task.resume", payload: { taskId: "task-old", version: 6 },
+    }, now);
+    store.confirm(command.id, founder, 1, now + 1);
+    let effects = 0;
+    const worker = new MobileCommandWorker(store, { "task.resume": () => { effects += 1; return { resumed: true }; } }, () => 7);
+    const result = await worker.processOne("pc-local");
+    assert.deepEqual(result, { commandId: command.id, status: "failed" });
+    assert.equal(effects, 0);
+  } finally { store.close(); }
+});
+
+test("현재 대상 버전인 허용 명령만 PC worker handler에 전달된다", async () => {
+  const store = ledger();
+  try {
+    const now = Date.now();
+    const command = store.submit(founder, {
+      idempotencyKey: "current-target-001", command: "task.resume", payload: { taskId: "task-current", version: 8 },
+    }, now);
+    store.confirm(command.id, founder, 1, now + 1);
+    let effects = 0;
+    const worker = new MobileCommandWorker(store, { "task.resume": (input) => { effects += 1; return { taskId: input.targetId, resumed: true }; } }, () => 8);
+    const result = await worker.processOne("pc-local");
+    assert.deepEqual(result, { commandId: command.id, status: "completed" });
+    assert.equal(effects, 1);
   } finally { store.close(); }
 });

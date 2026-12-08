@@ -3624,6 +3624,7 @@
     "동일 오너 멱등 키는 모든 입구에서 작업 1건만 만든다",
     "유효기간이 지난 명령은 PC 재접속 뒤에도 실행하지 않는다",
     "오너 승인과 대상 작업 버전이 일치해야 위험 작업을 배차한다",
+    "PC worker는 실행 직전에 대상 작업 버전을 재확인하고 stale action은 실행하지 않는다",
     "lease 만료·중복 완료·온라인 heartbeat·오프라인 상태를 합성 검사한다"
    ],
    "depends_on": ["W-3"],
@@ -3633,7 +3634,7 @@
     "contracts/v1/commands/README.md",
     "apps/discord/src/services/mobile-command-ledger.ts"
    ],
-   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat 합성 검사를 추가했다. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
+   "notes": "2026-12-08: 계획 명령 5개와 generated surfaces, 로컬 SQLite 원장·lease·중복·만료·heartbeat·실행 직전 대상 버전 검사 worker를 추가했다. 현재 원장은 실제 API/Discord/Jebris/포털 어댑터가 아니며 outbound PC relay와 인증 구현은 남아 있어 in_progress."
   },
   {
    "id": "MRO-02",
