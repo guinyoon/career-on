@@ -62,8 +62,9 @@ test("mobile runtime maps synthetic API and worker credentials to one durable ow
   const jebrisPrincipal = jebrisRuntime.apiOptions.resolvePrincipal("synthetic-jebris-api");
   assert.equal(jebrisPrincipal?.source, "jebris");
   assert.equal(jebrisPrincipal?.scopes.includes("command:approve"), false);
-  assert.equal(jebrisPrincipal?.scopes.includes("opportunity:read"), false);
-  assert.equal(jebrisPrincipal?.scopes.includes("work:read"), false);
+  assert.equal(jebrisPrincipal?.scopes.includes("opportunity:read"), true);
+  assert.equal(jebrisPrincipal?.scopes.includes("work:read"), true);
+  assert.equal(jebrisPrincipal?.scopes.includes("command:approve"), false);
   assert.equal(jebrisRuntime.apiOptions.resolvePrincipal("synthetic-owner-api"), undefined);
   jebrisRuntime.close();
   const callerRuntime = createMobileOpsRuntime(ownerId, ":memory:", "", "", "", "", "synthetic-cli-api", "synthetic-mcp-api");

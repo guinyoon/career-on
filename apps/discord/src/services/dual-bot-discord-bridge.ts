@@ -9,6 +9,7 @@ export interface BotMentionEvent {
   guildId: string | null;
   channelId: string;
   messageId: string;
+  replyToMessageId?: string;
   content: string;
 }
 
@@ -62,18 +63,28 @@ export class DualBotDiscordBridge {
     if (this.seen.size > 10_000) this.seen.delete(this.seen.values().next().value as string);
     const event: BotMentionEvent = {
       eventId: message.id, fromRole, toRole, authorId: message.author.id,
-      guildId: message.guildId, channelId: message.channelId, messageId: message.id, content,
+      guildId: message.guildId, channelId: message.channelId, messageId: message.id,
+      ...(message.reference?.messageId ? { replyToMessageId: message.reference.messageId } : {}), content,
     };
-    const reply = await this.options.onMention(event);
+    let reply: string | void;
+    try { reply = await this.options.onMention(event); }
+    catch {
+      // A failed durable inbox callback drops its processing claim; allow the next
+      // Discord delivery to retry instead of leaving an unhandled rejection.
+      this.seen.delete(message.id);
+      return;
+    }
     if (typeof reply !== "string" || !reply.trim()) return;
     const targetClient = this.options.clients[toRole];
     const channel = await targetClient.channels.fetch(message.channelId).catch(() => null);
     if (!channel?.isTextBased() || !("send" in channel)) return;
-    await channel.send({
-      content: reply.trim().slice(0, 1900),
-      allowedMentions: { parse: [] },
-      reply: { messageReference: message.id, failIfNotExists: false },
-    });
+    try {
+      await channel.send({
+        content: reply.trim().slice(0, 1900),
+        allowedMentions: { parse: [] },
+        reply: { messageReference: message.id, failIfNotExists: false },
+      });
+    } catch { /* at-most-once: an uncertain send is not automatically replayed */ }
   }
 }
 
