@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 owner-only debate session controller
+
+- [구현] Owner controller가 owner allowlist를 기준으로 session start/read/decide를 감싼다. start 시 bot IDs는 controller 설정에서만 들어오고 bot IDs를 owner allowlist에서 제외한다. session 조회는 다른 owner의 ID를 `not_found`로 숨긴다.
+- [안전성] decide는 Discord button/action이 받은 `pendingEventId`를 요구하고 debate DB transaction 안에서 현재 값과 비교해 stale action을 거부한다. 실제 slash command/버튼 등록과 앱 wiring은 넣지 않았다.
+- [검증] 구조·feature-list·diff 검사 후 CI에서 Discord typecheck/test 실행 예정. 실제 토큰·login·AI/provider·외부 Discord 발행은 하지 않는다.
+- [다음] CI 통과 시 owner slash interaction adapter(등록은 실행하지 않음), per-role turn publication/outbox를 진행한다.
+
 ### 2026-12-08 · BOT-01 mention 입력을 agent run으로 전달
 
 - [구현] `DualBotDebateRunner.runUntilOwnerDecision`가 optional ownerPrompt를 받아 각 agent context에 최대 6000자까지 전달한다. 선택 가능한 `createDebateRunnerMentionProcessor`는 mention body를 해당 인자로 넘기고 완료된 토론의 마지막 양측 의견·남은 위험·오너 결정 대기를 한 응답으로 요약한다.

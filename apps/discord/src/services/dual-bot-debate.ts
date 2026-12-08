@@ -234,14 +234,15 @@ export class DualBotDebate {
     return { accepted: true, duplicate: false, session: next };
   }
 
-  decide(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string): DebateSession {
-    return this.store.runExclusive(sessionId, () => this.decideLocked(sessionId, ownerId, value, note));
+  decide(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string, expectedPendingEventId?: string): DebateSession {
+    return this.store.runExclusive(sessionId, () => this.decideLocked(sessionId, ownerId, value, note, expectedPendingEventId));
   }
 
-  private decideLocked(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string): DebateSession {
+  private decideLocked(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string, expectedPendingEventId?: string): DebateSession {
     const session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
     if (session.ownerId !== ownerId) throw new Error("owner_only");
+    if (expectedPendingEventId && session.pendingEventId !== expectedPendingEventId) throw new Error("stale_debate_decision");
     if (session.status !== "owner_decision") throw new Error("decision_not_ready");
     const next = structuredClone(session);
     next.decision = { ownerId, value, ...(note ? { note: note.slice(0, 1000) } : {}) };

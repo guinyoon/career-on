@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 owner controller · 작업 브랜치
+
+- Owner allowlist controller가 토론 start/read/decision API를 감싼다. Decision requires exact pending event ID and checks under the same SQLite debate transaction, so stale buttons are rejected. No slash command is registered or app-wired.
+- Local typecheck/test not run; feature-list and whitespace checks only. CI pending. No account/login/provider call.
+
 ### 2026-12-08 · BOT-01 owner mention context · 작업 브랜치
 
 - Debate runner에 optional ownerPrompt context를 전달하고, 명시적으로 선택 시 bounded debate 결과를 mention callback용으로 요약하는 processor factory를 추가했다.
