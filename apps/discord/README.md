@@ -64,6 +64,12 @@ npm run debate:demo -- --session <세션ID>
 
 Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했다. 대기 승인 목록은 owner 본인 명령만 반환하고, 확인 버튼에는 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID 입력, 봇 명령 등록, HTTPS endpoint 구성은 운영 활성화 단계로 남아 있다.
 
+## 모델 선택과 GPT/Codex 경로 (BOT-02)
+
+`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다.
+
+GPT 어댑터의 계약은 기존 GUINYOON 프로그램으로 연결하도록 주입되며 OpenAI API 직접 호출은 하지 않는다. 현재 Discord 런타임에는 해당 프로그램 호출 adapter와 Codex 실행 adapter가 아직 주입되지 않아, 모델 목록/선택만 동작하고 실제 요청은 닫힌 상태로 실패한다. Codex 실행 권한·취소·작업 로그·개발 worktree 연결, 사용자 추가 모델 계정 검색 연결은 후속 구현이다. 토큰 입력, 모델 호출, Codex 실행, Discord 명령 원격 등록은 수행하지 않았다.
+
 ```powershell
 npm test
 ```

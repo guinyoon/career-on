@@ -3694,7 +3694,7 @@
    "phase": "P4",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "두 봇 GPT 계정 라우팅과 Codex 개발 도구 연결",
    "reqs": ["REQ-MRO-011", "REQ-MRO-012"],
    "acceptance": [
@@ -3705,7 +3705,7 @@
    ],
    "depends_on": ["BOT-01", "P4-B"],
    "owns": ["apps/discord/src/services/ai-routing/", "apps/discord/src/services/codex-executor/"],
-   "notes": "계정 API 키와 운영 연결은 GO-LIVE 승인 전까지 입력·호출하지 않는다. 로컬 fake provider와 contract부터 구현한다."
+   "notes": "2026-12-08: /model Discord 명령과 요청 단위 모델 선택 계약, 이설·구인윤 별도 GPT accountRef, 허용목록 custom model 검증을 구현했다. 기존 GUINYOON GPT 프로그램 adapter·Codex executor·사용자 모델 계정 목록 연결은 아직 주입되지 않아 실요청은 fail-closed. 토큰/API 직접 호출/실행은 하지 않았다."
   }
  ]
 }

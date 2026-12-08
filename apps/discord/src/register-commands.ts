@@ -1,6 +1,7 @@
 import { REST, Routes } from "discord.js";
 import { contestCommandV2 } from "./commands/contest-v2.js";
 import { githubCommand } from "./commands/github.js";
+import { modelCommand } from "./commands/model.js";
 import { config } from "./config.js";
 import { projectCommand } from "./commands/project.js";
 import { remoteCommand } from "./commands/remote.js";
@@ -15,6 +16,7 @@ const commands = [
   scrumCommand.toJSON(),
   recruitCommand.toJSON(),
   remoteCommand.toJSON(),
+  modelCommand.toJSON(),
 ];
 
 await rest.put(

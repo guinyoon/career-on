@@ -9,7 +9,7 @@ import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
-import { remoteCommand } from "./commands/remote.js";
+import { ModelDiscordAdapter } from "./commands/model.js";
 import { config } from "./config.js";
 import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
@@ -57,6 +57,7 @@ import {
 } from "./services/team-recruit-discord.js";
 import { startWebhookServer } from "./services/webhook-server.js";
 import { createMobileOpsRuntime } from "./services/mobile-ops-runtime.js";
+import { InHouseModelRequestRouter } from "./services/model-selection.js";
 
 const client = new Client({
   intents: [
@@ -67,6 +68,16 @@ const client = new Client({
   ],
 });
 const mobileOps = createMobileOpsRuntime();
+// The host application's GPT program is the sole default. Provider adapters are
+// deliberately not activated here; connect them only through their own approved runtime.
+const modelRouter = new InHouseModelRequestRouter({
+  botAccounts: {
+    iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
+    guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
+  },
+  gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
+});
+const modelAdapter = new ModelDiscordAdapter({ router: modelRouter, resolveBot: () => "iseol" });
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
@@ -159,6 +170,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         if (mobileOps) await mobileOps.adapter.handleCommand(interaction);
         else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
       }
+      if (interaction.commandName === "model") await modelAdapter.handle(interaction);
       return;
     }
 
