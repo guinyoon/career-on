@@ -13,7 +13,7 @@ export interface DualBotDebateRuntimeOptions {
   botUserIds: Record<DebateRole, string>;
   debateStore: DebateStore;
   inboxStore: MentionInboxStore;
-  resolveBinding: (event: BotMentionEvent) => DebateMentionBinding | undefined;
+  resolveBinding?: (event: BotMentionEvent) => DebateMentionBinding | undefined;
   /** Provider-free callback. It must append the accepted turn using event.eventId as its idempotency key. */
   process: (session: DebateSession, event: BotMentionEvent) => Promise<string | void> | string | void;
 }
@@ -35,7 +35,7 @@ export function createDualBotDebateRuntime(options: DualBotDebateRuntimeOptions)
     debateStore: options.debateStore,
     inboxStore: options.inboxStore,
     botUserIds: options.botUserIds,
-    resolveBinding: options.resolveBinding,
+    resolveBinding: options.resolveBinding ?? ((event) => resolveActiveDebateBinding(options.debateStore, event)),
     process: options.process,
   });
   const bridge = new DualBotDiscordBridge({
@@ -57,5 +57,21 @@ export function createDualBotDebateRuntime(options: DualBotDebateRuntimeOptions)
       bridge.stop();
       started = false;
     },
+  };
+}
+
+/** Resolve only a unique active root in the same guild and channel; ambiguous matches fail closed. */
+export function resolveActiveDebateBinding(store: DebateStore, event: BotMentionEvent): DebateMentionBinding | undefined {
+  if (!event.guildId) return undefined;
+  const rootMessageId = event.replyToMessageId ?? event.messageId;
+  const sessions = store.findActiveByRoot(event.guildId, event.channelId, rootMessageId);
+  if (sessions.length !== 1) return undefined;
+  const [session] = sessions;
+  if (!session) return undefined;
+  return {
+    sessionId: session.id,
+    taskId: session.taskId,
+    sourceRevision: session.sourceRevision,
+    rootMessageId: session.sourceMessageId,
   };
 }
