@@ -8,7 +8,7 @@
 - [구현] 포털에 창업자 인증 뒤 별도 서버 자격 증명으로 공통 entry 요청/상태 확인 UI를 추가했다. 브라우저로 토큰을 보내지 않고 명령 allowlist, JSON 객체, 재사용 idempotency key를 적용한다. CLI와 MCP도 각각 별도 opt-in·별도 bearer로 동일 `/v1/mobile/entry`·status 경로만 호출한다. 기존 CLI/MCP GET-only client는 그대로 유지했고 MCP 요청 도구는 owner 확인 대기 원장에만 접수한다.
 - [경계] 공유 entry client는 `src/` zero-dependency 규칙 안에 둔다. CLI/MCP adapter 명령은 domain catalog 밖의 명시적 transport utility로 제한하고, 넘기는 실제 명령 이름/입력 검증은 기존 모바일 API/catalog가 담당한다. 모든 새 ingress token은 비어 있고 모든 adapter 기본 비활성이다.
 - [검증] 루트 `npm run verify` 성공: 구문·코어 경계·architecture 검사, 39개 command catalog parity, core 전체 테스트, mobile client, MCP, CLI, browser extension을 통과했다. Discord 모바일 집중 회귀 21/21·typecheck, CLI 35/35, MCP 26/26, Chromium 포털 흐름과 mobile entry 결합 검수, portal/client 13개 테스트도 통과했다. 브라우저/API는 합성 토큰·localhost/fake transport만 사용.
-- [남음/금지] MRO-03은 `in_progress`. 두 실제 Discord 계정과 포털/제브리스/CLI/MCP 실환경 설정, 실제 토큰·owner ID·worker/proxy 활성화, 실제 휴대폰 검수는 남았다. AI/model 호출·Codex 실행·운영 활성화·외부 효과·merge/deploy는 0. 기존 PR #7에 push 후 CI를 확인한다.
+- [검증/남음] PR #7 CI run `48032959586` success(verify, Discord typecheck/test, progress tracker). MRO-03은 `in_progress`. 두 실제 Discord 계정과 포털/제브리스/CLI/MCP 실환경 설정, 실제 토큰·owner ID·worker/proxy 활성화, 실제 휴대폰 검수는 남았다. AI/model 호출·Codex 실행·운영 활성화·외부 효과·merge/deploy는 0.
 
 ### 2026-12-08 · MRO-03 Jebris 공통 모바일 입구 · `jebris:6aa2005`
 

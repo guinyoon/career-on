@@ -128,7 +128,7 @@
 - [구현] 포털은 창업자 인증 뒤 server-only 별도 token으로 공통 entry에 submit/status를 전달한다. CLI·MCP는 기존 GET-only API client와 분리된 별도 HTTPS/loopback client를 사용하고 각각 기본 비활성·별도 token opt-in이다. 재시도 idempotency key, allowlist, TTL, status ID 검증을 적용했다. MCP submit은 queued write로 표시하며 원장 접수만 한다.
 - [계약/경계] 공통 envelope와 transport client는 `src/mobile-entry-client.mjs`에 두어 zero-dependency core import 규칙을 지킨다. CLI `mobile`과 MCP `careeron_mobile_*`는 domain command가 아니라 명시적으로 catalog parity 검사되는 entry transport utility이며, 실제 command/payload 판정은 기존 shared mobile catalog/API가 맡는다. 입력 catalog 차이가 남은 `opportunity.search`는 제브리스 경로에 새로 허용하지 않았다.
 - [검증] 루트 `npm run verify` 종료0: syntax·core dependency·architecture, 39 command catalog, core·MCP·CLI·browser-extension suites 통과. Discord focused 21/21 및 typecheck, CLI 35/35, MCP 26/26, portal/mobile client 13개와 합성 Chromium 통합 흐름 통과. 이전 승인 재시도 화면 검증은 실제 pending work intent 안내문에 맞췄다.
-- [남음/금지] MRO-03은 `in_progress`; 실 token/owner/worker/proxy와 Discord 등록·두 실제 앱·전화기·실환경 확인은 하지 않았다. 실제 AI/model/Codex 실행, 운영 연결, 외부 효과, merge/deploy도 없다. 변경을 PR #7에 push하고 CI 결과를 기록한다.
+- [검증/남음] PR #7 CI run `48032959586` success(verify, Discord typecheck/test, progress tracker). MRO-03은 `in_progress`; 실 token/owner/worker/proxy와 Discord 등록·두 실제 앱·전화기·실환경 확인은 하지 않았다. 실제 AI/model/Codex 실행, 운영 연결, 외부 효과, merge/deploy도 없다.
 
 ### 2026-12-08 · MRO-03 Jebris 공통 모바일 명령 입구 · Jebris `6aa2005`
 
