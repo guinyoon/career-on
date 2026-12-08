@@ -1,17 +1,12 @@
 import { EventEmitter } from "node:events";
-import { Events, type Client, type Message } from "discord.js";
-import {
-  DualBotDebate,
-  DualBotDebateRunner,
-  SQLiteDebateStore,
-  type DebateAgent,
-  type DebateRole,
-} from "./dual-bot-debate.js";
-import { SQLiteDebatePublicationOutbox, DualBotDebatePublicationDispatcher } from "./dual-bot-debate-publication-outbox.js";
-import { SQLiteMentionInboxStore } from "./dual-bot-debate-mention-inbox.js";
-import { createDebateRunnerMentionProcessor, createDualBotDebateRuntime } from "./dual-bot-debate-runtime.js";
+import { Events, type Client, type Interaction, type Message } from "discord.js";
+import type { DebateAgent, DebateRole } from "./dual-bot-debate.js";
+import { DualBotDebateApplication } from "./dual-bot-debate-application.js";
+import { startDualBotDebateIfEnabled } from "./dual-bot-debate-start-gate.js";
 
+const ownerId = "synthetic-owner";
 const botUserIds: Record<DebateRole, string> = { iseol: "synthetic-iseol", guinyoon: "synthetic-guinyoon" };
+const sourceMessageId = "synthetic-owner-message";
 const sentMessages: Array<{ role: DebateRole; content: string }> = [];
 let completeTransportRun: (() => void) | undefined;
 const transportRunComplete = new Promise<void>((resolve) => { completeTransportRun = resolve; });
@@ -47,54 +42,60 @@ function createAgent(role: DebateRole): DebateAgent {
   };
 }
 
-/** In-process transport walkthrough. It uses fixed agents and never opens a socket or logs in. */
+/** Walks the application bundle in-process with memory stores, fake clients, and fixed agents. */
 async function main(): Promise<void> {
   const iseolClient = new SyntheticDiscordClient("iseol");
   const guinyoonClient = new SyntheticDiscordClient("guinyoon");
   const clients = { iseol: iseolClient, guinyoon: guinyoonClient } as unknown as Record<DebateRole, Client>;
-  const debateStore = new SQLiteDebateStore(":memory:");
-  const inboxStore = new SQLiteMentionInboxStore(":memory:");
-  const outbox = new SQLiteDebatePublicationOutbox(":memory:");
-  const debate = new DualBotDebate(debateStore);
-  const runner = new DualBotDebateRunner(debateStore, debate, { iseol: createAgent("iseol"), guinyoon: createAgent("guinyoon") });
-  const dispatcher = new DualBotDebatePublicationDispatcher(outbox, debateStore, clients);
-  const processMention = createDebateRunnerMentionProcessor(runner, {
-    onTurn: (session, turn) => { outbox.enqueue(session, turn); },
-  });
-  const runtime = createDualBotDebateRuntime({
+  const startup = startDualBotDebateIfEnabled(true, () => new DualBotDebateApplication({
     clients,
     botUserIds,
-    debateStore,
-    inboxStore,
-    process: async (session, event) => {
-      const summary = await processMention(session, event);
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        if ((await dispatcher.deliverNext("synthetic-demo")).status === "empty") break;
-      }
-      return summary;
-    },
-  });
-
-  const session = debate.start({
-    subject: "모바일 업무 진행 화면을 어떻게 구성할까?",
-    taskId: "synthetic-demo-task",
-    ownerId: "synthetic-owner",
-    botUserIds,
-    guildId: "synthetic-guild",
-    channelId: "synthetic-channel",
-    sourceMessageId: "synthetic-owner-message",
-    sourceRevision: "synthetic-brief-v1",
-    maxRounds: 2,
-  });
+    ownerIds: [ownerId],
+    resolveOwner: (discordUserId) => discordUserId === ownerId,
+    agents: { iseol: createAgent("iseol"), guinyoon: createAgent("guinyoon") },
+    databasePaths: { debate: ":memory:", inbox: ":memory:", publication: ":memory:" },
+  }));
+  if (startup.status !== "started") throw new Error("synthetic_debate_start_failed");
+  const application = startup.application;
+  let commandReply = "";
 
   try {
-    runtime.start();
+    const commandHandled = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("synthetic_command_timed_out")), 3000);
+      const interaction = {
+        isChatInputCommand: () => true,
+        commandName: "debate",
+        user: { id: ownerId },
+        guildId: "synthetic-guild",
+        channelId: "synthetic-channel",
+        options: {
+          getSubcommand: () => "start",
+          getString: (name: string) => ({
+            subject: "모바일 업무 진행 화면을 어떻게 구성할까?",
+            task_id: "synthetic-demo-task",
+            revision: "synthetic-brief-v1",
+            first_bot: "iseol",
+          }[name]),
+        },
+        deferReply: async () => undefined,
+        fetchReply: async () => ({ id: sourceMessageId }),
+        editReply: async (content: string) => {
+          commandReply = content;
+          clearTimeout(timeout);
+          resolve();
+          return { id: sourceMessageId };
+        },
+      } as unknown as Interaction;
+      iseolClient.emit(Events.InteractionCreate, interaction);
+    });
+    await commandHandled;
+
     const ownerMessage = {
-      id: session.sourceMessageId,
-      author: { id: session.ownerId, bot: false },
-      guildId: session.guildId,
-      channelId: session.channelId,
-      content: `<@${botUserIds.iseol}> 먼저 조사하고, <@${botUserIds.guinyoon}> 반박과 구현안을 정리해줘.`,
+      id: sourceMessageId,
+      author: { id: ownerId, bot: false },
+      guildId: "synthetic-guild",
+      channelId: "synthetic-channel",
+      content: `<@${botUserIds.iseol}> 조사 결과를 바탕으로 구인윤 구현 관점 반박과 수정도 이어서 정리해줘.`,
       mentions: { users: { has: (id: string) => id === botUserIds.iseol } },
       reference: null,
     } as unknown as Message;
@@ -104,14 +105,11 @@ async function main(): Promise<void> {
       void transportRunComplete.then(() => { clearTimeout(timeout); resolve(); });
     });
 
-    console.log("합성 Discord 전달 결과 (네트워크·로그인·실제 AI 호출 없음)");
+    console.log("합성 앱 전달 결과 (네트워크·로그인·실제 AI 호출 없음)");
+    console.log(commandReply);
     for (const sent of sentMessages) console.log(`[${sent.role}] ${sent.content}`);
-    console.log(`세션 상태: ${debateStore.get(session.id)?.status ?? "missing"}`);
   } finally {
-    runtime.stop();
-    inboxStore.close();
-    outbox.close();
-    debateStore.close();
+    application.close();
   }
 }
 

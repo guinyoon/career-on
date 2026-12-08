@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · 작업 브랜치
+
+- Updated `debate:transport-demo` to instantiate `DualBotDebateApplication` through the explicit startup gate, send a synthetic `/debate start` interaction, then route an owner mention through its inbox, fixed agents, per-role outbox, and summary reply. Stores are in-memory and clients are local EventEmitters.
+- No local test/typecheck or demo execution was run. CI review is pending. `index.ts`, command registration, real clients, providers, and tokens remain untouched.
+
 ### 2026-12-09 · BOT-01 default-off app startup gate · PR #22 `34e71a3`
 
 - `DUAL_BOT_DEBATE_ENABLED` is true only for the exact string `true`; `startDualBotDebateIfEnabled()` does not call the factory in the disabled case. Existing command registry and `index.ts` remain untouched, so this does not register commands or log in clients.
