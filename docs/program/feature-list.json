@@ -3658,7 +3658,7 @@
    "phase": "W",
    "repo": "all",
    "priority": "P1",
-   "status": "todo",
+   "status": "in_progress",
    "title": "모바일 Discord·제브리스·포털 명령 카드",
    "reqs": ["REQ-MRO-001", "REQ-MRO-002", "REQ-MRO-004", "REQ-MRO-005", "REQ-MRO-008"],
    "acceptance": [
@@ -3668,8 +3668,8 @@
     "읽기 전용 명령은 즉시 처리하고 쓰기·외부 효과는 정확한 오너 확인을 요구한다"
    ],
    "depends_on": ["MRO-02"],
-   "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/", "jebris/src/main/java/jebris/extension/commands/"],
-   "notes": "모바일 크기·터치·오프라인·재접속·중복 클릭·권한 우회 검증은 별도 수용 단계로 둔다."
+   "owns": ["apps/discord/src/commands/remote*", "web/portal-mobile-ops/"],
+   "notes": "Discord /remote 요청·상태·공장 명령과 owner 확인 버튼을 구현했다. 제브리스·포털·CLI/MCP 연결, 앱 활성화, 모바일 실기기 검수는 미완료다."
   },
   {
    "id": "BOT-01",

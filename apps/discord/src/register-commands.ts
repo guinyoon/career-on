@@ -3,6 +3,7 @@ import { contestCommandV2 } from "./commands/contest-v2.js";
 import { githubCommand } from "./commands/github.js";
 import { config } from "./config.js";
 import { projectCommand } from "./commands/project.js";
+import { remoteCommand } from "./commands/remote.js";
 import { scrumCommand } from "./commands/scrum.js";
 import { recruitCommand } from "./services/team-recruit-discord.js";
 
@@ -13,6 +14,7 @@ const commands = [
   githubCommand.toJSON(),
   scrumCommand.toJSON(),
   recruitCommand.toJSON(),
+  remoteCommand.toJSON(),
 ];
 
 await rest.put(

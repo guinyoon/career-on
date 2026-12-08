@@ -88,6 +88,8 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     googleRedirectUri: read(env, "GOOGLE_REDIRECT_URI"),
     geminiApiKey: read(env, "GEMINI_API_KEY"),
     githubWebhookSecret: read(env, "GITHUB_WEBHOOK_SECRET"),
+    mobileOpsOwnerDiscordIds: read(env, "MOBILE_OPS_OWNER_DISCORD_IDS"),
+    mobileOpsDatabase: read(env, "MOBILE_OPS_DATABASE") || "data/mobile-commands.sqlite",
   };
 }
 

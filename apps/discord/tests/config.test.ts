@@ -38,6 +38,8 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.discordGuildId, "");
   assert.equal(empty.publicBaseUrl, "");
   assert.equal(empty.googleRefreshToken, "");
+  assert.equal(empty.mobileOpsOwnerDiscordIds, "");
+  assert.equal(empty.mobileOpsDatabase, "data/mobile-commands.sqlite");
 });
 
 test("reading the Discord token without DISCORD_TOKEN fails with the original message", () => {

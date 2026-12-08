@@ -62,6 +62,8 @@ npm run debate:demo -- --session <세션ID>
 
 모바일 원격 운영의 공통 원장(`mobile-command-ledger.ts`), 인증 콜백을 받는 HTTP handler(`mobile-command-api.ts`), PC 쪽 HTTPS outbound client(`mobile-outbound-relay.ts`)를 구현했다. API는 모바일 명령 제출·소유자 확인·상태 조회와 PC heartbeat/claim/result를 SQLite 원장에 연결한다. PC client는 로컬 listener를 열지 않고 heartbeat→claim→allowlist handler→result 순서로 동작한다. 기존 integration server는 선택적으로 API handler를 주입받을 수 있고, 기본은 `/v1/mobile`·`/v1/remote`를 닫는다. 토큰→principal/worker 매핑 설정, HTTPS 종료, Discord/제브리스/포털 버튼 연결은 실행 환경에 연결하지 않았다. 외부 배포는 하지 않았다. API 통합 테스트는 가짜 토큰과 `127.0.0.1` 임시 포트만 사용한다. 회귀 테스트는 다음 명령으로 실행한다.
 
+Discord 모바일 입구 `/remote request|status|factory`도 구현했다. 쓰기 명령은 작업 ID/버전을 받고 owner 전용 확인 버튼에 command ID와 catalog version을 묶는다. `/remote`는 `MOBILE_OPS_OWNER_DISCORD_IDS`가 비어 있으면 비활성이고, 이 환경 설정은 아직 지정하지 않았다. 실제 사용자 ID를 입력하거나 명령을 등록·운영하는 것은 별도 활성화 단계다.
+
 ```powershell
 npm test
 ```

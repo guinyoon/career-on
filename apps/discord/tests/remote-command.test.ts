@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ButtonInteraction, ChatInputCommandInteraction } from "discord.js";
+import { remoteCommand, MobileOpsDiscordAdapter } from "../src/commands/remote.js";
+import { createMobileOpsRuntime } from "../src/services/mobile-ops-runtime.js";
+import { MobileCommandLedger, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
+
+const ownerId = "12345678901234567";
+const owner: CommandPrincipal = {
+  subject: `discord:${ownerId}`, source: "discord",
+  scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control", "command:approve"],
+};
+
+function commandFake(userId: string, subcommand: string, values: Record<string, string | number | null> = {}, id = "11111111111111111") {
+  const replies: Array<Record<string, unknown>> = [];
+  const interaction = {
+    commandName: "remote", id, user: { id: userId },
+    options: {
+      getSubcommand: () => subcommand,
+      getString: (name: string) => (values[name] as string | null | undefined) ?? null,
+      getInteger: (name: string) => (values[name] as number | null | undefined) ?? null,
+    },
+    reply: async (payload: Record<string, unknown>) => { replies.push(payload); },
+  };
+  return { interaction: interaction as unknown as ChatInputCommandInteraction, replies };
+}
+
+function buttonFake(userId: string, customId: string) {
+  const replies: Array<Record<string, unknown>> = [];
+  const updates: Array<Record<string, unknown>> = [];
+  const interaction = {
+    customId, user: { id: userId },
+    reply: async (payload: Record<string, unknown>) => { replies.push(payload); },
+    update: async (payload: Record<string, unknown>) => { updates.push(payload); },
+  };
+  return { interaction: interaction as unknown as ButtonInteraction, replies, updates };
+}
+
+test("/remote exposes request, status and factory commands without registering anything at runtime", () => {
+  const command = remoteCommand.toJSON();
+  assert.equal(command.name, "remote");
+  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "factory"]);
+  assert.equal(createMobileOpsRuntime("", ":memory:"), undefined);
+});
+
+test("Discord requests are owner-gated, idempotent, and require command-specific scope and version", async () => {
+  const ledger = new MobileCommandLedger(":memory:");
+  const adapter = new MobileOpsDiscordAdapter({ ledger, resolvePrincipal: (id) => id === ownerId ? owner : undefined, now: () => 10_000 });
+  try {
+    const stranger = commandFake("98765432109876543", "request", { action: "task.resume", task_id: "task-1", version: 4 });
+    await adapter.handleCommand(stranger.interaction);
+    assert.match(String(stranger.replies[0]?.content), /권한이 없습니다/u);
+    assert.equal(ledger.claim("pc-main", 10_000), undefined);
+
+    const invalid = commandFake(ownerId, "request", { action: "task.resume", task_id: "task-1" });
+    await adapter.handleCommand(invalid.interaction);
+    assert.match(String(invalid.replies[0]?.content), /invalid_command_payload/u);
+
+    const request = commandFake(ownerId, "request", { action: "task.resume", task_id: "task-1", version: 4 });
+    await adapter.handleCommand(request.interaction);
+    const reply = request.replies[0]!;
+    assert.match(String(reply.content), /대상 버전: 4/u);
+    const row = (reply.components as Array<{ components: Array<{ toJSON: () => { custom_id: string } }> }>)[0]!;
+    const buttonId = row.components[0]!.toJSON().custom_id;
+    assert.match(buttonId, /^mro:confirm:v1:.+:1$/u);
+
+    const wrongOwner = buttonFake("98765432109876543", buttonId);
+    await adapter.handleButton(wrongOwner.interaction);
+    assert.match(String(wrongOwner.replies[0]?.content), /권한이 없습니다/u);
+    assert.equal(ledger.claim("pc-main", 10_000), undefined);
+
+    const stale = buttonFake(ownerId, buttonId.replace(/:1$/u, ":2"));
+    await adapter.handleButton(stale.interaction);
+    assert.match(String(stale.replies[0]?.content), /stale_command_version/u);
+
+    const approve = buttonFake(ownerId, buttonId);
+    await adapter.handleButton(approve.interaction);
+    assert.match(String(approve.updates[0]?.content), /배차 대기열/u);
+    const claimed = ledger.claim("pc-main", 10_000);
+    assert.equal(claimed?.command, "task.resume");
+    assert.deepEqual(claimed?.payload, { taskId: "task-1", version: 4 });
+  } finally { ledger.close(); }
+});
+
+test("/remote status and factory status stay private and expose only the owner's command", async () => {
+  const ledger = new MobileCommandLedger(":memory:");
+  const adapter = new MobileOpsDiscordAdapter({ ledger, resolvePrincipal: (id) => id === ownerId ? owner : undefined, now: () => 10_000 });
+  try {
+    const submitted = ledger.submit(owner, { idempotencyKey: "request-status-0001", command: "factory.pause", payload: {} }, 10_000);
+    const status = commandFake(ownerId, "status", { command_id: submitted.id });
+    await adapter.handleCommand(status.interaction);
+    assert.match(String(status.replies[0]?.content), /awaiting_confirmation/u);
+
+    const stranger = commandFake("98765432109876543", "status", { command_id: submitted.id });
+    await adapter.handleCommand(stranger.interaction);
+    assert.match(String(stranger.replies[0]?.content), /권한이 없습니다/u);
+
+    const factory = commandFake(ownerId, "factory", { worker_id: "pc-main" });
+    await adapter.handleCommand(factory.interaction);
+    assert.match(String(factory.replies[0]?.content), /오프라인/u);
+  } finally { ledger.close(); }
+});

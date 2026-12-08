@@ -9,6 +9,7 @@ import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
+import { remoteCommand } from "./commands/remote.js";
 import { config } from "./config.js";
 import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
@@ -55,6 +56,7 @@ import {
   startTeamRecruitScheduler,
 } from "./services/team-recruit-discord.js";
 import { startWebhookServer } from "./services/webhook-server.js";
+import { createMobileOpsRuntime } from "./services/mobile-ops-runtime.js";
 
 const client = new Client({
   intents: [
@@ -64,6 +66,7 @@ const client = new Client({
     GatewayIntentBits.MessageContent,
   ],
 });
+const mobileOps = createMobileOpsRuntime();
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
@@ -152,6 +155,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
       if (interaction.commandName === "scrum") await handleScrumCommand(interaction);
       if (interaction.commandName === "recruit") await handleRecruitCommand(interaction);
+      if (interaction.commandName === "remote") {
+        if (mobileOps) await mobileOps.adapter.handleCommand(interaction);
+        else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
+      }
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("mro:")) {
+      if (mobileOps) await mobileOps.adapter.handleButton(interaction);
+      else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
       return;
     }
 
