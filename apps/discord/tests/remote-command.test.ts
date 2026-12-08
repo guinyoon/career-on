@@ -66,6 +66,17 @@ test("mobile runtime maps synthetic API and worker credentials to one durable ow
   assert.equal(jebrisPrincipal?.scopes.includes("work:read"), false);
   assert.equal(jebrisRuntime.apiOptions.resolvePrincipal("synthetic-owner-api"), undefined);
   jebrisRuntime.close();
+  const callerRuntime = createMobileOpsRuntime(ownerId, ":memory:", "", "", "", "", "synthetic-cli-api", "synthetic-mcp-api");
+  assert.ok(callerRuntime?.apiOptions);
+  const cliPrincipal = callerRuntime.apiOptions.resolvePrincipal("synthetic-cli-api");
+  assert.equal(cliPrincipal?.source, "cli");
+  assert.equal(cliPrincipal?.subject, owner.subject);
+  assert.equal(cliPrincipal?.scopes.includes("command:approve"), false);
+  assert.equal(callerRuntime.apiOptions.resolvePrincipal("synthetic-mcp-api")?.source, "mcp");
+  assert.equal(cliPrincipal?.scopes.includes("work:read"), true);
+  callerRuntime.close();
+  assert.throws(() => createMobileOpsRuntime("", ":memory:", "", "", "", "", "synthetic-cli-api"), /owner approval identity/u);
+  assert.throws(() => createMobileOpsRuntime(ownerId, ":memory:", "", "", "", "", "same-api", "same-api"), /tokens must be distinct/u);
 });
 
 test("Discord requests are owner-gated, idempotent, and require command-specific scope and version", async () => {

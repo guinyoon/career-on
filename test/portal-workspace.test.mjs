@@ -46,6 +46,23 @@ test('gateway keeps credentials server-side, has no generic proxy, and does not 
  }
  assert.equal((await createPortalWorkspace({env:{}})('opportunities',{})).status,503);
 });
+test('portal mobile caller is disabled by default and forwards only an allowlisted common-entry envelope with a separate server token',async t=>{
+ const {createPortalWorkspace}=await load();let calls=0,submitted;
+ const token='synthetic_portal_mobile_entry_token_0123456789';
+ const env={CAREERON_PORTAL_WORKSPACE_API:'http://127.0.0.1:12345',CAREERON_PORTAL_WORKSPACE_TOKEN:'synthetic_workspace_read_token_0123456789',CAREERON_PORTAL_WORKSPACE_USER_REF:'usr_fixture',CAREERON_PORTAL_MOBILE_ENTRY_ENABLED:'true',CAREERON_PORTAL_MOBILE_ENTRY_API:'http://127.0.0.1:12345',CAREERON_PORTAL_MOBILE_ENTRY_TOKEN:token};
+ const disabled=createPortalWorkspace({env:{}});assert.equal((await disabled('mobileSubmit',{command:'task.resume',payload:{taskId:'task-1',version:2},idempotencyKey:'portal-resume-0001'})).status,503);
+ const request=createPortalWorkspace({env:{...env,CAREERON_PORTAL_MOBILE_ENTRY_ENABLED:'false'},fetchImpl:()=>{calls++;throw Error('disabled must not call');}});
+ assert.equal((await request('mobileSubmit',{command:'task.resume',payload:{taskId:'task-1',version:2},idempotencyKey:'portal-resume-0001'})).status,503);assert.equal(calls,0);
+ const enabled=createPortalWorkspace({env,fetchImpl:async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Bearer '+token);if(options.method==='POST'){assert.equal(url.pathname,'/v1/mobile/entry');submitted=JSON.parse(options.body);return Response.json({commandId:'cmd-1',status:'awaiting_confirmation',requiresConfirmation:true},{status:202});}assert.equal(options.method,'GET');assert.equal(url.pathname,'/v1/mobile/commands/cmd-1');return Response.json({commandId:'cmd-1',status:'awaiting_confirmation'});}});
+ const result=await enabled('mobileSubmit',{command:'task.resume',payload:{taskId:'task-1',version:2},idempotencyKey:'portal-resume-0001',ttlMs:30000});
+ assert.equal(result.status,202);assert.equal(result.body.status,'awaiting_confirmation');assert.equal(submitted.command,'task.resume');assert.equal(submitted.payload.version,2);assert.equal(submitted.idempotencyKey,'portal-resume-0001');
+ assert.equal((await enabled('mobileSubmit',{command:'delete.everything',payload:{},idempotencyKey:'portal-resume-0002'})).status,400);
+ assert.equal((await enabled('mobileSubmit',{command:'task.resume',payload:{taskId:'task-1',version:2},idempotencyKey:'portal-resume-0001',extra:true})).status,400);
+ assert.equal((await enabled('mobileStatus',{commandId:'cmd-1'})).status,200);assert.equal(calls,2);
+ assert.equal(JSON.stringify(result).includes(token),false);
+ const sameToken=createPortalWorkspace({env:{...env,CAREERON_PORTAL_MOBILE_ENTRY_TOKEN:env.CAREERON_PORTAL_WORKSPACE_TOKEN},fetchImpl:()=>{throw Error('must not connect');}});
+ assert.equal((await sameToken('mobileSubmit',{command:'factory.pause',payload:{},idempotencyKey:'portal-pause-0001'})).status,503);
+});
 test('workspace actions remain behind founder authentication, exact Origin, JSON and no-store',async t=>{
  const f=await workspaceFixture(t),{createPortalWorkspace}=await load(),admin='A'.repeat(32);
  const server=makePortal({adminSecret:admin,operation:new ManualOperation({run:()=>({})}),readStatus:()=>({}),readStaff:()=>({}),workspaceRequest:createPortalWorkspace({env:f.env})});

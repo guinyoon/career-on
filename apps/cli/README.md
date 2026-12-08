@@ -1,8 +1,8 @@
-# career-on CLI (읽기 전용, X-8)
+# career-on CLI (조회 + opt-in 모바일 명령 요청, X-8/MRO-03)
 
 career-on `/v1` API를 터미널에서 **조회하고 파일로 내보내는** 명령행 도구다. 외부 의존성은 없다(Node ≥ 22.13). 설계는 MCP 서버(`apps/mcp/`, X-3)와 같다.
 
-- 쓰기 명령이 없다. HTTP 클라이언트가 `GET` 외의 메서드를 연결 전에 거부한다(`src/http-client.mjs`의 `ALLOWED_METHODS`).
+- 일반 `/v1` 조회·내보내기 명령은 읽기 전용이며 HTTP 클라이언트가 `GET` 외 메서드를 연결 전에 거부한다(`src/http-client.mjs`). 별도 `mobile` 명령만 opt-in/전용 토큰으로 공통 모바일 entry를 호출한다. 제어 요청은 owner 확인 전에는 배차되지 않는다. 읽기 요청 실행에는 별도 worker가 필요하다.
 - 기준 URL은 `https`만 허용한다. 개발용으로 loopback(`127.0.0.1`, `localhost`, `[::1]`)만 `http`를 쓸 수 있다. 리다이렉트는 따라가지 않는다. 응답 크기 상한과 시간 제한이 있다.
 - 토큰은 **환경 변수로만** 받는다. `--token` 같은 인자는 거부하고 그 값을 다시 출력하지 않는다(명령행은 프로세스 목록과 셸 기록에 남는다). 토큰은 `Authorization` 헤더로만 보내고 출력·오류에 넣지 않는다(`health`는 토큰을 보내지 않는다).
 - API 데이터는 신뢰하지 않는 데이터다. 실행하거나 해석하지 않는다. 표 출력과 CSV에서는 제어 문자(ESC 등)·양방향 제어·폭 0 문자를 지우고, JSON에서는 `\u` 이스케이프로 바꾼다. CSV 칸이 `= + - @`로 시작하면 앞에 `'`를 붙여 스프레드시트 수식으로 실행되지 않게 한다.
@@ -40,6 +40,8 @@ node apps/cli/src/index.mjs help              # 또는 npx careeron help
 | `events [--cursor C] [--limit N] [--types a,b]` | `GET /v1/events` | `event:read` | 표, `--json` (피드 미설정이면 503 `unavailable`) |
 | `events --all [--max-pages N]` | 위 경로를 처음부터 끝까지 | `event:read` | 표, `--json` |
 | `candidates [--cursor C] [--limit N]` | `GET /v1/candidates/ledger` | `opportunity:read` | JSON. 백엔드가 `discord`·`jebris` 주체만 허용하므로 `plugin:` 주체는 403 |
+| `mobile submit <command> --payload JSON --key KEY [--ttl-ms N]` | `POST /v1/mobile/entry` | 전용 CLI token의 명령 catalog scope | 공통 원장에 요청, owner 확인 대기 |
+| `mobile status <commandId>` | `GET /v1/mobile/commands/{id}` | 전용 CLI token | 요청 상태 JSON |
 | `export <대상> ...` | 아래 | | 파일 또는 표준 출력 |
 
 내보내기:
@@ -64,6 +66,7 @@ careeron export candidates --out -                   # '-' 또는 --out 생략 =
 - 공고 목록은 PS-I3의 opportunities 명령으로 제공한다. 기획안 CLI 조회는 여전히 별도 명령으로 제공하지 않는다.
 - 일정 ICS(`GET /v1/calendar/feeds/{token}.ics`): 경로 안의 토큰이 자격 증명이라 CLI 인자로 받지 않는다. 캘린더 앱에서 피드 URL을 직접 구독한다.
 - `GET /v1/ai-usage`: 백엔드가 `jebris` 주체만 허용한다.
+- 모바일 entry는 기본 비활성이다. 사용 시 `CAREERON_CLI_MOBILE_ENTRY_ENABLED=true`와 `CAREERON_CLI_MOBILE_ENTRY_TOKEN`(읽기 token과 별도)을 설정한다. 전용 token은 backend의 `MOBILE_OPS_CLI_API_TOKEN`에 대응하며 owner 확인 identity와 gateway가 필요하다. worker가 비활성이면 queued 요청은 실행되지 않는다.
 
 ## 테스트
 

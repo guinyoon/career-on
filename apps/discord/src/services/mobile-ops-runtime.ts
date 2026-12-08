@@ -14,8 +14,10 @@ export function createMobileOpsRuntime(
   workerId = config.mobileOpsWorkerId,
   workerToken = config.mobileOpsWorkerToken,
   jebrisApiToken = config.mobileOpsJebrisApiToken,
+  cliApiToken = config.mobileOpsCliApiToken,
+  mcpApiToken = config.mobileOpsMcpApiToken,
 ) {
-  if (!ownerIdsCsv.trim() && !ownerApiToken && !workerId && !workerToken && !jebrisApiToken) return undefined;
+  if (!ownerIdsCsv.trim() && !ownerApiToken && !workerId && !workerToken && !jebrisApiToken && !cliApiToken && !mcpApiToken) return undefined;
   const ownerIds = [...new Set(ownerIdsCsv.split(",").map((id) => id.trim()).filter(Boolean))];
   if (ownerIds.some((id) => !discordIdSchema.safeParse(id).success)) {
     throw new Error("MOBILE_OPS_OWNER_DISCORD_IDS must contain valid Discord user IDs");
@@ -24,6 +26,12 @@ export function createMobileOpsRuntime(
   if (jebrisApiToken && !ownerApiToken && ownerIds.length === 0) throw new Error("MOBILE_OPS_JEBRIS_API_TOKEN requires an owner approval identity");
   if (jebrisApiToken && !ownerApiToken && ownerIds.length !== 1) throw new Error("MOBILE_OPS_JEBRIS_API_TOKEN requires exactly one Discord owner or a separate owner API token");
   if (ownerApiToken && jebrisApiToken && ownerApiToken === jebrisApiToken) throw new Error("MOBILE_OPS owner and Jebris API tokens must be distinct");
+  const ingressTokens = [ownerApiToken, jebrisApiToken, cliApiToken, mcpApiToken].filter(Boolean);
+  if (new Set(ingressTokens).size !== ingressTokens.length) throw new Error("MOBILE_OPS entry API tokens must be distinct");
+  for (const [name, token] of [["CLI", cliApiToken], ["MCP", mcpApiToken]] as const) {
+    if (token && !ownerApiToken && ownerIds.length === 0) throw new Error(`MOBILE_OPS_${name}_API_TOKEN requires an owner approval identity`);
+    if (token && !ownerApiToken && ownerIds.length !== 1) throw new Error(`MOBILE_OPS_${name}_API_TOKEN requires exactly one Discord owner or a separate owner API token`);
+  }
   const owners = new Set(ownerIds);
   const ledger = new MobileCommandLedger(databasePath);
   const adapter = new MobileOpsDiscordAdapter({
@@ -39,7 +47,7 @@ export function createMobileOpsRuntime(
   });
   const ownerSubject = ownerIds[0] ? `discord:${ownerIds[0]}` : "mobile-owner";
   let apiOptions: MobileCommandApiOptions | undefined;
-  if (ownerApiToken || workerToken || jebrisApiToken) {
+  if (ownerApiToken || workerToken || jebrisApiToken || cliApiToken || mcpApiToken) {
     const entries: Array<{ token: string; value: CommandPrincipal }> = [
       ...(ownerApiToken ? [{ token: ownerApiToken, value: {
         subject: ownerSubject, source: "portal" as const,
@@ -48,6 +56,14 @@ export function createMobileOpsRuntime(
       ...(jebrisApiToken ? [{ token: jebrisApiToken, value: {
         subject: ownerSubject, source: "jebris" as const,
         scopes: ["factory:read", "team:read", "review:read", "task:control", "factory:control"],
+      } }] : []),
+      ...(cliApiToken ? [{ token: cliApiToken, value: {
+        subject: ownerSubject, source: "cli" as const,
+        scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control"],
+      } }] : []),
+      ...(mcpApiToken ? [{ token: mcpApiToken, value: {
+        subject: ownerSubject, source: "mcp" as const,
+        scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control"],
       } }] : []),
     ];
     apiOptions = {

@@ -245,6 +245,40 @@ test('every command issues only GET requests', async t => {
   assert.deepEqual([...new Set(stub.requests.map(r => r.method))], ['GET']);
 });
 
+test('mobile submit is off by default and uses only the dedicated common-entry bearer when enabled', async t => {
+  let submitted;
+  const mobileToken = 'synthetic_CLI_mobile_entry_token_0123456789';
+  const stub = await startStub({
+    'POST /v1/mobile/entry': async (req, res) => {
+      let text = ''; for await (const chunk of req) text += chunk;
+      submitted = {authorization: req.headers.authorization, body: JSON.parse(text)};
+      json(res, 202, {requestId: 'request-test-01', commandId: 'command-test-01', command: 'task.resume', status: 'awaiting_confirmation', requiresConfirmation: true});
+    },
+    'GET /v1/mobile/commands/command-test-01': (req, res) => json(res, 200, {commandId: 'command-test-01', status: 'awaiting_confirmation'}),
+  });
+  t.after(stub.close);
+  const argv = ['mobile', 'submit', 'task.resume', '--payload', '{"taskId":"task-1","version":2}', '--key', 'cli-resume-0001'];
+  const disabled = await run(stub, argv);
+  assert.equal(disabled.code, EXIT.usage);
+  assert.match(disabled.stderr, /disabled/u);
+  assert.equal(stub.requests.length, 0);
+
+  const env = {CAREERON_CLI_MOBILE_ENTRY_ENABLED: 'true', CAREERON_CLI_MOBILE_ENTRY_TOKEN: mobileToken};
+  const queued = await run(stub, argv, {env});
+  assert.equal(queued.code, EXIT.ok);
+  assert.equal(JSON.parse(queued.stdout).status, 'awaiting_confirmation');
+  assert.equal(submitted.authorization, 'Bearer ' + mobileToken);
+  assert.equal(submitted.body.command, 'task.resume');
+  assert.equal(submitted.body.idempotencyKey, 'cli-resume-0001');
+  assert.equal(submitted.body.payload.version, 2);
+  assert.equal(stub.requests.at(-1).method, 'POST');
+  const status = await run(stub, ['mobile', 'status', 'command-test-01'], {env});
+  assert.equal(status.code, EXIT.ok);
+  assert.equal(JSON.parse(status.stdout).commandId, 'command-test-01');
+  assert.equal(stub.requests.at(-1).method, 'GET');
+  assert.ok(!queued.stdout.includes(mobileToken) && !queued.stderr.includes(mobileToken));
+});
+
 test('help and unknown commands', async t => {
   const stub = await startStub();
   t.after(stub.close);

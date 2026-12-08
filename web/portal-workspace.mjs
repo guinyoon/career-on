@@ -21,7 +21,9 @@ function planningView(kit){
 export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fetchImpl=fetch}){
  let active=false,epoch=0,controller=null,busy='',items=[],nextCursor=null,filter='',selected=null,checklist=null,plan=null,record=null,proposals=[],pending=null,decided=false,decisionResult=null,message='',isError=false;
  let school='',team='',minutes='',buffer='0',selectedDeadline='',requestRef='';
+ let mobileCommand='factory.status',mobilePayload='{}',mobileCommandId='',mobileResult=null;
  const requestKeys=new Map(),decisionKeys=new Map();
+ const mobileKeys=new Map();
  const tell=(text,error=false)=>{message=text;isError=error;};
  async function request(action,payload){
   if(!active)throw Error('inactive');
@@ -59,13 +61,21 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
   const data=await request(choice.action,choice.payload);if(!current())return;
   if(choice.action==='prepare'){
    record=data;requestRef=data.requestId;pending=null;const docs=await Promise.all(data.proposalIds.map(proposalId=>request('proposal',{proposalId})));if(!current())return;proposals=docs;decided=false;tell('준비안이 저장되었습니다. 두 기획안을 비교해 결정하세요.');
-  }else{pending=null;decided=true;decisionResult=data;tell(data.pendingWorkIntentId?'개발 시작 요청을 접수했습니다. 업무 연결을 기다리고 있습니다.':data.createdTaskIds.length?'개발 업무 '+data.createdTaskIds.length+'건을 시작했습니다.':'결정을 기록했습니다. 연결된 개발 업무는 없습니다.');}
+   }else{pending=null;decided=true;decisionResult=data;const createdTaskIds=Array.isArray(data.createdTaskIds)?data.createdTaskIds:[];tell(data.pendingWorkIntentId?'개발 시작 요청을 접수했습니다. 업무 연결을 기다리고 있습니다.':createdTaskIds.length?'개발 업무 '+createdTaskIds.length+'건을 시작했습니다.':'결정을 기록했습니다. 연결된 개발 업무는 없습니다.');}
  });}
  const field=(label,type,value,onChange,id)=>{const wrap=node('label',label,'workspace-field'),input=node('input');input.type=type;input.value=value;if(id)input.id=id;input.addEventListener('input',()=>onChange(input.value));wrap.append(input);return{wrap,input};};
  function render(){
   if(!active)return;const outer=node('div','','workspace-home');outer.append(node('p','WORKSPACE','eyebrow'),node('h2','공고에서 기획 승인까지'));
   const intro=node('div','','workspace-intro');intro.append(node('p','공고를 고르고, 준비 내용을 비교한 뒤 결정하세요.'));
   const shortcuts=node('div','','workspace-actions');for(const [key,label]of[['work','업무함 열기'],['calendar','캘린더 열기'],['people','팀 현황 보기']])shortcuts.append(button(label,()=>onNavigate(key),'',true));intro.append(shortcuts);outer.append(intro);
+  const mobile=node('section','','workspace-mobile-commands');mobile.append(node('h3','공통 모바일 명령'),node('p','Discord·제브리스·CLI·MCP와 같은 명령 원장에 요청합니다. 명령을 실행하거나 승인하지 않습니다. 서버의 별도 연결 설정이 없으면 비활성입니다.','muted'));
+  const mobileForm=node('form','','workspace-mobile-form'),commandLabel=node('label','명령'),commandSelect=node('select');mobileForm.id='workspace-mobile-form';commandSelect.id='workspace-mobile-command';
+  for(const [value,label]of[['company.status','전체 현황'],['factory.status','공장 상태'],['factory.pause','공장 일시 정지'],['team.tasks','프로젝트 업무 목록'],['review.results','검수 결과'],['task.resume','작업 이어하기'],['task.stop','작업 중지'],['opportunity.search','공고 검색']]){const option=node('option',label);option.value=value;option.selected=mobileCommand===value;commandSelect.append(option);}commandSelect.addEventListener('change',()=>{mobileCommand=commandSelect.value;});commandLabel.append(commandSelect);
+  const payloadLabel=node('label','명령 입력(JSON)'),payloadInput=node('textarea');payloadInput.id='workspace-mobile-payload';payloadInput.maxLength=8192;payloadInput.rows=3;payloadInput.value=mobilePayload;payloadInput.addEventListener('input',()=>{mobilePayload=payloadInput.value;});payloadLabel.append(payloadInput);
+  const sendMobile=node('button','공통 명령 요청','button button-secondary');sendMobile.type='submit';sendMobile.disabled=!!busy;
+  mobileForm.append(commandLabel,payloadLabel,sendMobile);mobileForm.addEventListener('submit',event=>{event.preventDefault();if(busy)return;let payload;try{payload=JSON.parse(mobilePayload);}catch{tell('명령 입력은 올바른 JSON이어야 합니다.',true);render();return;}if(payload===null||typeof payload!=='object'||Array.isArray(payload)){tell('명령 입력은 JSON 객체여야 합니다.',true);render();return;}const signature=JSON.stringify([mobileCommand,payload]);if(!mobileKeys.has(signature))mobileKeys.set(signature,crypto.randomUUID());const idempotencyKey=mobileKeys.get(signature);run(async current=>{const result=await request('mobileSubmit',{command:mobileCommand,payload,idempotencyKey});if(!current())return;mobileResult=result;mobileCommandId=result.commandId??'';tell('공통 명령을 접수했습니다. 현재 상태: '+(result.status??'미확인')+(result.requiresConfirmation?' · owner 확인 필요':''));});});mobile.append(mobileForm);
+  const statusForm=node('form','','workspace-mobile-status-form'),commandIdField=field('요청 ID','text',mobileCommandId,value=>{mobileCommandId=value;},'workspace-mobile-command-id');commandIdField.input.maxLength=160;commandIdField.input.pattern='[A-Za-z0-9._:-]{1,160}';commandIdField.input.required=true;const checkMobile=button('요청 상태 확인',()=>{if(!busy&&/^[A-Za-z0-9._:-]{1,160}$/u.test(mobileCommandId))run(async current=>{const result=await request('mobileStatus',{commandId:mobileCommandId});if(!current())return;mobileResult=result;tell('공통 명령 상태: '+(result.status??'미확인'));});},'workspace-mobile-status',true);checkMobile.disabled=!!busy;statusForm.append(commandIdField.wrap,checkMobile);mobile.append(statusForm);
+  if(mobileResult){const result=node('p','요청 ID '+(mobileResult.commandId??mobileCommandId)+' · '+(mobileResult.status??'상태 미확인')+(mobileResult.requiresConfirmation?' · owner 확인 필요':''),'workspace-reference');result.id='workspace-mobile-result';mobile.append(result);}outer.append(mobile);
   const status=node('p',busy?'불러오는 중입니다.':message,'workspace-status'+(isError?' is-error':''));status.id='workspace-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');outer.append(status);
   const columns=node('div','','workspace-columns'),left=node('section','','workspace-list');left.setAttribute('aria-label','공고 목록');
   const controls=node('div','','workspace-actions'),select=node('select');select.id='workspace-state';select.setAttribute('aria-label','공고 상태');
@@ -110,5 +120,5 @@ export function createPortalWorkspaceView({root,credential,onNavigate=()=>{},fet
    const actions=node('div','','workspace-actions'),cancel=button('취소',()=>{pending=null;render();},'workspace-cancel',true),yes=button(busy?'처리 중':'확인하고 진행',confirm,'workspace-confirm');cancel.disabled=!!busy;yes.disabled=!!busy;actions.append(cancel,yes);dialog.append(actions);dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy){pending=null;render();}});root.append(dialog);dialog.showModal();
   }
  }
- return{start(){epoch++;controller?.abort();controller=new AbortController();active=true;items=[];nextCursor=null;selected=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;busy='';message='';isError=false;render();loadList();},reset(){active=false;epoch++;controller?.abort();controller=null;items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;requestKeys.clear();decisionKeys.clear();school='';team='';minutes='';buffer='0';requestRef='';root.replaceChildren();}};
+ return{start(){epoch++;controller?.abort();controller=new AbortController();active=true;items=[];nextCursor=null;selected=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;mobileResult=null;mobileCommandId='';busy='';message='';isError=false;render();loadList();},reset(){active=false;epoch++;controller?.abort();controller=null;items=[];selected=null;checklist=null;record=null;proposals=[];pending=null;plan=null;decisionResult=null;mobileResult=null;mobileCommandId='';requestKeys.clear();decisionKeys.clear();mobileKeys.clear();school='';team='';minutes='';buffer='0';requestRef='';root.replaceChildren();}};
 }
