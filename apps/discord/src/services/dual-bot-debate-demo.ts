@@ -32,14 +32,14 @@ try {
     const title = (await ask("토론 주제: ")).trim();
     if (!title) throw new Error("토론 주제를 입력해야 합니다.");
     session = service.start({
-      taskId: `demo-${Date.now()}`, ownerId: "local-demo-owner", botUserIds: accountIds,
+      subject: title, taskId: `demo-${Date.now()}`, ownerId: "local-demo-owner", botUserIds: accountIds,
       guildId: "local-demo-guild", channelId: "local-demo-channel",
       sourceMessageId: "local-demo-owner-request", sourceRevision: "local-demo-brief-v1", maxRounds: 4,
     });
     console.log(`\n로컬 토론을 시작했습니다 · ${session.id}`);
     console.log(`주제: ${title}\n저장소: ${databasePath}`);
   } else {
-    console.log(`저장된 토론을 이어갑니다 · ${session.id} · 상태 ${session.status}`);
+    console.log(`저장된 토론을 이어갑니다 · ${session.id} · ${session.subject} · 상태 ${session.status}`);
   }
   console.log("실제 AI·Discord 계정·네트워크는 사용하지 않습니다. :종료 입력 시 저장하고 끝납니다.\n");
 

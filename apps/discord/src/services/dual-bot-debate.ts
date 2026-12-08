@@ -32,6 +32,7 @@ export type DebateTurn = z.infer<typeof debateTurnSchema> & { sequence: number }
 
 export interface DebateSession {
   id: string;
+  subject: string;
   taskId: string;
   ownerId: string;
   botUserIds: Record<DebateRole, string>;
@@ -123,6 +124,7 @@ export class SQLiteDebateStore implements DebateStore {
 }
 
 export interface StartDebateInput {
+  subject: string;
   taskId: string;
   ownerId: string;
   botUserIds: Record<DebateRole, string>;
@@ -139,6 +141,7 @@ export class DualBotDebate {
 
   start(input: StartDebateInput): DebateSession {
     const parsed = z.object({
+      subject: z.string().trim().min(1).max(240),
       taskId: z.string().min(1).max(120), ownerId: z.string().min(1).max(120),
       botUserIds: z.object({ iseol: z.string().min(1).max(120), guinyoon: z.string().min(1).max(120) })
         .refine((ids) => ids.iseol !== ids.guinyoon, "two_distinct_bot_accounts_required")
@@ -235,5 +238,82 @@ export class DualBotDebate {
     }
     this.store.put(next);
     return next;
+  }
+}
+
+const agentDraftSchema = z.object({
+  kind: z.enum(["proposal", "challenge", "revision", "review"]),
+  body: z.string().trim().min(1).max(6000),
+  evidence: z.array(z.string().trim().min(1).max(500)).max(12).default([]),
+}).strict();
+
+export interface DebateAgentContext {
+  subject: string;
+  taskId: string;
+  sourceRevision: string;
+  turns: DebateTurn[];
+  expectedKind: DebateKind;
+}
+
+export interface DebateAgent {
+  role: DebateRole;
+  discordUserId: string;
+  route: { provider: string; model: string; accountRef: string };
+  generate(context: DebateAgentContext): Promise<unknown>;
+}
+
+/** Runs two independently configured agents. Provider integrations implement generate(). */
+export class DualBotDebateRunner {
+  constructor(
+    private readonly store: DebateStore,
+    private readonly debate: DualBotDebate,
+    private readonly agents: Record<DebateRole, DebateAgent>,
+  ) {
+    const iseol = agents.iseol;
+    const guinyoon = agents.guinyoon;
+    if (iseol.role !== "iseol" || guinyoon.role !== "guinyoon"
+      || iseol.discordUserId === guinyoon.discordUserId
+      || !iseol.route.accountRef || !guinyoon.route.accountRef
+      || iseol.route.accountRef === guinyoon.route.accountRef) {
+      throw new Error("two_distinct_debate_agents_required");
+    }
+  }
+
+  async runUntilOwnerDecision(sessionId: string): Promise<DebateSession> {
+    let session = this.store.get(sessionId);
+    if (!session) throw new Error("debate_not_found");
+    for (let call = 0; session.status === "active"; call += 1) {
+      if (call >= session.maxRounds * 2 + 2) throw new Error("debate_call_limit_exceeded");
+      const actor = session.nextActor;
+      const agent = this.agents[actor];
+      if (agent.discordUserId !== session.botUserIds[actor]) throw new Error("debate_agent_identity_mismatch");
+      const expectedEventId = session.pendingEventId;
+      const previous = session.turns.at(-1);
+      const expectedKind: DebateKind = !previous ? "proposal"
+        : previous.kind === "challenge" ? "revision"
+          : previous.kind === "revision" ? "review"
+            : actor === "guinyoon" ? "challenge" : "proposal";
+      const rawDraft = await agent.generate({
+        subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
+        turns: structuredClone(session.turns), expectedKind,
+      });
+      const draft = agentDraftSchema.parse(rawDraft);
+      if (draft.kind !== expectedKind) throw new Error("unexpected_agent_turn_kind");
+      const current = this.store.get(sessionId);
+      if (!current) throw new Error("debate_not_found");
+      if (current.pendingEventId !== expectedEventId) {
+        session = current;
+        continue;
+      }
+      const result = this.debate.append(sessionId, {
+        eventId: expectedEventId, taskId: session.taskId, guildId: session.guildId,
+        channelId: session.channelId, sourceRevision: session.sourceRevision,
+        messageId: randomUUID(), replyToMessageId: session.sourceMessageId,
+        actor, actorUserId: agent.discordUserId, ...draft,
+      });
+      if (!result.accepted) throw new Error(`debate_turn_rejected:${result.reason ?? "unknown"}`);
+      session = result.session;
+    }
+    return session;
   }
 }

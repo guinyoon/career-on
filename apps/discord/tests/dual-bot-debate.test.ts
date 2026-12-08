@@ -3,12 +3,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { DualBotDebate, InMemoryDebateStore, SQLiteDebateStore } from "../src/services/dual-bot-debate.js";
+import { DualBotDebate, DualBotDebateRunner, InMemoryDebateStore, SQLiteDebateStore } from "../src/services/dual-bot-debate.js";
 
 function fixture() {
   let next = 0;
-  const service = new DualBotDebate(new InMemoryDebateStore(), () => `debate-${++next}`);
+  const store = new InMemoryDebateStore();
+  const service = new DualBotDebate(store, () => `debate-${++next}`);
   const session = service.start({
+    subject: "모바일 작업 명령 검토",
     taskId: "task-1", ownerId: "owner-1", guildId: "guild-1", channelId: "channel-1",
     sourceMessageId: "owner-message-1", sourceRevision: "brief-v3",
     botUserIds: { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" }, maxRounds: 2,
@@ -26,7 +28,7 @@ function fixture() {
     if (result.accepted) pendingEventId = result.session.pendingEventId;
     return result;
   };
-  return { service, session, turn, append };
+  return { service, store, session, turn, append };
 }
 
 test("두 봇은 지정된 계정·작업·채널·요청 메시지 문맥에서만 교대로 발언한다", () => {
@@ -103,6 +105,7 @@ test("SQLite 저장소는 프로세스 재시작 뒤에도 토론 상태를 복�
     const firstStore = new SQLiteDebateStore(path);
     const service = new DualBotDebate(firstStore, () => "persisted-id");
     const created = service.start({
+      subject: "재시작 복구 검사",
       taskId: "task-persisted", ownerId: "owner-1", guildId: "guild-1", channelId: "channel-1",
       sourceMessageId: "message-root", sourceRevision: "brief-1",
       botUserIds: { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" },
@@ -126,4 +129,39 @@ test("SQLite 저장소는 프로세스 재시작 뒤에도 토론 상태를 복�
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("서로 다른 에이전트 계정이 반박·수정·검토를 순차 수행해 오너 대기 보고서를 만든다", async () => {
+  const { service, store, session } = fixture();
+  const calls: string[] = [];
+  const makeAgent = (role: "iseol" | "guinyoon", discordUserId: string, accountRef: string, drafts: unknown[]) => ({
+    role,
+    discordUserId,
+    route: { provider: "openai", model: "gpt-default", accountRef },
+    async generate(context: { subject: string; expectedKind: string }) {
+      calls.push(`${role}:${context.expectedKind}`);
+      assert.equal(context.subject, "모바일 작업 명령 검토");
+      const draft = drafts.shift();
+      if (!draft) throw new Error("mock_agent_draft_exhausted");
+      return draft;
+    },
+  });
+  const runner = new DualBotDebateRunner(store, service, {
+    iseol: makeAgent("iseol", "iseol-bot-1", "iseol-gpt-account", [
+      { kind: "proposal", body: "조사 흐름을 유지합니다.", evidence: ["public-source-1"] },
+      { kind: "revision", body: "핵심 조사만 남기고 범위를 줄입니다." },
+    ]),
+    guinyoon: makeAgent("guinyoon", "guinyoon-bot-1", "guinyoon-gpt-account", [
+      { kind: "challenge", body: "2주 MVP에 기능이 많습니다." },
+      { kind: "review", body: "축소안은 2주 안에 가능합니다." },
+    ]),
+  });
+  const result = await runner.runUntilOwnerDecision(session.id);
+  assert.deepEqual(calls, ["iseol:proposal", "guinyoon:challenge", "iseol:revision", "guinyoon:review"]);
+  assert.equal(result.status, "owner_decision");
+  assert.equal(result.turns.length, 4);
+  assert.throws(() => new DualBotDebateRunner(store, service, {
+    iseol: makeAgent("iseol", "iseol-bot-1", "shared-account", []),
+    guinyoon: makeAgent("guinyoon", "guinyoon-bot-1", "shared-account", []),
+  }), /two_distinct_debate_agents_required/);
 });
