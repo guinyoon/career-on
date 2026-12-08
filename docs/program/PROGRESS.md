@@ -3,11 +3,23 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 application composition bundle
+
+- [구현] One dormant bundle composes the two already-created clients, SQLite debate/inbox/publication stores, owner controller, slash adapter, injected agent runner, mention bridge, and per-role publication dispatcher. It checks client-object and bot-agent ID separation.
+- [경계] Constructor/start never call `Client.login()` and command registration remains separate. `start()` only attaches message/interaction handlers. Provider execution requires the caller to inject agent adapters and start this instance. `index.ts` still does not construct it.
+- [검증] feature-list/JSON/whitespace checks 통과. 첫 CI `48053490517`에서 Discord typecheck가 `botUserIds` adapter 옵션 누락을 지적해 추가했다. 새 PR run에서 typecheck/test 재확인 대기. No instance/DB/Discord/provider calls occurred.
+- [다음] CI 확인 후 app startup config boundary and real user command registration plan, keeping default disabled; actual tokens/provider require separate authorization.
+
+### 2026-12-08 · BOT-01 publication recovery · PR #17 통합
+
+- [확인] PR #17 CI `48052589788` 성공(verify, Discord typecheck/test, progress tracker), merge `76f7e3bca81b2714c9627788aa7a2a4ad11479f8`.
+- [구현] Owner-only result lists publication states and allows a single uncertain event to be explicitly requeued with duplicate-send warning. It never sends from the button handler.
+
 ### 2026-12-08 · BOT-01 오너 승인형 uncertain 발언 재발행
 
 - [구현] 오너만 볼 수 있는 `/debate result`에 delivered/pending/uncertain 발언 집계를 넣고, uncertain 항목마다 session ID + event ID에 묶인 재발행 버튼을 제공한다. owner controller는 session 소유권을 확인하고 outbox가 해당 session/event의 `uncertain` 상태일 때만 `pending`으로 돌린다.
 - [안전성] 이전 Discord send가 실제 게시됐는지 불명확하므로 확인 화면에 중복 가능성을 경고한다. 버튼은 메시지를 직접 보내지 않고 대기열만 만든다. dispatcher는 여전히 미연결·미호출.
-- [검증] 구조·feature-list·diff 검사만 수행하고 앱 typecheck/test는 PR CI 대기.
+- [검증] PR #17 CI `48052589788`에서 앱 typecheck/test 통과.
 - [다음] CI 확인 뒤 slash adapter + owner controller + outbox의 production-free composition API와 조회 권한/명령 흐름을 결합한다. live setup remains disabled.
 
 ### 2026-12-08 · BOT-01 발언 publication outbox 통합 · PR #16

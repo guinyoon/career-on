@@ -123,10 +123,19 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 application composition bundle · 작업 브랜치
+
+- `DualBotDebateApplication` composes injected clients/agents with durable stores, owner controller, command adapter, mention runtime and turn dispatcher. It validates account mapping and only attaches listeners on explicit `start()`; it never logs in/registers commands.
+- Not instantiated; no DB or external activity. First CI `48053490517` caught the missing required `botUserIds` adapter input; patched. PR rerun pending. Local typecheck/test not run; feature-list/JSON/whitespace checks passed.
+
+### 2026-12-08 · BOT-01 publication recovery · PR #17 통합
+
+- PR #17 CI `48052589788` passed and merge commit is `76f7e3bca81b2714c9627788aa7a2a4ad11479f8`. Owner can inspect publication states and explicitly requeue one uncertain item; no message send from the button.
+
 ### 2026-12-08 · BOT-01 explicit uncertain publication retry · 작업 브랜치
 
 - Owner-only result now summarizes pending/delivered/uncertain publication counts and exposes per-event retry buttons for uncertain items. Owner controller verifies session ownership; outbox state transition only accepts the matching uncertain row.
-- Retry button warns that the prior Discord send may already have succeeded; it only requeues and does not send. Dispatcher remains uncalled. CI pending.
+- PR #17 CI `48052589788` passed. Retry button warns that the prior Discord send may already have succeeded; it only requeues and does not send. Dispatcher remains uncalled.
 
 ### 2026-12-08 · BOT-01 publication outbox 통합 · PR #16
 
