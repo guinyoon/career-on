@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · MRO-03 입력 parity + BOT-01 mention inbox · Career On/Jebris
+
+- [구현] 공통 모바일 ledger 8개 command 이름과 payload 예시·타입을 Career On 카탈로그 테스트에서 대조한다. Jebris 규칙 라우터에 `company.status`, `opportunity.search`를 추가해 `{}`를 공통 entry로 제출하며, 고정 gateway의 집계 현황과 최대 5개 열린 공고 제목만 돌려준다. Career On Jebris ingress에는 `work:read`와 `opportunity:read`만 보태고 승인 scope는 계속 제외했다.
+- [구현/한계] mention inbox는 영속 SQLite receipt, event ID 멱등, exact debate binding, stale claim reclaim, retry-after-callback-failure를 제공한다. 완료 중복은 응답 재전송을 막는 at-most-once 정책이다. processor는 주입형이며 Discord 실제 listener·두 모델 adapter에 아직 연결되지 않았다.
+- [검증] Career On focused 22/22·Discord typecheck, Jebris 96소스·49/49 테스트 클래스. 실계정/API/model 호출 0. 기존 Jebris fixture 3개는 기존 변경 그대로 보존한다.
+- [남음] 기능들은 로컬 브랜치에서 커밋/PR 후 dependency order대로 통합한다. MRO-03/BOT-01은 계속 `in_progress`; token·등록·provider·운영 활성화·실기기 확인은 미실시.
+
 ### 2026-12-08 · MRO-03 포털·CLI·MCP 공통 모바일 입구 · Career On 작업 브랜치
 
 - [구현] 포털은 창업자 인증 뒤 server-only 별도 token으로 공통 entry에 submit/status를 전달한다. CLI·MCP는 기존 GET-only API client와 분리된 별도 HTTPS/loopback client를 사용하고 각각 기본 비활성·별도 token opt-in이다. 재시도 idempotency key, allowlist, TTL, status ID 검증을 적용했다. MCP submit은 queued write로 표시하며 원장 접수만 한다.

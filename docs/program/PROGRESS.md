@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · MRO-03 모바일 계약 parity + BOT-01 영속 멘션 inbox · Career On/Jebris 로컬 검증
+
+- [구현] Career On 모바일 ledger coverage를 공통 catalog 8개 이름과 정확히 대조하고 모든 선택 입력·타입 오류를 샘플 검증한다. Jebris owner principal에는 `company.status`/`opportunity.search` 읽기 scopes만 추가했으며 `command:approve`는 없다. Jebris는 빈 payload로 두 읽기 명령을 공통 원장에 제출하고, 기존 gateway는 집계 현황 및 최대 5개 공개 공고 요약만 제공한다. 멤버 ID는 payload에 넣지 않는다.
+- [토론 경계] SQLite mention inbox가 session/task/revision/root/guild/channel/actor/recipient를 확인하고 Discord event ID를 중복 제거한다. 처리 실패는 claim을 풀어 재시도하고 120초 넘은 processing claim을 회수한다. 완료된 중복 메시지는 재전송하지 않는 at-most-once 응답 정책이다. 모델/Discord client는 주입 경계로 유지한다.
+- [검증] Career On Discord 집중 22/22 및 typecheck; Jebris 전체 96소스 컴파일·49/49 테스트 클래스. Jebris의 세 미커밋 contract fixture는 이번 변경에서 수정·stage하지 않았다.
+- [남음/금지] MRO-03/BOT-01은 `in_progress`. 실제 봇 계정·토큰·Discord 등록, 실제 모델/AI/Codex 호출, worker/proxy/운영 활성화는 없고 실제 기기 검수와 provider/client callback 연결도 남아 있다. Career On/Jebris 변경은 각각 PR로 올리고 순서 의존성을 유지한다.
+
 ### 2026-12-08 · MRO-03 포털·CLI·MCP 공통 모바일 입구 · Career On 작업 브랜치
 
 - [구현] 포털에 창업자 인증 뒤 별도 서버 자격 증명으로 공통 entry 요청/상태 확인 UI를 추가했다. 브라우저로 토큰을 보내지 않고 명령 allowlist, JSON 객체, 재사용 idempotency key를 적용한다. CLI와 MCP도 각각 별도 opt-in·별도 bearer로 동일 `/v1/mobile/entry`·status 경로만 호출한다. 기존 CLI/MCP GET-only client는 그대로 유지했고 MCP 요청 도구는 owner 확인 대기 원장에만 접수한다.

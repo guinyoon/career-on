@@ -55,7 +55,7 @@ export function createMobileOpsRuntime(
       } }] : []),
       ...(jebrisApiToken ? [{ token: jebrisApiToken, value: {
         subject: ownerSubject, source: "jebris" as const,
-        scopes: ["factory:read", "team:read", "review:read", "task:control", "factory:control"],
+        scopes: ["work:read", "factory:read", "team:read", "review:read", "opportunity:read", "task:control", "factory:control"],
       } }] : []),
       ...(cliApiToken ? [{ token: cliApiToken, value: {
         subject: ownerSubject, source: "cli" as const,

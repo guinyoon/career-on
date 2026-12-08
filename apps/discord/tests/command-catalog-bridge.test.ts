@@ -17,14 +17,18 @@ const catalog = JSON.parse(readFileSync(new URL("../../../contracts/v1/commands/
 };
 
 const samples: Record<string, unknown> = {
-  "company.status": {}, "factory.status": {}, "team.tasks": { projectId: "project-1" },
-  "review.results": { taskId: "task-1" }, "opportunity.search": {},
+  "company.status": {}, "factory.status": {},
+  "team.tasks": { projectId: "project-1", cursor: "next_page_1", limit: 20, status: "in_progress" },
+  "review.results": { taskId: "task-1" },
+  "opportunity.search": { state: "open", cursor: "next_page_1", limit: 20, kind: "sw_contest", since: "2026-12-08T00:00:00.000Z" },
   "task.resume": { taskId: "task-1", version: 4 }, "task.stop": { taskId: "task-1", version: 4 },
   "factory.pause": {},
 };
 const newlyPlanned = new Set(["factory.status", "review.results", "factory.pause", "task.resume", "task.stop"]);
+const mobileCommands = ["company.status", "factory.status", "team.tasks", "review.results", "opportunity.search", "task.resume", "task.stop", "factory.pause"];
 
 test("mobile ledger policy and payloads stay in sync with the common command contract", () => {
+  assert.deepEqual(Object.keys(mobileCommandCatalog).sort(), [...mobileCommands].sort(), "mobile ledger command coverage");
   for (const [name, definition] of Object.entries(mobileCommandCatalog)) {
     const contract = catalog.commands.find((command) => command.name === name);
     assert.ok(contract, `common command missing: ${name}`);
@@ -38,6 +42,15 @@ test("mobile ledger policy and payloads stay in sync with the common command con
       const incomplete = { ...samples[name] as Record<string, unknown> };
       delete incomplete[required];
       assert.equal(definition.payload.safeParse(incomplete).success, false, `${name} requires ${required}`);
+    }
+    for (const [field, fieldSchema] of Object.entries(contract.inputSchema.properties ?? {})) {
+      const value = (samples[name] as Record<string, unknown>)[field];
+      if (value === undefined) continue;
+      const invalid = typeof value === "string" ? 123 : "invalid";
+      assert.equal(definition.payload.safeParse({ ...samples[name] as object, [field]: invalid }).success, false, `${name}.${field} rejects wrong type`);
+      if (Array.isArray(fieldSchema.enum)) {
+        assert.equal(definition.payload.safeParse({ ...samples[name] as object, [field]: "not-in-enum" }).success, false, `${name}.${field} follows enum`);
+      }
     }
   }
 });
