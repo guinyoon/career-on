@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MobileCommandError, MobileCommandLedger, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
+import { MobileCommandError, MobileCommandLedger, mobileCommandCatalog, type CommandPrincipal } from "../src/services/mobile-command-ledger.js";
+
+const sharedCatalog = JSON.parse(readFileSync(new URL("../../../contracts/v1/commands/catalog.json", import.meta.url), "utf8")) as {
+  commands: Array<{ name: string; scopes: string[]; confirmation: "none" | "required" }>;
+};
 
 const founder: CommandPrincipal = {
   subject: "owner-1", source: "discord",
-  scopes: ["company:read", "task:read", "task:control", "command:approve", "factory:read", "factory:control", "research:read", "review:read"],
+  scopes: ["work:read", "team:read", "task:control", "command:approve", "factory:read", "factory:control", "opportunity:read", "review:read"],
 };
 const ledger = () => new MobileCommandLedger(":memory:", undefined, (() => { let id = 0; return () => `test-id-${++id}`; })());
+
+test("모바일 실행 allowlist는 W-3 공통 명령 카탈로그의 scope·승인 정책을 그대로 따른다", () => {
+  for (const definition of Object.values(mobileCommandCatalog)) {
+    const shared = sharedCatalog.commands.find((command) => command.name === definition.name);
+    assert.ok(shared, `${definition.name} is missing from shared command catalog`);
+    assert.equal(shared.scopes[0], definition.scope, `${definition.name} scope drift`);
+    assert.equal(shared.confirmation === "required", definition.requiresConfirmation, `${definition.name} confirmation drift`);
+  }
+});
 
 test("Discord·포털 등 여러 입구에서 같은 멱등 키로 요청하면 한 작업을 공유한다", () => {
   const store = ledger();
@@ -15,17 +29,17 @@ test("Discord·포털 등 여러 입구에서 같은 멱등 키로 요청하면 
     const fromPortal = store.submit({ ...founder, source: "portal" }, { idempotencyKey: "same-intent-001", command: "company.status", payload: {} }, 1100);
     assert.equal(first.id, fromPortal.id);
     assert.equal(fromPortal.createdAt, 1000);
-    assert.throws(() => store.submit(founder, { idempotencyKey: "same-intent-001", command: "task.list", payload: {} }, 1200), (error) => error instanceof MobileCommandError && error.code === "idempotency_key_reused");
+    assert.throws(() => store.submit(founder, { idempotencyKey: "same-intent-001", command: "team.tasks", payload: { projectId: "project-1" } }, 1200), (error) => error instanceof MobileCommandError && error.code === "idempotency_key_reused");
   } finally { store.close(); }
 });
 
 test("공통 카탈로그 scope과 payload를 강제하고 공개 서버 연결 없이 명령을 큐에 넣는다", () => {
   const store = ledger();
   try {
-    assert.throws(() => store.submit({ ...founder, scopes: ["company:read"] }, { idempotencyKey: "task-list-001", command: "task.list", payload: {} }), /insufficient_scope/);
-    assert.throws(() => store.submit(founder, { idempotencyKey: "bad-payload-001", command: "research.search", payload: { query: "", arbitrary: true } }), /invalid_command_payload/);
+    assert.throws(() => store.submit({ ...founder, scopes: ["work:read"] }, { idempotencyKey: "task-list-001", command: "team.tasks", payload: { projectId: "project-1" } }), /insufficient_scope/);
+    assert.throws(() => store.submit(founder, { idempotencyKey: "bad-payload-001", command: "opportunity.search", payload: { state: "arbitrary" } }), /invalid_command_payload/);
     const entry = store.submit(founder, { idempotencyKey: "task-resume-001", command: "task.resume", payload: { taskId: "task-8", version: 4 } }, 5000);
-    assert.equal(entry.status, "queued");
+    assert.equal(entry.status, "awaiting_confirmation");
     assert.equal(entry.targetId, "task-8");
     assert.equal(entry.targetVersion, 4);
   } finally { store.close(); }
@@ -52,6 +66,7 @@ test("만료된 명령은 재접속 후에도 실행되지 않고 유효한 명�
   try {
     const expired = store.submit(founder, { idempotencyKey: "expired-task-001", command: "task.resume", payload: { taskId: "task-1", version: 1 }, ttlMs: 1000 }, 1000);
     const fresh = store.submit(founder, { idempotencyKey: "fresh-task-0001", command: "task.resume", payload: { taskId: "task-2", version: 2 }, ttlMs: 10_000 }, 1000);
+    store.confirm(fresh.id, founder, 1, 1100);
     const claim = store.claim("pc-1", 2000)!;
     assert.equal(claim.id, fresh.id);
     assert.equal(store.get(expired.id, founder)?.status, "expired");
@@ -63,6 +78,7 @@ test("lease 만료 시 재배차되고 이전 작업자의 늦은 완료는 거�
   try {
     const command = store.submit(founder, { idempotencyKey: "lease-retry-0001", command: "task.resume", payload: { taskId: "task-3", version: 3 }, ttlMs: 10_000 }, 1000);
     assert.throws(() => store.get(command.id, { ...founder, subject: "other-user" }), /command_owner_mismatch/);
+    store.confirm(command.id, founder, 1, 1050);
     const first = store.claim("pc-old", 1100, 1000)!;
     const second = store.claim("pc-new", 2100, 1000)!;
     assert.equal(second.id, command.id);

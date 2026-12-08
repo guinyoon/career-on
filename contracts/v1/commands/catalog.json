@@ -2017,6 +2017,81 @@
       "authorization": "Legacy Enterprise authentication and workspace recheck. Never send a v1 service token or Studio token here. J-1 needs an approved service-facing adapter; catalog metadata does not create it."
     },
     {
+      "name": "factory.status",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "scopes": ["factory:read"],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": { "type": "object", "required": ["online"], "properties": {} },
+      "availability": "planned",
+      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "GET", "path": "/v1/remote/factory" },
+      "bindings": {},
+      "authorization": "Authenticated principal and factory workspace grant. A stale heartbeat is offline; status reads never start or stop workers."
+    },
+    {
+      "name": "factory.pause",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+      "scopes": ["factory:control"],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "availability": "planned",
+      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/factory/pause" },
+      "bindings": {},
+      "authorization": "Owner confirmation is bound to command ID and catalog version. This command is queued for the local worker; it does not expose a PC port."
+    },
+    {
+      "name": "task.resume",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 }, "version": { "type": "integer", "minimum": 0 } },
+        "required": ["taskId", "version"],
+        "additionalProperties": false
+      },
+      "scopes": ["task:control"],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "availability": "planned",
+      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/tasks/{taskId}/resume" },
+      "bindings": {},
+      "authorization": "Owner confirmation is bound to the target task ID, current version, command ID and catalog version. The worker must recheck the task version before acting."
+    },
+    {
+      "name": "task.stop",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 }, "version": { "type": "integer", "minimum": 0 } },
+        "required": ["taskId", "version"],
+        "additionalProperties": false
+      },
+      "scopes": ["task:control"],
+      "confirmation": "required",
+      "effect": "write",
+      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "availability": "planned",
+      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/tasks/{taskId}/stop" },
+      "bindings": {},
+      "authorization": "Owner confirmation is bound to the target task ID, current version, command ID and catalog version. The worker must recheck the task version before acting."
+    },
+    {
+      "name": "review.results",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "required": ["taskId"],
+        "additionalProperties": false
+      },
+      "scopes": ["review:read"],
+      "confirmation": "none",
+      "effect": "read",
+      "resultSchema": { "type": "object", "required": ["items"], "properties": {} },
+      "availability": "planned",
+      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "GET", "path": "/v1/remote/reviews/{taskId}" },
+      "bindings": {},
+      "authorization": "Authenticated principal can read only review results for granted tasks. Review retry is a separate command."
+    },
+    {
       "name": "portfolio.build",
       "inputSchema": {
         "$ref": "../command-io.schema.json#/$defs/portfolioInput"

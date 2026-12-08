@@ -10,7 +10,19 @@ export type CommandStatus = "awaiting_confirmation" | "queued" | "leased" | "com
 
 const empty = z.object({}).strict();
 const taskInput = z.object({ taskId: z.string().min(1).max(120), version: z.number().int().nonnegative() }).strict();
-const searchInput = z.object({ query: z.string().trim().min(1).max(240) }).strict();
+const teamTasksInput = z.object({
+  projectId: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/u),
+  cursor: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_=-]+$/u).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  status: z.enum(["open", "in_progress", "blocked", "in_review", "rework", "completed", "cancelled"]).optional(),
+}).strict();
+const opportunitySearchInput = z.object({
+  state: z.enum(["open", "needs_review", "closed", "cancelled"]).optional(),
+  cursor: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_=-]+$/u).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  kind: z.enum(["scholarship", "sw_contest"]).optional(),
+  since: z.string().datetime({ offset: true }).optional(),
+}).strict();
 
 export interface CommandDefinition {
   name: string;
@@ -23,12 +35,12 @@ export interface CommandDefinition {
 
 /** Initial shared command catalogue. Entry adapters submit by this command name. */
 export const mobileCommandCatalog: Record<string, CommandDefinition> = {
-  "company.status": { name: "company.status", scope: "company:read", version: 1, requiresConfirmation: false, payload: empty },
+  "company.status": { name: "company.status", scope: "work:read", version: 1, requiresConfirmation: false, payload: empty },
   "factory.status": { name: "factory.status", scope: "factory:read", version: 1, requiresConfirmation: false, payload: empty },
-  "task.list": { name: "task.list", scope: "task:read", version: 1, requiresConfirmation: false, payload: empty },
-  "review.results": { name: "review.results", scope: "review:read", version: 1, requiresConfirmation: false, payload: empty },
-  "research.search": { name: "research.search", scope: "research:read", version: 1, requiresConfirmation: false, payload: searchInput },
-  "task.resume": { name: "task.resume", scope: "task:control", version: 1, requiresConfirmation: false, payload: taskInput, targetVersionRequired: true },
+  "team.tasks": { name: "team.tasks", scope: "team:read", version: 1, requiresConfirmation: false, payload: teamTasksInput },
+  "review.results": { name: "review.results", scope: "review:read", version: 1, requiresConfirmation: false, payload: z.object({ taskId: z.string().min(1).max(120) }).strict() },
+  "opportunity.search": { name: "opportunity.search", scope: "opportunity:read", version: 1, requiresConfirmation: false, payload: opportunitySearchInput },
+  "task.resume": { name: "task.resume", scope: "task:control", version: 1, requiresConfirmation: true, payload: taskInput, targetVersionRequired: true },
   "task.stop": { name: "task.stop", scope: "task:control", version: 1, requiresConfirmation: true, payload: taskInput, targetVersionRequired: true },
   "factory.pause": { name: "factory.pause", scope: "factory:control", version: 1, requiresConfirmation: true, payload: empty },
 };
