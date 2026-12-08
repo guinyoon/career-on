@@ -44,6 +44,22 @@ Get-Content -Raw -Encoding UTF8 .\research-leads.json | npm run --silent opportu
 
 `--research-only`는 입력만 읽고 등록 수집처를 조회하지 않는다. 같은 공식 공고 링크 후보와 같은 제목을 가진 항목은 `possibleDuplicates`로 함께 표시한다. 각 후보의 원래 링크와 출처는 유지하며, 자격과 마감은 공식 원문 확인 전까지 미검증이다.
 
+## 두 봇 토론 로컬 시뮬레이터
+
+이설과 구인윤의 제안·반박·수정·검토 흐름을 Discord 토큰이나 AI API 없이 직접 시험할 수 있다. `apps/discord`에서 실행한다.
+
+```powershell
+npm run debate:demo
+```
+
+주제를 입력하고 차례로 이설/구인윤 발언을 작성한다. 유형은 `제안`, `반박`, `수정`, `검토`다. 같은 논점 반복이나 최대 회차에 도달하면 공동 보고서를 만들고 오너 결정(승인·수정·거절)을 기다린다. 세션은 `data/dual-bot-debate-demo.sqlite`에 저장된다. 종료 후 세션 ID로 이어서 실행할 수 있다.
+
+```powershell
+npm run debate:demo -- --session <세션ID>
+```
+
+이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. 실제 Discord 봇 연결이나 모델 응답은 제공하지 않는다.
+
 ---
 
 ## 5분 빠른 시작
