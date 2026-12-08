@@ -92,6 +92,19 @@ export class SQLiteDebatePublicationOutbox {
       WHERE event_id = ? AND state = 'claimed' AND worker_id = ?`).run(safeCode, eventId, workerId).changes === 1;
   }
 
+  requeueUncertain(sessionId: string, eventId: string): boolean {
+    return this.db.prepare(`UPDATE dual_bot_debate_publications
+      SET state = 'pending', worker_id = NULL, lease_until = NULL, failure_code = NULL
+      WHERE event_id = ? AND session_id = ? AND state = 'uncertain'`).run(eventId, sessionId).changes === 1;
+  }
+
+  listForSession(sessionId: string, limit = 100): DebatePublication[] {
+    const bounded = Math.max(1, Math.min(500, Math.floor(limit)));
+    const rows = this.db.prepare(`SELECT * FROM dual_bot_debate_publications
+      WHERE session_id = ? ORDER BY created_at, event_id LIMIT ?`).all(sessionId, bounded);
+    return (rows as Array<Record<string, unknown>>).map(mapPublication);
+  }
+
   list(state?: DebatePublicationState, limit = 100): DebatePublication[] {
     const bounded = Math.max(1, Math.min(500, Math.floor(limit)));
     const rows = state
