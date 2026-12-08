@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · BOT-01 synthetic transport demo · 작업 브랜치
+
+- [구현] 기존 수동 토론 데모와 분리해 `npm run debate:transport-demo`를 추가했다. 가짜 Discord 이벤트를 두 봇 runtime에 전달하고, memory SQLite 인박스·토론 원장·발언 아웃박스와 역할별 가짜 발행을 통과해 오너 요약을 출력한다. 각 역할은 고정된 합성 응답만 반환한다.
+- [경계] 실제 네트워크·로그인·provider/AI 호출·명령 등록·파일 DB 쓰기는 없다. 기존 앱 `index.ts` 연결은 여전히 꺼져 있다.
+- [검증] 로컬 테스트/타입검사는 실행하지 않았다. 실행 가능한 build 결과와 CI는 미확인; branch CI가 준비되면 확인한다.
+- [다음] 수동 합성 실행/CI 검토 후 기본 비활성 startup boundary와 slash registration 설계를 이어간다. BOT-01은 `in_progress`.
+
 ### 2026-12-08 · BOT-01 full application composition 통합 · PR #18
 
 - [확인] 첫 CI run `48053490517`은 Discord typecheck에서 required `botUserIds` 인자 누락으로 실패했다. 수정 commit `e437f1b`를 올렸고 run `48053939236`의 verify·typecheck·test·progress tracker가 모두 통과했다. PR #18 merge commit `7cbeb4b543fbb2bdfba50c2e932483b83f71fa0e`.
