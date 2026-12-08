@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 app bundle 통합 · PR #18 `7cbeb4b`
+
+- First CI `48053490517` failed Discord typecheck because `botUserIds` was not passed to the adapter; fix `e437f1b` was pushed. Rerun `48053939236` passed verify, Discord typecheck/test, and progress tracker. PR #18 merged as `7cbeb4b543fbb2bdfba50c2e932483b83f71fa0e`.
+- Full bundle is in develop but remains dormant and is not instantiated in `index.ts`; no login, command registration, provider, or live operation.
+
 ### 2026-12-08 · BOT-01 application composition bundle · 작업 브랜치
 
 - `DualBotDebateApplication` composes injected clients/agents with durable stores, owner controller, command adapter, mention runtime and turn dispatcher. It validates account mapping and only attaches listeners on explicit `start()`; it never logs in/registers commands.
-- Not instantiated; no DB or external activity. First CI `48053490517` caught the missing required `botUserIds` adapter input; patched. PR rerun pending. Local typecheck/test not run; feature-list/JSON/whitespace checks passed.
+- Not instantiated; no DB or external activity. PR #18 CI rerun `48053939236` passed verify/typecheck/test. Local typecheck/test not run; feature-list/JSON/whitespace checks passed.
 
 ### 2026-12-08 · BOT-01 publication recovery · PR #17 통합
 
