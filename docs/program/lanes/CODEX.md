@@ -123,10 +123,18 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 slash command adapter · 작업 브랜치
+
+- `/debate start`와 `/debate result`, owner-only decision buttons를 만드는 adapter/builder를 추가했다. Builder와 adapter는 아직 index/registration에 연결하지 않았고 실제 Discord write/API는 실행하지 않았다. CI 전 미검증.
+
+### 2026-12-08 · BOT-01 owner session controller · PR #14 통합
+
+- PR #14 CI `48049795807` 통과 후 merge `34f81b3f16c5183cc870c400a928815cd3a8008f`. Owner-only start/read/decision API와 transaction 안 pendingEventId 재확인이 develop에 있다.
+
 ### 2026-12-08 · BOT-01 owner controller · 작업 브랜치
 
 - Owner allowlist controller가 토론 start/read/decision API를 감싼다. Decision requires exact pending event ID and checks under the same SQLite debate transaction, so stale buttons are rejected. No slash command is registered or app-wired.
-- Local typecheck/test not run; feature-list and whitespace checks only. CI pending. No account/login/provider call.
+- PR #14 CI `48049795807`에서 typecheck/test 통과. No account/login/provider call.
 
 ### 2026-12-08 · BOT-01 owner mention context · 작업 브랜치
 
