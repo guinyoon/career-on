@@ -54,6 +54,7 @@ export interface CodexJobStore {
   get(id: string): CodexJob | undefined;
   put(job: CodexJob): void;
   findByIdempotency(subject: string, key: string): CodexJob | undefined;
+  findInterrupted(): CodexJob[];
   runExclusive<T>(operation: () => T): T;
 }
 
@@ -67,6 +68,11 @@ export class InMemoryCodexJobStore implements CodexJobStore {
   findByIdempotency(subject: string, key: string): CodexJob | undefined {
     const job = [...this.jobs.values()].find((item) => item.subject === subject && item.idempotencyKey === key);
     return job ? structuredClone(job) : undefined;
+  }
+  findInterrupted(): CodexJob[] {
+    return [...this.jobs.values()]
+      .filter((job) => job.status === "running" || job.status === "cancelling")
+      .map((job) => structuredClone(job));
   }
   runExclusive<T>(operation: () => T): T { return operation(); }
 }
@@ -119,6 +125,11 @@ export class SQLiteCodexJobStore implements CodexJobStore {
     const row = this.db.prepare("SELECT payload FROM codex_jobs WHERE subject = ? AND idempotency_key = ?")
       .get(subject, key) as { payload?: string } | undefined;
     return row?.payload ? JSON.parse(row.payload) as CodexJob : undefined;
+  }
+
+  findInterrupted(): CodexJob[] {
+    const rows = this.db.prepare("SELECT payload FROM codex_jobs WHERE json_extract(payload, '$.status') IN ('running', 'cancelling')").all() as Array<{ payload: string }>;
+    return rows.map((row) => JSON.parse(row.payload) as CodexJob);
   }
 
   runExclusive<T>(operation: () => T): T {
@@ -213,6 +224,26 @@ export class CodexJobService {
     this.createId = options.createId ?? randomUUID;
   }
 
+  /** Run once at host startup, after the previous worker instance has stopped. */
+  recoverInterruptedJobs(): number {
+    return this.options.store.runExclusive(() => {
+      const interrupted = this.options.store.findInterrupted();
+      for (const job of interrupted) {
+        if (job.status === "running") {
+          job.status = "failed";
+          job.errorCode = "worker_interrupted_after_restart";
+        } else {
+          job.status = "cancelled";
+          job.errorCode = "cancelled_after_restart";
+        }
+        delete job.result;
+        job.updatedAt = this.now();
+        this.options.store.put(job);
+      }
+      return interrupted.length;
+    });
+  }
+
   submit(principal: CodexJobPrincipal, rawInput: unknown): { job: CodexJob; duplicate: boolean } {
     this.assertPrincipal(principal, "codex:run");
     const input = codexJobRequestSchema.parse(rawInput);
@@ -248,19 +279,23 @@ export class CodexJobService {
 
   cancel(principal: CodexJobPrincipal, jobId: string): CodexJob {
     this.assertPrincipal(principal, "codex:cancel");
-    const job = this.requireOwned(principal, jobId);
-    if (job.status === "queued") {
-      job.status = "cancelled";
+    const id = identifier.parse(jobId);
+    const result = this.options.store.runExclusive(() => {
+      const job = this.requireOwned(principal, id);
+      if (job.status === "queued") {
+        job.status = "cancelled";
+        job.updatedAt = this.now();
+        this.options.store.put(job);
+        return { job, shouldAbort: false };
+      }
+      if (job.status !== "running") throw new CodexJobError("job_not_cancellable");
+      job.status = "cancelling";
       job.updatedAt = this.now();
       this.options.store.put(job);
-      return job;
-    }
-    if (job.status !== "running") throw new CodexJobError("job_not_cancellable");
-    job.status = "cancelling";
-    job.updatedAt = this.now();
-    this.options.store.put(job);
-    this.aborters.get(job.id)?.abort();
-    return job;
+      return { job, shouldAbort: true };
+    });
+    if (result.shouldAbort) this.aborters.get(result.job.id)?.abort();
+    return result.job;
   }
 
   /** Called by an explicitly wired host worker; absent executor fails closed without claiming the job. */
@@ -268,67 +303,77 @@ export class CodexJobService {
     const id = identifier.parse(jobId);
     const executor = this.options.executor;
     if (!executor) throw new CodexJobError("job_not_runnable");
-    const job = this.options.store.get(id);
-    if (!job || job.status !== "queued") throw new CodexJobError("job_not_runnable");
     const controller = new AbortController();
+    const job = this.options.store.runExclusive(() => {
+      const queued = this.options.store.get(id);
+      if (!queued || queued.status !== "queued") return undefined;
+      queued.status = "running";
+      queued.updatedAt = this.now();
+      this.options.store.put(queued);
+      return queued;
+    });
+    if (!job) throw new CodexJobError("job_not_runnable");
     this.aborters.set(id, controller);
-    job.status = "running";
-    job.updatedAt = this.now();
-    this.options.store.put(job);
     try {
       const result = await executor.execute({
         job: structuredClone(job), signal: controller.signal,
         log: (text, level = "info") => this.appendLog(id, text, level),
       });
-      const current = this.options.store.get(id)!;
-      if (current.status === "cancelling" || controller.signal.aborted) {
-        current.status = "cancelled";
-        delete current.result;
-      } else {
-        const bounded = boundJson(result, MAX_RESULT_BYTES);
-        if (bounded === undefined) {
-          current.status = "failed";
-          current.errorCode = "result_too_large_or_invalid";
+      return this.options.store.runExclusive(() => {
+        const current = this.options.store.get(id)!;
+        if (current.status === "cancelling" || controller.signal.aborted) {
+          current.status = "cancelled";
+          delete current.result;
         } else {
-          current.status = "succeeded";
-          current.result = bounded;
-          delete current.errorCode;
+          const bounded = boundJson(result, MAX_RESULT_BYTES);
+          if (bounded === undefined) {
+            current.status = "failed";
+            current.errorCode = "result_too_large_or_invalid";
+          } else {
+            current.status = "succeeded";
+            current.result = bounded;
+            delete current.errorCode;
+          }
         }
-      }
-      current.updatedAt = this.now();
-      this.options.store.put(current);
-      return current;
+        current.updatedAt = this.now();
+        this.options.store.put(current);
+        return current;
+      });
     } catch {
-      const current = this.options.store.get(id)!;
-      current.status = controller.signal.aborted || current.status === "cancelling" ? "cancelled" : "failed";
-      if (current.status === "failed") current.errorCode = "executor_failed";
-      else delete current.errorCode;
-      current.updatedAt = this.now();
-      this.options.store.put(current);
-      return current;
+      return this.options.store.runExclusive(() => {
+        const current = this.options.store.get(id)!;
+        current.status = controller.signal.aborted || current.status === "cancelling" ? "cancelled" : "failed";
+        if (current.status === "failed") current.errorCode = "executor_failed";
+        else delete current.errorCode;
+        current.updatedAt = this.now();
+        this.options.store.put(current);
+        return current;
+      });
     } finally {
       this.aborters.delete(id);
     }
   }
 
   private appendLog(jobId: string, rawText: string, level: CodexJobLogEntry["level"]): void {
-    const job = this.options.store.get(jobId);
-    if (!job || !["running", "cancelling"].includes(job.status)) return;
-    const text = Buffer.from(String(rawText), "utf8").subarray(0, MAX_LOG_ENTRY_BYTES).toString("utf8");
-    const entry: CodexJobLogEntry = { at: this.now(), level, text };
-    const encodedSize = (value: CodexJobLogEntry) => Buffer.byteLength(JSON.stringify(value), "utf8");
-    const total = job.logs.reduce((sum, value) => sum + encodedSize(value), 0);
-    if (job.logs.length >= MAX_LOG_ENTRIES || total + encodedSize(entry) > 64_000) {
-      job.logsTruncated = true;
-      if (!job.logs.some((item) => item.text === LOG_TRUNCATED)) {
-        while (job.logs.length >= MAX_LOG_ENTRIES) job.logs.pop();
-        job.logs.push({ at: this.now(), level: "warning", text: LOG_TRUNCATED });
+    this.options.store.runExclusive(() => {
+      const job = this.options.store.get(jobId);
+      if (!job || !["running", "cancelling"].includes(job.status)) return;
+      const text = Buffer.from(String(rawText), "utf8").subarray(0, MAX_LOG_ENTRY_BYTES).toString("utf8");
+      const entry: CodexJobLogEntry = { at: this.now(), level, text };
+      const encodedSize = (value: CodexJobLogEntry) => Buffer.byteLength(JSON.stringify(value), "utf8");
+      const total = job.logs.reduce((sum, value) => sum + encodedSize(value), 0);
+      if (job.logs.length >= MAX_LOG_ENTRIES || total + encodedSize(entry) > 64_000) {
+        job.logsTruncated = true;
+        if (!job.logs.some((item) => item.text === LOG_TRUNCATED)) {
+          while (job.logs.length >= MAX_LOG_ENTRIES) job.logs.pop();
+          job.logs.push({ at: this.now(), level: "warning", text: LOG_TRUNCATED });
+        }
+      } else {
+        job.logs.push(entry);
       }
-    } else {
-      job.logs.push(entry);
-    }
-    job.updatedAt = this.now();
-    this.options.store.put(job);
+      job.updatedAt = this.now();
+      this.options.store.put(job);
+    });
   }
 
   private requireOwned(principal: CodexJobPrincipal, jobId: string): CodexJob {

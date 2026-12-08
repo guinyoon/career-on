@@ -80,6 +80,72 @@ test("SQLite ledger persists state and deduplicates the same owner/key across co
   }
 });
 
+test("startup recovery closes persisted running and cancelling jobs with safe outcomes", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "codex-job-recovery-"));
+  const databasePath = join(directory, "jobs.sqlite");
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+
+  const firstStore = new SQLiteCodexJobStore(databasePath);
+  const firstService = service(undefined, firstStore);
+  const running = firstService.submit(owner, request).job;
+  const cancelling = firstService.submit(owner, { ...request, idempotencyKey: "request-0002" }).job;
+  running.status = "running";
+  running.result = { partial: true };
+  cancelling.status = "cancelling";
+  firstStore.put(running);
+  firstStore.put(cancelling);
+  firstStore.close();
+
+  const reopenedStore = new SQLiteCodexJobStore(databasePath);
+  try {
+    const reopenedService = service(undefined, reopenedStore);
+    assert.equal(reopenedService.recoverInterruptedJobs(), 2);
+    assert.equal(reopenedService.recoverInterruptedJobs(), 0);
+    const recoveredRunning = reopenedService.get(owner, running.id);
+    assert.equal(recoveredRunning.status, "failed");
+    assert.equal(recoveredRunning.errorCode, "worker_interrupted_after_restart");
+    assert.equal(recoveredRunning.result, undefined);
+    const recoveredCancelling = reopenedService.get(owner, cancelling.id);
+    assert.equal(recoveredCancelling.status, "cancelled");
+    assert.equal(recoveredCancelling.errorCode, "cancelled_after_restart");
+  } finally {
+    reopenedStore.close();
+  }
+});
+
+test("atomic claim lets concurrent worker services execute one queued job at most once", async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "codex-job-claim-"));
+  const databasePath = join(directory, "jobs.sqlite");
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let calls = 0;
+  const fake: CodexExecutor = {
+    execute: async () => {
+      calls += 1;
+      await gate;
+      return { onlyOneRun: true };
+    },
+  };
+  const firstStore = new SQLiteCodexJobStore(databasePath);
+  const secondStore = new SQLiteCodexJobStore(databasePath);
+  try {
+    const firstService = service(fake, firstStore);
+    const secondService = service(fake, secondStore);
+    const queued = firstService.submit(owner, { ...request, idempotencyKey: "request-0004" }).job;
+    const firstRun = firstService.run(queued.id);
+    await assert.rejects(secondService.run(queued.id), /job_not_runnable/u);
+    assert.equal(calls, 1);
+    release();
+    assert.equal((await firstRun).status, "succeeded");
+    assert.equal(calls, 1);
+  } finally {
+    release();
+    firstStore.close();
+    secondStore.close();
+  }
+});
+
 test("unconfigured executor fails closed and queued jobs can be cancelled by owner only", async () => {
   const jobs = service();
   const queued = jobs.submit(owner, request).job;
