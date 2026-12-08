@@ -270,6 +270,8 @@ export interface DebateAgentContext {
   sourceRevision: string;
   turns: DebateTurn[];
   expectedKind: DebateKind;
+  /** Fresh owner mention text for this run; provider adapters decide how to consume it. */
+  ownerPrompt?: string;
 }
 
 export interface DebateAgent {
@@ -296,7 +298,7 @@ export class DualBotDebateRunner {
     }
   }
 
-  async runUntilOwnerDecision(sessionId: string): Promise<DebateSession> {
+  async runUntilOwnerDecision(sessionId: string, options: { ownerPrompt?: string } = {}): Promise<DebateSession> {
     let session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
     for (let call = 0; session.status === "active"; call += 1) {
@@ -313,6 +315,7 @@ export class DualBotDebateRunner {
       const rawDraft = await agent.generate({
         subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
         turns: structuredClone(session.turns), expectedKind,
+        ...(options.ownerPrompt?.trim() ? { ownerPrompt: options.ownerPrompt.trim().slice(0, 6000) } : {}),
       });
       const draft = agentDraftSchema.parse(rawDraft);
       if (draft.kind !== expectedKind) throw new Error("unexpected_agent_turn_kind");

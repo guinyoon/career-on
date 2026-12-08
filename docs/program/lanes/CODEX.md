@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 owner mention context · 작업 브랜치
+
+- Debate runner에 optional ownerPrompt context를 전달하고, 명시적으로 선택 시 bounded debate 결과를 mention callback용으로 요약하는 processor factory를 추가했다.
+- 앱 entry point와 실제 agent/provider에 연결하지 않았다. 모델 호출은 없다. per-role turn publication/outbox와 owner session command는 다음 단계다. CI 전 미검증.
+
 ### 2026-12-08 · BOT-01 runtime composition + binding resolver 통합 · `4c203ca` / `e2e03df`
 
 - PR #10 (`48046052467`)과 #11 (`48046815627`)의 verify, Discord typecheck/test, progress tracker가 모두 성공하고 squash merge되었다. 런타임 composition은 explicit start만 지원하고, binding은 unique active guild/channel/root session에 한정한다.
-- production index/login/provider에는 연결하지 않았다. 실계정·token·command registration·AI/Codex 호출·기기 검수는 미실시. BOT-01은 계속 `in_progress`; 다음은 owner session interaction과 provider-free turn/publish 계약이다.
+- production index/login/provider에는 연결하지 않았다. 실계정·token·command registration·AI/Codex 호출·기기 검수는 미실시. BOT-01은 계속 `in_progress`; 다음은 owner session interaction과 injected turn/publish 계약이다.
 
 ### 2026-12-08 · BOT-01 active session binding resolver · 작업 브랜치
 

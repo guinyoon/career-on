@@ -1,5 +1,5 @@
 import type { Client } from "discord.js";
-import type { DebateRole, DebateSession, DebateStore } from "./dual-bot-debate.js";
+import type { DebateRole, DebateSession, DebateStore, DualBotDebateRunner } from "./dual-bot-debate.js";
 import {
   DualBotDebateMentionInbox,
   type DebateMentionBinding,
@@ -14,7 +14,7 @@ export interface DualBotDebateRuntimeOptions {
   debateStore: DebateStore;
   inboxStore: MentionInboxStore;
   resolveBinding?: (event: BotMentionEvent) => DebateMentionBinding | undefined;
-  /** Provider-free callback. It must append the accepted turn using event.eventId as its idempotency key. */
+  /** Injected callback. It must append the accepted turn using event.eventId as its idempotency key. */
   process: (session: DebateSession, event: BotMentionEvent) => Promise<string | void> | string | void;
 }
 
@@ -73,5 +73,24 @@ export function resolveActiveDebateBinding(store: DebateStore, event: BotMention
     taskId: session.taskId,
     sourceRevision: session.sourceRevision,
     rootMessageId: session.sourceMessageId,
+  };
+}
+
+/** Turns one accepted mention into a bounded two-agent run; callers choose when it is enabled. */
+export function createDebateRunnerMentionProcessor(
+  runner: Pick<DualBotDebateRunner, "runUntilOwnerDecision">,
+): (session: DebateSession, event: BotMentionEvent) => Promise<string> {
+  return async (session, event) => {
+    const result = await runner.runUntilOwnerDecision(session.id, { ownerPrompt: event.content });
+    const lines = ["공동 검토 결과", result.report?.conclusion ?? "토론 결과를 정리하지 못했습니다."];
+    for (const actor of ["iseol", "guinyoon"] as const) {
+      const lastTurn = [...result.turns].reverse().find((turn) => turn.actor === actor);
+      if (lastTurn) lines.push(`${actor === "iseol" ? "이설" : "구인윤"}: ${lastTurn.body}`);
+    }
+    if (result.report?.unresolvedRisks.length) {
+      lines.push(`남은 위험: ${result.report.unresolvedRisks.slice(0, 3).join(" / ")}`);
+    }
+    lines.push("최종 결정은 오너 확인 대기입니다.");
+    return lines.join("\n").slice(0, 1800);
   };
 }
