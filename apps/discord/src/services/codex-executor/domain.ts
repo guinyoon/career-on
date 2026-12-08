@@ -1,0 +1,284 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+
+const identifier = z.string().trim().min(1).max(120).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
+const idempotencyKey = z.string().min(8).max(160).regex(/^[A-Za-z0-9._:-]+$/u);
+const safeText = z.string().trim().min(1).max(8_000);
+const MAX_LOG_ENTRIES = 100;
+const MAX_LOG_ENTRY_BYTES = 2_000;
+const MAX_RESULT_BYTES = 32_000;
+const LOG_TRUNCATED = "[로그 생략: 저장 한도 초과]";
+
+export const codexJobRequestSchema = z.object({
+  idempotencyKey,
+  workspaceId: identifier,
+  action: z.enum(["review", "implement", "test"]),
+  task: safeText,
+}).strict();
+
+export type CodexJobAction = z.infer<typeof codexJobRequestSchema>["action"];
+export type CodexJobStatus = "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
+export type CodexJobScope = "codex:run" | "codex:read" | "codex:cancel";
+
+export interface CodexJobPrincipal {
+  subject: string;
+  scopes: readonly CodexJobScope[];
+}
+
+export interface CodexJobLogEntry {
+  at: number;
+  level: "info" | "warning" | "error";
+  text: string;
+}
+
+export interface CodexJob {
+  id: string;
+  subject: string;
+  idempotencyKey: string;
+  workspaceId: string;
+  action: CodexJobAction;
+  task: string;
+  status: CodexJobStatus;
+  createdAt: number;
+  updatedAt: number;
+  logs: CodexJobLogEntry[];
+  logsTruncated: boolean;
+  result?: unknown;
+  errorCode?: string;
+}
+
+export interface CodexJobStore {
+  get(id: string): CodexJob | undefined;
+  put(job: CodexJob): void;
+  findByIdempotency(subject: string, key: string): CodexJob | undefined;
+}
+
+export class InMemoryCodexJobStore implements CodexJobStore {
+  private readonly jobs = new Map<string, CodexJob>();
+  get(id: string): CodexJob | undefined {
+    const value = this.jobs.get(id);
+    return value ? structuredClone(value) : undefined;
+  }
+  put(job: CodexJob): void { this.jobs.set(job.id, structuredClone(job)); }
+  findByIdempotency(subject: string, key: string): CodexJob | undefined {
+    const job = [...this.jobs.values()].find((item) => item.subject === subject && item.idempotencyKey === key);
+    return job ? structuredClone(job) : undefined;
+  }
+}
+
+export interface CodexExecutorContext {
+  job: Readonly<CodexJob>;
+  signal: AbortSignal;
+  log: (text: string, level?: CodexJobLogEntry["level"]) => void;
+}
+
+/** Only an injected host adapter can run a job; this domain never launches Codex or a process. */
+export interface CodexExecutor {
+  execute(context: CodexExecutorContext): Promise<unknown>;
+}
+
+export class CodexJobError extends Error {
+  constructor(readonly code:
+    | "invalid_principal"
+    | "insufficient_scope"
+    | "workspace_not_allowed"
+    | "action_not_allowed"
+    | "idempotency_conflict"
+    | "job_not_found"
+    | "job_not_cancellable"
+    | "job_not_runnable") {
+    super(code);
+    this.name = "CodexJobError";
+  }
+}
+
+export interface CodexJobServiceOptions {
+  store: CodexJobStore;
+  /** Workspace IDs and allowed actions are configured by trusted host code, never from the request. */
+  allowlist: Readonly<Record<string, readonly CodexJobAction[]>>;
+  executor?: CodexExecutor;
+  now?: () => number;
+  createId?: () => string;
+}
+
+export interface CodexJobCommandAdapter {
+  submit(input: {
+    userId: string;
+    requestId: string;
+    workspaceId: string;
+    action: CodexJobAction;
+    task: string;
+  }): { job: CodexJob; duplicate: boolean };
+  get(input: { userId: string; jobId: string }): CodexJob;
+  cancel(input: { userId: string; jobId: string }): CodexJob;
+}
+
+/** Thin boundary for Discord or another command surface; identity and workspace mapping stay host-owned. */
+export function createCodexJobCommandAdapter(
+  service: CodexJobService,
+  resolvePrincipal: (userId: string) => CodexJobPrincipal | undefined,
+): CodexJobCommandAdapter {
+  const principalFor = (userId: string): CodexJobPrincipal => {
+    const principal = resolvePrincipal(userId);
+    if (!principal) throw new CodexJobError("invalid_principal");
+    return principal;
+  };
+  return {
+    submit: ({ userId, requestId, workspaceId, action, task }) => service.submit(principalFor(userId), {
+      idempotencyKey: requestId, workspaceId, action, task,
+    }),
+    get: ({ userId, jobId }) => service.get(principalFor(userId), jobId),
+    cancel: ({ userId, jobId }) => service.cancel(principalFor(userId), jobId),
+  };
+}
+
+/** Local job ledger with an injected execution seam; no provider is configured by default. */
+export class CodexJobService {
+  private readonly now: () => number;
+  private readonly createId: () => string;
+  private readonly aborters = new Map<string, AbortController>();
+
+  constructor(private readonly options: CodexJobServiceOptions) {
+    this.now = options.now ?? Date.now;
+    this.createId = options.createId ?? randomUUID;
+  }
+
+  submit(principal: CodexJobPrincipal, rawInput: unknown): { job: CodexJob; duplicate: boolean } {
+    this.assertPrincipal(principal, "codex:run");
+    const input = codexJobRequestSchema.parse(rawInput);
+    const prior = this.options.store.findByIdempotency(principal.subject, input.idempotencyKey);
+    if (prior) {
+      if (prior.workspaceId !== input.workspaceId || prior.action !== input.action || prior.task !== input.task) {
+        throw new CodexJobError("idempotency_conflict");
+      }
+      return { job: prior, duplicate: true };
+    }
+    const actions = Object.hasOwn(this.options.allowlist, input.workspaceId)
+      ? this.options.allowlist[input.workspaceId]
+      : undefined;
+    if (!actions) throw new CodexJobError("workspace_not_allowed");
+    if (!actions.includes(input.action)) throw new CodexJobError("action_not_allowed");
+    const now = this.now();
+    const job: CodexJob = {
+      id: this.createId(), subject: principal.subject, ...input,
+      status: "queued", createdAt: now, updatedAt: now, logs: [], logsTruncated: false,
+    };
+    this.options.store.put(job);
+    return { job: structuredClone(job), duplicate: false };
+  }
+
+  get(principal: CodexJobPrincipal, jobId: string): CodexJob {
+    this.assertPrincipal(principal, "codex:read");
+    const job = this.options.store.get(identifier.parse(jobId));
+    if (!job || job.subject !== principal.subject) throw new CodexJobError("job_not_found");
+    return job;
+  }
+
+  cancel(principal: CodexJobPrincipal, jobId: string): CodexJob {
+    this.assertPrincipal(principal, "codex:cancel");
+    const job = this.requireOwned(principal, jobId);
+    if (job.status === "queued") {
+      job.status = "cancelled";
+      job.updatedAt = this.now();
+      this.options.store.put(job);
+      return job;
+    }
+    if (job.status !== "running") throw new CodexJobError("job_not_cancellable");
+    job.status = "cancelling";
+    job.updatedAt = this.now();
+    this.options.store.put(job);
+    this.aborters.get(job.id)?.abort();
+    return job;
+  }
+
+  /** Called by an explicitly wired host worker; absent executor fails closed without claiming the job. */
+  async run(jobId: string): Promise<CodexJob> {
+    const id = identifier.parse(jobId);
+    const executor = this.options.executor;
+    if (!executor) throw new CodexJobError("job_not_runnable");
+    const job = this.options.store.get(id);
+    if (!job || job.status !== "queued") throw new CodexJobError("job_not_runnable");
+    const controller = new AbortController();
+    this.aborters.set(id, controller);
+    job.status = "running";
+    job.updatedAt = this.now();
+    this.options.store.put(job);
+    try {
+      const result = await executor.execute({
+        job: structuredClone(job), signal: controller.signal,
+        log: (text, level = "info") => this.appendLog(id, text, level),
+      });
+      const current = this.options.store.get(id)!;
+      if (current.status === "cancelling" || controller.signal.aborted) {
+        current.status = "cancelled";
+        delete current.result;
+      } else {
+        const bounded = boundJson(result, MAX_RESULT_BYTES);
+        if (bounded === undefined) {
+          current.status = "failed";
+          current.errorCode = "result_too_large_or_invalid";
+        } else {
+          current.status = "succeeded";
+          current.result = bounded;
+          delete current.errorCode;
+        }
+      }
+      current.updatedAt = this.now();
+      this.options.store.put(current);
+      return current;
+    } catch {
+      const current = this.options.store.get(id)!;
+      current.status = controller.signal.aborted || current.status === "cancelling" ? "cancelled" : "failed";
+      if (current.status === "failed") current.errorCode = "executor_failed";
+      else delete current.errorCode;
+      current.updatedAt = this.now();
+      this.options.store.put(current);
+      return current;
+    } finally {
+      this.aborters.delete(id);
+    }
+  }
+
+  private appendLog(jobId: string, rawText: string, level: CodexJobLogEntry["level"]): void {
+    const job = this.options.store.get(jobId);
+    if (!job || !["running", "cancelling"].includes(job.status)) return;
+    const text = Buffer.from(String(rawText), "utf8").subarray(0, MAX_LOG_ENTRY_BYTES).toString("utf8");
+    const entry: CodexJobLogEntry = { at: this.now(), level, text };
+    const encodedSize = (value: CodexJobLogEntry) => Buffer.byteLength(JSON.stringify(value), "utf8");
+    const total = job.logs.reduce((sum, value) => sum + encodedSize(value), 0);
+    if (job.logs.length >= MAX_LOG_ENTRIES || total + encodedSize(entry) > 64_000) {
+      job.logsTruncated = true;
+      if (!job.logs.some((item) => item.text === LOG_TRUNCATED)) {
+        while (job.logs.length >= MAX_LOG_ENTRIES) job.logs.pop();
+        job.logs.push({ at: this.now(), level: "warning", text: LOG_TRUNCATED });
+      }
+    } else {
+      job.logs.push(entry);
+    }
+    job.updatedAt = this.now();
+    this.options.store.put(job);
+  }
+
+  private requireOwned(principal: CodexJobPrincipal, jobId: string): CodexJob {
+    const job = this.options.store.get(identifier.parse(jobId));
+    if (!job || job.subject !== principal.subject) throw new CodexJobError("job_not_found");
+    return job;
+  }
+
+  private assertPrincipal(principal: CodexJobPrincipal, scope: CodexJobScope): void {
+    if (!principal || typeof principal.subject !== "string" || !principal.subject.trim() || principal.subject.length > 160) {
+      throw new CodexJobError("invalid_principal");
+    }
+    if (!principal.scopes.includes(scope)) throw new CodexJobError("insufficient_scope");
+  }
+}
+
+function boundJson(value: unknown, maxBytes: number): unknown | undefined {
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined || Buffer.byteLength(serialized, "utf8") > maxBytes) return undefined;
+    return JSON.parse(serialized) as unknown;
+  } catch {
+    return undefined;
+  }
+}
