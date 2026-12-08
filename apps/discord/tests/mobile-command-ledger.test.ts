@@ -54,7 +54,7 @@ test("만료된 명령은 재접속 후에도 실행되지 않고 유효한 명�
     const fresh = store.submit(founder, { idempotencyKey: "fresh-task-0001", command: "task.resume", payload: { taskId: "task-2", version: 2 }, ttlMs: 10_000 }, 1000);
     const claim = store.claim("pc-1", 2000)!;
     assert.equal(claim.id, fresh.id);
-    assert.equal(store.get(expired.id)?.status, "expired");
+    assert.equal(store.get(expired.id, founder)?.status, "expired");
   } finally { store.close(); }
 });
 
@@ -62,6 +62,7 @@ test("lease 만료 시 재배차되고 이전 작업자의 늦은 완료는 거�
   const store = ledger();
   try {
     const command = store.submit(founder, { idempotencyKey: "lease-retry-0001", command: "task.resume", payload: { taskId: "task-3", version: 3 }, ttlMs: 10_000 }, 1000);
+    assert.throws(() => store.get(command.id, { ...founder, subject: "other-user" }), /command_owner_mismatch/);
     const first = store.claim("pc-old", 1100, 1000)!;
     const second = store.claim("pc-new", 2100, 1000)!;
     assert.equal(second.id, command.id);

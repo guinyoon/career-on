@@ -152,17 +152,17 @@ export class MobileCommandLedger {
 
   confirm(commandId: string, principal: CommandPrincipal, displayedCatalogVersion: number, now = Date.now()): RemoteCommand {
     return this.exclusive(() => {
-      const command = this.get(commandId);
+      const command = this.find(commandId);
       if (!command) throw new MobileCommandError("command_not_found");
       if (command.subject !== principal.subject || !principal.scopes.includes("command:approve")) throw new MobileCommandError("owner_approval_required");
       if (command.catalogVersion !== displayedCatalogVersion) throw new MobileCommandError("stale_command_version");
       if (command.status !== "awaiting_confirmation") throw new MobileCommandError("command_not_awaiting_confirmation");
       if (command.expiresAt <= now) {
         this.update(commandId, { status: "expired" });
-        return this.get(commandId)!;
+        return this.find(commandId)!;
       }
       this.update(commandId, { status: "queued" });
-      return this.get(commandId)!;
+      return this.find(commandId)!;
     });
   }
 
@@ -179,34 +179,40 @@ export class MobileCommandLedger {
         status: "leased", attempts: command.attempts + 1,
         leaseOwner: workerId, leaseToken: this.id(), leaseUntil: now + leaseMs,
       });
-      return this.get(command.id);
+      return this.find(command.id);
     });
   }
 
   complete(commandId: string, workerId: string, leaseToken: string, result: unknown, now = Date.now()): RemoteCommand {
     return this.exclusive(() => {
-      const command = this.get(commandId);
+      const command = this.find(commandId);
       if (!command) throw new MobileCommandError("command_not_found");
       this.assertLease(command, workerId, leaseToken, now);
       const json = JSON.stringify(result ?? null);
       if (Buffer.byteLength(json, "utf8") > MAX_PAYLOAD_BYTES) throw new MobileCommandError("result_too_large");
       this.update(commandId, { status: "completed", result: json, leaseOwner: null, leaseToken: null, leaseUntil: null });
-      return this.get(commandId)!;
+      return this.find(commandId)!;
     });
   }
 
   fail(commandId: string, workerId: string, leaseToken: string, errorCode: string, now = Date.now()): RemoteCommand {
     return this.exclusive(() => {
-      const command = this.get(commandId);
+      const command = this.find(commandId);
       if (!command) throw new MobileCommandError("command_not_found");
       this.assertLease(command, workerId, leaseToken, now);
       if (!/^[a-z0-9_:-]{1,80}$/u.test(errorCode)) throw new MobileCommandError("invalid_error_code");
       this.update(commandId, { status: "failed", errorCode, leaseOwner: null, leaseToken: null, leaseUntil: null });
-      return this.get(commandId)!;
+      return this.find(commandId)!;
     });
   }
 
-  get(commandId: string): RemoteCommand | undefined {
+  get(commandId: string, principal: CommandPrincipal): RemoteCommand | undefined {
+    const command = this.find(commandId);
+    if (command && command.subject !== principal.subject) throw new MobileCommandError("command_owner_mismatch");
+    return command;
+  }
+
+  private find(commandId: string): RemoteCommand | undefined {
     const row = this.db.prepare("SELECT * FROM mobile_commands WHERE id=?").get(commandId) as Record<string, unknown> | undefined;
     return row ? this.fromRow(row) : undefined;
   }
