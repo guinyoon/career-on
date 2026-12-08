@@ -54,7 +54,7 @@ export class SQLiteMentionInboxStore implements MentionInboxStore {
 export interface DebateMentionContext {
   session: DebateSession;
   event: BotMentionEvent;
-  /** Implementations must use event.eventId as their idempotency key. No provider is called here. */
+  /** The inbox selects no provider; injected processing owns execution and must use event.eventId as its idempotency key. */
   process: (session: DebateSession, event: BotMentionEvent) => Promise<string | void> | string | void;
 }
 

@@ -3,12 +3,19 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 mention 입력을 agent run으로 전달
+
+- [구현] `DualBotDebateRunner.runUntilOwnerDecision`가 optional ownerPrompt를 받아 각 agent context에 최대 6000자까지 전달한다. 선택 가능한 `createDebateRunnerMentionProcessor`는 mention body를 해당 인자로 넘기고 완료된 토론의 마지막 양측 의견·남은 위험·오너 결정 대기를 한 응답으로 요약한다.
+- [경계/한계] 실제 Discord 앱은 이 processor를 사용하지 않는다. runner가 실제 provider를 보유하고 실행될 때만 모델 호출이 일어나므로 여기서 runner를 생성·시작·호출하지 않았다. 표시 메시지는 현 단계에서 mention 수신 bot 이름으로 한 번 답하며, 각 bot role의 개별 turn 발행은 후속이다.
+- [검증] 구조·JSON·feature-list·diff 검사만 수행하고 앱 typecheck/테스트는 PR CI에 맡긴다.
+- [다음] PR CI 확인 후 idempotent per-turn publication/outbox 계약과 owner가 session을 여는 명령 흐름을 구현한다. real AI/token/login remains disabled.
+
 ### 2026-12-08 · BOT-01 durable mention runtime + session resolver 통합
 
 - [확인] PR #10 CI `48046052467` 성공, merge `4c203caf5ceb9f08f30f6319cf3c20863e371e6e`; PR #11 CI `48046815627` 성공, merge `e2e03df2204040fbefd939efe4e499237db46c7c`. 두 run 모두 Career On verify, Discord typecheck/test, progress tracker 성공.
 - [구현] 주입식 durable inbox + 두 Discord client bridge composition 및 정확히 하나인 active guild/channel/root session resolver를 통합했다. `start()` 전에는 listener가 없으며 기본 resolver는 모호한 세션을 거부한다.
 - [한계/금지] 앱 `index.ts`에서 composition factory를 호출하지 않으며 client login, 실토큰, command registration, 실제 GPT/Codex/provider 연결, 휴대폰/실기기 검수는 안 했다. BOT-01은 `in_progress`다.
-- [다음] owner가 토론 session을 만드는 interaction과 provider-free processor boundary, 역할별 turn publication 계약을 추가하고 합성 transport로 검증한다. 그다음 실계정·실환경 활성화는 별도 승인 대기.
+- [다음] owner가 토론 session을 만드는 interaction과 injected processor의 경계, 역할별 turn publication 계약을 추가하고 합성 transport로 검증한다. 그다음 실계정·실환경 활성화는 별도 승인 대기.
 
 ### 2026-12-08 · BOT-01 활성 토론 session binding resolver
 
@@ -19,10 +26,10 @@
 
 ### 2026-12-08 · BOT-01 durable mention runtime composition
 
-- [구현] `createDualBotDebateRuntime`가 전달받은 두 distinct Discord client, debate/inbox store, binding resolver, provider-free processor를 durable mention inbox와 Discord bridge로 묶는다. 생성 시 listener를 붙이지 않고 `start()` 호출 때만 연결하며 반복 start/stop은 멱등이다. 실제 앱 시작 경로에는 연결하지 않았다.
+- [구현] `createDualBotDebateRuntime`가 전달받은 두 distinct Discord client, debate/inbox store, binding resolver, injected processor를 durable mention inbox와 Discord bridge로 묶는다. 생성 시 listener를 붙이지 않고 `start()` 호출 때만 연결하며 반복 start/stop은 멱등이다. 실제 앱 시작 경로에는 연결하지 않았다.
 - [경계] 두 client 객체가 같으면 실패한다. 토큰·로그인·명령 등록·provider/AI 호출·DB 경로 생성은 이 composition 계층에서 하지 않는다. 저장소와 callback 소유권은 호출자에게 남긴다.
 - [검증] PR #10 CI `48046052467`에서 앱 typecheck·tests와 전체 verify 통과.
-- [다음] session binding resolver는 후속 작업으로 구현했다. PR CI에서 두 단계 변경을 검증하고, 별도 opt-in startup/config와 provider-free turn handler를 진행한다.
+- [다음] session binding resolver는 후속 작업으로 구현했다. PR CI에서 두 단계 변경을 검증하고, 별도 opt-in startup/config와 injected turn handler를 진행한다.
 
 ### 2026-12-08 · MRO-03/BOT-01 Career On·Jebris 반영
 
