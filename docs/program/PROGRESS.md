@@ -3,11 +3,24 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-08 · BOT-01 오너 승인형 uncertain 발언 재발행
+
+- [구현] 오너만 볼 수 있는 `/debate result`에 delivered/pending/uncertain 발언 집계를 넣고, uncertain 항목마다 session ID + event ID에 묶인 재발행 버튼을 제공한다. owner controller는 session 소유권을 확인하고 outbox가 해당 session/event의 `uncertain` 상태일 때만 `pending`으로 돌린다.
+- [안전성] 이전 Discord send가 실제 게시됐는지 불명확하므로 확인 화면에 중복 가능성을 경고한다. 버튼은 메시지를 직접 보내지 않고 대기열만 만든다. dispatcher는 여전히 미연결·미호출.
+- [검증] 구조·feature-list·diff 검사만 수행하고 앱 typecheck/test는 PR CI 대기.
+- [다음] CI 확인 뒤 slash adapter + owner controller + outbox의 production-free composition API와 조회 권한/명령 흐름을 결합한다. live setup remains disabled.
+
+### 2026-12-08 · BOT-01 발언 publication outbox 통합 · PR #16
+
+- [확인] PR #16 CI `48051808114` 성공(verify, Discord typecheck/test, progress tracker), merge `c1904bc3f5dc84f65c634e4da3e2dbdc71410332`.
+- [구현] 재시작 때 기존 debate turn을 outbox에 멱등 재등록하고, 역할 계정 client 발행 receipts를 기록한다. uncertain 전송은 자동 retry하지 않는다.
+- [한계] dispatcher/worker는 앱에서 시작하지 않는다. 명시 owner recovery action은 이 후속 작업이다.
+
 ### 2026-12-08 · BOT-01 per-role turn publication outbox
 
 - [구현] Agent runner가 저장된 turn을 idempotent callback으로 재제출하고 새로 기록된 turn도 outbox로 넘길 수 있다. SQLite outbox는 본문을 복제하지 않고 event/session receipt만 저장하며 역할 계정 client로 root message 답글을 보낸다.
 - [안전성] 발행은 명시 호출형이다. 중복 event는 한 row로 합치고, 발행 중 프로세스가 사라지거나 Discord 응답이 불명확하면 `uncertain` terminal로 두어 자동 재전송하지 않는다. failed send의 재검토/재시도는 별도 오너 동작으로 남는다.
-- [검증] 구조·JSON·feature-list·diff 검사만 완료, typecheck/테스트는 PR CI 대기. dispatcher는 앱 진입점에 연결하거나 호출하지 않았다.
+- [검증] PR #16 CI `48051808114`에서 typecheck/test 통과. dispatcher는 앱 진입점에 연결하거나 호출하지 않았다.
 - [다음] CI에서 Discord types 검증 후 pending/uncertain 조회와 오너의 explicit retry decision, 그다음 런타임 wiring(비활성).
 
 ### 2026-12-08 · BOT-01 `/debate` adapter + owner controller 통합

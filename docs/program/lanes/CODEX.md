@@ -123,10 +123,19 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-08 · BOT-01 explicit uncertain publication retry · 작업 브랜치
+
+- Owner-only result now summarizes pending/delivered/uncertain publication counts and exposes per-event retry buttons for uncertain items. Owner controller verifies session ownership; outbox state transition only accepts the matching uncertain row.
+- Retry button warns that the prior Discord send may already have succeeded; it only requeues and does not send. Dispatcher remains uncalled. CI pending.
+
+### 2026-12-08 · BOT-01 publication outbox 통합 · PR #16
+
+- PR #16 CI `48051808114` 통과 후 merge `c1904bc3f5dc84f65c634e4da3e2dbdc71410332`. Outbox and per-role dispatcher code are in develop, but not connected to production app/login.
+
 ### 2026-12-08 · BOT-01 turn publication outbox · 작업 브랜치
 
 - Debate runner의 idempotent turn callback 재생과 per-role Discord client 발행용 SQLite outbox/dispatcher를 추가했다. Content는 debate store에만 두고 receipt만 별도 DB에 저장한다. expired claim과 불명확 send는 `uncertain`으로 종료해 자동 duplicate-send를 피한다.
-- dispatcher는 호출하지 않았고 app wiring도 없다. local typecheck/test 미실행, feature-list/whitespace 확인만 수행. CI pending.
+- PR #16 CI `48051808114`에서 typecheck/test 통과. dispatcher는 호출하지 않았고 app wiring도 없다.
 
 ### 2026-12-08 · BOT-01 `/debate` adapter·owner controller 통합 · `34f81b3` / `330362a`
 

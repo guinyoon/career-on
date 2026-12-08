@@ -5,6 +5,7 @@ import type {
   DualBotDebate,
   StartDebateInput,
 } from "./dual-bot-debate.js";
+import type { DebatePublication, SQLiteDebatePublicationOutbox } from "./dual-bot-debate-publication-outbox.js";
 
 export type OwnerDebateDecision = "accept" | "revise" | "reject";
 
@@ -17,6 +18,7 @@ export class DualBotDebateOwnerController {
     private readonly store: DebateStore,
     private readonly botUserIds: Record<DebateRole, string>,
     ownerIds: Iterable<string>,
+    private readonly publicationOutbox?: SQLiteDebatePublicationOutbox,
   ) {
     if (!botUserIds.iseol || !botUserIds.guinyoon || botUserIds.iseol === botUserIds.guinyoon) {
       throw new Error("two_distinct_debate_accounts_required");
@@ -46,6 +48,18 @@ export class DualBotDebateOwnerController {
     this.get(ownerId, sessionId);
     if (!expectedPendingEventId) throw new Error("stale_debate_decision");
     return this.debate.decide(sessionId, ownerId, value, note, expectedPendingEventId);
+  }
+
+  publications(ownerId: string, sessionId: string): DebatePublication[] {
+    this.get(ownerId, sessionId);
+    return this.publicationOutbox?.listForSession(sessionId) ?? [];
+  }
+
+  requeuePublication(ownerId: string, sessionId: string, eventId: string): void {
+    this.get(ownerId, sessionId);
+    if (!this.publicationOutbox?.requeueUncertain(sessionId, eventId)) {
+      throw new Error("publication_not_uncertain");
+    }
   }
 
   private assertOwner(ownerId: string): void {

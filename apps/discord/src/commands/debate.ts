@@ -12,6 +12,7 @@ import type { DebateRole, StartDebateInput } from "../services/dual-bot-debate.j
 
 const decisionValues = ["accept", "revise", "reject"] as const;
 const decisionCustomId = /^debate:decision:v1:([^:]{1,36}):([^:]{1,36}):(accept|revise|reject)$/u;
+const publicationRetryCustomId = /^debate:publish-retry:v1:([^:]{1,36}):([^:]{1,36})$/u;
 
 export const debateCommand = new SlashCommandBuilder()
   .setName("debate")
@@ -52,6 +53,27 @@ export class DebateDiscordAdapter {
   }
 
   async handleButton(interaction: ButtonInteraction): Promise<boolean> {
+    if (interaction.customId.startsWith("debate:publish-retry:")) {
+      const parsedRetry = publicationRetryCustomId.exec(interaction.customId);
+      if (!parsedRetry) {
+        await interaction.reply({ content: "유효하지 않거나 오래된 재발행 버튼입니다.", ephemeral: true });
+        return true;
+      }
+      if (!this.options.resolveOwner(interaction.user.id)) {
+        await interaction.reply({ content: "발언 재발행은 오너만 승인할 수 있습니다.", ephemeral: true });
+        return true;
+      }
+      try {
+        this.options.controller.requeuePublication(interaction.user.id, parsedRetry[1]!, parsedRetry[2]!);
+        await interaction.update({
+          content: "발언을 재발행 대기열에 넣었습니다. 이전 전송이 성공했을 수 있어 중복 메시지가 생길 수 있습니다. dispatcher는 기본 비활성이므로 실제 발행은 별도 런타임이 필요합니다.",
+          components: [],
+        });
+      } catch (error) {
+        await interaction.reply({ content: `재발행을 승인하지 못했어요: ${safeError(error)}`, ephemeral: true });
+      }
+      return true;
+    }
     if (!interaction.customId.startsWith("debate:decision:")) return false;
     const parsed = decisionCustomId.exec(interaction.customId);
     if (!parsed) {
@@ -113,9 +135,15 @@ export class DebateDiscordAdapter {
       const report = session.report
         ? `\n\n**공동 결론**\n${session.report.conclusion}\n남은 위험: ${session.report.unresolvedRisks.slice(0, 3).join(" / ") || "없음"}`
         : "";
-      const content = `토론 ${session.status} · 작업 \`${session.taskId}\` · 버전 \`${session.sourceRevision}\`\n${latest || "아직 기록된 발언이 없습니다."}${report}`.slice(0, 1900);
-      const components = session.status === "owner_decision" && session.report
-        ? decisionButtons(session.id, session.pendingEventId) : [];
+      const publications = this.options.controller.publications(interaction.user.id, session.id);
+      const uncertain = publications.filter((publication) => publication.state === "uncertain");
+      const publicationSummary = `\n\n발언 발행: ${publications.filter((publication) => publication.state === "delivered").length}개 완료 · ${publications.filter((publication) => publication.state === "pending").length}개 대기 · ${publications.filter((publication) => publication.state === "claimed").length}개 처리 중 · ${uncertain.length}개 확인 필요`;
+      const duplicateWarning = uncertain.length ? "\n재발행 시 이전 전송 성공 여부가 불명확해 중복될 수 있습니다." : "";
+      const content = `토론 ${session.status} · 작업 \`${session.taskId}\` · 버전 \`${session.sourceRevision}\`\n${latest || "아직 기록된 발언이 없습니다."}${report}${publicationSummary}${duplicateWarning}`.slice(0, 1900);
+      const components = [
+        ...(session.status === "owner_decision" && session.report ? decisionButtons(session.id, session.pendingEventId) : []),
+        ...retryPublicationButtons(session.id, uncertain.map((publication) => publication.eventId)),
+      ];
       await interaction.reply({ content, components, ephemeral: true, allowedMentions: { parse: [] } });
     } catch (error) {
       await interaction.reply({ content: `토론 결과를 불러오지 못했어요: ${safeError(error)}`, ephemeral: true });
@@ -130,6 +158,16 @@ function decisionButtons(sessionId: string, pendingEventId: string): ActionRowBu
     new ButtonBuilder().setCustomId(decisionId(sessionId, pendingEventId, "reject")).setLabel("거절").setStyle(ButtonStyle.Danger),
   );
   return [row];
+}
+
+function retryPublicationButtons(sessionId: string, eventIds: string[]): ActionRowBuilder<ButtonBuilder>[] {
+  return eventIds.slice(0, 4).map((eventId, index) => {
+    const customId = `debate:publish-retry:v1:${sessionId}:${eventId}`;
+    if (customId.length > 100) throw new Error("debate_publication_id_too_long");
+    return new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(customId).setLabel(`발언 재발행 ${index + 1}`).setStyle(ButtonStyle.Danger),
+    );
+  });
 }
 
 function decisionId(sessionId: string, eventId: string, decision: typeof decisionValues[number]): string {
