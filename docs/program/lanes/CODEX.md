@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · MRO-01 worker lease clock consistency · 작업 브랜치
+
+- Fixed `MobileCommandWorker.processOne()` to settle completion/failure using the supplied operation time plus actual elapsed wall time. A caller using a synthetic timestamp no longer compares its lease with the machine's unrelated epoch.
+- No local tests/typecheck were run and no test files were changed. CI review is pending; MRO-01 remains `in_progress`.
+
 ### 2026-12-09 · BOT-01 application bundle synthetic walkthrough · PR #24 `cf94506`
 
 - `debate:transport-demo` now instantiates `DualBotDebateApplication` through the explicit startup gate, sends a synthetic `/debate start` interaction, then routes an owner mention through its inbox, fixed agents, per-role outbox, and summary reply. Stores are in-memory and clients are local EventEmitters.

@@ -317,10 +317,12 @@ export class MobileCommandWorker {
   ) {}
 
   async processOne(workerId: string, now = Date.now()): Promise<{ commandId: string; status: CommandStatus } | undefined> {
+    const wallClockStartedAt = Date.now();
+    const observedNow = () => now + Math.max(0, Date.now() - wallClockStartedAt);
     this.ledger.heartbeat(workerId, now);
     const command = this.ledger.claim(workerId, now);
     if (!command) return undefined;
-    const settleFailed = (code: string) => this.ledger.fail(command.id, workerId, command.leaseToken!, code, Date.now());
+    const settleFailed = (code: string) => this.ledger.fail(command.id, workerId, command.leaseToken!, code, observedNow());
     try {
       if (command.targetId && command.targetVersion !== undefined) {
         const currentVersion = await this.readTargetVersion(command.targetId);
@@ -335,7 +337,7 @@ export class MobileCommandWorker {
         return { commandId: failed.id, status: failed.status };
       }
       const result = await handler(command);
-      const completed = this.ledger.complete(command.id, workerId, command.leaseToken!, result, Date.now());
+      const completed = this.ledger.complete(command.id, workerId, command.leaseToken!, result, observedNow());
       return { commandId: completed.id, status: completed.status };
     } catch {
       try {
