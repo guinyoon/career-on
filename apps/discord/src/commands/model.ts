@@ -53,7 +53,8 @@ export class ModelDiscordAdapter {
         return `• **${route.label}** · ${state} — ${route.description}`;
       });
       await interaction.reply({
-        content: `기본 모델: **${catalog.default.provider === "guinyoon-gpt" ? "GPT · GUINYOON 프로그램" : catalog.default.provider}**\n모델 선택은 현재 요청에만 적용됩니다.\n\n${routes.join("\n")}`,
+        content: clipDiscordText(`기본 모델: **${catalog.default.provider === "guinyoon-gpt" ? "GPT · GUINYOON 프로그램" : catalog.default.provider}**\n모델 선택은 현재 요청에만 적용됩니다.\n\n${routes.join("\n")}`),
+        allowedMentions: { parse: [] },
         ephemeral: true,
       });
       return;
@@ -69,6 +70,7 @@ export class ModelDiscordAdapter {
     if (!request) {
       await interaction.reply({
         content: `모델 선택은 저장되지 않습니다. 이번 요청에 적용하려면 모델과 요청을 함께 입력해 주세요.\n선택: **${selectionLabel(parsed.data)}**\n예: /model provider:Codex request:코드 검토\n기본값은 GPT로 유지됩니다.`,
+        allowedMentions: { parse: [] },
         ephemeral: true,
       });
       return;
@@ -80,7 +82,10 @@ export class ModelDiscordAdapter {
         bot, userId: interaction.user.id, requestId: this.options.makeRequestId?.() ?? interaction.id,
         content: request, selection: parsed.data as ModelSelection,
       });
-      await interaction.editReply(`**${selectionLabel(result.route)}** 경로로 요청을 전달했습니다.\n\n${result.message}`);
+      await interaction.editReply({
+        content: clipDiscordText(`**${selectionLabel(result.route)}** 경로로 요청을 전달했습니다.\n\n${result.message}`),
+        allowedMentions: { parse: [] },
+      });
     } catch (error) {
       const reason = error instanceof ModelRouteUnavailableError
         ? error.reason === "provider_not_connected" ? "선택한 모델 연결이 아직 활성화되어 있지 않습니다." : "등록되지 않은 모델 ID입니다."
@@ -88,6 +93,14 @@ export class ModelDiscordAdapter {
       await interaction.editReply(`${reason} 기본 GPT 설정은 바뀌지 않았습니다.`);
     }
   }
+}
+
+function clipDiscordText(value: string, maxLength = 1850): string {
+  if (value.length <= maxLength) return value;
+  let clipped = value.slice(0, maxLength - 1);
+  const last = clipped.charCodeAt(clipped.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) clipped = clipped.slice(0, -1);
+  return `${clipped}…`;
 }
 
 function selectionLabel(selection: ModelSelection): string {
