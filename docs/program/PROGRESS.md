@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · MRO-02 relay shutdown fencing · `cba3882`
+
+- [수정] relay loop의 취소 신호를 heartbeat/claim HTTP 요청까지 전달해 host stop 시 진행 중 요청을 즉시 abort한다. 이미 명령을 claim한 뒤에는 로컬 handler와 결과 ack를 기다려 실행 결과가 불명확하게 유실되지 않도록 했다. target version을 다시 읽은 뒤 종료 신호가 확인되면 handler 실행을 시작하지 않는다.
+- [검증] `apps/discord`에서 focused runtime shutdown test 통과, `npm test` 411/411, `npm run typecheck`, `git diff --check` 통과. `npm ci --ignore-scripts`는 해당 프로젝트 폴더에서 lockfile대로 실행했다(5 moderate advisory, audit fix 안 함).
+- [발견/남음] 실제 local factory operations API는 없다. 현재 `GET /api/management`은 read-only dashboard, `POST /api/management/tick`은 별도 management cycle이며 task resume/stop 또는 실행 중인 supervisor의 pause/status API로 사용할 수 없다. 운영 동작을 임의 연결하지 않았고 MRO-02는 `in_progress` 유지.
+- [경계/다음] 테스트는 합성 relay만 사용했다. relay env/token, worker, server, Discord 및 factory operation은 활성화하지 않았다. 다음은 기존 공장 host에 명시적 local control API를 추가하는 설계/구현이며 기본 비활성을 유지한다.
+
 ### 2026-12-10 · BOT-01 debate client identity guard · `6e0dd07` / `501070f`
 
 - [구현] 시작 시 이설·구인윤 Discord client가 설정된 각 계정 ID와 일치해야 listener를 붙이도록 했다. follow-up은 역할별 client/account mapping을 생성 시점에 복사·동결하고, interaction 처리·mention 처리·발행 직전에 identity를 재확인한다. identity가 바뀌거나 사라지면 listener/runtime을 멈추고 동작을 거부한다.
