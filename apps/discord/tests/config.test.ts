@@ -57,6 +57,26 @@ test("model owner IDs and second Discord application ID are optional configurati
   assert.equal(createConfig({}, noStoredToken).modelOwnerDiscordIds, "");
 });
 
+test("dual-bot command registration stays disabled and keeps the second app credential separate", () => {
+  const empty = createConfig({}, noStoredToken);
+  assert.equal(empty.dualBotDebateEnabled, false);
+  assert.equal(empty.dualBotDebateCommandsEnabled, false);
+  assert.equal(empty.guinyoonDiscordToken, "");
+
+  const configured = createConfig({
+    DUAL_BOT_DEBATE_ENABLED: "true",
+    DUAL_BOT_DEBATE_COMMANDS_ENABLED: "true",
+    GUINYOON_DISCORD_TOKEN: "synthetic-guinyoon-token",
+    GUINYOON_DISCORD_CLIENT_ID: "23456789012345678",
+  }, noStoredToken);
+  assert.equal(configured.dualBotDebateEnabled, true);
+  assert.equal(configured.dualBotDebateCommandsEnabled, true);
+  assert.equal(configured.guinyoonDiscordToken, "synthetic-guinyoon-token");
+  assert.equal(configured.guinyoonDiscordClientId, "23456789012345678");
+  assert.equal(createConfig({ DUAL_BOT_DEBATE_ENABLED: "TRUE" }, noStoredToken).dualBotDebateEnabled, false);
+  assert.equal(createConfig({ DUAL_BOT_DEBATE_COMMANDS_ENABLED: "TRUE" }, noStoredToken).dualBotDebateCommandsEnabled, false);
+});
+
 test("Jebris mobile command token is optional and remains unset by default", () => {
   assert.equal(createConfig({ MOBILE_OPS_JEBRIS_API_TOKEN: "synthetic-jebris-token" }, noStoredToken).mobileOpsJebrisApiToken, "synthetic-jebris-token");
   assert.equal(createConfig({}, noStoredToken).mobileOpsJebrisApiToken, "");

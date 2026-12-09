@@ -551,6 +551,19 @@ ISEOL_PORT=8787
 
 `GEMINI_API_KEY`와 `GITHUB_WEBHOOK_SECRET`은 기존 signed-webhook AI fallback을 사용할 때만 필요합니다.
 
+### 이설 ↔ 구인윤 토론 명령 · 기본 비활성
+
+기존 `DISCORD_TOKEN`/`DISCORD_CLIENT_ID`는 이설 앱입니다. 새 구인윤 앱은 아래의 별도 토큰과 Application ID를 사용합니다.
+
+```env
+DUAL_BOT_DEBATE_ENABLED=false
+DUAL_BOT_DEBATE_COMMANDS_ENABLED=false
+GUINYOON_DISCORD_TOKEN=
+GUINYOON_DISCORD_CLIENT_ID=
+```
+
+`DUAL_BOT_DEBATE_COMMANDS_ENABLED=true`일 때만 `npm run register`가 양쪽 애플리케이션에 `/debate`를 포함합니다. 런타임 플래그 `DUAL_BOT_DEBATE_ENABLED`와는 분리되어 있습니다. 등록 명령은 Discord에 실제 쓰기를 하므로 창업자 승인 뒤에만 실행해야 합니다. 현재는 등록·로그인·AI 연결을 하지 않았습니다.
+
 ---
 
 ## 데이터와 보안
