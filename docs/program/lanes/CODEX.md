@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · MRO-02 outbound relay response bound · 작업 브랜치
+
+- Replaced full-body `response.text()` buffering with a stream reader that retains at most 32 KiB and cancels an oversized response before JSON parsing.
+- Independent review found no blocking issue; `git diff --check` passed. Tests/typecheck were not run. No relay, worker, factory operation, token, or operational setting was activated. MRO-02 remains `in_progress` pending a real factory operation model and default-off runtime composition.
+
 ### 2026-12-09 · MRO-02 fixed factory handler port · PR #28 `60ef254`
 
 - Added a fixed handler map for `factory.status`, `factory.pause`, `task.resume`, and `task.stop`. It validates command/payload/target identity, passes the durable command ID plus expected task version to explicitly injected local operations, and validates bounded status/count responses.
