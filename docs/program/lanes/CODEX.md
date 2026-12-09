@@ -128,6 +128,7 @@
 - Added a runtime composition that starts the HTTPS relay only when the trusted host explicitly sets `CAREERON_REMOTE_WORKER_ENABLED=true` and injects local factory operations plus a target-version reader. The loop is not connected to the Discord app entry point; its stop handle aborts and awaits shutdown.
 - In `apps/discord`, `npm ci --ignore-scripts` used the project lockfile; `npm run typecheck` passed. `node scripts/check-feature-list.mjs` and `git diff --check` passed. Automated tests were not run. Install output reported five moderate advisories; no audit fix was run.
 - No env, token, API, worker, or factory operation was activated. Local operation adapters and relay host remain unconnected, so MRO-02 stays `in_progress`.
+- PR #41 CI run `48236726110` passed and merged to develop as `3ae632a94a88e7e617658386e0dcf81f9318e00d`. Runtime remains unconnected to app startup and disabled.
 
 ### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
 
