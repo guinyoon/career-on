@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · F-4 persisted metadata identity check · `becfd00`
+
+- [수정] 저장된 artifact declaration의 `artifactId`와 submission manifest의 `input.submissionId`가 SQLite lookup key와 일치하는지 조회 시 다시 확인한다. 달라지면 `contract_violation`으로 fail closed한다.
+- [확인] `node --check src/ai-usage-evidence-ledger.mjs`, `node scripts/check-feature-list.mjs`, `git diff --check` 통과. 자동 테스트는 실행하지 않았다.
+- [남음] declaration 수정 UI/API, 공유 response fixture, AI 사용 규정 및 실제 artifact 진실의 실환경 검수는 남아 F-4는 `in_progress`다. 실제 AI 호출·운영 활성화·grant 생성 없음.
+
 ### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
 
 - [수정] model catalog의 custom model 목록 조회와 GPT/Codex/custom model adapter에 기본 90초, 설정 범위 1~120초 제한을 둔다. `/model` 카탈로그 조회는 먼저 ephemeral defer하고 결과/timeout을 수정 응답으로 돌려 Discord 응답 기한을 지킨다. 실행마다 AbortSignal을 주입하고 timeout이면 중단 신호와 `request_timeout` 오류를 반환한다. GPT로 조용히 fallback하지 않는다. Codex job executor는 기본 15분, 최대 60분으로 제한하고 `executor_timeout` 실패를 영속한다.
