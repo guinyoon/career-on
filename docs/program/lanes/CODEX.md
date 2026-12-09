@@ -126,7 +126,7 @@
 ### 2026-12-10 · F-4 공유 증빙 응답 fixture · `7a5d77c`
 
 - [완료 범위] `evidence.ai_usage` 입력·응답을 `command-io.schema.json`의 typed contract로 연결하고, 미선언 네이티브 산출물의 합성 GET 응답 fixture를 추가했다. F-4 catalog 갱신기와 generated surfaces도 동기화했다. feature-list는 `in_progress` 유지 및 2026-12-10 근거 갱신.
-- [증거] catalog/surfaces 생성 성공, `git diff --check` 통과. automated tests는 실행하지 않았다. 제브리스에서는 PR #2·#3가 각각 `c9e21df`·`9b62f78`로 fork develop에 병합돼 입력/UI와 API adapter가 연결됐다.
+- [증거] catalog/surfaces 생성 성공, `git diff --check` 통과. PR [#44](https://github.com/guinyoon/career-on/pull/44) CI run `48340337481` 통과 및 `80389fb`로 develop squash 병합. automated tests는 로컬에서 실행하지 않았다. 제브리스에서는 PR #2·#3가 각각 `c9e21df`·`9b62f78`로 fork develop에 병합돼 입력/UI와 API adapter가 연결됐다.
 - [경계/다음] 이 fixture는 합성 구조 일치만 설명하며 실제 artifact 사실성·파일 byte hash·대회 규정 준수·제출 권한을 증명하지 않는다. 운영 API/token/grant·AI 호출은 없다. F-4는 직접 포털 연결 및 별도 실환경 정책 검수가 남아 `in_progress`다.
 
 ### 2026-12-10 · F-4 제출 증빙 바인딩 · `9b62f78`
