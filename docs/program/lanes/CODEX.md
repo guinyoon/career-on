@@ -126,7 +126,7 @@
 ### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
 
 - `/model` catalog lookup defers its ephemeral Discord response before waiting, then edits with the catalog or timeout result. Custom model catalog lookup and GPT/Codex/custom adapter calls receive an `AbortSignal`, with a default 90-second request timeout configurable from 1–120 seconds. Timeout returns `request_timeout`; it never silently falls back to GPT. Codex job executions have a default 15-minute, configurable 1-second–60-minute hard timeout and persist `executor_timeout`.
-- PR #35 CI `48232096143` passed; merge commit `c3b5c9695c4295b1b3410db86770763b6f146b47`. Cancellation depends on the injected adapter/executor honoring the signal; the outer job still times out if it does not, but the underlying external process could continue. Providers/accounts/tokens remain unconnected. Tests/typecheck not run for this follow-up.
+- PR #35 CI `48232096143` passed; merge `c3b5c9695c4295b1b3410db86770763b6f146b47`. PR #36 CI `48232860854` passed; merge `96bb2a2a97764265bba98fa6f9287e6826728275`. Cancellation depends on the injected adapter/executor honoring the signal; the outer job still times out if it does not, but the underlying external process could continue. Providers/accounts/tokens remain unconnected.
 
 ### 2026-12-09 · BOT-02 Discord output safety · 작업 브랜치
 
