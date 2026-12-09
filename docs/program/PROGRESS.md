@@ -3,10 +3,15 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
+
+- [수정] model catalog의 custom model 목록 조회와 GPT/Codex/custom model adapter에 기본 90초, 설정 범위 1~120초 제한을 둔다. `/model` 카탈로그 조회는 먼저 ephemeral defer하고 결과/timeout을 수정 응답으로 돌려 Discord 응답 기한을 지킨다. 실행마다 AbortSignal을 주입하고 timeout이면 중단 신호와 `request_timeout` 오류를 반환한다. GPT로 조용히 fallback하지 않는다.
+- [경계] adapter가 AbortSignal에 응답해야 진행 중 외부 요청도 실제 취소된다. 아직 provider adapter·계정·토큰은 연결하지 않았다. 테스트·타입검사 미실행.
+
 ### 2026-12-09 · BOT-02 Discord model/Codex output safety · 작업 브랜치
 
 - [수정] 모델 카탈로그·응답과 Codex job/log 결과를 Discord에 보낼 때 최대 1850자로 제한한다. 모델 결과의 `@`는 zero-width separator로 무력화하고, 그 외 동적 응답은 `allowedMentions`를 끈다. 긴 응답은 surrogate pair를 보존하며 자른다.
-- [검토/경계] 독립 검토에서 동적 모델 라벨 응답 한 곳의 mention 설정 누락을 찾아 보완한 뒤 최종 diff에 차단 이슈 없음. 요청 router, GPT/Codex executor, 계정·토큰 연결은 건드리지 않았다. 외부 모델 호출과 Codex 실행 없음. 테스트·타입검사는 미실행.
+- [검증/경계] 독립 검토에서 동적 모델 라벨 응답 한 곳의 mention 설정 누락을 찾아 보완했다. PR #34 CI `48230999214` 통과 후 merge `04fcb2f7561a923222d4199b8525d8f23ba0fd45`. 첫 CI는 mock의 `editReply(string)` 계약과 객체 호출 차이로 실패해 문자열 호출과 @ neutralization으로 고쳤다. router, executor, 계정·토큰 연결과 실제 호출은 하지 않았다.
 
 ### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`
 

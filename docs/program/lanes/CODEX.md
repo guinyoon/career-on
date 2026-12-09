@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
+
+- `/model` catalog lookup defers its ephemeral Discord response before waiting, then edits with the catalog or timeout result. Custom model catalog lookup and GPT/Codex/custom adapter calls receive an `AbortSignal`, with a default 90-second request timeout configurable from 1–120 seconds. Timeout returns `request_timeout`; it never silently falls back to GPT.
+- Cancellation depends on the injected adapter honoring the signal. Providers/accounts/tokens remain unconnected. Tests/typecheck not run.
+
 ### 2026-12-09 · BOT-02 Discord output safety · 작업 브랜치
 
 - Model catalog/results and Codex job/log output are clipped to 1,850 characters for Discord. Model result `@` tokens are neutralized; other dynamic replies disable mention parsing. Truncation avoids ending on a high surrogate.
-- Independent review found and closed one omitted mention-disable path in the no-request custom model label reply. No router, account, token, provider, or Codex executor connection changed. No model/Codex call. Tests/typecheck not run.
+- Independent review found and closed one omitted mention-disable path in the no-request custom model label reply. PR #34 CI `48230999214` passed; merge commit `04fcb2f7561a923222d4199b8525d8f23ba0fd45` (first run failed on the mock's string `editReply` contract, fixed before pass). No router, account, token, provider, or Codex executor connection changed. No model/Codex call.
 
 ### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`
 
