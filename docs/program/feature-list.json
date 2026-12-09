@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-08",
+ "updatedAt": "2026-12-09",
  "rules": [
   "진행 상태의 원본은 이 파일이다. 작업자는 status, evidence, notes만 바꾼다. 항목을 지우거나 acceptance를 약하게 바꾸려면 창업자 승인과 PROGRESS.md 기록이 필요하다.",
   "status: todo | in_progress | blocked | done. done에는 evidence(command, exit, result, date, commit)가 반드시 있어야 한다.",
@@ -1543,7 +1543,7 @@
    "evidence": {
     "command": "npm.cmd run verify; node --test test/ai-usage-evidence.test.mjs test/ai-usage-evidence-artifacts.test.mjs; JEBRIS_REQUIRE_NODE=1 bash tools/run-tests.sh --fetch-servlet-api (shared and standalone); node scripts/check-feature-list.mjs; node scripts/check-command-catalog.mjs --jebris-root ../jebris-F-4; git diff --check",
     "exit": 0,
-    "result": "구인윤19594cc: 본체1132/1119통과/실패0/skip13·MCP24/24·CLI34/34·집중22/22. 네이티브 ART별 불변 AI 선언·digest, 제출파일별 선언 hash와 정확한 증빙 연결, 영속 멱등/원자적 receipt·현재 프로젝트/업무/독립 승인 재확인. 제브리스e33be75: 명령9·회원별 정확한 프로젝트 허용 기본차단·안전한 읽기 카드. 전체90소스/43클래스·가드30/30, 공유계약 parity=true와 단독검사 모두 종료0. 합성 Chrome desktop/실제CDP390px overflow0·이미지주입0. 리뷰 Important4 및 업무버전/회원권한 회귀 RED→GREEN. 실환경·파일hash/AI선언 진실·규정 준수는 미검증. 불변 선언 수정 UI/API와 응답 식별자 엄격성/공유 응답 fixture 보강 잔여. 창업자가 구인윤2fc164b·제브리스3bd5c6e의 develop push를 2026-12-04 명시 승인; founderConfirmed=2026-12-04. 실제 grant 파일 생성 금지. 실제 AI호출0·운영활성화 금지, in_progress 유지.",
+    "result": "구인윤19594cc: 본체1132/1119통과/실패0/skip13·MCP24/24·CLI34/34·집중22/22. 네이티브 ART별 불변 AI 선언·digest, 제출파일별 선언 hash와 정확한 증빙 연결, 영속 멱등/원자적 receipt·현재 프로젝트/업무/독립 승인 재확인. 제브리스e33be75: 명령9·회원별 정확한 프로젝트 허용 기본차단·안전한 읽기 카드. 전체90소스/43클래스·가드30/30, 공유계약 parity=true와 단독검사 모두 종료0. 합성 Chrome desktop/실제CDP390px overflow0·이미지주입0. 리뷰 Important4 및 업무버전/회원권한 회귀 RED→GREEN. 실환경·파일hash/AI선언 진실·규정 준수는 미검증. 불변 선언 수정 UI/API와 공유 응답 fixture 보강 잔여. 창업자가 구인윤2fc164b·제브리스3bd5c6e의 develop push를 2026-12-04 명시 승인; founderConfirmed=2026-12-04. 실제 grant 파일 생성 금지. 실제 AI호출0·운영활성화 금지, in_progress 유지. 2026-12-09 PR #38 CI 48234390952 passed; merged as a8e3c83ef8d99a13f1f5adec25f1f3e3e119f2c8. Persisted artifactId/submissionId lookup-key matching now fails closed. Static syntax/feature-list/diff checks passed; no automated tests run locally. Remaining: declaration edit UI/API, shared response fixture and live artifact/policy verification.",
     "date": "2026-12-04",
     "commit": "19594cc",
     "founderConfirmed": "2026-12-04"
