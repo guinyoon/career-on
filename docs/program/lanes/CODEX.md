@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · MRO-03 Discord result status button · 작업 브랜치
+
+- Added a read-only “결과 확인” button after owner approval. Its custom ID carries the command ID and catalog version; the handler rechecks the clicking principal, command ownership, and catalog version before rendering current status.
+- Tests/typecheck not run. Discord registration/login, worker/relay, AI calls, and tokens remain untouched. MRO-03 stays `in_progress` for real-account/device verification and completed result routing.
+
 ### 2026-12-09 · MRO-02 outbound relay response bound · 작업 브랜치
 
 - Replaced full-body `response.text()` buffering with a stream reader that retains at most 32 KiB and cancels an oversized response before JSON parsing.

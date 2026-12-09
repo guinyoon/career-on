@@ -41,6 +41,8 @@ export interface MobileOpsDiscordAdapterOptions {
 
 const confirmIdPattern = /^mro:confirm:v1:([A-Za-z0-9._:-]{8,160}):([1-9][0-9]*)$/u;
 const confirmIdSchema = z.string().regex(confirmIdPattern);
+const statusIdPattern = /^mro:status:v1:([A-Za-z0-9._:-]{8,64}):([1-9][0-9]*)$/u;
+const statusIdSchema = z.string().regex(statusIdPattern);
 
 /** Discord entry adapter. Caller owns activation and injects the owner identity mapping. */
 export class MobileOpsDiscordAdapter {
@@ -133,6 +135,20 @@ export class MobileOpsDiscordAdapter {
 
   async handleButton(interaction: ButtonInteraction): Promise<void> {
     if (!interaction.customId.startsWith("mro:")) return;
+    if (interaction.customId.startsWith("mro:status:")) {
+      const statusParsed = statusIdSchema.safeParse(interaction.customId);
+      if (!statusParsed.success) { await interaction.reply({ content: "유효하지 않은 결과 확인 버튼입니다.", ephemeral: true }); return; }
+      const statusMatch = statusParsed.data.match(statusIdPattern)!;
+      const statusPrincipal = this.principalFor(interaction.user.id);
+      if (!statusPrincipal) { await interaction.reply({ content: "이 결과를 확인할 권한이 없습니다.", ephemeral: true }); return; }
+      const command = this.options.ledger.get(statusMatch[1]!, statusPrincipal);
+      if (!command || command.catalogVersion !== Number(statusMatch[2])) {
+        await interaction.reply({ content: "명령이 없거나 카탈로그 버전이 바뀌었습니다. 최신 상태를 다시 조회해 주세요.", ephemeral: true });
+        return;
+      }
+      await interaction.update({ content: formatCommand(command), components: [statusRow(command.id, command.catalogVersion)] });
+      return;
+    }
     const parsed = confirmIdSchema.safeParse(interaction.customId);
     if (!parsed.success) { await interaction.reply({ content: "유효하지 않은 승인 버튼입니다.", ephemeral: true }); return; }
     const match = parsed.data.match(confirmIdPattern)!;
@@ -140,7 +156,10 @@ export class MobileOpsDiscordAdapter {
     if (!principal) { await interaction.reply({ content: "이 승인 버튼을 사용할 권한이 없습니다.", ephemeral: true }); return; }
     try {
       const command = this.options.ledger.confirm(match[1]!, principal, Number(match[2]), this.now());
-      await interaction.update({ content: `✅ ${command.command} 명령을 PC 배차 대기열에 넣었습니다.\n명령 ID: \`${command.id}\``, components: [] });
+      await interaction.update({
+        content: `✅ ${command.command} 명령을 PC 배차 대기열에 넣었습니다.\n명령 ID: \`${command.id}\``,
+        components: [statusRow(command.id, command.catalogVersion)],
+      });
     } catch (error) {
       const code = error instanceof MobileCommandError ? error.code : "confirmation_failed";
       await interaction.reply({ content: `승인할 수 없습니다: ${code}`, ephemeral: true });
@@ -157,4 +176,13 @@ function formatCommand(command: ReturnType<MobileCommandLedger["submit"]>): stri
   const result = command.result === undefined ? "" : `\n결과: \`${JSON.stringify(command.result).slice(0, 900)}\``;
   const failure = command.errorCode ? `\n오류: ${command.errorCode}` : "";
   return `명령 **${command.command}** · 상태 **${command.status}**\n명령 ID: \`${command.id}\`${failure}${result}`;
+}
+
+function statusRow(commandId: string, catalogVersion: number): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`mro:status:v1:${commandId}:${catalogVersion}`)
+      .setLabel("결과 확인")
+      .setStyle(ButtonStyle.Secondary),
+  );
 }
