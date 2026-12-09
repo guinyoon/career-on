@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · BOT-01 debate client identity guard · `6e0dd07` / `501070f`
+
+- [구현] 시작 시 이설·구인윤 Discord client가 설정된 각 계정 ID와 일치해야 listener를 붙이도록 했다. follow-up은 역할별 client/account mapping을 생성 시점에 복사·동결하고, interaction 처리·mention 처리·발행 직전에 identity를 재확인한다. identity가 바뀌거나 사라지면 listener/runtime을 멈추고 동작을 거부한다.
+- [검토] 독립 검토에서 identity 검증이 `start()` 한 번에만 적용되는 중간 수준 이슈를 지적했다. follow-up에서 매핑 snapshot과 실행 경계 검사를 추가했다.
+- [확인] 두 코드 커밋은 `6e0dd07ca5dce11526191b495f5d20ffac577659`, `501070f6a0081c3035a1831df56b97daa1b9ce7c`. 각 변경에서 `git diff --check` 통과. 테스트와 CI는 실행하지 않았다.
+- [남음/경계] 앱 entry point에는 기존 단일 client만 있고 debate composition은 연결하지 않았다. 두 계정/client와 실제 agent/provider adapter, slash command 등록, live-device 검수 및 기본 비활성 startup wiring이 남는다. 로그인·등록·provider 호출·runtime 활성화·push/merge는 하지 않았다. BOT-01은 `in_progress`.
+
 ### 2026-12-09 · MRO-02 default-off relay runtime composition · `b276324`
 
 - [구현] trusted host가 `CAREERON_REMOTE_WORKER_ENABLED=true`를 명시하고 local factory operations 및 target-version reader를 주입한 경우에만 HTTPS relay loop를 시작하는 composition을 추가했다. stop handle은 loop를 취소하고 종료를 기다린다. app entry point에는 연결하지 않았다.

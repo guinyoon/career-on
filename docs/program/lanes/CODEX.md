@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01 debate client identity guard · `6e0dd07` / `501070f`
+
+- `DualBotDebateApplication` checks both already-authenticated clients against their configured account IDs before attaching listeners. The follow-up snapshots and freezes the role/client/account mappings, then rechecks identities before interaction handling, mention processing, and publication. A missing or changed identity stops listeners/runtime and fails closed.
+- Independent review found the first guard only ran at `start()`; the follow-up addresses that finding with snapshots and checks at each handling/publication boundary.
+- Commits: `6e0dd07ca5dce11526191b495f5d20ffac577659`, `501070f6a0081c3035a1831df56b97daa1b9ce7c`. `git diff --check` passed for both changes. No tests or CI were run.
+- App entry-point wiring is still absent (the current entry point creates one client); two-account configuration, real agent/provider adapters, slash command registration, default-off startup integration, and live-device verification remain. No login, command registration, provider call, runtime activation, push, or merge occurred. BOT-01 remains `in_progress`.
+
 ### 2026-12-10 · F-4 공유 증빙 응답 fixture · `7a5d77c`
 
 - [완료 범위] `evidence.ai_usage` 입력·응답을 `command-io.schema.json`의 typed contract로 연결하고, 미선언 네이티브 산출물의 합성 GET 응답 fixture를 추가했다. F-4 catalog 갱신기와 generated surfaces도 동기화했다. feature-list는 `in_progress` 유지 및 2026-12-10 근거 갱신.
