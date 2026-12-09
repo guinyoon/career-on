@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · MRO-02 default-off relay runtime composition · `b276324`
+
+- [구현] trusted host가 `CAREERON_REMOTE_WORKER_ENABLED=true`를 명시하고 local factory operations 및 target-version reader를 주입한 경우에만 HTTPS relay loop를 시작하는 composition을 추가했다. stop handle은 loop를 취소하고 종료를 기다린다. app entry point에는 연결하지 않았다.
+- [검증] `apps/discord`에서 `npm ci --ignore-scripts`, `npm run typecheck` 종료 0. `node scripts/check-feature-list.mjs`, `git diff --check` 통과. 자동 테스트는 실행하지 않았다.
+- [경계] 환경 변수·토큰은 설정하지 않았고 실제 worker/API/공장 작업은 시작하지 않았다. 내부 operations, 운영 allowlist/principal, relay host는 미연결이므로 MRO-02는 `in_progress`.
+
 ### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
 
 - [수정] Codex executor가 abort signal을 무시해도 `/codex cancel`은 signal 경합으로 원장 작업을 즉시 `cancelled` 처리한다. timeout은 계속 `executor_timeout`으로 기록한다. 실제 프로세스 종료는 주입된 executor가 abort에 응답해야 한다.

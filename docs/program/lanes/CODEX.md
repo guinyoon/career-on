@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · MRO-02 default-off relay runtime composition · `b276324`
+
+- Added a runtime composition that starts the HTTPS relay only when the trusted host explicitly sets `CAREERON_REMOTE_WORKER_ENABLED=true` and injects local factory operations plus a target-version reader. The loop is not connected to the Discord app entry point; its stop handle aborts and awaits shutdown.
+- In `apps/discord`, `npm ci --ignore-scripts` used the project lockfile; `npm run typecheck` passed. `node scripts/check-feature-list.mjs` and `git diff --check` passed. Automated tests were not run. Install output reported five moderate advisories; no audit fix was run.
+- No env, token, API, worker, or factory operation was activated. Local operation adapters and relay host remain unconnected, so MRO-02 stays `in_progress`.
+
 ### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
 
 - The Codex job service now races executor completion against cancellation. An injected executor that ignores abort can no longer leave the ledger running until the full timeout; cancellation settles as `cancelled`, while timeout remains `executor_timeout`.
