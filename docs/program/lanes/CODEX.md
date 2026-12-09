@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
+
+- The Codex job service now races executor completion against cancellation. An injected executor that ignores abort can no longer leave the ledger running until the full timeout; cancellation settles as `cancelled`, while timeout remains `executor_timeout`.
+- In `apps/discord`, `npm ci --ignore-scripts` restored locked dependencies and `npm run typecheck` passed. Automated tests were not run. Install output reported five moderate advisories; no audit fix was run.
+- This does not terminate an underlying process that ignores abort. No Codex CLI, token, or AI call is connected; BOT-02 remains `in_progress`.
+
 ### 2026-12-09 · F-4 persisted metadata identity check · `becfd00`
 
 - `artifactId` and `submissionId` inside persisted AI evidence metadata must match the SQLite key used to retrieve each row. A mismatch now fails with `contract_violation`.
