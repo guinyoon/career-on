@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · F-4 제브리스 산출물 선언 입력 · `c9e21df`
+
+- [완료 범위] Jebris가 공유 `evidence.declare_artifact` 계약을 소비하도록 연결했다. 현재 프로젝트 문맥의 미선언 artifact와 digest만 확인하며, 명시적 확인 후 `activity:ingest`로 기록한다. 확인 문구는 artifact·digest·선언값에 묶고, 응답 불명 시 같은 값의 멱등 재시도만 허용한다. 기존 선언은 덮어쓰지 않는다. 제브리스 카드에 값·해시·확인/취소 입력 버튼을 표시한다.
+- [증거] Jebris 포크 PR [#2](https://github.com/sunwoo162/jebris/pull/2)은 `c9e21df`로 `develop`에 병합됐다. CI `48336119444` 통과. Java 17 servlet-free 컴파일, 프론트 JS 구문 검사, `git diff --check` 통과. CI 최초 실패는 합성 명령 projection 및 고정 개수 누락이었고 fixture를 공유 계약 `3680f4b` 기준으로 동기화해 해결했다.
+- [미완/다음] F-4는 submission 바인딩·정책/실환경 검수가 남아 `in_progress` 유지. 원본 Jebris `main`은 포크 `develop`보다 42개 커밋 뒤라, 이번 기능만 분리되지 않는 원본 PR은 만들지 않았다. 토큰·grant 설정·운영 활성화·실제 증빙 API 호출·AI 호출은 하지 않았다.
+
 ### 2026-12-09 · MRO-02 default-off relay runtime composition · `b276324`
 
 - Added a runtime composition that starts the HTTPS relay only when the trusted host explicitly sets `CAREERON_REMOTE_WORKER_ENABLED=true` and injects local factory operations plus a target-version reader. The loop is not connected to the Discord app entry point; its stop handle aborts and awaits shutdown.
