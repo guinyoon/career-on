@@ -152,12 +152,34 @@ export class MobileOutboundRelay {
     }
     if (response.status === 204 && allowNoContent) return { status: 204 };
     if (response.status < 200 || response.status >= 300) throw new Error("relay_request_rejected");
-    const text = await response.text();
-    if (Buffer.byteLength(text, "utf8") > MAX_RELAY_BODY) throw new Error("relay_response_too_large");
+    const text = await readBoundedText(response, MAX_RELAY_BODY);
     let parsed: unknown;
     try { parsed = JSON.parse(text); } catch { throw new Error("relay_response_invalid_json"); }
     return { status: response.status, body: parsed };
   }
+}
+
+/** Read the response with a hard memory bound; checking response.text() afterwards is too late. */
+async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(maxBytes);
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error("relay_response_too_large");
+      }
+      bytes.set(value, size - value.byteLength);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return new TextDecoder().decode(bytes.subarray(0, size));
 }
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {

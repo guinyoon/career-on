@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · MRO-02 outbound relay response bound · 작업 브랜치
+
+- [수정] relay 응답을 `response.text()`로 전부 버퍼링한 뒤 제한하던 부분을 스트림 단위 최대 32 KiB 읽기로 바꿨다. 한도 초과 시 스트림을 취소하고 JSON parsing을 중단한다.
+- [검토] 별도 코드 리뷰에서 차단 이슈 없음. 취소 오류가 나도 크기 초과 처리는 유지하도록 보완했다. `git diff --check` 통과. 테스트·타입검사는 실행하지 않았다.
+- [경계/다음] relay·worker·공장 작업은 시작하지 않았고 토큰이나 운영 설정도 사용하지 않았다. MRO-02는 실제 factory operation 모델 및 기본 비활성 runtime composition이 남아 `in_progress`.
+
 ### 2026-12-09 · MRO-02 fixed factory handler port · PR #28 `60ef254`
 
 - [구현] `factory.status|pause`, `task.resume|stop`의 고정 handler map을 추가했다. 입력 command 이름·엄격 payload·task ID/version이 일치해야 주입된 로컬 작업 포트로 전달한다. 모든 변경 명령은 원장 command ID를 멱등 operation ID로 전달하며, 응답은 상태와 집계 수치로 제한한다.
