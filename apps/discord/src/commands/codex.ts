@@ -48,7 +48,8 @@ export class CodexDiscordAdapter {
           task: interaction.options.getString("task", true),
         });
         await interaction.reply({
-          content: `${result.duplicate ? "기존" : "새"} Codex 개발 작업을 대기열에 등록했습니다.\n작업 ID: \`${result.job.id}\`\n상태: ${result.job.status}\n실행은 별도로 승인·연결된 Codex 작업자가 필요합니다.`,
+          content: clipDiscordText(`${result.duplicate ? "기존" : "새"} Codex 개발 작업을 대기열에 등록했습니다.\n작업 ID: \`${result.job.id}\`\n상태: ${result.job.status}\n실행은 별도로 승인·연결된 Codex 작업자가 필요합니다.`),
+          allowedMentions: { parse: [] },
           ephemeral: true,
         });
         return;
@@ -60,7 +61,8 @@ export class CodexDiscordAdapter {
       if (!job) throw new CodexJobError("job_not_found");
       const logs = job.logs.slice(-5).map((entry) => `• ${entry.level}: ${entry.text}`).join("\n");
       await interaction.reply({
-        content: `Codex 작업 **${job.status}** · ${job.action}\n작업 ID: \`${job.id}\`${job.errorCode ? `\n오류: ${job.errorCode}` : ""}${logs ? `\n${logs}` : ""}`,
+        content: clipDiscordText(`Codex 작업 **${job.status}** · ${job.action}\n작업 ID: \`${job.id}\`${job.errorCode ? `\n오류: ${job.errorCode}` : ""}${logs ? `\n${logs}` : ""}`),
+        allowedMentions: { parse: [] },
         ephemeral: true,
       });
     } catch (error) {
@@ -68,4 +70,12 @@ export class CodexDiscordAdapter {
       await interaction.reply({ content: `Codex 작업 요청을 처리하지 못했습니다: ${code}`, ephemeral: true });
     }
   }
+}
+
+function clipDiscordText(value: string, maxLength = 1850): string {
+  if (value.length <= maxLength) return value;
+  let clipped = value.slice(0, maxLength - 1);
+  const last = clipped.charCodeAt(clipped.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) clipped = clipped.slice(0, -1);
+  return `${clipped}…`;
 }

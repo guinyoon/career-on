@@ -3707,7 +3707,7 @@
    ],
    "depends_on": ["BOT-01", "P4-B"],
    "owns": ["apps/discord/src/services/model-selection.ts", "apps/discord/src/commands/model.ts", "apps/discord/src/commands/codex.ts", "apps/discord/src/services/codex-executor/"],
-   "notes": "2026-12-08: /model 요청 단위 선택 계약·별도 GPT accountRef·custom allowlist와 owner allowlist/applicationId 판별, /codex 작업 UX 및 SQLite job domain(범위·권한·멱등·원자 claim·취소·재시작 복구·로그 제한)을 구현했다. 기존 GUINYOON GPT는 작업별 ChatGPT Plus 수동 handoff이며 Discord founder principal 매핑이 없어 adapter 미연결·미실행 상태. Codex executor도 미주입. 사용자 모델 계정 목록과 실제 실행은 후속. 토큰/API 직접 호출/실행은 하지 않았다."
+   "notes": "2026-12-08: /model 요청 단위 선택 계약·별도 GPT accountRef·custom allowlist와 owner allowlist/applicationId 판별, /codex 작업 UX 및 SQLite job domain(범위·권한·멱등·원자 claim·취소·재시작 복구·로그 제한)을 구현했다. 2026-12-09 model catalog/result와 Codex job/log를 Discord에 표시할 때 1850자 제한, 동적 mention 억제(allowedMentions 및 model result @ neutralization)를 적용했다. 기존 GUINYOON GPT는 작업별 ChatGPT Plus 수동 handoff이며 Discord founder principal 매핑이 없어 adapter 미연결·미실행 상태. Codex executor도 미주입. 사용자 모델 계정 목록과 실제 실행은 후속. 토큰/API 직접 호출/실행은 하지 않았다."
   }
  ]
 }

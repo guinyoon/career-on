@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · BOT-01 mention claim fencing · 작업 브랜치
+### 2026-12-09 · BOT-02 Discord output safety · 작업 브랜치
+
+- Model catalog/results and Codex job/log output are clipped to 1,850 characters for Discord. Model result `@` tokens are neutralized; other dynamic replies disable mention parsing. Truncation avoids ending on a high surrogate.
+- Independent review found and closed one omitted mention-disable path in the no-request custom model label reply. No router, account, token, provider, or Codex executor connection changed. No model/Codex call. Tests/typecheck not run.
+
+### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`
 
 - Added a per-claim token to the durable mention inbox. When a stale processing row is reclaimed, the old handler can no longer complete or release the new claim, and cannot return a duplicate reply. Existing SQLite files gain a nullable token column.
-- Recheck after `ALTER TABLE` handles another process winning the nullable-column migration race. The old callback itself is not cancelled, so external callback work may overlap after lease expiry; token fences persistence and reply delivery only. No Discord/AI execution. Tests/typecheck not run; independent review found no blocker. CI pending. BOT-01 remains `in_progress` for app entry/login/provider integration.
+- Recheck after `ALTER TABLE` handles another process winning the nullable-column migration race. The old callback itself is not cancelled, so external callback work may overlap after lease expiry; token fences persistence and reply delivery only. No Discord/AI execution. Independent review and CI `48229809694` passed; merge commit `e06c7fadc01c360dae7e74e1cb3592bcc3c2204f`. BOT-01 remains `in_progress` for app entry/login/provider integration.
 
 ### 2026-12-09 · MRO-03 approval target display · 작업 브랜치
 

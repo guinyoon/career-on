@@ -3,10 +3,15 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
-### 2026-12-09 · BOT-01 mention claim fencing · 작업 브랜치
+### 2026-12-09 · BOT-02 Discord model/Codex output safety · 작업 브랜치
+
+- [수정] 모델 카탈로그·응답과 Codex job/log 결과를 Discord에 보낼 때 최대 1850자로 제한한다. 모델 결과의 `@`는 zero-width separator로 무력화하고, 그 외 동적 응답은 `allowedMentions`를 끈다. 긴 응답은 surrogate pair를 보존하며 자른다.
+- [검토/경계] 독립 검토에서 동적 모델 라벨 응답 한 곳의 mention 설정 누락을 찾아 보완한 뒤 최종 diff에 차단 이슈 없음. 요청 router, GPT/Codex executor, 계정·토큰 연결은 건드리지 않았다. 외부 모델 호출과 Codex 실행 없음. 테스트·타입검사는 미실행.
+
+### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`
 
 - [수정] mention inbox가 120초 넘은 processing row를 재claim할 때 claim token을 교체하도록 했다. 늦게 끝난 이전 handler는 token 조건 때문에 완료 기록을 덮거나 새 claim을 해제할 수 없고, 사용자에게 중복 응답도 보내지 않는다. 기존 SQLite DB에는 nullable token column을 자동 추가한다.
-- [경계] 이전 callback 자체는 취소하지 않으므로 lease reclaim 뒤 두 callback이 일시 중첩될 수 있다. token은 DB 완료/해제와 Discord 응답만 fence한다; 외부 AI·Discord 실행은 하지 않았다. 동시 schema migration도 재조회 후 안전 처리한다. 테스트·타입검사는 미실행; 독립 코드 검토 통과, CI 예정. BOT-01은 app entry/login/provider 연결이 남아 `in_progress`.
+- [검증/경계] 이전 callback 자체는 취소하지 않으므로 lease reclaim 뒤 두 callback이 일시 중첩될 수 있다. token은 DB 완료/해제와 Discord 응답만 fence한다; 외부 AI·Discord 실행은 하지 않았다. 동시 schema migration도 재조회 후 안전 처리한다. 독립 코드 검토와 CI `48229809694` 통과, merge `e06c7fadc01c360dae7e74e1cb3592bcc3c2204f`. BOT-01은 app entry/login/provider 연결이 남아 `in_progress`.
 
 ### 2026-12-09 · MRO-03 승인 카드 대상 식별 · 작업 브랜치
 
