@@ -8,6 +8,7 @@
 - [구현] trusted host가 `CAREERON_REMOTE_WORKER_ENABLED=true`를 명시하고 local factory operations 및 target-version reader를 주입한 경우에만 HTTPS relay loop를 시작하는 composition을 추가했다. stop handle은 loop를 취소하고 종료를 기다린다. app entry point에는 연결하지 않았다.
 - [검증] `apps/discord`에서 `npm ci --ignore-scripts`, `npm run typecheck` 종료 0. `node scripts/check-feature-list.mjs`, `git diff --check` 통과. 자동 테스트는 실행하지 않았다.
 - [경계] 환경 변수·토큰은 설정하지 않았고 실제 worker/API/공장 작업은 시작하지 않았다. 내부 operations, 운영 allowlist/principal, relay host는 미연결이므로 MRO-02는 `in_progress`.
+- [통합] PR #41 CI run `48236726110` 통과, `3ae632a94a88e7e617658386e0dcf81f9318e00d`로 develop 병합. 앱 시작점 연결이나 운영 활성화는 없고 MRO-02는 계속 `in_progress`.
 
 ### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
 
