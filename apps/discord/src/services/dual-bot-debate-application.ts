@@ -94,6 +94,13 @@ export class DualBotDebateApplication {
   start(): void {
     if (this.disposed) throw new Error("debate_application_disposed");
     if (this.started) return;
+    // The composition is passed already-authenticated clients. Verify that each
+    // one is the configured account before either client gets debate listeners.
+    for (const role of ["iseol", "guinyoon"] as const) {
+      if (this.options.clients[role].user?.id !== this.options.botUserIds[role]) {
+        throw new Error(`debate_client_identity_mismatch:${role}`);
+      }
+    }
     this.mentionRuntime.start();
     this.options.clients.iseol.on(Events.InteractionCreate, this.onInteraction);
     this.options.clients.guinyoon.on(Events.InteractionCreate, this.onInteraction);
