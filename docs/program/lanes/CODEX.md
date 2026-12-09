@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · F-4 제출 증빙 바인딩 · `9b62f78`
+
+- [완료 범위] 제브리스에 `evidence.bind_submission` 수동 manifest 입력을 연결했다. 입력은 project/submission/version, file ID·선언 digest, 기존 artifact/activity 참조만 받고, 현재 증빙 원장과 비교한다. 확인은 submission ID·manifest digest에 묶이며, API가 현재 project version·artifact 단계·참조 digest를 다시 검사한다. 응답과 확인 카드는 파일 해시 검증 및 제출 승인이 아님을 표시한다.
+- [증거] Jebris 포크 PR [#3](https://github.com/sunwoo162/jebris/pull/3) CI `48338296284` 통과, fork `develop`에 `9b62f78`로 squash 병합 후 기준 checkout fast-forward 동기화. Java 17 servlet-free compile, JS syntax check, diff check도 통과. 로컬 테스트 suite는 실행하지 않았다.
+- [경계] 제출 파일 업로드·실제 grant/token 설정·증빙 API 호출·AI 호출은 없다. F-4는 정책/실환경 검수와 구인윤 포털 연결이 남아 `in_progress`다.
+
 ### 2026-12-10 · F-4 제브리스 산출물 선언 입력 · `c9e21df`
 
 - [완료 범위] Jebris가 공유 `evidence.declare_artifact` 계약을 소비하도록 연결했다. 현재 프로젝트 문맥의 미선언 artifact와 digest만 확인하며, 명시적 확인 후 `activity:ingest`로 기록한다. 확인 문구는 artifact·digest·선언값에 묶고, 응답 불명 시 같은 값의 멱등 재시도만 허용한다. 기존 선언은 덮어쓰지 않는다. 제브리스 카드에 값·해시·확인/취소 입력 버튼을 표시한다.
