@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-09 · BOT-02 prompt cancellation settlement · `aac47ee`
+
+- [수정] Codex executor가 abort signal을 무시해도 `/codex cancel`은 signal 경합으로 원장 작업을 즉시 `cancelled` 처리한다. timeout은 계속 `executor_timeout`으로 기록한다. 실제 프로세스 종료는 주입된 executor가 abort에 응답해야 한다.
+- [검증] `apps/discord`에서 `npm ci --ignore-scripts`로 lockfile 의존성을 복원한 뒤 `npm run typecheck` 종료 0. 자동 테스트는 실행하지 않았다. 설치 출력에 moderate 취약점 5개 경고가 있었고 audit fix는 실행하지 않았다.
+- [경계] Codex CLI/executor 연결, 실제 프로세스, 토큰 및 AI 호출은 없다. BOT-02는 계속 `in_progress`.
+
 ### 2026-12-09 · F-4 persisted metadata identity check · `becfd00`
 
 - [수정] 저장된 artifact declaration의 `artifactId`와 submission manifest의 `input.submissionId`가 SQLite lookup key와 일치하는지 조회 시 다시 확인한다. 달라지면 `contract_violation`으로 fail closed한다.
