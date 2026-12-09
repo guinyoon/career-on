@@ -98,7 +98,9 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     mobileOpsWorkerToken: read(env, "MOBILE_OPS_WORKER_TOKEN"),
     modelOwnerDiscordIds: read(env, "MODEL_OWNER_DISCORD_IDS"),
     guinyoonDiscordClientId: read(env, "GUINYOON_DISCORD_CLIENT_ID"),
+    guinyoonDiscordToken: read(env, "GUINYOON_DISCORD_TOKEN"),
     dualBotDebateEnabled: read(env, "DUAL_BOT_DEBATE_ENABLED") === "true",
+    dualBotDebateCommandsEnabled: read(env, "DUAL_BOT_DEBATE_COMMANDS_ENABLED") === "true",
   };
 }
 

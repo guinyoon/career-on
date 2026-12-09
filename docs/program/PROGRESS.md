@@ -3,6 +3,17 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · BOT-01 dual-app command registration plan · `824d6a7`
+
+- [구현] `/debate` registration plan을 추가했다. 기본은 비활성이며 기존 이설 명령만 포함하고 구인윤 앱 credential을 읽지 않는다. 별도 commands flag가 정확히 `true`일 때만 두 개의 서로 다른 token/application ID를 먼저 모두 검증한 뒤, 이설은 기존 명령+토론 명령, 구인윤은 토론 명령만 계획한다. `register-commands.ts`는 이 계획을 사용하지만 실제 REST 쓰기는 실행하지 않았다.
+- [검증] 새 plan/config focused 15/15, `npm test` 415/415, `npm run build`, `git diff --check` 통과. 첫 전체 실행에서 기존 `ux-time-flows.test.ts` teardown이 Windows `EBUSY`로 한 번 실패했지만, 해당 파일 단독 10/10 및 전체 재실행 415/415로 재현되지 않은 임시 폴더 정리 경합을 확인했다.
+- [검토/경계] 독립 검토 blocker 0. Discord의 두 앱 REST 쓰기는 비원자적이라 한쪽만 성공할 수 있음을 README에 기록했다. 실제 등록·로그인·토큰 발급·AI/provider 연결은 하지 않았다. 앱 entry point와 별도 provider adapter는 여전히 미연결이므로 BOT-01은 `in_progress`.
+
+### 2026-12-10 · BOT-01 identity guard 통합 · PR #45
+
+- [검증] 이전 기록의 “tests and CI not run”은 당시 후보 기록이다. 이월 후 회귀 케이스를 보완하고 `apps/discord` 전체 `npm test` 410/410 및 `npm run typecheck` 통과, CI `48428732020` 통과를 확인했다.
+- [통합] 독립 검토와 CI 통과 후 [PR #45](https://github.com/guinyoon/career-on/pull/45)를 `896a2b22615e88f1e5bc8d281f7d115bbf29e387`로 squash 병합했다. 실제 Discord 로그인·명령 등록·provider 호출은 하지 않았다.
+
 ### 2026-12-10 · MRO-02 relay shutdown fencing · `cba3882`
 
 - [수정] relay loop의 취소 신호를 heartbeat/claim HTTP 요청까지 전달해 host stop 시 진행 중 요청을 즉시 abort한다. 이미 명령을 claim한 뒤에는 로컬 handler와 결과 ack를 기다려 실행 결과가 불명확하게 유실되지 않도록 했다. target version을 다시 읽은 뒤 종료 신호가 확인되면 handler 실행을 시작하지 않는다.

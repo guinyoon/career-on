@@ -123,12 +123,30 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01 두 앱 명령 등록 계획 · `824d6a7`
+
+- `DUAL_BOT_DEBATE_COMMANDS_ENABLED` 기본 비활성. 활성 계획은 이설·구인윤의 서로 다른 token과 application ID를 모두 검증한 다음 이설의 기존 명령+`/debate`, 구인윤의 `/debate`만 생성한다. `register-commands.ts`에서 이 plan을 사용하도록 했다. 실제 REST 등록은 호출하지 않았다.
+- `apps/discord`: focused config/plan 15/15, 전체 `npm test` 415/415, `npm run build`, `git diff --check` 통과. 첫 전체 실행의 기존 `ux-time-flows.test.ts` Windows temp cleanup `EBUSY`는 단독 10/10 및 전체 재실행으로 재현되지 않았다. 독립 검토 blocker 0.
+- 두 앱 원격 등록은 원자적이지 않아 한쪽만 성공할 수 있다는 복구 경계를 README에 기록했다. 로그인·등록·provider/AI 연결, BOT-01 runtime app entry wiring은 미완료라 `in_progress`.
+
+### 2026-12-10 · MRO-02 relay shutdown fencing · PR #46 · `582ed6a`
+
+- Host stop이 진행 중 heartbeat/claim 요청을 abort한다. 이미 command를 claim한 뒤에는 실행 전 취소만 handler를 막고, 이미 시작된 operation과 결과 ack는 기다린다. 합성 runtime 회귀 테스트를 추가했다.
+- `apps/discord` 전체 411/411, typecheck/build 검증과 독립 검토 blocker 0. PR #46 CI `48431060645` 통과, develop merge `582ed6ac6626d1834186c6e323aa8088c5ff077a`.
+- 실제 local factory control API가 없어 pause/resume/stop/status operation은 미연결이다. relay 설정·토큰·worker·실제 operation은 실행하지 않았고 MRO-02는 `in_progress`.
+
+### 2026-12-10 · BOT-01 identity guard 통합 · PR #45 · `896a2b2`
+
+- 두 client/account 매핑을 동결하고 startup·interaction·mention·publication 경계마다 Discord client ID를 재검증한다. 변경·불일치 시 listener/runtime을 정지한다. 회귀 테스트는 양쪽 bot의 불일치/미인증 케이스를 포함한다.
+- `apps/discord` `npm test` 410/410, typecheck 및 PR #45 CI `48428732020` 통과 후 `896a2b22615e88f1e5bc8d281f7d115bbf29e387`로 squash 병합.
+- 실제 계정 로그인, 명령 등록/provider 연결, 두 계정 runtime wiring과 device 검수는 하지 않았다. BOT-01은 `in_progress`.
+
 ### 2026-12-10 · BOT-01 debate client identity guard · `6e0dd07` / `501070f`
 
 - `DualBotDebateApplication` checks both already-authenticated clients against their configured account IDs before attaching listeners. The follow-up snapshots and freezes the role/client/account mappings, then rechecks identities before interaction handling, mention processing, and publication. A missing or changed identity stops listeners/runtime and fails closed.
 - Independent review found the first guard only ran at `start()`; the follow-up addresses that finding with snapshots and checks at each handling/publication boundary.
-- Commits: `6e0dd07ca5dce11526191b495f5d20ffac577659`, `501070f6a0081c3035a1831df56b97daa1b9ce7c`. `git diff --check` passed for both changes. No tests or CI were run.
-- App entry-point wiring is still absent (the current entry point creates one client); two-account configuration, real agent/provider adapters, slash command registration, default-off startup integration, and live-device verification remain. No login, command registration, provider call, runtime activation, push, or merge occurred. BOT-01 remains `in_progress`.
+- Commits: `6e0dd07ca5dce11526191b495f5d20ffac577659`, `501070f6a0081c3035a1831df56b97daa1b9ce7c`. Later verification: `npm test` 410/410, `npm run typecheck`, and CI `48428732020`; PR #45 merged as `896a2b22615e88f1e5bc8d281f7d115bbf29e387`.
+- App entry-point wiring is still absent (the current entry point creates one client); two-account runtime configuration, real agent/provider adapters, slash command REST registration, default-off startup integration, and live-device verification remain. No login, command registration, provider call, or runtime activation occurred. BOT-01 remains `in_progress`.
 
 ### 2026-12-10 · F-4 공유 증빙 응답 fixture · `7a5d77c`
 
