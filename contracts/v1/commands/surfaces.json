@@ -1652,20 +1652,7 @@
       "implementationDependsOn": [],
       "inputSchema": {
         "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,80}$"
-          },
-          "submissionId": {
-            "type": "string",
-            "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
-          }
-        },
-        "required": [
-          "projectId"
-        ],
-        "additionalProperties": false
+        "$ref": "../command-io.schema.json#/$defs/aiUsageEvidenceInput"
       },
       "scopes": [
         "activity:read"
@@ -1674,19 +1661,7 @@
       "effect": "read",
       "resultSchema": {
         "type": "object",
-        "required": [
-          "schemaVersion",
-          "projectId",
-          "items",
-          "totals",
-          "nativeArtifacts",
-          "nativeTotals",
-          "submission",
-          "rules",
-          "comparison",
-          "submissionAuthorized",
-          "generatedWithAi"
-        ]
+        "$ref": "../command-io.schema.json#/$defs/aiUsageEvidenceResult"
       },
       "availability": "backend_only",
       "transport": {
