@@ -562,7 +562,7 @@ GUINYOON_DISCORD_TOKEN=
 GUINYOON_DISCORD_CLIENT_ID=
 ```
 
-`DUAL_BOT_DEBATE_COMMANDS_ENABLED=true`일 때만 `npm run register`가 양쪽 애플리케이션에 `/debate`를 포함합니다. 런타임 플래그 `DUAL_BOT_DEBATE_ENABLED`와는 분리되어 있습니다. 등록 명령은 Discord에 실제 쓰기를 하므로 창업자 승인 뒤에만 실행해야 합니다. 현재는 등록·로그인·AI 연결을 하지 않았습니다.
+`DUAL_BOT_DEBATE_COMMANDS_ENABLED=true`일 때만 `npm run register`가 양쪽 애플리케이션에 `/debate`를 포함합니다. 런타임 플래그 `DUAL_BOT_DEBATE_ENABLED`와는 분리되어 있습니다. 등록 명령은 Discord에 실제 쓰기를 하므로 창업자 승인 뒤에만 실행해야 합니다. Discord의 두 앱 쓰기는 원자적이지 않아서 한쪽만 성공할 수 있습니다. 실패·재시도 전에 두 앱의 등록 상태를 각각 확인하세요. 현재는 등록·로그인·AI 연결을 하지 않았습니다.
 
 ---
 
