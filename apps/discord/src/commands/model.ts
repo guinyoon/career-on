@@ -82,10 +82,7 @@ export class ModelDiscordAdapter {
         bot, userId: interaction.user.id, requestId: this.options.makeRequestId?.() ?? interaction.id,
         content: request, selection: parsed.data as ModelSelection,
       });
-      await interaction.editReply({
-        content: clipDiscordText(`**${selectionLabel(result.route)}** 경로로 요청을 전달했습니다.\n\n${result.message}`),
-        allowedMentions: { parse: [] },
-      });
+      await interaction.editReply(clipDiscordText(`**${selectionLabel(result.route)}** 경로로 요청을 전달했습니다.\n\n${result.message}`));
     } catch (error) {
       const reason = error instanceof ModelRouteUnavailableError
         ? error.reason === "provider_not_connected" ? "선택한 모델 연결이 아직 활성화되어 있지 않습니다." : "등록되지 않은 모델 ID입니다."
@@ -96,8 +93,9 @@ export class ModelDiscordAdapter {
 }
 
 function clipDiscordText(value: string, maxLength = 1850): string {
-  if (value.length <= maxLength) return value;
-  let clipped = value.slice(0, maxLength - 1);
+  const safe = value.replace(/@/gu, "@\u200b");
+  if (safe.length <= maxLength) return safe;
+  let clipped = safe.slice(0, maxLength - 1);
   const last = clipped.charCodeAt(clipped.length - 1);
   if (last >= 0xd800 && last <= 0xdbff) clipped = clipped.slice(0, -1);
   return `${clipped}…`;

@@ -5,7 +5,7 @@
 
 ### 2026-12-09 · BOT-02 Discord model/Codex output safety · 작업 브랜치
 
-- [수정] 모델 카탈로그·응답과 Codex job/log 결과를 Discord에 보낼 때 최대 1850자까지 표시하고, mention parsing을 끈다. 긴 응답은 surrogate pair를 보존하며 잘라낸다.
+- [수정] 모델 카탈로그·응답과 Codex job/log 결과를 Discord에 보낼 때 최대 1850자로 제한한다. 모델 결과의 `@`는 zero-width separator로 무력화하고, 그 외 동적 응답은 `allowedMentions`를 끈다. 긴 응답은 surrogate pair를 보존하며 자른다.
 - [검토/경계] 독립 검토에서 동적 모델 라벨 응답 한 곳의 mention 설정 누락을 찾아 보완한 뒤 최종 diff에 차단 이슈 없음. 요청 router, GPT/Codex executor, 계정·토큰 연결은 건드리지 않았다. 외부 모델 호출과 Codex 실행 없음. 테스트·타입검사는 미실행.
 
 ### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`

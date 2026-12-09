@@ -125,7 +125,7 @@
 
 ### 2026-12-09 · BOT-02 Discord output safety · 작업 브랜치
 
-- Model catalog/results and Codex job/log output are clipped to 1,850 characters for Discord and disable mention parsing; truncation avoids ending on a high surrogate.
+- Model catalog/results and Codex job/log output are clipped to 1,850 characters for Discord. Model result `@` tokens are neutralized; other dynamic replies disable mention parsing. Truncation avoids ending on a high surrogate.
 - Independent review found and closed one omitted mention-disable path in the no-request custom model label reply. No router, account, token, provider, or Codex executor connection changed. No model/Codex call. Tests/typecheck not run.
 
 ### 2026-12-09 · BOT-01 mention claim fencing · PR #33 `e06c7fa`
