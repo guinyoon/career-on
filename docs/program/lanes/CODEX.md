@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · MRO-02 fixed factory handler port · 작업 브랜치
+
+- Added a fixed handler map for `factory.status`, `factory.pause`, `task.resume`, and `task.stop`. It validates command/payload/target identity, passes the durable command ID plus expected task version to explicitly injected local operations, and validates bounded status/count responses.
+- No actual operation implementation, worker startup, relay token, or server setting is connected. No local tests/typecheck were run; CI review is pending.
+
 ### 2026-12-09 · MRO-01 worker lease clock consistency · PR #26 `016ccad`
 
 - Fixed `MobileCommandWorker.processOne()` to settle completion/failure using the supplied operation time plus actual elapsed wall time. A caller using a synthetic timestamp no longer compares its lease with the machine's unrelated epoch.
