@@ -3,12 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
-### 2026-12-09 · MRO-02 fixed factory handler port · 작업 브랜치
+### 2026-12-09 · MRO-02 fixed factory handler port · PR #28 `60ef254`
 
 - [구현] `factory.status|pause`, `task.resume|stop`의 고정 handler map을 추가했다. 입력 command 이름·엄격 payload·task ID/version이 일치해야 주입된 로컬 작업 포트로 전달한다. 모든 변경 명령은 원장 command ID를 멱등 operation ID로 전달하며, 응답은 상태와 집계 수치로 제한한다.
 - [경계] 실제 factory operation 구현과 handler 주입, PC worker 실행, relay token/server 설정은 연결하지 않았다. `localhost:7790`/9333 bind·공개 없음.
-- [검증] 로컬 테스트/타입검사 미실행. PR CI 대기.
-- [다음] CI/review 후 로컬 작업 구현을 주입할 수 있는 실행 포트와 안전 상태 projection을 이어간다. MRO-02는 `in_progress`.
+- [검증] 로컬 테스트/타입검사 미실행. PR #28 CI `48225017763` 통과·독립 검토 통과 후 merge commit `60ef2542650a1542346a79c1e6c8ffae6cd78d08`으로 develop 반영.
+- [다음] 기존 로컬 작업 모델에 작업 포트를 붙이고 기본 비활성 worker 구동 경계를 이어간다. MRO-02는 `in_progress`.
 
 ### 2026-12-09 · MRO-01 worker lease clock consistency · PR #26 `016ccad`
 
