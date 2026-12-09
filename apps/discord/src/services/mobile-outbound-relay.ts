@@ -64,9 +64,9 @@ export class MobileOutboundRelay {
     this.timeoutMs = Math.min(Math.max(options.timeoutMs ?? 5000, 250), 15_000);
   }
 
-  async tick(): Promise<RelayTickResult> {
-    await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/heartbeat`, { at: this.now() }, true);
-    const response = await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/claim`, { waitMs: 0 }, true);
+  async tick(signal?: AbortSignal): Promise<RelayTickResult> {
+    await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/heartbeat`, { at: this.now() }, true, signal);
+    const response = await this.request("POST", `/v1/remote/workers/${encodeURIComponent(this.options.workerId)}/claim`, { waitMs: 0 }, true, signal);
     if (response.status === 204) return { state: "idle" };
     if (response.status !== 200) throw new Error("relay_claim_failed");
 
@@ -97,6 +97,7 @@ export class MobileOutboundRelay {
       const currentVersion = await this.readTargetVersion(job.targetId);
       if (currentVersion !== job.targetVersion) return reject("stale_target_version");
     }
+    if (signal?.aborted) throw new Error("relay_stopping");
     try {
       const result = await handler(command);
       const serialized = JSON.stringify(result ?? null);
@@ -114,7 +115,7 @@ export class MobileOutboundRelay {
     let consecutiveFailures = 0;
     while (!options.signal.aborted) {
       try {
-        const result = await this.tick();
+        const result = await this.tick(options.signal);
         consecutiveFailures = 0;
         if (result.state === "idle") await wait(idleDelayMs, options.signal);
       } catch (error) {
@@ -133,13 +134,13 @@ export class MobileOutboundRelay {
     }, true);
   }
 
-  private async request(method: "POST", path: string, body: unknown, allowNoContent = false): Promise<{ status: number; body?: unknown }> {
+  private async request(method: "POST", path: string, body: unknown, allowNoContent = false, signal?: AbortSignal): Promise<{ status: number; body?: unknown }> {
     const url = new URL(path, this.baseUrl);
     if (url.origin !== this.baseUrl.origin || !url.pathname.startsWith("/v1/remote/")) throw new Error("relay_path_rejected");
     let response: Response;
     try {
       response = await this.fetchImpl(url, {
-        method, redirect: "error", signal: AbortSignal.timeout(this.timeoutMs),
+        method, redirect: "error", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(this.timeoutMs)]) : AbortSignal.timeout(this.timeoutMs),
         headers: {
           authorization: `Bearer ${this.options.bearerToken}`,
           accept: "application/json",
