@@ -135,6 +135,7 @@
 - The Codex job service now races executor completion against cancellation. An injected executor that ignores abort can no longer leave the ledger running until the full timeout; cancellation settles as `cancelled`, while timeout remains `executor_timeout`.
 - In `apps/discord`, `npm ci --ignore-scripts` restored locked dependencies and `npm run typecheck` passed. Automated tests were not run. Install output reported five moderate advisories; no audit fix was run.
 - This does not terminate an underlying process that ignores abort. No Codex CLI, token, or AI call is connected; BOT-02 remains `in_progress`.
+- PR #40 CI run `48236060406` passed and merged to develop as `69efed82cf3c5777f5435135bacd57272ddb4ceb`.
 
 ### 2026-12-09 · F-4 persisted metadata identity check · `becfd00`
 
