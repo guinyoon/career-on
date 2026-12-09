@@ -123,10 +123,10 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · MRO-02 fixed factory handler port · 작업 브랜치
+### 2026-12-09 · MRO-02 fixed factory handler port · PR #28 `60ef254`
 
 - Added a fixed handler map for `factory.status`, `factory.pause`, `task.resume`, and `task.stop`. It validates command/payload/target identity, passes the durable command ID plus expected task version to explicitly injected local operations, and validates bounded status/count responses.
-- No actual operation implementation, worker startup, relay token, or server setting is connected. No local tests/typecheck were run; CI review is pending.
+- PR #28 CI `48225017763` passed and merge commit is `60ef2542650a1542346a79c1e6c8ffae6cd78d08`; independent review found no blocking issue. No local tests/typecheck were run. Actual operation implementation, worker startup, relay token, and server setting remain unconnected.
 
 ### 2026-12-09 · MRO-01 worker lease clock consistency · PR #26 `016ccad`
 
