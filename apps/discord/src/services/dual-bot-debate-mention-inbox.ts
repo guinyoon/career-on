@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -8,9 +8,9 @@ import type { DebateStore } from "./dual-bot-debate.js";
 
 export interface MentionInboxStore {
   read(eventId: string): { fingerprint: string; reply: string | null } | undefined;
-  claim(eventId: string, fingerprint: string): boolean;
-  complete(eventId: string, reply: string | null): void;
-  release(eventId: string): void;
+  claim(eventId: string, fingerprint: string, claimToken?: string): boolean;
+  complete(eventId: string, claimToken: string, reply: string | null): boolean;
+  release(eventId: string, claimToken: string): boolean;
 }
 
 /** Durable at-most-once receipt store. It keeps only bounded event metadata and the reply text. */
@@ -25,28 +25,41 @@ export class SQLiteMentionInboxStore implements MentionInboxStore {
     }
     this.db.exec(`PRAGMA busy_timeout = 5000;
       CREATE TABLE IF NOT EXISTS dual_bot_mention_inbox (
-        event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, reply TEXT, state TEXT NOT NULL, created_at INTEGER NOT NULL
+        event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, reply TEXT, state TEXT NOT NULL, created_at INTEGER NOT NULL,
+        claim_token TEXT
       );`);
+    const columns = this.db.prepare("PRAGMA table_info(dual_bot_mention_inbox)").all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === "claim_token")) {
+      try {
+        this.db.exec("ALTER TABLE dual_bot_mention_inbox ADD COLUMN claim_token TEXT");
+      } catch (error) {
+        const migrated = this.db.prepare("PRAGMA table_info(dual_bot_mention_inbox)").all() as Array<{ name: string }>;
+        if (!migrated.some((column) => column.name === "claim_token")) throw error;
+      }
+    }
   }
   read(eventId: string): { fingerprint: string; reply: string | null } | undefined {
     const row = this.db.prepare("SELECT fingerprint, reply FROM dual_bot_mention_inbox WHERE event_id = ? AND state = 'complete'").get(eventId) as { fingerprint: string; reply: string | null } | undefined;
     return row;
   }
-  claim(eventId: string, fingerprint: string): boolean {
+  claim(eventId: string, fingerprint: string, claimToken = randomUUID()): boolean {
+    if (!/^[A-Za-z0-9_-]{8,120}$/u.test(claimToken)) return false;
     const now = Date.now();
-    const result = this.db.prepare(`INSERT INTO dual_bot_mention_inbox(event_id, fingerprint, reply, state, created_at)
-      VALUES (?, ?, NULL, 'processing', ?)
-      ON CONFLICT(event_id) DO UPDATE SET state = 'processing', reply = NULL, created_at = excluded.created_at
+    const result = this.db.prepare(`INSERT INTO dual_bot_mention_inbox(event_id, fingerprint, reply, state, created_at, claim_token)
+      VALUES (?, ?, NULL, 'processing', ?, ?)
+      ON CONFLICT(event_id) DO UPDATE SET state = 'processing', reply = NULL, created_at = excluded.created_at, claim_token = excluded.claim_token
       WHERE dual_bot_mention_inbox.state = 'processing'
         AND dual_bot_mention_inbox.fingerprint = excluded.fingerprint
-        AND dual_bot_mention_inbox.created_at < ?`).run(eventId, fingerprint, now, now - 120_000);
+        AND dual_bot_mention_inbox.created_at < ?`).run(eventId, fingerprint, now, claimToken, now - 120_000);
     return result.changes === 1;
   }
-  complete(eventId: string, reply: string | null): void {
-    this.db.prepare("UPDATE dual_bot_mention_inbox SET reply = ?, state = 'complete' WHERE event_id = ? AND state = 'processing'").run(reply, eventId);
+  complete(eventId: string, claimToken: string, reply: string | null): boolean {
+    return this.db.prepare("UPDATE dual_bot_mention_inbox SET reply = ?, state = 'complete', claim_token = NULL WHERE event_id = ? AND state = 'processing' AND claim_token = ?")
+      .run(reply, eventId, claimToken).changes === 1;
   }
-  release(eventId: string): void {
-    this.db.prepare("DELETE FROM dual_bot_mention_inbox WHERE event_id = ? AND state = 'processing'").run(eventId);
+  release(eventId: string, claimToken: string): boolean {
+    return this.db.prepare("DELETE FROM dual_bot_mention_inbox WHERE event_id = ? AND state = 'processing' AND claim_token = ?")
+      .run(eventId, claimToken).changes === 1;
   }
   close(): void { this.db.close(); }
 }
@@ -96,14 +109,14 @@ export class DualBotDebateMentionInbox {
 
     // The processor is expected to append with eventId as its idempotency key. A thrown
     // callback is deliberately not recorded, so Discord redelivery can safely retry it.
-    if (!this.options.inboxStore.claim(event.eventId, fingerprint)) return;
+    const claimToken = randomUUID();
+    if (!this.options.inboxStore.claim(event.eventId, fingerprint, claimToken)) return;
     try {
       const reply = await this.options.process(session, event);
       const safeReply = typeof reply === "string" && reply.trim() ? reply.trim().slice(0, 1900) : null;
-      this.options.inboxStore.complete(event.eventId, safeReply);
-      return safeReply ?? undefined;
+      return this.options.inboxStore.complete(event.eventId, claimToken, safeReply) ? safeReply ?? undefined : undefined;
     } catch (error) {
-      this.options.inboxStore.release(event.eventId);
+      this.options.inboxStore.release(event.eventId, claimToken);
       throw error;
     }
   }
