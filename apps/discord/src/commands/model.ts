@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
-import { ModelRouteUnavailableError, modelSelectionSchema, type ModelRequestRouter, type ModelSelection } from "../services/model-selection.js";
+import { ModelRouteUnavailableError, modelSelectionSchema, type ModelRequestRouter, type ModelRouteCatalog, type ModelSelection } from "../services/model-selection.js";
 
 export const modelCommand = new SlashCommandBuilder()
   .setName("model")
@@ -47,16 +47,22 @@ export class ModelDiscordAdapter {
     }
 
     if (!rawProvider && !modelId) {
-      const catalog = await this.options.router.catalog({ bot, userId: interaction.user.id });
+      await interaction.deferReply({ ephemeral: true });
+      let catalog: ModelRouteCatalog;
+      try {
+        catalog = await this.options.router.catalog({ bot, userId: interaction.user.id });
+      } catch (error) {
+        const message = error instanceof ModelRouteUnavailableError && error.reason === "request_timeout"
+          ? "모델 연결 목록 응답 시간이 초과됐습니다. 잠시 후 다시 시도해 주세요."
+          : "모델 연결 목록을 불러오지 못했습니다.";
+        await interaction.editReply(clipDiscordText(message));
+        return;
+      }
       const routes = catalog.routes.map((route) => {
         const state = route.status === "available" ? "사용 가능" : "미연결";
         return `• **${route.label}** · ${state} — ${route.description}`;
       });
-      await interaction.reply({
-        content: clipDiscordText(`기본 모델: **${catalog.default.provider === "guinyoon-gpt" ? "GPT · GUINYOON 프로그램" : catalog.default.provider}**\n모델 선택은 현재 요청에만 적용됩니다.\n\n${routes.join("\n")}`),
-        allowedMentions: { parse: [] },
-        ephemeral: true,
-      });
+      await interaction.editReply(clipDiscordText(`기본 모델: **${catalog.default.provider === "guinyoon-gpt" ? "GPT · GUINYOON 프로그램" : catalog.default.provider}**\n모델 선택은 현재 요청에만 적용됩니다.\n\n${routes.join("\n")}`));
       return;
     }
 
@@ -85,7 +91,9 @@ export class ModelDiscordAdapter {
       await interaction.editReply(clipDiscordText(`**${selectionLabel(result.route)}** 경로로 요청을 전달했습니다.\n\n${result.message}`));
     } catch (error) {
       const reason = error instanceof ModelRouteUnavailableError
-        ? error.reason === "provider_not_connected" ? "선택한 모델 연결이 아직 활성화되어 있지 않습니다." : "등록되지 않은 모델 ID입니다."
+        ? error.reason === "provider_not_connected" ? "선택한 모델 연결이 아직 활성화되어 있지 않습니다."
+          : error.reason === "unknown_model" ? "등록되지 않은 모델 ID입니다."
+            : "요청 시간이 초과됐습니다. 연결이 응답하지 않아 요청을 중단했습니다."
         : "모델 요청을 처리하지 못했습니다.";
       await interaction.editReply(`${reason} 기본 GPT 설정은 바뀌지 않았습니다.`);
     }

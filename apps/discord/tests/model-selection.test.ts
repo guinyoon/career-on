@@ -31,8 +31,8 @@ test("/model lists existing GPT-program default, Codex and user-added model rout
   ]);
   const listed = interaction({});
   await new ModelDiscordAdapter({ router, resolvePrincipal: ownerOnly, resolveBot: () => "iseol" }).handle(listed.interaction);
-  assert.match(String(listed.replies[0]?.content), /기본 모델: \*\*GPT/u);
-  assert.match(String(listed.replies[0]?.content), /Codex.*미연결/u);
+  assert.match(String(listed.replies.at(-1)?.content), /기본 모델: \*\*GPT/u);
+  assert.match(String(listed.replies.at(-1)?.content), /Codex.*미연결/u);
 });
 
 test("per-request Codex selection is submitted once and the next request defaults to GPT", async () => {
