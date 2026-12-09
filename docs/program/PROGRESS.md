@@ -5,8 +5,8 @@
 
 ### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
 
-- [수정] model catalog의 custom model 목록 조회와 GPT/Codex/custom model adapter에 기본 90초, 설정 범위 1~120초 제한을 둔다. `/model` 카탈로그 조회는 먼저 ephemeral defer하고 결과/timeout을 수정 응답으로 돌려 Discord 응답 기한을 지킨다. 실행마다 AbortSignal을 주입하고 timeout이면 중단 신호와 `request_timeout` 오류를 반환한다. GPT로 조용히 fallback하지 않는다.
-- [경계] adapter가 AbortSignal에 응답해야 진행 중 외부 요청도 실제 취소된다. 아직 provider adapter·계정·토큰은 연결하지 않았다. 테스트·타입검사 미실행.
+- [수정] model catalog의 custom model 목록 조회와 GPT/Codex/custom model adapter에 기본 90초, 설정 범위 1~120초 제한을 둔다. `/model` 카탈로그 조회는 먼저 ephemeral defer하고 결과/timeout을 수정 응답으로 돌려 Discord 응답 기한을 지킨다. 실행마다 AbortSignal을 주입하고 timeout이면 중단 신호와 `request_timeout` 오류를 반환한다. GPT로 조용히 fallback하지 않는다. Codex job executor는 기본 15분, 최대 60분으로 제한하고 `executor_timeout` 실패를 영속한다.
+- [검증/경계] PR #35 CI `48232096143` 통과 후 merge `c3b5c9695c4295b1b3410db86770763b6f146b47`. provider adapter·계정·토큰 및 Codex executor는 연결하지 않았다. 실제 외부 호출 없음; 테스트·타입검사 미실행.
 
 ### 2026-12-09 · BOT-02 Discord model/Codex output safety · 작업 브랜치
 

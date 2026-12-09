@@ -178,6 +178,8 @@ export interface CodexJobServiceOptions {
   /** Workspace IDs and allowed actions are configured by trusted host code, never from the request. */
   allowlist: Readonly<Record<string, readonly CodexJobAction[]>>;
   executor?: CodexExecutor;
+  /** Hard upper bound for one injected executor call; default is 15 minutes. */
+  executionTimeoutMs?: number;
   now?: () => number;
   createId?: () => string;
 }
@@ -217,11 +219,16 @@ export function createCodexJobCommandAdapter(
 export class CodexJobService {
   private readonly now: () => number;
   private readonly createId: () => string;
+  private readonly executionTimeoutMs: number;
   private readonly aborters = new Map<string, AbortController>();
 
   constructor(private readonly options: CodexJobServiceOptions) {
     this.now = options.now ?? Date.now;
     this.createId = options.createId ?? randomUUID;
+    this.executionTimeoutMs = options.executionTimeoutMs ?? 15 * 60_000;
+    if (!Number.isInteger(this.executionTimeoutMs) || this.executionTimeoutMs < 1_000 || this.executionTimeoutMs > 60 * 60_000) {
+      throw new Error("invalid_codex_execution_timeout");
+    }
   }
 
   /** Run once at host startup, after the previous worker instance has stopped. */
@@ -314,14 +321,35 @@ export class CodexJobService {
     });
     if (!job) throw new CodexJobError("job_not_runnable");
     this.aborters.set(id, controller);
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const result = await executor.execute({
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          if (controller.signal.aborted) {
+            reject(new Error("executor_cancelled"));
+            return;
+          }
+          timedOut = true;
+          controller.abort();
+          reject(new Error("executor_timeout"));
+        }, this.executionTimeoutMs);
+      });
+      const execution = executor.execute({
         job: structuredClone(job), signal: controller.signal,
         log: (text, level = "info") => this.appendLog(id, text, level),
       });
+      const result = await Promise.race([execution, timeout]);
       return this.options.store.runExclusive(() => {
         const current = this.options.store.get(id)!;
-        if (current.status === "cancelling" || controller.signal.aborted) {
+        if (current.status === "cancelling") {
+          current.status = "cancelled";
+          delete current.result;
+        } else if (timedOut) {
+          current.status = "failed";
+          current.errorCode = "executor_timeout";
+          delete current.result;
+        } else if (controller.signal.aborted) {
           current.status = "cancelled";
           delete current.result;
         } else {
@@ -342,14 +370,15 @@ export class CodexJobService {
     } catch {
       return this.options.store.runExclusive(() => {
         const current = this.options.store.get(id)!;
-        current.status = controller.signal.aborted || current.status === "cancelling" ? "cancelled" : "failed";
-        if (current.status === "failed") current.errorCode = "executor_failed";
+        current.status = current.status === "cancelling" || controller.signal.aborted && !timedOut ? "cancelled" : "failed";
+        if (current.status === "failed") current.errorCode = timedOut ? "executor_timeout" : "executor_failed";
         else delete current.errorCode;
         current.updatedAt = this.now();
         this.options.store.put(current);
         return current;
       });
     } finally {
+      if (timer) clearTimeout(timer);
       this.aborters.delete(id);
     }
   }
