@@ -2018,25 +2018,60 @@
     },
     {
       "name": "factory.status",
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-      "scopes": ["factory:read"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:read"
+      ],
       "confirmation": "none",
       "effect": "read",
-      "resultSchema": { "type": "object", "required": ["online"], "properties": {} },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "online"
+        ],
+        "properties": {}
+      },
       "availability": "planned",
-      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "GET", "path": "/v1/remote/factory" },
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/factory"
+      },
       "bindings": {},
       "authorization": "Authenticated principal and factory workspace grant. A stale heartbeat is offline; status reads never start or stop workers."
     },
     {
       "name": "factory.pause",
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
-      "scopes": ["factory:control"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "scopes": [
+        "factory:control"
+      ],
       "confirmation": "required",
       "effect": "write",
-      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
       "availability": "planned",
-      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/factory/pause" },
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/factory/pause"
+      },
       "bindings": {},
       "authorization": "Owner confirmation is bound to command ID and catalog version. This command is queued for the local worker; it does not expose a PC port."
     },
@@ -2044,16 +2079,43 @@
       "name": "task.resume",
       "inputSchema": {
         "type": "object",
-        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 }, "version": { "type": "integer", "minimum": 0 } },
-        "required": ["taskId", "version"],
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
         "additionalProperties": false
       },
-      "scopes": ["task:control"],
+      "scopes": [
+        "task:control"
+      ],
       "confirmation": "required",
       "effect": "write",
-      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
       "availability": "planned",
-      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/tasks/{taskId}/resume" },
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/resume"
+      },
       "bindings": {},
       "authorization": "Owner confirmation is bound to the target task ID, current version, command ID and catalog version. The worker must recheck the task version before acting."
     },
@@ -2061,16 +2123,43 @@
       "name": "task.stop",
       "inputSchema": {
         "type": "object",
-        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 }, "version": { "type": "integer", "minimum": 0 } },
-        "required": ["taskId", "version"],
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "taskId",
+          "version"
+        ],
         "additionalProperties": false
       },
-      "scopes": ["task:control"],
+      "scopes": [
+        "task:control"
+      ],
       "confirmation": "required",
       "effect": "write",
-      "resultSchema": { "type": "object", "required": ["commandId", "status"], "properties": {} },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status"
+        ],
+        "properties": {}
+      },
       "availability": "planned",
-      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "POST", "path": "/v1/remote/tasks/{taskId}/stop" },
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "POST",
+        "path": "/v1/remote/tasks/{taskId}/stop"
+      },
       "bindings": {},
       "authorization": "Owner confirmation is bound to the target task ID, current version, command ID and catalog version. The worker must recheck the task version before acting."
     },
@@ -2078,16 +2167,37 @@
       "name": "review.results",
       "inputSchema": {
         "type": "object",
-        "properties": { "taskId": { "type": "string", "minLength": 1, "maxLength": 120 } },
-        "required": ["taskId"],
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "taskId"
+        ],
         "additionalProperties": false
       },
-      "scopes": ["review:read"],
+      "scopes": [
+        "review:read"
+      ],
       "confirmation": "none",
       "effect": "read",
-      "resultSchema": { "type": "object", "required": ["items"], "properties": {} },
+      "resultSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {}
+      },
       "availability": "planned",
-      "transport": { "service": "careeron", "authentication": "v1-service-token", "method": "GET", "path": "/v1/remote/reviews/{taskId}" },
+      "transport": {
+        "service": "careeron",
+        "authentication": "v1-service-token",
+        "method": "GET",
+        "path": "/v1/remote/reviews/{taskId}"
+      },
       "bindings": {},
       "authorization": "Authenticated principal can read only review results for granted tasks. Review retry is a separate command."
     },
@@ -2308,20 +2418,7 @@
       "name": "evidence.ai_usage",
       "inputSchema": {
         "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{1,80}$"
-          },
-          "submissionId": {
-            "type": "string",
-            "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
-          }
-        },
-        "required": [
-          "projectId"
-        ],
-        "additionalProperties": false
+        "$ref": "../command-io.schema.json#/$defs/aiUsageEvidenceInput"
       },
       "scopes": [
         "activity:read"
@@ -2330,19 +2427,7 @@
       "effect": "read",
       "resultSchema": {
         "type": "object",
-        "required": [
-          "schemaVersion",
-          "projectId",
-          "items",
-          "totals",
-          "nativeArtifacts",
-          "nativeTotals",
-          "submission",
-          "rules",
-          "comparison",
-          "submissionAuthorized",
-          "generatedWithAi"
-        ]
+        "$ref": "../command-io.schema.json#/$defs/aiUsageEvidenceResult"
       },
       "availability": "backend_only",
       "transport": {

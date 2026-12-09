@@ -16,7 +16,7 @@ Every command declares name, inputSchema, scopes, confirmation, effect, canonica
 | company.status | GET /api/company/readiness | work:read / none | Existing Enterprise readiness report; uses enterprise-token rather than a v1 service token |
 | portfolio.build | Proposed Studio POST /api/v1/drafts | draft:write / required | Private DRAFT envelope with revision, warnings, source references and permitted next draft actions |
 
-`command-io.schema.json` defines typed input/result contracts for these seven commands and `fixtures/io.json` supplies synthetic examples. The existing allowlisted schema validator now supports whole-document refs as well as $defs refs. The verify checker compares catalog references to these schemas and validates the fixture values. Behavior tests independently validate actual preparation/decision ledger outputs, scrum handler outputs and company readiness reports using synthetic stores only.
+`command-io.schema.json` defines typed input/result contracts for these eight commands and `fixtures/io.json` supplies synthetic examples, including the read-only F-4 AI evidence response. The existing allowlisted schema validator now supports whole-document refs as well as $defs refs. The verify checker compares catalog references to these schemas and validates the fixture values. Behavior tests independently validate actual preparation/decision ledger outputs, scrum handler outputs and company readiness reports using synthetic stores only.
 
 ## Mobile Remote Operations command surface (planned)
 
@@ -36,7 +36,7 @@ The planned Studio contract maps the local `JEBRIS-TOOLS.v1.json` draft.create p
 
 - implemented describes a currently existing adapter; backend_only describes a backend without adding an adapter; planned stays unavailable. `adapterReady` in generated descriptions is not authentication or operation approval.
 - Backend-only and planned commands are present in the full registry but are not inserted into MCP, CLI or the existing devlog manifest. Creating an adapter remains the owning W-1/J-1/PS task.
-- Exact MCP input/availability, CLI help/usage and synthetic JSON/CSV projections, complete devlog manifest, registered methods/base scopes/write flags and the seven concrete I/O contracts are checked offline.
+- Exact MCP input/availability, CLI help/usage and synthetic JSON/CSV projections, complete devlog manifest, registered methods/base scopes/write flags and the eight concrete I/O contracts are checked offline.
 - Per-intent devlog conditional scopes remain a reviewed mapping of its current handler branch. These checks are not a proof of every handler branch or every backend response variant. New types in the seven completed contracts use the shared schema validator; older adapter probes still check their declared result keys.
 
 ```powershell

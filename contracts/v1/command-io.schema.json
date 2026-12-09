@@ -11,7 +11,8 @@
         "team.scrum_draft",
         "company.status",
         "portfolio.build",
-        "proposal.get"
+        "proposal.get",
+        "evidence.ai_usage"
       ]
     },
     "direction": {
@@ -461,6 +462,177 @@
           "$ref": "./common.schema.json#/$defs/revision"
         }
       }
+    },
+    "aiUsageEvidenceInput": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "submissionId": {
+          "type": "string",
+          "pattern": "^SUB-[A-Za-z0-9_-]{4,76}$"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    },
+    "aiUsageEvidenceResult": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "items",
+        "totals",
+        "nativeArtifacts",
+        "nativeTotals",
+        "submission",
+        "rules",
+        "comparison",
+        "submissionAuthorized",
+        "generatedWithAi"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "projectId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "coverage": {
+          "enum": [
+            "recorded_commits_and_design_versions"
+          ]
+        },
+        "nativeArtifactCoverage": {
+          "enum": [
+            "recorded_declarations_and_unknowns",
+            "not_recorded"
+          ]
+        },
+        "declarationVerifiedBySystem": {
+          "const": false
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1000
+        },
+        "totals": {
+          "type": "object",
+          "required": [
+            "records",
+            "assisted",
+            "unassisted",
+            "unknown"
+          ],
+          "properties": {
+            "records": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "assisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unassisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "nativeArtifacts": {
+          "type": "array",
+          "maxItems": 1000
+        },
+        "nativeTotals": {
+          "type": "object",
+          "required": [
+            "records",
+            "assisted",
+            "unassisted",
+            "unknown"
+          ],
+          "properties": {
+            "records": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "assisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unassisted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "submission": {},
+        "unknownRatio": {
+          "type": "object",
+          "required": [
+            "numerator",
+            "denominator",
+            "value"
+          ],
+          "properties": {
+            "numerator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "value": {}
+          },
+          "additionalProperties": true
+        },
+        "rules": {
+          "type": "object"
+        },
+        "comparison": {
+          "type": "object",
+          "required": [
+            "status",
+            "complianceVerified",
+            "outputPermissionVerified"
+          ],
+          "properties": {
+            "status": {
+              "const": "needs_review"
+            },
+            "complianceVerified": {
+              "const": false
+            },
+            "outputPermissionVerified": {
+              "const": false
+            }
+          },
+          "additionalProperties": true
+        },
+        "submissionAuthorized": {
+          "const": false
+        },
+        "generatedWithAi": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
     }
   },
   "allOf": [
@@ -726,6 +898,44 @@
         "properties": {
           "value": {
             "$ref": "./proposal.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "evidence.ai_usage"
+          },
+          "direction": {
+            "const": "input"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/aiUsageEvidenceInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "command": {
+            "const": "evidence.ai_usage"
+          },
+          "direction": {
+            "const": "result"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "./command-io.schema.json#/$defs/aiUsageEvidenceResult"
           }
         }
       }

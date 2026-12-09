@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · F-4 공유 증빙 응답 fixture · `7a5d77c`
+
+- [완료 범위] `evidence.ai_usage` 입력·응답을 `command-io.schema.json`의 typed contract로 연결하고, 미선언 네이티브 산출물의 합성 GET 응답 fixture를 추가했다. F-4 catalog 갱신기와 generated surfaces도 동기화했다. feature-list는 `in_progress` 유지 및 2026-12-10 근거 갱신.
+- [증거] catalog/surfaces 생성 성공, `git diff --check` 통과. automated tests는 실행하지 않았다. 제브리스에서는 PR #2·#3가 각각 `c9e21df`·`9b62f78`로 fork develop에 병합돼 입력/UI와 API adapter가 연결됐다.
+- [경계/다음] 이 fixture는 합성 구조 일치만 설명하며 실제 artifact 사실성·파일 byte hash·대회 규정 준수·제출 권한을 증명하지 않는다. 운영 API/token/grant·AI 호출은 없다. F-4는 직접 포털 연결 및 별도 실환경 정책 검수가 남아 `in_progress`다.
+
 ### 2026-12-10 · F-4 제출 증빙 바인딩 · `9b62f78`
 
 - [완료 범위] 제브리스에 `evidence.bind_submission` 수동 manifest 입력을 연결했다. 입력은 project/submission/version, file ID·선언 digest, 기존 artifact/activity 참조만 받고, 현재 증빙 원장과 비교한다. 확인은 submission ID·manifest digest에 묶이며, API가 현재 project version·artifact 단계·참조 digest를 다시 검사한다. 응답과 확인 카드는 파일 해시 검증 및 제출 승인이 아님을 표시한다.

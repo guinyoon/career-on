@@ -252,5 +252,78 @@
       "createdAt": "2026-12-02T09:00:00+09:00"
     },
     "schemaVersion": 1
+  },
+  {
+    "command": "evidence.ai_usage",
+    "direction": "input",
+    "value": {
+      "projectId": "PRJ-fixture"
+    },
+    "schemaVersion": 1
+  },
+  {
+    "command": "evidence.ai_usage",
+    "direction": "result",
+    "value": {
+      "schemaVersion": 1,
+      "projectId": "PRJ-fixture",
+      "coverage": "recorded_commits_and_design_versions",
+      "nativeArtifactCoverage": "recorded_declarations_and_unknowns",
+      "declarationVerifiedBySystem": false,
+      "items": [],
+      "totals": {
+        "records": 0,
+        "assisted": 0,
+        "unassisted": 0,
+        "unknown": 0
+      },
+      "nativeArtifacts": [
+        {
+          "artifactId": "ART-fixture1",
+          "taskId": "TASK-fixture1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "projectVersion": 2,
+          "currentContext": true,
+          "aiAssisted": "unknown",
+          "declarationBasis": "not_declared",
+          "declarationVerifiedBySystem": false
+        }
+      ],
+      "nativeTotals": {
+        "records": 1,
+        "assisted": 0,
+        "unassisted": 0,
+        "unknown": 1
+      },
+      "submission": null,
+      "unknownRatio": {
+        "numerator": 0,
+        "denominator": 0,
+        "value": null
+      },
+      "rules": {
+        "state": "current_approved",
+        "scope": "application_assistance",
+        "projectVersion": 2,
+        "briefDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "aiRules": "합성 규정: 결과물별 검토 필요",
+        "applicationAiUse": "allowed_with_limits",
+        "notes": "합성 자료",
+        "sourceReferences": [],
+        "deadlineElapsed": false,
+        "officialFactsVerifiedBySystem": false
+      },
+      "comparison": {
+        "status": "needs_review",
+        "reasons": [
+          "native_artifact_declarations_not_recorded"
+        ],
+        "complianceVerified": false,
+        "outputPermissionVerified": false
+      },
+      "submissionAuthorized": false,
+      "generatedWithAi": false
+    },
+    "schemaVersion": 1
   }
 ]
