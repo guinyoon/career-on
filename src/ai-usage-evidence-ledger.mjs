@@ -83,8 +83,16 @@ export function createAiEvidenceMetadata(db,{clock=Date.now}={}){
  return {
   declare(context){return write('ai_artifact_declaration','artifact_id',{...context,id:context.input.artifactId});},
   bind(context){return write('ai_submission_manifest','submission_id',{...context,id:context.input.submissionId});},
-  declaration(workspace,projectId,id){return readStored(db.prepare('SELECT * FROM ai_artifact_declaration WHERE workspace=? AND project_id=? AND artifact_id=?').get(workspace,projectId,id),validateArtifactDeclaration);},
-  manifest(workspace,projectId,id){return readStored(db.prepare('SELECT * FROM ai_submission_manifest WHERE workspace=? AND project_id=? AND submission_id=?').get(workspace,projectId,id),value=>{fields(value,['input','activityDigests']);validateSubmission(value.input);if(!Array.isArray(value.activityDigests)||value.activityDigests.length>2000)throw Error();const ids=new Set();for(const entry of value.activityDigests){fields(entry,['activityId','digest']);if(typeof entry.activityId!=='string'||!identifier.test(entry.activityId)||typeof entry.digest!=='string'||!digest.test(entry.digest)||ids.has(entry.activityId))throw Error();ids.add(entry.activityId);}});},
+  declaration(workspace,projectId,id){
+   const value=readStored(db.prepare('SELECT * FROM ai_artifact_declaration WHERE workspace=? AND project_id=? AND artifact_id=?').get(workspace,projectId,id),validateArtifactDeclaration);
+   if(value&&value.artifactId!==id)error('contract_violation','stored artifact identifier differs');
+   return value;
+  },
+  manifest(workspace,projectId,id){
+   const value=readStored(db.prepare('SELECT * FROM ai_submission_manifest WHERE workspace=? AND project_id=? AND submission_id=?').get(workspace,projectId,id),stored=>{fields(stored,['input','activityDigests']);validateSubmission(stored.input);if(!Array.isArray(stored.activityDigests)||stored.activityDigests.length>2000)throw Error();const ids=new Set();for(const entry of stored.activityDigests){fields(entry,['activityId','digest']);if(typeof entry.activityId!=='string'||!identifier.test(entry.activityId)||typeof entry.digest!=='string'||!digest.test(entry.digest)||ids.has(entry.activityId))throw Error();ids.add(entry.activityId);}});
+   if(value&&value.input.submissionId!==id)error('contract_violation','stored submission identifier differs');
+   return value;
+  },
  };
 }
 export function projectNativeEvidence(projectsDb,metadata,workspace,projectId){

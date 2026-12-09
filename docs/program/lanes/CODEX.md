@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-09 · F-4 persisted metadata identity check · `becfd00`
+
+- `artifactId` and `submissionId` inside persisted AI evidence metadata must match the SQLite key used to retrieve each row. A mismatch now fails with `contract_violation`.
+- `node --check src/ai-usage-evidence-ledger.mjs`, `node scripts/check-feature-list.mjs`, and `git diff --check` passed. Automated tests were not run.
+- F-4 remains `in_progress`; declaration editing UI/API, shared response fixtures, and real artifact/policy verification remain. No AI call, operating activation, or real grant creation.
+
 ### 2026-12-09 · BOT-02 model request timeout boundary · 작업 브랜치
 
 - `/model` catalog lookup defers its ephemeral Discord response before waiting, then edits with the catalog or timeout result. Custom model catalog lookup and GPT/Codex/custom adapter calls receive an `AbortSignal`, with a default 90-second request timeout configurable from 1–120 seconds. Timeout returns `request_timeout`; it never silently falls back to GPT. Codex job executions have a default 15-minute, configurable 1-second–60-minute hard timeout and persist `executor_timeout`.
