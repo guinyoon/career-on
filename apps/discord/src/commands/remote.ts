@@ -183,7 +183,7 @@ function formatCommand(command: ReturnType<MobileCommandLedger["submit"]>): stri
 
 function formatTarget(target: { targetId?: string; targetVersion?: number }): string {
   if (target.targetId && target.targetVersion !== undefined) {
-    return `대상 작업 \`${escapeInlineCode(target.targetId)}\` · 버전 ${target.targetVersion}`;
+    return `대상 작업 \`${escapeInlineCode(target.targetId)}\` · 대상 버전: ${target.targetVersion}`;
   }
   return "대상 공장 전체";
 }
