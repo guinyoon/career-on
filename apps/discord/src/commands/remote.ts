@@ -82,7 +82,10 @@ export class MobileOpsDiscordAdapter {
             new ButtonBuilder().setCustomId(customId).setLabel("요청 승인").setStyle(ButtonStyle.Danger),
           );
           await interaction.reply({
-            content: `명령 **${queued.command}**를 등록했어요. 대상과 버전을 확인한 뒤 승인해 주세요.\n명령 ID: \`${queued.commandId}\`\n대상 버전: ${(payload as { version?: number }).version ?? "공장 전체"}`,
+            content: `명령 **${queued.command}**를 등록했어요. 아래 대상을 확인한 뒤 승인해 주세요.\n${formatTarget({
+              ...(typeof taskId === "string" ? { targetId: taskId } : {}),
+              ...(typeof version === "number" ? { targetVersion: version } : {}),
+            })}\n명령 ID: \`${queued.commandId}\``,
             components: [row], ephemeral: true,
           });
           return;
@@ -108,7 +111,7 @@ export class MobileOpsDiscordAdapter {
             .setCustomId(`mro:confirm:v1:${command.id}:${command.catalogVersion}`)
             .setLabel(command.command.slice(0, 80))
             .setStyle(ButtonStyle.Danger));
-          return `• **${command.command}** · \`${command.id}\` · 버전 ${command.targetVersion ?? "공장"}`;
+          return `• **${command.command}** · ${formatTarget(command)} · 명령 \`${command.id}\``;
         });
         await interaction.reply({ content: `승인 대기 명령\n${lines.join("\n")}`, components: [row], ephemeral: true });
         return;
@@ -157,7 +160,7 @@ export class MobileOpsDiscordAdapter {
     try {
       const command = this.options.ledger.confirm(match[1]!, principal, Number(match[2]), this.now());
       await interaction.update({
-        content: `✅ ${command.command} 명령을 PC 배차 대기열에 넣었습니다.\n명령 ID: \`${command.id}\``,
+        content: `✅ ${command.command} 명령을 PC 배차 대기열에 넣었습니다.\n${formatTarget(command)}\n명령 ID: \`${command.id}\``,
         components: [statusRow(command.id, command.catalogVersion)],
       });
     } catch (error) {
@@ -175,7 +178,18 @@ export class MobileOpsDiscordAdapter {
 function formatCommand(command: ReturnType<MobileCommandLedger["submit"]>): string {
   const result = command.result === undefined ? "" : `\n결과: \`${JSON.stringify(command.result).slice(0, 900)}\``;
   const failure = command.errorCode ? `\n오류: ${command.errorCode}` : "";
-  return `명령 **${command.command}** · 상태 **${command.status}**\n명령 ID: \`${command.id}\`${failure}${result}`;
+  return `명령 **${command.command}** · 상태 **${command.status}**\n${formatTarget(command)}\n명령 ID: \`${command.id}\`${failure}${result}`;
+}
+
+function formatTarget(target: { targetId?: string; targetVersion?: number }): string {
+  if (target.targetId && target.targetVersion !== undefined) {
+    return `대상 작업 \`${escapeInlineCode(target.targetId)}\` · 버전 ${target.targetVersion}`;
+  }
+  return "대상 공장 전체";
+}
+
+function escapeInlineCode(value: string): string {
+  return value.replace(/[\\`*_{}\[\]()#+\-.!|<>]/gu, "\\$&");
 }
 
 function statusRow(commandId: string, catalogVersion: number): ActionRowBuilder<ButtonBuilder> {

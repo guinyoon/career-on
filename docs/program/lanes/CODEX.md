@@ -123,10 +123,15 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-09 · MRO-03 Discord result status button · 작업 브랜치
+### 2026-12-09 · MRO-03 approval target display · 작업 브랜치
+
+- Approval request, pending approval list, confirmation, and status cards now display the stored task ID and expected version; task identifiers are escaped for Discord inline-code rendering. Factory-wide commands show “대상 공장 전체.”
+- Independent review found no blocking issue; feature-list consistency and `git diff --check` passed. Display-only change; no command payload or stored target changes. Tests/typecheck not run.
+
+### 2026-12-09 · MRO-03 Discord result status button · PR #31 `cef40d9`
 
 - Added a read-only “결과 확인” button after owner approval. Its custom ID carries the command ID and catalog version; the handler rechecks the clicking principal, command ownership, and catalog version before rendering current status.
-- Tests/typecheck not run. Discord registration/login, worker/relay, AI calls, and tokens remain untouched. MRO-03 stays `in_progress` for real-account/device verification and completed result routing.
+- Independent review and CI `48227732296` passed; merge commit `cef40d9f8fe6c54b021b1bf55ec9ec3de37ea813`. Discord registration/login, worker/relay, AI calls, and tokens remain untouched. MRO-03 stays `in_progress` for real-account/device verification and completed result routing.
 
 ### 2026-12-09 · MRO-02 outbound relay response bound · 작업 브랜치
 
