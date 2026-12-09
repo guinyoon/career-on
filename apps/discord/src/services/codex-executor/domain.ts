@@ -323,6 +323,7 @@ export class CodexJobService {
     this.aborters.set(id, controller);
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
     try {
       const timeout = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -335,11 +336,17 @@ export class CodexJobService {
           reject(new Error("executor_timeout"));
         }, this.executionTimeoutMs);
       });
+      const cancelled = new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+          if (!timedOut) reject(new Error("executor_cancelled"));
+        };
+        controller.signal.addEventListener("abort", onAbort, { once: true });
+      });
       const execution = executor.execute({
         job: structuredClone(job), signal: controller.signal,
         log: (text, level = "info") => this.appendLog(id, text, level),
       });
-      const result = await Promise.race([execution, timeout]);
+      const result = await Promise.race([execution, timeout, cancelled]);
       return this.options.store.runExclusive(() => {
         const current = this.options.store.get(id)!;
         if (current.status === "cancelling") {
@@ -379,6 +386,7 @@ export class CodexJobService {
       });
     } finally {
       if (timer) clearTimeout(timer);
+      if (onAbort) controller.signal.removeEventListener("abort", onAbort);
       this.aborters.delete(id);
     }
   }
