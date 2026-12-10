@@ -14,11 +14,15 @@ export function createRoleTaskCoordinatorIfEnabled(env: Readonly<Record<string, 
   if (env.ROLE_TASK_COORDINATOR_ENABLED !== "true") return undefined;
   const iseolToken = required(env.ROLE_TASK_ISEOL_TOKEN, "role_task_iseol_token_required");
   const guinyoonToken = required(env.ROLE_TASK_GUINYOON_TOKEN, "role_task_guinyoon_token_required");
+  const iseolWorkerId = env.ROLE_TASK_ISEOL_WORKER_ID?.trim() || "iseol-server";
+  const guinyoonWorkerId = env.ROLE_TASK_GUINYOON_WORKER_ID?.trim() || "guinyoon-server";
   if (iseolToken.length < 24 || guinyoonToken.length < 24 || iseolToken === guinyoonToken) throw new Error("role_task_tokens_must_be_distinct_and_strong");
+  if (!/^[A-Za-z0-9._:-]{1,120}$/u.test(iseolWorkerId) || !/^[A-Za-z0-9._:-]{1,120}$/u.test(guinyoonWorkerId)
+    || iseolWorkerId === guinyoonWorkerId) throw new Error("role_task_worker_ids_must_be_distinct_and_valid");
   const ledger = new SQLiteRoleTaskLedger(env.ROLE_TASK_DATABASE?.trim() || "data/role-tasks.sqlite");
   return { enabled: true, ledger, apiOptions: { ledger, resolveWorker: createRoleWorkerTokenResolver([
-    { token: iseolToken, role: "iseol", workerId: "iseol-server" },
-    { token: guinyoonToken, role: "guinyoon", workerId: "guinyoon-server" },
+    { token: iseolToken, role: "iseol", workerId: iseolWorkerId },
+    { token: guinyoonToken, role: "guinyoon", workerId: guinyoonWorkerId },
   ]) } };
 }
 

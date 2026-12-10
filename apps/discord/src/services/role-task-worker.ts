@@ -43,7 +43,7 @@ export class RoleTaskWorker {
   }
 
   async processOnce(signal: AbortSignal): Promise<"idle" | "completed" | "failed"> {
-    const claimResponse = await this.request("/v1/role-tasks/claim", { waitMs: 0, leaseMs: 300_000 }, signal);
+    const claimResponse = await this.request("/v1/role-tasks/claim", { workerId: this.options.workerId, waitMs: 0, leaseMs: 300_000 }, signal);
     if (!claimResponse.ok) throw new Error(`role_task_claim_http_${claimResponse.status}`);
     const claim = responseSchema.safeParse(await claimResponse.json());
     if (!claim.success) throw new Error("invalid_role_task_claim_response");

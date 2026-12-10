@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { RoleTaskError, SQLiteRoleTaskLedger, roleTaskRoleSchema, type RoleTaskRole } from "./role-task-ledger.js";
 
-const claimSchema = z.object({ waitMs: z.literal(0), leaseMs: z.number().int().min(1_000).max(900_000).default(60_000) }).strict();
+const claimSchema = z.object({ workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), waitMs: z.literal(0), leaseMs: z.number().int().min(1_000).max(900_000).default(60_000) }).strict();
 const renewSchema = z.object({ leaseToken: z.string().min(16).max(200), leaseMs: z.number().int().min(1_000).max(900_000) }).strict();
 const resultSchema = z.object({ leaseToken: z.string().min(16).max(200), state: z.enum(["completed", "failed"]),
   result: z.record(z.string(), z.unknown()).optional(), errorCode: z.string().regex(/^[a-z0-9_:-]{1,80}$/u).optional(), now: z.number().int().positive() }).strict();
@@ -27,6 +27,7 @@ export function createRoleTaskApi(options: RoleTaskApiOptions) {
       if (path === "/v1/role-tasks/claim" && request.method === "POST") {
         const body = claimSchema.safeParse(await readJson(request));
         if (!body.success) return send(response, 400, { error: "invalid_claim" });
+        if (body.data.workerId !== worker.workerId) return send(response, 403, { error: "worker_identity_mismatch" });
         const task = options.ledger.claimNext(worker.role, worker.workerId, now(), body.data.leaseMs);
         return send(response, 200, { task: task ? publicTask(task) : null });
       }

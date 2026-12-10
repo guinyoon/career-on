@@ -771,7 +771,7 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 `role-task-ledger.ts`는 역할별 작업을 SQLite에 저장하고, `role-task-api.ts`는 기존 integration HTTP server에 인증 handler만 제공한다. 두 봇 서버는 `role-task-worker.ts`로 coordinator를 HTTPS outbound polling하며 listener를 열지 않는다. coordinator의 HTTP listener는 기존 `WEBHOOK_HOST` 기본값인 `127.0.0.1`을 유지한다. 외부 접근에는 창업자가 설정한 TLS reverse proxy가 필요하다.
 
 - `ROLE_TASK_COORDINATOR_ENABLED=true`일 때만 coordinator 원장을 연다. `ROLE_TASK_ISEOL_TOKEN`과 `ROLE_TASK_GUINYOON_TOKEN`은 각각 24자 이상이며 서로 달라야 한다. 파일은 `ROLE_TASK_DATABASE` 또는 `data/role-tasks.sqlite`에 둔다.
-- 각 bot host는 `ROLE_TASK_WORKER_ENABLED=true`, 자기 역할에 맞는 `ROLE_TASK_WORKER_ROLE`, `ROLE_TASK_COORDINATOR_URL`(HTTPS), `ROLE_TASK_WORKER_TOKEN`, `ROLE_TASK_WORKER_ID`를 설정해야 한다. coordinator 토큰과 worker token은 역할별로 일치해야 한다.
+- 각 bot host는 `ROLE_TASK_WORKER_ENABLED=true`, 자기 역할에 맞는 `ROLE_TASK_WORKER_ROLE`, `ROLE_TASK_COORDINATOR_URL`(HTTPS), `ROLE_TASK_WORKER_TOKEN`, `ROLE_TASK_WORKER_ID`를 설정해야 한다. worker ID는 coordinator의 `ROLE_TASK_ISEOL_WORKER_ID`(기본 `iseol-server`) 또는 `ROLE_TASK_GUINYOON_WORKER_ID`(기본 `guinyoon-server`)와 정확히 일치해야 한다. claim 시 bearer token의 역할·worker ID 조합도 검증한다.
 - GPT task handler는 해당 host의 `iseol` 또는 `guinyoon` profile만 사용한다. `codex.*` 작업은 구인윤 역할과 기획 digest·버전에 묶인 owner approval이 없으면 queue에 넣을 수 없다.
 - 만료된 queued task는 `expired`; lease를 잃은 실행은 외부 호출 여부가 불명확하므로 `uncertain`으로 남고 자동 재실행하지 않는다. provider token은 task payload에 넣지 않는다.
 

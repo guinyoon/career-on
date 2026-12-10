@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 worker credential binding 보강
+
+- [수정] task claim body의 `workerId`가 bearer credential에 고정된 역할/worker identity와 일치하는지 coordinator가 확인한다. coordinator는 역할별 worker ID를 명시 env 또는 `iseol-server`/`guinyoon-server` 기본값으로 바인딩한다.
+- [검증] 앱 위치 확인 후 typecheck/build, feature-list, diff checks 통과. 테스트는 미실행.
+
 ### 2026-12-11 · BOT-01 workflow 결과를 역할별 Discord bot으로 게시
 
 - [구현] project workflow publisher는 분리 coordinator mode에서 research를 GUINYOON, 토론 각 차례를 실제 이설/구인윤 역할별 `discord.publish` task로 분리한다. 리뷰의 Codex 결과와 GPT 독립 의견도 역할에 맞춰 게시한다. 각 server의 Discord worker는 자신의 client로만 발언하고 event marker·idempotency key로 재시도를 막으며 `allowedMentions`를 비운다.
