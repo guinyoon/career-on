@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 workflow 결과를 역할별 Discord bot으로 게시
+
+- [구현] project workflow publisher는 분리 coordinator mode에서 research를 GUINYOON, 토론 각 차례를 실제 이설/구인윤 역할별 `discord.publish` task로 분리한다. 리뷰의 Codex 결과와 GPT 독립 의견도 역할에 맞춰 게시한다. 각 server의 Discord worker는 자신의 client로만 발언하고 event marker·idempotency key로 재시도를 막으며 `allowedMentions`를 비운다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트는 추가·실행하지 않았다.
+- [미완] 기존 standalone `/debate` start/result·명시 멘션 inbox는 여전히 same-process two-client runtime이라 분리 서버 토론 경로에 붙지 않았다. 실제 Discord 채널 권한·메시지 검수, coordinator proxy/env 설정, 계정·worker 운영 검수도 남아 있다. 기본 비활성 및 외부 요청 미실행 유지.
+- [다음] direct debate command/mention route를 같은 원장에 연결하고, 취소·재시작·결과 불명에 대한 synthetic 검수와 API/worker 계약 검토를 이어간다.
+
 ### 2026-12-11 · BOT-01 두 서버 역할 작업 브리지 기초 · `feat/BOT-01-model-adapter`
 
 - [발견] 기존 `DualBotDebateApplication`은 두 Discord client와 SQLite를 한 Node 프로세스에서 사용한다. 별도 학교 서버 배치에서는 공통 작업 ID와 저장소가 공유되지 않으므로 단일 프로세스 wiring만으로는 목표를 만족하지 못한다.

@@ -8,6 +8,7 @@ import { createLocalCodexExecutor, parseCodexWorkspaceAllowlist } from "./servic
 import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
 import { startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
+import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
 import type { RoleTaskHandler, RoleTaskWorkerTask } from "./services/role-task-worker.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -104,11 +105,12 @@ function createCodexAdapter(): CodexDiscordAdapter {
   }
 }
 const codexAdapter = createCodexAdapter();
-const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "guinyoon", handlers: {
+client.once(Events.ClientReady, (readyClient) => {
+  const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "guinyoon", handlers: {
   ...createRoleTaskGptHandlers(chatgptClient, "guinyoon"),
   ...(roleCodexHandler ? { "codex.development": roleCodexHandler, "codex.review": roleCodexHandler } : {}),
-}, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
-client.once(Events.ClientReady, (readyClient) => {
+  "discord.publish": createRoleTaskDiscordPublisher(client),
+  }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
   console.log(`구인윤 봇 로그인 완료 · ${readyClient.user.tag} · 연결 서버 ${readyClient.guilds.cache.size}개`);
   if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=guinyoon");
 });

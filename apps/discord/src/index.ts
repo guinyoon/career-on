@@ -82,6 +82,7 @@ import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
+import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
 
 const client = new Client({
   intents: [
@@ -95,8 +96,6 @@ const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const chatgptClient = new ChatGPTPlanClient();
 const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
-const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: createRoleTaskGptHandlers(chatgptClient, "iseol"),
-  onError: (code) => console.warn(`Role task worker retry: ${code}`) });
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
   interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
@@ -264,12 +263,16 @@ const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
     },
   }), {
     workerId: `discord-${process.pid}`,
-    onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore),
+    onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore, roleTaskCoordinator?.ledger),
   })
   : undefined;
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
+  const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: {
+    ...createRoleTaskGptHandlers(chatgptClient, "iseol"),
+    "discord.publish": createRoleTaskDiscordPublisher(client),
+  }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
   if (projectWorkflowWorker) {
     const controller = new AbortController();
     void projectWorkflowWorker.run(controller.signal).catch(() => console.warn("Project workflow worker stopped"));

@@ -775,7 +775,7 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 - GPT task handler는 해당 host의 `iseol` 또는 `guinyoon` profile만 사용한다. `codex.*` 작업은 구인윤 역할과 기획 digest·버전에 묶인 owner approval이 없으면 queue에 넣을 수 없다.
 - 만료된 queued task는 `expired`; lease를 잃은 실행은 외부 호출 여부가 불명확하므로 `uncertain`으로 남고 자동 재실행하지 않는다. provider token은 task payload에 넣지 않는다.
 
-이 브리지는 현재 기본 비활성이다. 공모전/project workflow는 조사·기획 토론·GPT 리뷰를 역할별 task로 enqueue하고 결과를 workflow artifact로 기록한다. 개발·보안·코드 리뷰 단계는 승인 기획 digest를 붙여 구인윤 server의 Codex worker에 넘기며 Codex CLI workspace allowlist를 다시 확인한다. 기존 `/debate`의 직접 세션·멘션 대화는 아직 별도 서버 원장/outbox에 연결되지 않았다. 승인된 TLS 경로, 실제 서버 env, restart·취소·Discord 검수도 남아 있다. 이 상태들을 완료로 간주하지 않는다.
+이 브리지는 현재 기본 비활성이다. 공모전/project workflow는 조사·기획 토론·GPT 리뷰를 역할별 task로 enqueue하고 결과를 workflow artifact로 기록한다. 이설·구인윤 토론 발언과 리뷰 요약은 각자 역할 worker가 자기 Discord 계정으로 프로젝트 채널에 게시한다. 개발·보안·코드 리뷰 단계는 승인 기획 digest를 붙여 구인윤 server의 Codex worker에 넘기며 Codex CLI workspace allowlist를 다시 확인한다. 기존 `/debate`의 직접 세션·멘션 대화는 아직 별도 서버 원장/outbox에 연결되지 않았다. 승인된 TLS 경로, 실제 서버 env, restart·취소·Discord 검수도 남아 있다. 이 상태들을 완료로 간주하지 않는다.
 
 백엔드 연결:
 

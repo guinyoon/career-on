@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 export const roleTaskRoleSchema = z.enum(["iseol", "guinyoon"]);
-export const roleTaskKindSchema = z.enum(["gpt.research", "gpt.debate", "gpt.plan", "gpt.review", "codex.development", "codex.review"]);
+export const roleTaskKindSchema = z.enum(["gpt.research", "gpt.debate", "gpt.plan", "gpt.review", "codex.development", "codex.review", "discord.publish"]);
 const approvalSchema = z.object({ planDigest: z.string().regex(/^[a-f0-9]{64}$/u), ownerId: z.string().min(1).max(120), approvedAt: z.number().int().positive(), workflowVersion: z.number().int().positive() }).strict();
 export const roleTaskInputSchema = z.object({
   id: z.string().min(8).max(120).default(() => randomUUID()),

@@ -31,7 +31,7 @@
 - **GUINYOON worker:** `guinyoon` profile로만 사업/기술 제안·adjudication을 수행하고, 구인윤 Discord client로 자신의 발언을 게시한다. 승인 뒤 Codex job도 이 서버의 명시 allowlist workspace에서 수행한다.
 - **Owner:** 어느 앱에서든 작업을 만들고 상태를 확인하지만, 계획 승인·개발 시작·취소/재개는 owner identity 및 workflow version에 묶인다.
 - **Task lifecycle:** 현재 원장 계약은 `queued → leased → completed|failed|uncertain|expired`다. 만료 lease는 provider/Discord 효과가 이미 일어났을 수 있어 `uncertain`으로 격리하고 자동 재실행하지 않는다. 각 lease는 worker role·task ID·workflow version·claim token에 묶인다. Codex task는 구인윤 역할이어야 하고 승인된 기획의 SHA-256, owner, 시각, workflow version을 포함해야 한다.
-- **Discord publication:** coordinator outbox가 role, event ID, target channel, root message, version을 고정한다. 역할 worker는 자신의 봇으로만 게시하고 전송 결과를 ack한다. uncertain send는 자동 재전송하지 않는다.
+- **Discord publication:** project workflow의 coordinator queue가 `discord.publish` role task에 event marker·target channel·workflow version을 고정한다. 역할 worker는 자신의 봇으로만 게시하고 message ID를 ack한다. 같은 event marker는 최근 메시지에서 확인해 중복을 줄이고, send 결과 불명은 task를 `uncertain`으로 두며 자동 재전송하지 않는다. 기존 standalone `/debate` outbox는 아직 분리 서버에 연결해야 한다.
 
 ## 검증·운영 경계
 
