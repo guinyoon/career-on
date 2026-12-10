@@ -1,12 +1,13 @@
-import { Dpapi, isPlatformSupported } from "@primno/dpapi";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { readPlanningBrief, type PlanningBrief } from "./planning-brief.js";
+import { assertChatGPTProfileStoreWritable, ChatGPTProfileStoreError, decryptChatGPTProfileStore, encryptChatGPTProfileStore } from "./chatgpt-profile-store.js";
+import { buildCollectionInstructions, readCollectionBrief, type CollectionBrief } from "./collection-brief.js";
 
 const ISSUER = "https://auth.openai.com";
 const AUTH_URL = `${ISSUER}/api/accounts/authorize`;
@@ -19,6 +20,7 @@ const storageRoot = process.env.CHATGPT_PLAN_STORAGE_DIR?.trim()
   || (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "GUINYOON") : "data");
 const profilesPath = resolve(process.env.CHATGPT_PLAN_PROFILES_FILE?.trim() || join(storageRoot, "chatgpt-plan-profiles.dpapi"));
 const hostPath = resolve(process.env.CHATGPT_PLAN_HOST_FILE?.trim() || join(storageRoot, "chatgpt-plan-host.json"));
+const dpapi = process.platform === "win32" ? await import("@primno/dpapi") : undefined;
 
 export type ChatGPTProfileName = "guinyoon" | "iseol";
 type Profile = {
@@ -41,13 +43,18 @@ export class ChatGPTPlanError extends Error {
 export class ChatGPTPlanClient {
   private signInPending = false;
   private planningBrief?: Promise<PlanningBrief>;
+  private collectionBrief?: Promise<CollectionBrief>;
 
   isConnected(name: ChatGPTProfileName): boolean {
     return Boolean(this.readStore().profiles[name]?.scopes.includes("chatgpt.tokens.use.direct"));
   }
 
   async connect(name: ChatGPTProfileName, onAuthorizationReady?: (url: string) => void): Promise<void> {
-    if (!isPlatformSupported) throw new ChatGPTPlanError("windows_dpapi_required");
+    try { assertChatGPTProfileStoreWritable({ platform: process.platform, storageKey: process.env.CHATGPT_PLAN_STORAGE_KEY }); }
+    catch (error) {
+      if (error instanceof ChatGPTProfileStoreError) throw new ChatGPTPlanError(error.code);
+      throw error;
+    }
     if (this.signInPending) throw new ChatGPTPlanError("signin_already_pending");
     this.signInPending = true;
     try { await this.signIn(name, onAuthorizationReady); } finally { this.signInPending = false; }
@@ -76,14 +83,15 @@ export class ChatGPTPlanClient {
     text: string;
     model?: string;
   }): Promise<{ model: Model; text: string }> {
-    // Read the full founder guide locally before making any model or catalog request.
-    const brief = await this.getPlanningBrief();
+    // Read the relevant founder-supplied baseline before making any model or inference request.
+    const instructions = input.purpose === "plan"
+      ? buildPlanningInstructions("plan", await this.getPlanningBrief())
+      : buildCollectionInstructions(await this.getCollectionBrief());
     const models = await this.listModels(input.name);
     if (!models.length) throw new ChatGPTPlanError("no_models_available");
     const model = input.model ? models.find((candidate) => candidate.slug === input.model) : models[0];
     if (!model) throw new ChatGPTPlanError("model_not_available");
     const profile = await this.freshProfile(input.name);
-    const instructions = buildPlanningInstructions(input.purpose, brief);
     const response = await fetch(`${RESOURCE}/responses`, {
       method: "POST",
       headers: { authorization: `Bearer ${profile.accessToken}`, "content-type": "application/json" },
@@ -107,6 +115,15 @@ export class ChatGPTPlanClient {
     try { return await pending; }
     catch (error) {
       if (this.planningBrief === pending) this.planningBrief = undefined;
+      throw error;
+    }
+  }
+
+  private async getCollectionBrief(): Promise<CollectionBrief> {
+    const pending = this.collectionBrief ??= readCollectionBrief();
+    try { return await pending; }
+    catch (error) {
+      if (this.collectionBrief === pending) this.collectionBrief = undefined;
       throw error;
     }
   }
@@ -193,8 +210,13 @@ export class ChatGPTPlanClient {
       throw new ChatGPTPlanError("credential_store_unavailable");
     }
     try {
-      const ciphertext = requireBufferFromBase64(encoded);
-      const plaintext = Buffer.from(Dpapi.unprotectData(ciphertext, null, "CurrentUser")).toString("utf8");
+      const plaintext = decryptChatGPTProfileStore(Buffer.from(encoded, "utf8"), {
+        platform: process.platform,
+        storageKey: process.env.CHATGPT_PLAN_STORAGE_KEY,
+        unprotectWindows: dpapi?.isPlatformSupported
+          ? (value) => Buffer.from(dpapi.Dpapi.unprotectData(value, null, "CurrentUser"))
+          : undefined,
+      }).toString("utf8");
       const parsed = JSON.parse(plaintext) as Store;
       if (!parsed || !parsed.profiles || typeof parsed.profiles !== "object") throw new Error("invalid_store");
       return parsed;
@@ -202,13 +224,27 @@ export class ChatGPTPlanClient {
   }
 
   private writeStore(store: Store): void {
-    if (!isPlatformSupported) throw new ChatGPTPlanError("windows_dpapi_required");
     const plaintext = Buffer.from(JSON.stringify(store), "utf8");
-    const ciphertext = Buffer.from(Dpapi.protectData(plaintext, null, "CurrentUser")).toString("base64");
+    let ciphertext: string;
+    try {
+      ciphertext = encryptChatGPTProfileStore(plaintext, {
+        platform: process.platform,
+        storageKey: process.env.CHATGPT_PLAN_STORAGE_KEY,
+        protectWindows: dpapi?.isPlatformSupported
+          ? (value) => Buffer.from(dpapi.Dpapi.protectData(value, null, "CurrentUser"))
+          : undefined,
+      });
+    } catch (error) {
+      if (error instanceof ChatGPTProfileStoreError) throw new ChatGPTPlanError(error.code);
+      throw error;
+    }
     const temporary = `${profilesPath}.${randomUUID()}.tmp`;
-    mkdirSync(dirname(profilesPath), { recursive: true });
-    writeFileSync(temporary, ciphertext, { encoding: "utf8", flag: "wx" });
+    mkdirSync(dirname(profilesPath), { recursive: true, mode: 0o700 });
+    writeFileSync(temporary, ciphertext, { encoding: "utf8", flag: "wx", mode: 0o600 });
     renameSync(temporary, profilesPath);
+    if (process.platform !== "win32") {
+      try { chmodSync(profilesPath, 0o600); } catch { throw new ChatGPTPlanError("credential_store_permissions_failed"); }
+    }
   }
 }
 
@@ -229,12 +265,6 @@ function requireStringFromFile(value: string): string {
   if (!value.trim()) throw new ChatGPTPlanError("empty_credential_file");
   return value.trim();
 }
-function requireBufferFromBase64(value: string): Buffer {
-  const decoded = Buffer.from(value, "base64");
-  if (!decoded.length) throw new ChatGPTPlanError("invalid_credential_file");
-  return decoded;
-}
-
 async function waitForOAuthCallback(
   redirect: URL,
   expectedState: string,

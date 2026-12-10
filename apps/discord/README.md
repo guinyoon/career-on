@@ -74,13 +74,13 @@ Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했
 
 ### 구인윤 GPT 기획·조사 명령
 
-새 GUINYOON 봇은 `/gpt connect`로 ChatGPT 계정을 브라우저에서 연결하고, `/gpt status`로 연결 상태를 확인합니다. 연결은 OpenAI의 Sign in with ChatGPT 로컬 앱 OAuth 절차를 사용합니다. Windows의 현재 사용자 계정에 묶인 DPAPI로 refresh/access/ID 토큰을 `%LOCALAPPDATA%\GUINYOON`에 암호화 저장하며, 토큰은 Discord나 로그로 보내지 않습니다. 다른 PC나 Windows 계정에서 같은 암호화 파일을 복사해 쓸 수 없습니다.
+새 GUINYOON 봇은 `/gpt connect`로 ChatGPT 계정을 브라우저에서 연결하고, `/gpt status`로 연결 상태를 확인합니다. 연결은 OpenAI의 Sign in with ChatGPT 로컬 앱 OAuth 절차를 사용합니다. Windows에서는 현재 사용자 계정에 묶인 DPAPI를 사용하고, Ubuntu 같은 비Windows 서버에서는 `CHATGPT_PLAN_STORAGE_KEY`의 별도 32바이트 비밀값으로 AES-256-GCM 암호화합니다. 저장 디렉터리는 0700, 자격 증명 파일은 0600 권한으로 씁니다. 토큰과 암호화 키는 Discord나 로그에 보내지 않습니다. Windows DPAPI 파일은 다른 장치로 옮겨 읽을 수 없으며, 서버는 해당 서버의 고정 host ID와 서버별 키로 별도 연결해야 합니다.
 
 구현 기준: [OpenAI 로컬 앱 로그인 문서](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [계정 및 토큰 보관](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [모델 및 Responses 요청](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
 
 `/gpt plan`은 기획, `/gpt research`는 웹 검색을 포함한 공모전 수집·조사를 실행합니다. 두 요청은 연결한 ChatGPT 계정을 사용하며 응답은 채널에 공개됩니다. 입력은 Discord 참여자가 볼 수 있으니 공개 가능한 내용만 입력하세요. `/gpt plan`은 요청 시작 전에 `GUINYOON_PLANNING_BRIEF_ZIP`의 v4.1 마스터와 lite를 읽어 적용하고, 공식 공고 양식에 맞춘 초안 작성 지침도 받습니다. `/gpt research`는 lite 기준으로 공식 공고와 정정 사항을 수집합니다. 기본 ZIP 경로는 `%USERPROFILE%\Downloads\기획-v4.1.zip`이며, 읽지 못하면 GPT 요청을 보내지 않습니다. `/gpt models profile:구인윤`은 선택 가능한 모델 ID를 보여줍니다. ChatGPT Plus 사용량은 이 앱만의 별도 한도가 아니며 사용자의 다른 연결 앱과 공유됩니다. 사용자는 ChatGPT 설정에서 앱 접근과 사용량을 관리할 수 있습니다. 이 흐름은 ChatGPT 대화 기록을 읽지 않습니다.
 
-현재 standalone GUINYOON 런타임에만 이 GPT adapter가 연결되어 있습니다. `iseol` 자격 증명 프로필은 저장 형식에 포함되어 있지만 기존 이설 봇 런타임은 아직 이 adapter로 연결하지 않았습니다. Codex 개발은 GPT와 분리된 기존 `/codex` 작업 명령 및 Codex CLI 로그인 세션을 사용합니다.
+standalone GUINYOON 런타임과 기존 이설 런타임 모두 이 GPT adapter를 사용할 수 있습니다. `CHATGPT_PLAN_PROFILE=guinyoon` 또는 `iseol`로 각 서버에서 `/gpt plan`·`/gpt research`가 사용할 계정 프로필을 정합니다. 각 서버는 고유한 `CHATGPT_PLAN_STORAGE_KEY`와 별도 브라우저 로그인을 사용해야 합니다. `/gpt research`는 `GUINYOON_COLLECTION_BRIEF_ZIP`의 `수집.md`·`수집-lite.md`를 읽고, 기본 경로는 `data/collection-v1.2.zip`입니다. 이 기준서는 실제 수집에 맞춰 조정할 수 있는 초기 기준입니다. Codex 개발은 GPT와 분리된 기존 `/codex` 작업 명령 및 Codex CLI 로그인 세션을 사용합니다.
 
 로컬에서 명령을 등록하려면 GUINYOON 앱 자격 증명과 오너 권한을 `.env`에 구성한 뒤 아래를 `apps/discord` 폴더에서 실행합니다. 실제 bot token은 채팅이나 저장소에 붙여 넣지 마세요.
 
@@ -91,7 +91,9 @@ npm run start:guinyoon
 
 Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 ChatGPT 로그인 및 권한 동의를 마치면 연결됩니다. 첫 연결은 계정 인증만 하며 모델 응답 요청을 보내지 않습니다. `/gpt plan` 또는 `/gpt research`를 호출하면 해당 요청에 대해 ChatGPT 응답이 실행됩니다.
 
-로그인 창이 자동으로 열리지 않으면 `/gpt connect`의 비공개 응답에 표시된 OAuth 주소를 같은 PC의 Discord에서 엽니다. 수신기는 봇이 실행된 PC의 `127.0.0.1:1455`에만 열리므로 휴대폰에서 링크를 열어 인증할 수 없습니다. 주소에는 ID/access/refresh token을 넣지 않습니다.
+로컬 로그인은 `/gpt connect`의 비공개 응답에 표시된 OAuth 주소를 봇 PC의 브라우저에서 엽니다. 서버 로그인은 `127.0.0.1:1455` 수신기를 외부에 공개하지 않고, 서버 `.env`의 `CHATGPT_PLAN_SSH_TUNNEL_COMMAND`에 적힌 SSH 로컬 포워딩을 PC에서 유지한 채 PC 브라우저로 인증합니다. 주소에는 ID/access/refresh token을 넣지 않습니다. 비Windows 서버에서 OAuth를 시작하기 전에 `CHATGPT_PLAN_STORAGE_KEY`가 비밀 설정에 있어야 하며, 서버 재생성·데이터 복원 때는 host ID와 키를 함께 보존해야 합니다.
+
+Ubuntu 배포 시 각 서버에서 `.env`의 `CHATGPT_PLAN_PROFILE`을 구인윤은 `guinyoon`, 이설은 `iseol`로 지정하고, 수집 ZIP을 `data/collection-v1.2.zip`에 읽기 전용으로 둡니다. bot 토큰·저장 키는 서버별 `.env`에만 둡니다. 수집 요청은 `/gpt research`를 사용자가 호출할 때 실행되며 서버에서 자동 반복 수집을 시작하지 않습니다.
 
 같은 GUINYOON 봇의 `/codex request`는 GPT가 승인한 계획을 바탕으로 허용 workspace에서 검토·구현·테스트를 Codex CLI로 보냅니다. `/codex status`는 작업 요약과 로그를 채널에 공개하고, `/codex cancel`은 본인 작업만 취소합니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. Codex는 공모전 수집·기획을 하지 않으며 GPT로 자동 전환하지 않습니다.
 

@@ -2,6 +2,7 @@ import { ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder }
 import { ChatGPTPlanClient, ChatGPTPlanError, type ChatGPTProfileName } from "../services/chatgpt-plan.js";
 
 const profiles = ["guinyoon", "iseol"] as const;
+const defaultProfile: ChatGPTProfileName = process.env.CHATGPT_PLAN_PROFILE?.trim().toLowerCase() === "iseol" ? "iseol" : "guinyoon";
 
 export const gptCommand = new SlashCommandBuilder()
   .setName("gpt")
@@ -41,8 +42,12 @@ export class GPTDiscordAdapter {
       await interaction.deferReply({ ephemeral: true });
       try {
         await this.client.connect(profile, async (url) => {
+          const remoteAuth = process.platform !== "win32";
+          const tunnel = process.env.CHATGPT_PLAN_SSH_TUNNEL_COMMAND?.trim();
           await interaction.editReply({
-            content: `로그인 창을 열었습니다. 창이 보이지 않으면 아래 주소를 **봇이 실행 중인 이 PC의 Discord**에서 여세요. 휴대폰에서 열면 PC의 로컬 인증으로 돌아오지 못합니다.\n\n${url}`,
+            content: `${remoteAuth
+              ? `서버가 OAuth 요청을 기다립니다. 로컬 Windows PowerShell에서 SSH 터널을 열고, 그 터널을 유지한 채 아래 주소를 같은 PC 브라우저에서 여세요.${tunnel ? `\n\n\`\`\`powershell\n${tunnel}\n\`\`\`` : " CHATGPT_PLAN_SSH_TUNNEL_COMMAND가 설정되지 않아 접속 명령은 서버 관리자에게 확인하세요."}`
+              : "로그인 창을 열었습니다. 창이 보이지 않으면 아래 주소를 봇이 실행 중인 PC의 브라우저에서 여세요."}\n\n${url}`,
             components: [],
           });
         });
@@ -70,7 +75,7 @@ export class GPTDiscordAdapter {
       const model = interaction.options.getString("model")?.trim() || undefined;
       await interaction.deferReply({ ephemeral: false });
       try {
-        const result = await this.client.request({ name: "guinyoon", purpose, text: request, ...(model ? { model } : {}) });
+        const result = await this.client.request({ name: defaultProfile, purpose, text: request, ...(model ? { model } : {}) });
         const chunks = splitDiscordText(`**${purpose === "plan" ? "기획" : "자료조사"} · ${result.model.display_name}**\n\n${result.text}`);
         await interaction.editReply(chunks[0]!);
         for (const chunk of chunks.slice(1, 8)) await interaction.followUp({ content: chunk, ephemeral: false });
@@ -106,13 +111,15 @@ function connectionError(error: unknown): string {
   const code = error instanceof ChatGPTPlanError ? error.code : "connection_failed";
   if (code === "signin_already_pending") return "ChatGPT 로그인 절차가 이미 진행 중입니다.";
   if (code === "windows_dpapi_required") return "현재 Windows 사용자 계정의 DPAPI 보안 저장소가 필요합니다.";
+  if (code === "credential_store_key_required") return "서버 자격 증명 저장 키가 설정되지 않았습니다. 운영 환경의 비밀 설정에 CHATGPT_PLAN_STORAGE_KEY를 넣어 주세요.";
+  if (code === "credential_store_key_invalid") return "서버 자격 증명 저장 키 형식이 올바르지 않습니다.";
   if (code === "oauth_callback_unavailable") return "127.0.0.1:1455 OAuth 수신 포트를 열 수 없습니다. 해당 포트를 사용하는 프로그램을 닫고 다시 시도해 주세요.";
   if (code === "oauth_timeout") return "로그인 시간이 초과됐습니다. `/gpt connect`를 다시 실행해 주세요.";
   if (code === "consent_declined") return "ChatGPT 연결 동의를 완료하지 않았습니다.";
   if (code === "account_identity_mismatch") return "기존 프로필과 다른 계정으로 로그인했습니다. 다른 봇 프로필을 선택해 연결해 주세요.";
   if (code === "plan_scope_missing") return "ChatGPT 플랜 사용 권한이 승인되지 않았습니다. 연결을 다시 진행해 사용 동의를 확인해 주세요.";
   if (code === "credential_store_unavailable") return "로컬 암호화 자격 증명을 읽을 수 없습니다. 데이터 파일을 보존한 상태로 연결 상태를 점검해야 합니다.";
-  if (code === "credential_store_write_failed") return "ChatGPT 인증은 됐지만 Windows 암호화 저장소에 저장하지 못했습니다.";
+  if (code === "credential_store_write_failed") return "ChatGPT 인증은 됐지만 암호화 저장소에 저장하지 못했습니다.";
   if (code === "oauth_token_invalid_grant") return "ChatGPT 인증 코드가 만료되었거나 이미 사용됐습니다. 새 연결을 시작해 주세요.";
   if (code.startsWith("oauth_token_")) return "ChatGPT 토큰 교환이 거부됐습니다. 진단 코드를 확인해 주세요.";
   if (code === "id_token_validation_failed" || code === "id_token_signature_invalid") return "ChatGPT에서 받은 계정 확인을 검증하지 못했습니다.";

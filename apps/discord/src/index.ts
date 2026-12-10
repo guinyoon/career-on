@@ -9,6 +9,7 @@ import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
+import { GPTDiscordAdapter } from "./commands/gpt.js";
 import { ModelDiscordAdapter } from "./commands/model.js";
 import { CodexDiscordAdapter } from "./commands/codex.js";
 import { config } from "./config.js";
@@ -68,6 +69,7 @@ import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspac
 import { DualBotDebateApplication } from "./services/dual-bot-debate-application.js";
 import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-adapter.js";
 import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
+import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
 
 const client = new Client({
   intents: [
@@ -79,6 +81,7 @@ const client = new Client({
 });
 const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
+const gptAdapter = new GPTDiscordAdapter(new ChatGPTPlanClient(), modelOwnerIds);
 let codexWorkspaceRoots: Record<string, string> | undefined;
 if (config.codexExecutionEnabled) {
   try { codexWorkspaceRoots = parseCodexWorkspaceAllowlist(config.codexWorkspaces); }
@@ -242,6 +245,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
       if (interaction.commandName === "project") await handleProjectCommand(interaction);
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
