@@ -26,7 +26,7 @@ export async function handleGuinyoonStatusCommand(interaction: ChatInputCommandI
     content: [
       `구인윤 봇 온라인 · ${interaction.client.user?.username ?? "이름 확인 중"}`,
       `GPT 계정 · ${status.gptConnected ? "연결 정보 저장됨" : "미연결"}`,
-      `Codex · ${status.codexWorkspaceCount > 0 ? `사용 가능 · 허용 workspace ${status.codexWorkspaceCount}개` : "꺼짐"}`,
+      `Codex · ${status.codexWorkspaceCount > 0 ? `workspace 설정됨 ${status.codexWorkspaceCount}개 · CLI 로그인은 작업 전까지 미검증` : "꺼짐"}`,
       `이설 서버 작업 중계 · ${relay}`,
       `원격 토론 명령 · ${status.remoteDebateConfigured ? "설정됨" : "꺼짐"}`,
       "한도·실제 모델 응답은 별도 요청 전에는 확인하지 않습니다.",
