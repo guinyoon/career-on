@@ -76,7 +76,7 @@ Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했
 
 GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.
 
-`/codex request|status|cancel`은 기본 비활성이다. 로컬 사용을 명시적으로 켜면 오너 ID, 호스트가 정한 workspace allowlist, SQLite 작업 원장, 순차 worker, 기존 Codex CLI 로그인 세션을 연결한다. `review`는 read-only, `implement`와 `test`는 지정 workspace에만 workspace-write sandbox로 실행하며 매 실행은 ephemeral이다. 구현 프롬프트는 커밋·push·배포·외부 연락을 금지하고, Discord 결과 조회는 job 소유자만 할 수 있다. 완료 요약과 제한된 진행 로그는 `/codex status`에서 확인한다. 재시작 때 이전 실행의 running job은 실패 처리하고 queued job은 실행하지 않고 취소해 오래된 명령이 뒤늦게 실행되지 않게 한다. 실제 Codex 모델 호출은 Discord에서 새 `/codex request`를 넣을 때만 발생한다.
+`/codex request|status|cancel`은 기본 비활성이다. 로컬 사용을 명시적으로 켜면 오너 ID, 호스트가 정한 workspace allowlist, SQLite 작업 원장, 순차 worker, 기존 Codex CLI 로그인 세션을 연결한다. `review`는 read-only, `implement`와 `test`는 지정 workspace에만 workspace-write sandbox로 실행하며 매 실행은 ephemeral이다. 구현 프롬프트는 커밋·push·배포·외부 연락을 금지하고, Discord 결과 조회는 job 소유자만 할 수 있다. 완료 요약과 제한된 진행 로그는 `/codex status`에서 확인한다. 재시작 때 이전 실행의 running job은 실패 처리하고 queued job은 실행하지 않고 취소해 오래된 명령이 뒤늦게 실행되지 않게 한다. 실제 Codex 모델 호출은 `/codex request` 또는 허용 workspace를 설정한 `/model provider:Codex request:...`에서만 발생한다.
 
 로컬 사용 설정은 `apps/discord/.env`에 직접 입력한다. 실제 workspace 경로를 읽거나 편집할 수 있는 Codex 작업이므로 신뢰하는 작업 폴더만 allowlist에 넣고, 최소 owner ID만 설정한다. JSON 경로는 Windows에서도 `C:/...` 형태를 쓸 수 있다. `/model provider:Codex`를 함께 쓸 경우 `CODEX_MODEL_WORKSPACE`를 allowlist ID 하나로 지정한다. 이 요청 경로는 설명·검토 전용 read-only로 동작하며, 파일을 바꾸는 일은 `/codex request`의 implement 작업으로 보낸다.
 
