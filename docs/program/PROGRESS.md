@@ -1,5 +1,13 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 두 서버 역할 작업 브리지 기초 · `feat/BOT-01-model-adapter`
+
+- [발견] 기존 `DualBotDebateApplication`은 두 Discord client와 SQLite를 한 Node 프로세스에서 사용한다. 별도 학교 서버 배치에서는 공통 작업 ID와 저장소가 공유되지 않으므로 단일 프로세스 wiring만으로는 목표를 만족하지 못한다.
+- [구현] SQLite 역할 task 원장, 역할 토큰 인증 API, HTTPS outbound poller를 추가했다. project workflow는 역할별 GPT 연구·토론·리뷰 task를 enqueue하고 결과를 artifact로 받는다. Codex 개발·보안·코드 리뷰는 승인 기획 원문 SHA-256, owner, workflow version에 결합해 구인윤 역할로 enqueue하고, 구인윤 worker의 existing Codex job service가 allowlisted workspace로 실행한다. 취소 상태 감시와 lease renewal도 추가했다. 만료 lease는 외부 실행 결과가 모호하므로 `uncertain`으로 남기고 자동 재실행하지 않는다. coordinator·worker 시작 gate는 기본 off이며 HTTP bind 기본값은 loopback이다.
+- [검증] `apps/discord` 위치 확인 후 `npm run typecheck`, `npm run build` 통과. `node scripts/check-feature-list.mjs` 일관성 검사와 `git diff --check` 통과. 테스트는 추가·실행하지 않았다.
+- [미완] 기존 `/debate`의 직접 세션·멘션을 분리 원장/outbox로 라우팅, GitHub 이슈/보안 finding의 프로젝트 workflow 연결, TLS reverse proxy·양 서버 env, 실제 restart/취소/Discord 화면 검수가 남아 BOT-01/02/03/04 `in_progress` 유지. 실제 GPT/Codex inference, Discord/GitHub 쓰기, 서버 활성화는 하지 않았다.
+- [다음] direct debate/outbox 연결과 workflow 프로젝트 채널/공동 결과 UX를 이어 만들고, 코드 전반의 재시작·취소 경계를 점검한다. 이후 외부 계정·서버 설정이 필요한 항목만 명확히 인수인계한다.
+
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 

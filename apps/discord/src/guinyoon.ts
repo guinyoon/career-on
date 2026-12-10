@@ -6,6 +6,11 @@ import { CodexDiscordAdapter } from "./commands/codex.js";
 import { CodexJobService, SQLiteCodexJobStore, createCodexJobCommandAdapter } from "./services/codex-executor/domain.js";
 import { createLocalCodexExecutor, parseCodexWorkspaceAllowlist } from "./services/codex-executor/local-cli.js";
 import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
+import { startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
+import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
+import type { RoleTaskHandler, RoleTaskWorkerTask } from "./services/role-task-worker.js";
+import { createHash } from "node:crypto";
+import { z } from "zod";
 
 const token = process.env.GUINYOON_DISCORD_TOKEN?.trim();
 if (!token) throw new Error("GUINYOON_DISCORD_TOKEN is required");
@@ -13,7 +18,11 @@ if (!token) throw new Error("GUINYOON_DISCORD_TOKEN is required");
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const ownerIds = new Set((process.env.GUINYOON_OWNER_DISCORD_IDS?.trim() || process.env.MODEL_OWNER_DISCORD_IDS?.trim() || "")
   .split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
-const gptAdapter = new GPTDiscordAdapter(new ChatGPTPlanClient(), ownerIds, () => "guinyoon");
+const chatgptClient = new ChatGPTPlanClient();
+const gptAdapter = new GPTDiscordAdapter(chatgptClient, ownerIds, () => "guinyoon");
+let roleCodexHandler: RoleTaskHandler | undefined;
+const codexTaskSchema = z.object({ workspaceId: z.string().min(1).max(120), mode: z.enum(["implement", "troubleshoot", "security-review", "code-review"]),
+  plan: z.string().min(1).max(12_000), priorFindings: z.string().max(12_000), planDigest: z.string().regex(/^[a-f0-9]{64}$/u) }).strict();
 function createCodexAdapter(): CodexDiscordAdapter {
   if (process.env.CODEX_EXECUTION_ENABLED?.trim() !== "true") return new CodexDiscordAdapter();
   let store: SQLiteCodexJobStore | undefined;
@@ -25,6 +34,43 @@ function createCodexAdapter(): CodexDiscordAdapter {
       allowlist: Object.fromEntries(Object.keys(workspaceRoots).map((id) => [id, ["review", "implement", "test"] as const])),
       executor: createLocalCodexExecutor({ workspaceRoots, cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined }),
     });
+    roleCodexHandler = async (task: RoleTaskWorkerTask, signal: AbortSignal) => {
+      if (!task.approval || task.approval.workflowVersion !== task.workflowVersion || !ownerIds.has(task.approval.ownerId)) throw new Error("codex_approval_not_authorized");
+      const payload = codexTaskSchema.safeParse(task.payload);
+      if (!payload.success || payload.data.planDigest !== task.approval.planDigest
+        || createHash("sha256").update(payload.data.plan).digest("hex") !== task.approval.planDigest) throw new Error("invalid_approved_codex_payload");
+      const isDevelopment = task.kind === "codex.development";
+      if ((isDevelopment && !["implement", "troubleshoot"].includes(payload.data.mode))
+        || (!isDevelopment && !["security-review", "code-review"].includes(payload.data.mode))) throw new Error("codex_task_kind_mismatch");
+      const mode = payload.data.mode;
+      const taskText = [
+        `Project workflow ${mode}. Follow only the owner-approved plan whose digest is ${payload.data.planDigest}.`,
+        mode === "code-review"
+          ? "Inspect actual changed files and relevant diffs in this allowlisted workspace. Return one JSON object: {\"needsChanges\":boolean,\"findings\":[{\"severity\":\"critical|high|medium|low\",\"file\":string,\"snippet\":string,\"summary\":string,\"testEvidence\":string}]}. Do not edit files."
+          : "Return concise findings and exact files/commands. Do not deploy, publish, submit, merge, or change external systems.",
+        `Approved plan:\n${payload.data.plan.slice(0, 2_500)}`,
+        payload.data.priorFindings ? `Prior implementation/review record:\n${payload.data.priorFindings.slice(0, 2_500)}` : "",
+      ].filter(Boolean).join("\n\n");
+      const principal = { subject: `discord:${task.approval.ownerId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] as const };
+      const submitted = service.submit(principal, { idempotencyKey: `role-task:${task.id}`, workspaceId: payload.data.workspaceId,
+        action: isDevelopment ? "implement" : "review", task: taskText });
+      if (signal.aborted) throw new Error("worker_cancelled");
+      const cancel = () => { try { service.cancel(principal, submitted.job.id); } catch { /* already terminal */ } };
+      signal.addEventListener("abort", cancel, { once: true });
+      let job: Awaited<ReturnType<typeof service.run>>;
+      try { job = submitted.job.status === "succeeded" ? submitted.job : await service.run(submitted.job.id); }
+      finally { signal.removeEventListener("abort", cancel); }
+      if (signal.aborted) throw new Error("worker_cancelled");
+      if (job.status !== "succeeded") throw new Error(job.errorCode ?? "codex_job_failed");
+      const output = job.result && typeof job.result === "object" ? job.result as Record<string, unknown> : {};
+      const summary = typeof output.summary === "string" ? output.summary : "";
+      if (!summary) throw new Error("codex_result_missing");
+      if (mode !== "code-review") return { ref: `codex-job:${job.id}`, text: summary };
+      let review: unknown;
+      try { review = JSON.parse(summary); } catch { throw new Error("codex_review_result_invalid"); }
+      if (!review || typeof review !== "object" || typeof (review as { needsChanges?: unknown }).needsChanges !== "boolean") throw new Error("codex_review_result_invalid");
+      return { ref: `codex-job:${job.id}`, text: summary, needsChanges: (review as { needsChanges: boolean }).needsChanges };
+    };
     const recovered = service.recoverInterruptedJobs();
     if (recovered) console.warn(`Codex startup closed ${recovered} interrupted job(s)`);
     const jobs = createCodexJobCommandAdapter(service, (userId) => {
@@ -58,8 +104,13 @@ function createCodexAdapter(): CodexDiscordAdapter {
   }
 }
 const codexAdapter = createCodexAdapter();
+const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "guinyoon", handlers: {
+  ...createRoleTaskGptHandlers(chatgptClient, "guinyoon"),
+  ...(roleCodexHandler ? { "codex.development": roleCodexHandler, "codex.review": roleCodexHandler } : {}),
+}, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`구인윤 봇 로그인 완료 · ${readyClient.user.tag} · 연결 서버 ${readyClient.guilds.cache.size}개`);
+  if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=guinyoon");
 });
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;

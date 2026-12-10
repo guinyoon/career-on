@@ -1,0 +1,58 @@
+import { SQLiteRoleTaskLedger, type RoleTaskRole } from "./role-task-ledger.js";
+import { createRoleWorkerTokenResolver, type RoleTaskApiOptions } from "./role-task-api.js";
+import { RoleTaskWorker, type RoleTaskHandler } from "./role-task-worker.js";
+import type { RoleTaskKind } from "./role-task-ledger.js";
+
+export interface RoleTaskCoordinatorHandle {
+  enabled: true;
+  apiOptions: RoleTaskApiOptions;
+  ledger: SQLiteRoleTaskLedger;
+}
+
+/** Optional shared coordinator. Disabled unless the trusted host opts in exactly. */
+export function createRoleTaskCoordinatorIfEnabled(env: Readonly<Record<string, string | undefined>> = process.env): RoleTaskCoordinatorHandle | undefined {
+  if (env.ROLE_TASK_COORDINATOR_ENABLED !== "true") return undefined;
+  const iseolToken = required(env.ROLE_TASK_ISEOL_TOKEN, "role_task_iseol_token_required");
+  const guinyoonToken = required(env.ROLE_TASK_GUINYOON_TOKEN, "role_task_guinyoon_token_required");
+  if (iseolToken.length < 24 || guinyoonToken.length < 24 || iseolToken === guinyoonToken) throw new Error("role_task_tokens_must_be_distinct_and_strong");
+  const ledger = new SQLiteRoleTaskLedger(env.ROLE_TASK_DATABASE?.trim() || "data/role-tasks.sqlite");
+  return { enabled: true, ledger, apiOptions: { ledger, resolveWorker: createRoleWorkerTokenResolver([
+    { token: iseolToken, role: "iseol", workerId: "iseol-server" },
+    { token: guinyoonToken, role: "guinyoon", workerId: "guinyoon-server" },
+  ]) } };
+}
+
+export interface RoleTaskWorkerHandle {
+  enabled: boolean;
+  stop(): Promise<void>;
+}
+const disabledWorker: RoleTaskWorkerHandle = { enabled: false, stop: async () => undefined };
+
+/** Starts a role-scoped outbound poller only when its server explicitly enables it. */
+export function startRoleTaskWorkerIfEnabled(input: {
+  role: RoleTaskRole;
+  handlers: Partial<Record<RoleTaskKind, RoleTaskHandler>>;
+  env?: Readonly<Record<string, string | undefined>>;
+  fetcher?: typeof fetch;
+  onError?: (code: string) => void;
+}): RoleTaskWorkerHandle {
+  const env = input.env ?? process.env;
+  if (env.ROLE_TASK_WORKER_ENABLED !== "true") return disabledWorker;
+  const configuredRole = env.ROLE_TASK_WORKER_ROLE;
+  if (configuredRole !== input.role) throw new Error("role_task_worker_role_mismatch");
+  const worker = new RoleTaskWorker({ coordinatorUrl: required(env.ROLE_TASK_COORDINATOR_URL, "role_task_coordinator_url_required"),
+    token: required(env.ROLE_TASK_WORKER_TOKEN, "role_task_worker_token_required"), role: input.role,
+    workerId: required(env.ROLE_TASK_WORKER_ID, "role_task_worker_id_required"), handlers: input.handlers,
+    ...(input.fetcher ? { fetcher: input.fetcher } : {}),
+    ...(input.onError ? { onError: input.onError } : {}) });
+  const controller = new AbortController();
+  const running = worker.run(controller.signal).catch((error) => {
+    try { input.onError?.(error instanceof Error ? error.message.replace(/[^a-z0-9_:-]/giu, "_").slice(0, 80) : "role_task_worker_failed"); } catch { /* logging cannot restart the worker */ }
+  });
+  return { enabled: true, async stop() { controller.abort(); await running; } };
+}
+
+function required(value: string | undefined, code: string): string {
+  if (typeof value !== "string" || !value.trim()) throw new Error(code);
+  return value.trim();
+}

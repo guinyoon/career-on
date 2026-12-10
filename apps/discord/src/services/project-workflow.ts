@@ -38,6 +38,7 @@ export interface ProjectWorkflow {
   planDigest?: string;
   approvedPlanVersion?: string;
   approvedPlanDigest?: string;
+  approvedPlanAt?: number;
   developmentJobId?: string;
   lastErrorCode?: string;
   retryAt?: number;
@@ -349,7 +350,8 @@ export class SQLiteProjectWorkflowStore {
       if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("plan_not_awaiting_approval");
       if (workflow.planVersion !== planVersion || workflow.planDigest !== planDigest) throw new Error("plan_digest_mismatch");
       const next = { ...workflow, stage: "development_approval" as const, status: "awaiting_owner" as const,
-        approvedPlanVersion: planVersion, approvedPlanDigest: planDigest, autoMode: false, version: workflow.version + 1, updatedAt: now };
+        approvedPlanVersion: planVersion, approvedPlanDigest: planDigest, approvedPlanAt: now,
+        autoMode: false, version: workflow.version + 1, updatedAt: now };
       this.save(next);
       return structuredClone(next);
     });

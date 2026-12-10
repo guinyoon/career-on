@@ -78,6 +78,10 @@ import { handleProjectWorkflowButton } from "./services/project-workflow-discord
 import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
 import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
 import { SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
+import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
+import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
+import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
+import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
 
 const client = new Client({
   intents: [
@@ -90,6 +94,9 @@ const client = new Client({
 const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const chatgptClient = new ChatGPTPlanClient();
+const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
+const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: createRoleTaskGptHandlers(chatgptClient, "iseol"),
+  onError: (code) => console.warn(`Role task worker retry: ${code}`) });
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
   interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
@@ -241,9 +248,16 @@ const projectGitHubDraftStore = config.projectGitHubWritesEnabled && projectGitH
 const projectGitHubIssueDraftService = projectGitHubDraftStore && projectGitHubReviewService
   ? new ProjectGitHubIssueDraftService(projectGitHubDraftStore, projectGitHubReviewService, projectGitHubRepositories, new OctokitProjectGitHubIssueWritePort(config.githubToken, config.githubReadOnlyToken || undefined))
   : undefined;
+if (roleTaskCoordinator) {
+  const workspaceId = process.env.ROLE_TASK_CODEX_WORKSPACE_ID?.trim();
+  projectWorkflowCodeTask = async (input) => {
+    if (!workspaceId) throw new WorkflowStepError("remote_codex_workspace_id_required", false);
+    return new RoleTaskCodexRouter(roleTaskCoordinator.ledger, workspaceId).run(input);
+  };
+}
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
-    gpt: chatgptClient,
+    gpt: roleTaskCoordinator ? new RoleTaskChatGPTRouter(roleTaskCoordinator.ledger) : chatgptClient,
     codeTask: async (input) => {
       if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
       return projectWorkflowCodeTask(input);
@@ -261,7 +275,9 @@ client.once(Events.ClientReady, async (readyClient) => {
     void projectWorkflowWorker.run(controller.signal).catch(() => console.warn("Project workflow worker stopped"));
     console.log("Project workflow worker enabled · explicit owner plan/development gates remain active");
   }
-  startWebhookServer(client, mobileOps?.apiOptions);
+  startWebhookServer(client, mobileOps?.apiOptions, roleTaskCoordinator?.apiOptions);
+  if (roleTaskCoordinator) console.log("Role task coordinator enabled · HTTP bind remains loopback by default");
+  if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=iseol");
   startContestFeedPolling(client);
   startContestAudienceFeedPolling(client);
   startJobFeedPolling(client);

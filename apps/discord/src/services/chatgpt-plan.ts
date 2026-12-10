@@ -95,6 +95,9 @@ export class ChatGPTPlanClient {
     text: string;
     model?: string;
     signal?: AbortSignal;
+    workflowId?: string;
+    workflowVersion?: number;
+    requestKey?: string;
   }): Promise<{ model: Model; text: string }> {
     // Read the relevant founder-supplied baseline before making any model or inference request.
     const instructions = input.purpose === "plan"

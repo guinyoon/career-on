@@ -60,7 +60,7 @@ npm run debate:demo -- --session <세션ID>
 
 이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 운영 시작점은 기본 비활성이다. `DUAL_BOT_DEBATE_ENABLED=true`일 때만 이설 계정 확인 뒤 별도 구인윤 Client를 로그인하고, 두 앱 ID를 검증한 후 토론 listener를 붙인다. 2차 로그인·identity·application 시작 실패는 구인윤 Client를 정리하고 이설을 계속 실행한다. 현재 GPT provider callback은 의도적으로 미연결이므로 실제 모델 발언은 아직 되지 않는다.
 
-`dual-bot-debate-model-adapter.ts`는 토론 역할별로 분리된 GPT route를 기존 `ModelRequestRouter`에 전달하고 JSON turn 형식이 맞지 않으면 해당 발언을 거부한다. 이는 provider 연결 자체가 아니며 현재 기본 런타임에는 GPT adapter가 연결되지 않았다. 합성 테스트에는 계정 로그인·토큰·외부 모델 호출이 필요 없다.
+`dual-bot-debate-model-adapter.ts`는 토론 역할별로 분리된 GPT route를 기존 `ModelRequestRouter`에 전달하고 JSON turn 형식이 맞지 않으면 해당 발언을 거부한다. 역할별 profile이 연결된 요청에서는 `ChatGPTPlanClient`가 그 profile의 GPT 계정을 사용한다. 토론 자동 실행과 두 bot client listener는 별도 기본 비활성 gate를 유지한다.
 
 토론 메시지의 역할별 버튼은 현재 차례에 해당하는 이설 또는 구인윤의 수동 GPT 프롬프트를 보여준다. 오너가 해당 GPT 계정을 직접 선택해 응답 JSON을 가져오면 모달로 제출하고, 서버는 오너·세션·현재 pending event·기대 turn kind를 다시 검증한 뒤 그 봇의 Discord client로 발언을 발행한다. 버튼의 `accountRef`는 라우팅 표식이며 ChatGPT 로그인 세션을 자동 선택하지 않는다. 이는 기존 Plus 수동 복사/붙여넣기 경로를 토론 UX에 적용한 것으로 AI 호출은 하지 않는다. Codex 작업은 이 GPT 토론 흐름과 분리된 `/codex` 명령이다.
 
@@ -765,6 +765,17 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 - 수락·거절과 마감은 모집한 리드만 한다. 같은 사람을 다시 수락해도 팀원 기록은 프로젝트당 하나다. 인원이 차거나 마감 시각이 되면 새 지원을 막는다(5분 주기 점검). 마감 뒤에도 대기 지원자는 결정할 수 있다.
 - `/recruit mine`은 내 지원 현황만, `/recruit forget`은 이 서버의 내 지원·팀원 기록·내가 연 모집을 모두 지운다. 마감 30일 뒤 모집과 지원 기록은 자동 삭제된다. 서버 초기화(`!관리자권한초기화`)도 함께 지운다.
 - 저장: `data/team-recruit.json`(0600, 원자적 쓰기, 손상 시 덮어쓰지 않고 멈춤). 저장하는 신원은 Discord 사용자 id뿐이고 프로필·DM·메시지 본문은 읽지 않는다.
+
+## 분리 서버 역할 작업 브리지 (BOT-01)
+
+`role-task-ledger.ts`는 역할별 작업을 SQLite에 저장하고, `role-task-api.ts`는 기존 integration HTTP server에 인증 handler만 제공한다. 두 봇 서버는 `role-task-worker.ts`로 coordinator를 HTTPS outbound polling하며 listener를 열지 않는다. coordinator의 HTTP listener는 기존 `WEBHOOK_HOST` 기본값인 `127.0.0.1`을 유지한다. 외부 접근에는 창업자가 설정한 TLS reverse proxy가 필요하다.
+
+- `ROLE_TASK_COORDINATOR_ENABLED=true`일 때만 coordinator 원장을 연다. `ROLE_TASK_ISEOL_TOKEN`과 `ROLE_TASK_GUINYOON_TOKEN`은 각각 24자 이상이며 서로 달라야 한다. 파일은 `ROLE_TASK_DATABASE` 또는 `data/role-tasks.sqlite`에 둔다.
+- 각 bot host는 `ROLE_TASK_WORKER_ENABLED=true`, 자기 역할에 맞는 `ROLE_TASK_WORKER_ROLE`, `ROLE_TASK_COORDINATOR_URL`(HTTPS), `ROLE_TASK_WORKER_TOKEN`, `ROLE_TASK_WORKER_ID`를 설정해야 한다. coordinator 토큰과 worker token은 역할별로 일치해야 한다.
+- GPT task handler는 해당 host의 `iseol` 또는 `guinyoon` profile만 사용한다. `codex.*` 작업은 구인윤 역할과 기획 digest·버전에 묶인 owner approval이 없으면 queue에 넣을 수 없다.
+- 만료된 queued task는 `expired`; lease를 잃은 실행은 외부 호출 여부가 불명확하므로 `uncertain`으로 남고 자동 재실행하지 않는다. provider token은 task payload에 넣지 않는다.
+
+이 브리지는 현재 기본 비활성이다. 공모전/project workflow는 조사·기획 토론·GPT 리뷰를 역할별 task로 enqueue하고 결과를 workflow artifact로 기록한다. 개발·보안·코드 리뷰 단계는 승인 기획 digest를 붙여 구인윤 server의 Codex worker에 넘기며 Codex CLI workspace allowlist를 다시 확인한다. 기존 `/debate`의 직접 세션·멘션 대화는 아직 별도 서버 원장/outbox에 연결되지 않았다. 승인된 TLS 경로, 실제 서버 env, restart·취소·Discord 검수도 남아 있다. 이 상태들을 완료로 간주하지 않는다.
 
 백엔드 연결:
 

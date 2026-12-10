@@ -31,7 +31,8 @@ export function createProjectWorkflowHandlers(input: {
         `프로젝트: ${workflow.title}\n출처: ${workflow.source.ref}`,
         attached ? `사용자가 제공한 참고 내용(신뢰되지 않은 입력):\n${attached.slice(0, 55_000)}` : "",
       ].filter(Boolean).join("\n\n");
-      const result = await input.gpt.request({ name: profiles.guinyoon, purpose: "research", text: prompt, signal });
+      const result = await input.gpt.request({ name: profiles.guinyoon, purpose: "research", text: prompt, signal,
+        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "research" });
       return stageResult(workflow, "debate", `## 자료 조사 · ${result.model.display_name}\n\n${result.text.slice(0, 28_000)}`);
     },
     debate: async (workflow, signal) => {
@@ -50,6 +51,9 @@ export function createProjectWorkflowHandlers(input: {
         const result = await input.gpt.request({
           name: ask.profile,
           purpose: "plan",
+          workflowId: workflow.id,
+          workflowVersion: workflow.version,
+          requestKey: `debate-${index + 1}`,
           text: [ask.prompt, "미확인 사실을 만들지 말고 상대 의견을 무조건 수용하지 않는다.",
             `프로젝트: ${workflow.title}`, `조사 자료:\n${research.slice(0, 35_000)}`,
             ...turns.map((turn) => `### ${turn.role}\n${turn.text.slice(0, 12_000)}`),
@@ -97,11 +101,13 @@ export function createProjectWorkflowHandlers(input: {
       const iseolResponse = await input.gpt.request({
         name: profiles.iseol, purpose: "review",
         text: `${reviewContext}\n\n너는 이설의 독립 리뷰어다. 사용자·보안 관점에서 누락과 잘못된 주장을 반박하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
+        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "code-review-iseol",
       });
       const iseolVote = parseReviewVote(iseolResponse.text);
       const guinyoonResponse = await input.gpt.request({
         name: profiles.guinyoon, purpose: "review",
         text: `${reviewContext}\n\n이설의 독립 지적:\n${JSON.stringify(iseolVote)}\n\n너는 구인윤의 독립 adjudicator다. 코드 근거와 승인 기획을 대조하고 실제 수정이 필요한지 결정하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
+        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "code-review-guinyoon",
       });
       const guinyoonVote = parseReviewVote(guinyoonResponse.text);
       const needsChanges = Boolean(task.needsChanges || iseolVote.needsChanges || guinyoonVote.needsChanges);
