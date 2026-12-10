@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 GSMSV 두 서버 연결 준비표
+
+- [문서] 이설 `24160`을 coordinator+Iseol worker, 구인윤 `24136`을 Guinyoon worker+Codex host로 분리한 비밀값 없는 환경 매트릭스를 작성했다. loopback listener와 TLS 경계, 양쪽 별도 GPT OAuth 저장소/암호 키, coordinator 토큰과 worker role 매칭, owner test 순서를 기록했다.
+- [검증 경계] 설정은 feature-off 상태로 남겼다. 실제 서버 `.env`, reverse proxy, Discord 등록, SSH 접속, GPT/Codex 호출, 배포는 하지 않았다.
+
 ### 2026-12-11 · BOT-01 구인윤 상태 명령에 역할 서버 상태 표시
 
 - [구현] `/guinyoon status`가 GPT 연결 정보 보유 여부, 실제 구성된 Codex workspace 수, 구인윤 역할 relay의 최근 성공 coordinator 응답과 마지막 안전 오류 코드, 원격 토론 bridge 설정을 표시한다. GitHub/OpenAI 호출은 하지 않고, 역할 relay 설정만으로 연결 성공을 주장하지 않는다.

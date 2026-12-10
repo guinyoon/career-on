@@ -770,6 +770,8 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 
 ## 분리 서버 역할 작업 브리지 (BOT-01)
 
+GSMSV 두 서버의 역할 배치와 환경 변수 연결 순서는 [`BOT-01-GSMSV-DEPLOYMENT.md`](../../docs/program/BOT-01-GSMSV-DEPLOYMENT.md)에 있다. 문서는 무비밀 설정표이며 어떤 설정도 실제 서버에 적용하지 않는다.
+
 `role-task-ledger.ts`는 역할별 작업을 SQLite에 저장하고, `role-task-api.ts`는 기존 integration HTTP server에 인증 handler만 제공한다. 두 봇 서버는 `role-task-worker.ts`로 coordinator를 HTTPS outbound polling하며 listener를 열지 않는다. coordinator의 HTTP listener는 기존 `WEBHOOK_HOST` 기본값인 `127.0.0.1`을 유지한다. 외부 접근에는 창업자가 설정한 TLS reverse proxy가 필요하다.
 
 - `ROLE_TASK_COORDINATOR_ENABLED=true`일 때만 coordinator 원장을 연다. `ROLE_TASK_ISEOL_TOKEN`과 `ROLE_TASK_GUINYOON_TOKEN`은 각각 24자 이상이며 서로 달라야 한다. 파일은 `ROLE_TASK_DATABASE` 또는 `data/role-tasks.sqlite`에 둔다.
