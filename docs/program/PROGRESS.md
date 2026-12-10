@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 구인윤 상태 명령에 역할 서버 상태 표시
+
+- [구현] `/guinyoon status`가 GPT 연결 정보 보유 여부, 실제 구성된 Codex workspace 수, 구인윤 역할 relay의 최근 성공 coordinator 응답과 마지막 안전 오류 코드, 원격 토론 bridge 설정을 표시한다. GitHub/OpenAI 호출은 하지 않고, 역할 relay 설정만으로 연결 성공을 주장하지 않는다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 실제 서버 상태는 요청하지 않았다.
+
 ### 2026-12-11 · BOT-03 공모전 버튼의 단일 GPT fallback 제거
 
 - [수정] 공모전 `기획 시작`은 durable project workflow가 켜지고 창업자 권한이 확인될 때만 프로젝트 공간을 만든다. 설정이 빠지거나 비활성인 서버에서 예전 단일 GPT 초안 경로로 우회하지 않는다.

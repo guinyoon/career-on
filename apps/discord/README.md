@@ -781,6 +781,8 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 
 `ROLE_TASK_DEBATE_ENABLED=true`와 coordinator를 함께 켜면 이설 coordinator의 `/debate start`가 두 역할별 GPT worker를 순서대로 실행하고 발언은 각 bot 계정으로 게시한다. 이설과 구인윤의 `/debate start|result|stop|decide`는 같은 durable session을 사용한다. 구인윤 쪽 명령은 별도 `ROLE_TASK_DEBATE_REMOTE_ENABLED=true`, HTTPS coordinator URL, 구인윤 역할 worker token/ID가 있어야 하며 오너 ID와 worker ID를 서버에서 다시 검증한다. 같은 시작 interaction이 재전달되면 Discord root message ID로 기존 session을 돌려줘 중복 session을 만들지 않는다. `/debate stop`은 현재 이벤트 ID를 요구하고 실행 중 GPT role task도 취소 상태로 전환한다. `/debate decide`의 수정 요청은 새 자동 검토를 시작한다. coordinator 재시작 때 active session은 저장된 이벤트의 idempotency key로 이어받는다. 답글 기반 명시 멘션은 원장 세션·오너·현재 차례·root message가 일치할 때만 처리한다. 모든 기능은 기본 off이며 slash command 실제 등록은 별도 동작이다. 모바일/실서버 TLS, restart/중지, Discord 권한, 명령 UX와 메시지 검수는 아직 하지 않아 운영 완료로 간주하지 않는다.
 
+`/guinyoon status`는 서버가 이미 가지고 있는 상태만 보여준다: 저장된 GPT 연결 정보, 실제 구성된 Codex workspace 수, role task relay의 최근 성공 응답 시각/마지막 안전 오류 코드, remote debate 설정 여부다. 상태 조회로 GPT 모델·quota를 호출하지 않으며 relay가 켜져 있어도 coordinator 응답을 한 번 받기 전에는 연결됨으로 표시하지 않는다.
+
 백엔드 연결:
 
 - `TEAM_RECRUIT_API_URL`(loopback)과 `TEAM_RECRUIT_API_TOKEN`(team:read 주체)을 두면 모집 글의 백엔드 프로젝트 id를 기존 `GET /v1/projects/{projectId}/tasks?limit=1`로 확인한다. 404면 글을 올리지 않고, 그 밖의 실패는 "확인 못 함"으로 표시한다. 설정이 없으면 "백엔드 연결 설정 없음"이다.

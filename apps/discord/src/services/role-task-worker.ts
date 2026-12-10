@@ -22,6 +22,7 @@ export interface RoleTaskWorkerOptions {
   handlers: Partial<Record<RoleTaskKind, RoleTaskHandler>>;
   fetcher?: typeof fetch; now?: () => number; idleDelayMs?: number;
   onError?: (code: string) => void;
+  onHealthy?: (at: number) => void;
 }
 
 /** Outbound-only poller. No listener is created; uncertain result delivery is left to lease expiry. */
@@ -47,6 +48,7 @@ export class RoleTaskWorker {
     if (!claimResponse.ok) throw new Error(`role_task_claim_http_${claimResponse.status}`);
     const claim = responseSchema.safeParse(await claimResponse.json());
     if (!claim.success) throw new Error("invalid_role_task_claim_response");
+    this.options.onHealthy?.(this.now());
     const task = claim.data.task;
     if (!task) return "idle";
     if (task.role !== this.options.role) throw new Error("role_task_role_mismatch");
@@ -74,6 +76,7 @@ export class RoleTaskWorker {
       leaseToken: task.leaseToken, state, ...(result ? { result } : {}), ...(errorCode ? { errorCode } : {}), now: this.now(),
     }, signal);
     if (!settlement.ok) throw new Error(`role_task_settlement_http_${settlement.status}`);
+    this.options.onHealthy?.(this.now());
     return state;
   }
 

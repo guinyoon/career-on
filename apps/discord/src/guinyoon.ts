@@ -1,12 +1,12 @@
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits } from "discord.js";
-import { handleGuinyoonStatusCommand } from "./commands/guinyoon-status.js";
+import { handleGuinyoonStatusCommand, type GuinyoonRuntimeStatus } from "./commands/guinyoon-status.js";
 import { GPTDiscordAdapter } from "./commands/gpt.js";
 import { CodexDiscordAdapter } from "./commands/codex.js";
 import { CodexJobService, SQLiteCodexJobStore, createCodexJobCommandAdapter } from "./services/codex-executor/domain.js";
 import { createLocalCodexExecutor, parseCodexWorkspaceAllowlist } from "./services/codex-executor/local-cli.js";
 import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
-import { startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
+import { startRoleTaskWorkerIfEnabled, type RoleTaskWorkerHandle } from "./services/role-task-runtime.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
 import type { RoleTaskHandler, RoleTaskWorkerTask } from "./services/role-task-worker.js";
@@ -30,6 +30,8 @@ const remoteDebate = remoteDebateEnabled && process.env.ROLE_TASK_WORKER_ENABLED
     process.env.ROLE_TASK_WORKER_ID?.trim() ?? "", process.env.ROLE_TASK_COORDINATOR_URL?.trim() ?? "")
   : undefined;
 let roleCodexHandler: RoleTaskHandler | undefined;
+let codexWorkspaceCount = 0;
+let getTaskRelayStatus: RoleTaskWorkerHandle["getStatus"] = () => ({ enabled: false });
 const codexTaskSchema = z.object({ workspaceId: z.string().min(1).max(120), mode: z.enum(["implement", "troubleshoot", "security-review", "code-review"]),
   plan: z.string().min(1).max(12_000), priorFindings: z.string().max(12_000), planDigest: z.string().regex(/^[a-f0-9]{64}$/u) }).strict();
 function createCodexAdapter(): CodexDiscordAdapter {
@@ -103,7 +105,8 @@ function createCodexAdapter(): CodexDiscordAdapter {
         }
       } finally { draining = false; }
     };
-    console.log(`Local Codex executor enabled · ${Object.keys(workspaceRoots).length} allowlisted workspace(s)`);
+    codexWorkspaceCount = Object.keys(workspaceRoots).length;
+    console.log(`Local Codex executor enabled · ${codexWorkspaceCount} allowlisted workspace(s)`);
     return new CodexDiscordAdapter({ jobs, onQueued: (id) => { pending.push(id); void drain(); } });
   } catch (error) {
     store?.close();
@@ -119,13 +122,17 @@ client.once(Events.ClientReady, (readyClient) => {
   ...(roleCodexHandler ? { "codex.development": roleCodexHandler, "codex.review": roleCodexHandler } : {}),
   "discord.publish": createRoleTaskDiscordPublisher(client),
   }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
+  getTaskRelayStatus = roleTaskWorker.getStatus;
   console.log(`구인윤 봇 로그인 완료 · ${readyClient.user.tag} · 연결 서버 ${readyClient.guilds.cache.size}개`);
   if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=guinyoon");
 });
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   try {
-    if (interaction.commandName === "guinyoon") await handleGuinyoonStatusCommand(interaction);
+    if (interaction.commandName === "guinyoon") await handleGuinyoonStatusCommand(interaction, {
+      gptConnected: chatgptClient.isConnected("guinyoon"), codexWorkspaceCount,
+      remoteDebateConfigured: Boolean(remoteDebate), taskRelay: getTaskRelayStatus(),
+    } satisfies GuinyoonRuntimeStatus);
     else if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
     else if (interaction.commandName === "codex") await codexAdapter.handle(interaction);
     else if (interaction.commandName === "debate") {
