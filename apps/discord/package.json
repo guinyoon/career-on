@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "node --use-system-ca --watch --import tsx src/index.ts",
     "register": "tsx src/register-commands.ts",
+    "register:guinyoon": "tsx src/register-guinyoon-command.ts",
     "register:prod": "node --use-system-ca dist/register-commands.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --use-system-ca dist/index.js",
+    "start:guinyoon": "node --use-system-ca --import tsx src/guinyoon.ts",
     "opportunity:export": "node --use-system-ca --import tsx src/export-opportunities.ts",
     "debate:transport-demo": "node --import tsx src/services/dual-bot-debate-transport-demo.ts",
     "job:feed": "node --import tsx src/services/job-feed.ts",
