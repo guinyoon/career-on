@@ -18,7 +18,9 @@ function withStore(run: (store: SQLiteProjectWorkflowStore) => void): void {
 }
 
 function create(store: SQLiteProjectWorkflowStore) {
-  return store.create({ id: "wf-123456", idempotencyKey: "contest:123", ownerId: "owner", guildId: "guild", title: "테스트 프로젝트", source: { kind: "contest", ref: "https://example.test/1" }, now: 100 });
+  let workflow = store.create({ id: "wf-123456", idempotencyKey: "contest:123", ownerId: "owner", guildId: "guild", title: "테스트 프로젝트", source: { kind: "contest", ref: "https://example.test/1" }, now: 100 });
+  workflow = store.setDiscordProject(workflow.id, workflow.ownerId, workflow.version, "category-1", { overview: "overview-1" }, 101);
+  return store.setControlMessage(workflow.id, workflow.ownerId, workflow.version, "control-message-1", 102);
 }
 
 function advanceToPlan(store: SQLiteProjectWorkflowStore) {

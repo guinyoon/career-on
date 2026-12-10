@@ -1160,3 +1160,8 @@
 **남음**
 - Discord 검수 UX/UI 등록은 코드상 연결했고 issue/PR draft는 초안·현재 버전/digest/owner 확인·1회 claim·불확실 응답 무재시도까지 구현했다. live command registration 및 실제 승인 흐름은 미검증이다.
 - BOT-04는 여전히 `in_progress`; 실제 API/등록/서버 검수는 미실행이다.
+
+## 2026-12-11 · BOT-03 provisioning race guard
+
+- worker가 workflow DB에 category, overview channel, control message ID가 기록되기 전에는 claim하지 않도록 했다. Discord 공간 생성 도중 research가 먼저 끝나 결과 메시지가 빠지는 순서 경쟁을 막는다.
+- 앱 경로의 workflow store/Discord controls/provisioning 집중 테스트 20/20, typecheck 통과. 채널/카드 준비 전에 중단된 workflow는 자동 실행하지 않고 owner가 복구해야 한다.

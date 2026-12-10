@@ -17,11 +17,16 @@ function withStore(run: (store: SQLiteProjectWorkflowStore) => void | Promise<vo
 }
 
 function create(store: SQLiteProjectWorkflowStore, overrides: Partial<Parameters<typeof store.create>[0]> = {}): ProjectWorkflow {
-  return store.create({
+  let workflow = store.create({
     id: "project-1", idempotencyKey: "contest:1", ownerId: "owner-1", guildId: "guild-1",
     title: "합성 공모전", source: { kind: "contest", ref: "https://example.test/notice/1" },
     now: 1_000, ...overrides,
   });
+  if (!workflow.controlMessageId) {
+    workflow = store.setDiscordProject(workflow.id, workflow.ownerId, workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, workflow.updatedAt + 1);
+    workflow = store.setControlMessage(workflow.id, workflow.ownerId, workflow.version, "control-message-1", workflow.updatedAt + 1);
+  }
+  return workflow;
 }
 const planDigest = "a".repeat(64);
 
@@ -31,7 +36,17 @@ test("project workflow creation is idempotent and starts research automatically"
   assert.equal(first.id, duplicate.id);
   assert.equal(first.stage, "research");
   assert.equal(first.autoMode, true);
-  assert.equal(first.version, 1);
+  assert.equal(first.version, 3);
+}));
+
+test("worker cannot claim a project before its category, channels, and control card are durable", () => withStore((store) => {
+  const workflow = store.create({ id: "project-1", idempotencyKey: "contest:1", ownerId: "owner-1", guildId: "guild-1",
+    title: "합성 공모전", source: { kind: "contest", ref: "https://example.test/notice/1" }, now: 1_000 });
+  assert.equal(store.claimNext("worker", 1_010, 10_000), null);
+  const space = store.setDiscordProject(workflow.id, workflow.ownerId, workflow.version, "category-1", { overview: "overview-1" }, 1_020);
+  assert.equal(store.claimNext("worker", 1_030, 10_000), null);
+  store.setControlMessage(workflow.id, workflow.ownerId, space.version, "control-message-1", 1_040);
+  assert.ok(store.claimNext("worker", 1_050, 10_000));
 }));
 
 test("only the owner can stop and a stop fences an outstanding worker claim", () => withStore((store) => {
@@ -109,7 +124,7 @@ test("completed event replay is idempotent and conflicting payload is rejected",
   const transition = { nextStage: "debate" as const, eventId: "research-done", outputRef: "research-1", now: 1_020 };
   assert.equal(store.completeStep(workflow.id, claim.claimToken, workflow.version, transition), true);
   assert.equal(store.completeStep(workflow.id, claim.claimToken, workflow.version, transition), true);
-  assert.equal(store.get(workflow.id)?.version, 2);
+  assert.equal(store.get(workflow.id)?.version, workflow.version + 1);
   assert.throws(() => store.completeStep(workflow.id, claim.claimToken, workflow.version, {
     ...transition, outputRef: "different",
   }), /event_id_conflict/u);

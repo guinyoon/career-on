@@ -216,6 +216,7 @@ export class SQLiteProjectWorkflowStore {
       const rows = this.db.prepare("SELECT payload FROM project_workflows ORDER BY updated_at, workflow_id LIMIT 500").all() as Array<{ payload: string }>;
       const candidates = rows.map((row) => JSON.parse(row.payload) as ProjectWorkflow)
         .filter((item) => item.status === "running" && item.autoMode && !item.stopRequested && runnableStages.has(item.stage)
+          && Boolean(item.categoryId && item.channels?.overview && item.controlMessageId)
           && (item.retryAt === undefined || item.retryAt <= now)
           && (!item.lease || item.lease.expiresAt <= now));
       const workflow = candidates[0];
