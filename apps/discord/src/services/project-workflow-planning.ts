@@ -19,7 +19,7 @@ export type ProjectWorkflowCodeTask = (input: {
 export function createProjectWorkflowHandlers(input: {
   gpt: Pick<ChatGPTPlanClient, "request">;
   codeTask: ProjectWorkflowCodeTask;
-  githubEvidence?: (workflow: ProjectWorkflow) => Promise<string | undefined>;
+  githubEvidence?: (workflow: ProjectWorkflow, signal: AbortSignal) => Promise<string | undefined>;
   profiles?: { guinyoon: ChatGPTProfileName; iseol: ChatGPTProfileName };
 }): ProjectWorkflowHandlers {
   const profiles = input.profiles ?? { guinyoon: "guinyoon", iseol: "iseol" };
@@ -27,8 +27,9 @@ export function createProjectWorkflowHandlers(input: {
     research: async (workflow, signal) => {
       const attached = workflow.artifacts?.map((artifact) => `### ${artifact.ref}\n${artifact.text}`).join("\n\n") ?? "";
       let githubContext = "";
-      try { githubContext = await input.githubEvidence?.(workflow) ?? ""; }
+      try { githubContext = await input.githubEvidence?.(workflow, signal) ?? ""; }
       catch (error) {
+        if (signal.aborted) throw signal.reason ?? error;
         const code = error instanceof Error && /^[a-z0-9_:-]{1,80}$/iu.test(error.message) ? error.message : "read_unavailable";
         githubContext = `GitHub read context unavailable (${code}). Do not infer that repository has no issues or security findings.`;
       }

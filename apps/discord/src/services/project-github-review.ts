@@ -25,12 +25,12 @@ export interface ProjectGitHubSnapshot {
 }
 
 export interface ProjectGitHubReadPort {
-  getRepository(owner: string, repo: string): Promise<ProjectGitHubRepository>;
-  listIssues(owner: string, repo: string, limit: number): Promise<ProjectGitHubIssue[]>;
-  listPullRequests(owner: string, repo: string, limit: number): Promise<ProjectGitHubPullRequest[]>;
-  getChecks(owner: string, repo: string, pull: ProjectGitHubPullRequest): Promise<ProjectGitHubCheck>;
-  listDependabotAlerts(owner: string, repo: string, limit: number): Promise<ProjectGitHubSecurityAlert[]>;
-  listCodeScanningAlerts(owner: string, repo: string, limit: number): Promise<ProjectGitHubSecurityAlert[]>;
+  getRepository(owner: string, repo: string, signal?: AbortSignal): Promise<ProjectGitHubRepository>;
+  listIssues(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubIssue[]>;
+  listPullRequests(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubPullRequest[]>;
+  getChecks(owner: string, repo: string, pull: ProjectGitHubPullRequest, signal?: AbortSignal): Promise<ProjectGitHubCheck>;
+  listDependabotAlerts(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubSecurityAlert[]>;
+  listCodeScanningAlerts(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubSecurityAlert[]>;
 }
 
 export class SQLiteProjectGitHubSnapshotStore {
@@ -115,17 +115,20 @@ export class ProjectGitHubSnapshotService {
     if (!this.allowlist.size) throw new Error("project_github_allowlist_empty");
   }
 
-  getSnapshot(repository: string): Promise<ProjectGitHubSnapshot> {
+  getSnapshot(repository: string, signal?: AbortSignal): Promise<ProjectGitHubSnapshot> {
+    signal?.throwIfAborted();
     const ref = normalizeRepository(repository);
     if (!this.allowlist.has(ref.key)) throw new Error("github_repository_not_allowlisted");
     const cached = this.store.get(ref.key, this.now());
     if (cached) return Promise.resolve(cached);
-    const pending = this.inFlight.get(ref.key);
+    const pending = signal ? undefined : this.inFlight.get(ref.key);
     if (pending) return pending;
     if (!this.store.reserveReadBudget(this.now())) throw new Error("github_public_read_budget_exhausted");
-    const request = this.fetchSnapshot(ref.owner, ref.repo).finally(() => this.inFlight.delete(ref.key));
-    this.inFlight.set(ref.key, request);
-    return request;
+    const request = this.fetchSnapshot(ref.owner, ref.repo, signal);
+    if (signal) return request;
+    const shared = request.finally(() => this.inFlight.delete(ref.key));
+    this.inFlight.set(ref.key, shared);
+    return shared;
   }
 
   bindProject(input: { workflowId: string; guildId: string; ownerId: string; repository: string }): string {
@@ -149,15 +152,18 @@ export class ProjectGitHubSnapshotService {
     if (!this.store.reserveReadBudget(this.now(), 1)) throw new Error("github_public_read_budget_exhausted");
   }
 
-  private async fetchSnapshot(owner: string, repo: string): Promise<ProjectGitHubSnapshot> {
-    const repoData = await this.port.getRepository(owner, repo);
+  private async fetchSnapshot(owner: string, repo: string, signal?: AbortSignal): Promise<ProjectGitHubSnapshot> {
+    const repoData = await this.port.getRepository(owner, repo, signal);
+    signal?.throwIfAborted();
     const [issues, pullRequests, dependabotResult, codeScanningResult] = await Promise.all([
-      this.port.listIssues(owner, repo, 20),
-      this.port.listPullRequests(owner, repo, 10),
-      settled(this.port.listDependabotAlerts(owner, repo, 50)),
-      settled(this.port.listCodeScanningAlerts(owner, repo, 50)),
+      this.port.listIssues(owner, repo, 20, signal),
+      this.port.listPullRequests(owner, repo, 10, signal),
+      settled(this.port.listDependabotAlerts(owner, repo, 50, signal)),
+      settled(this.port.listCodeScanningAlerts(owner, repo, 50, signal)),
     ]);
-    const checkResults = await Promise.all(pullRequests.slice(0, 10).map((pull) => settled(this.port.getChecks(owner, repo, pull))));
+    signal?.throwIfAborted();
+    const checkResults = await Promise.all(pullRequests.slice(0, 10).map((pull) => settled(this.port.getChecks(owner, repo, pull, signal))));
+    signal?.throwIfAborted();
     const unavailable: ProjectGitHubSnapshot["unavailable"] = [];
     if (!dependabotResult.ok) unavailable.push({ source: "dependabot", code: safeGitHubError(dependabotResult.error) });
     if (!codeScanningResult.ok) unavailable.push({ source: "code-scanning", code: safeGitHubError(codeScanningResult.error) });
@@ -184,40 +190,40 @@ export class OctokitProjectGitHubReadPort implements ProjectGitHubReadPort {
   private readonly octokit: Octokit;
   constructor(readOnlyToken?: string) { this.octokit = new Octokit(readOnlyToken ? { auth: readOnlyToken } : {}); }
 
-  async getRepository(owner: string, repo: string): Promise<ProjectGitHubRepository> {
-    const { data } = await this.octokit.rest.repos.get({ owner, repo });
+  async getRepository(owner: string, repo: string, signal?: AbortSignal): Promise<ProjectGitHubRepository> {
+    const { data } = await this.octokit.rest.repos.get({ owner, repo, request: { signal } });
     return { owner, repo, private: data.private, defaultBranch: data.default_branch, htmlUrl: data.html_url };
   }
 
-  async listIssues(owner: string, repo: string, limit: number): Promise<ProjectGitHubIssue[]> {
-    const { data } = await this.octokit.rest.issues.listForRepo({ owner, repo, state: "open", per_page: Math.min(20, limit), sort: "updated", direction: "desc" });
+  async listIssues(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubIssue[]> {
+    const { data } = await this.octokit.rest.issues.listForRepo({ owner, repo, state: "open", per_page: Math.min(20, limit), sort: "updated", direction: "desc", request: { signal } });
     return data.filter((item) => !("pull_request" in item)).map((item) => ({
       number: item.number, title: item.title, state: item.state, body: item.body ?? "", htmlUrl: item.html_url,
       updatedAt: item.updated_at, labels: item.labels.flatMap((label) => typeof label === "string" ? [label] : typeof label.name === "string" ? [label.name] : []),
     }));
   }
 
-  async listPullRequests(owner: string, repo: string, limit: number): Promise<ProjectGitHubPullRequest[]> {
-    const { data } = await this.octokit.rest.pulls.list({ owner, repo, state: "open", per_page: Math.min(10, limit), sort: "updated", direction: "desc" });
+  async listPullRequests(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubPullRequest[]> {
+    const { data } = await this.octokit.rest.pulls.list({ owner, repo, state: "open", per_page: Math.min(10, limit), sort: "updated", direction: "desc", request: { signal } });
     return data.map((item) => ({ number: item.number, title: item.title, state: item.state, body: item.body ?? "", htmlUrl: item.html_url,
       updatedAt: item.updated_at, headSha: item.head.sha, baseBranch: item.base.ref }));
   }
 
-  async getChecks(owner: string, repo: string, pull: ProjectGitHubPullRequest): Promise<ProjectGitHubCheck> {
-    const { data } = await this.octokit.rest.checks.listForRef({ owner, repo, ref: pull.headSha, per_page: 100 });
+  async getChecks(owner: string, repo: string, pull: ProjectGitHubPullRequest, signal?: AbortSignal): Promise<ProjectGitHubCheck> {
+    const { data } = await this.octokit.rest.checks.listForRef({ owner, repo, ref: pull.headSha, per_page: 100, request: { signal } });
     const failed = data.check_runs.filter((run) => run.conclusion === "failure" || run.conclusion === "timed_out" || run.conclusion === "action_required").length;
     const pending = data.check_runs.filter((run) => run.status !== "completed").length;
     return { pullNumber: pull.number, headSha: pull.headSha, total: data.total_count, failed, pending };
   }
 
-  async listDependabotAlerts(owner: string, repo: string, limit: number): Promise<ProjectGitHubSecurityAlert[]> {
-    const { data } = await this.octokit.rest.dependabot.listAlertsForRepo({ owner, repo, state: "open", per_page: Math.min(50, limit) });
+  async listDependabotAlerts(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubSecurityAlert[]> {
+    const { data } = await this.octokit.rest.dependabot.listAlertsForRepo({ owner, repo, state: "open", per_page: Math.min(50, limit), request: { signal } });
     return data.map((alert) => ({ source: "dependabot", number: alert.number, severity: alert.security_advisory?.severity ?? "unknown",
       state: alert.state, summary: alert.security_advisory?.summary ?? alert.dependency?.package?.name ?? "Dependabot alert" }));
   }
 
-  async listCodeScanningAlerts(owner: string, repo: string, limit: number): Promise<ProjectGitHubSecurityAlert[]> {
-    const { data } = await this.octokit.rest.codeScanning.listAlertsForRepo({ owner, repo, state: "open", per_page: Math.min(50, limit) });
+  async listCodeScanningAlerts(owner: string, repo: string, limit: number, signal?: AbortSignal): Promise<ProjectGitHubSecurityAlert[]> {
+    const { data } = await this.octokit.rest.codeScanning.listAlertsForRepo({ owner, repo, state: "open", per_page: Math.min(50, limit), request: { signal } });
     return data.map((alert) => ({ source: "code-scanning", number: alert.number, severity: alert.rule.security_severity_level ?? alert.rule.severity ?? "unknown",
       state: alert.state ?? "unknown", summary: alert.rule.description ?? alert.rule.name ?? "Code scanning alert", htmlUrl: alert.html_url }));
   }

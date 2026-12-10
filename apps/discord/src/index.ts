@@ -267,10 +267,10 @@ if (roleTaskCoordinator) {
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
     gpt: roleTaskCoordinator ? new RoleTaskChatGPTRouter(roleTaskCoordinator.ledger) : chatgptClient,
-    githubEvidence: projectGitHubReviewService && projectGitHubFindingStore ? async (workflow) => {
+    githubEvidence: projectGitHubReviewService && projectGitHubFindingStore ? async (workflow, signal) => {
       const repository = projectGitHubReviewService.getBoundRepository({ workflowId: workflow.id, guildId: workflow.guildId, ownerId: workflow.ownerId });
       if (!repository) return undefined;
-      const snapshot = await projectGitHubReviewService.getSnapshot(repository);
+      const snapshot = await projectGitHubReviewService.getSnapshot(repository, signal);
       const findings = projectGitHubFindingStore.recordSnapshot(workflow.id, snapshot);
       return buildProjectGitHubResearchContext(snapshot, findings);
     } : undefined,

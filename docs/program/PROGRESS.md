@@ -1,5 +1,11 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 오너 중지 시 GitHub 조사 요청 취소
+
+- [구현] 프로젝트 조사 중 GitHub 스냅샷 GET에 workflow `AbortSignal`을 전달한다. 오너가 자동 진행을 중단하면 Octokit 요청도 취소하고, 취소를 일반적인 권한/네트워크 오류로 바꿔 GPT 조사를 계속하지 않는다.
+- [동시성] 다른 workflow가 같은 저장소 snapshot을 기다리는 중 한쪽 취소가 다른 쪽을 취소하지 않도록, 취소 가능한 요청은 취소 불가능 요청의 in-flight promise와 공유하지 않는다. 기존 캐시와 durable 시간당 예산은 그대로 적용한다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 실제 GitHub/GPT/Discord 호출은 하지 않았다.
+
 ### 2026-12-11 · BOT-03 기획 시작에서 GitHub repo 사전 바인딩
 
 - [구현] `/project brief`에 선택 repository를 추가했다. 창업자가 명시한 값은 기존 GitHub allowlist를 거쳐 project workflow와 먼저 고정한다. 연구 worker는 bound repo가 있는 경우에만 cached/rate-budgeted read snapshot과 security/CI findings를 가져와 prompt에 넣고 finding 원장에 기록한다. 저장소 선택 없이 GitHub GET을 하지 않는다.
