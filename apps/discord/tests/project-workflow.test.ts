@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import {
+  SQLiteProjectWorkflowStore,
+  type ProjectWorkflow,
+} from "../src/services/project-workflow.js";
+import { ProjectWorkflowWorker, WorkflowStepError } from "../src/services/project-workflow-worker.js";
+
+function withStore(run: (store: SQLiteProjectWorkflowStore) => void | Promise<void>): Promise<void> {
+  const directory = mkdtempSync(join(tmpdir(), "project-workflow-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  return Promise.resolve().then(() => run(store)).finally(() => { store.close(); rmSync(directory, { recursive: true, force: true }); });
+}
+
+function create(store: SQLiteProjectWorkflowStore, overrides: Partial<Parameters<typeof store.create>[0]> = {}): ProjectWorkflow {
+  return store.create({
+    id: "project-1", idempotencyKey: "contest:1", ownerId: "owner-1", guildId: "guild-1",
+    title: "합성 공모전", source: { kind: "contest", ref: "https://example.test/notice/1" },
+    now: 1_000, ...overrides,
+  });
+}
+const planDigest = "a".repeat(64);
+
+test("project workflow creation is idempotent and starts research automatically", () => withStore((store) => {
+  const first = create(store);
+  const duplicate = create(store, { id: "project-duplicate" });
+  assert.equal(first.id, duplicate.id);
+  assert.equal(first.stage, "research");
+  assert.equal(first.autoMode, true);
+  assert.equal(first.version, 1);
+}));
+
+test("only the owner can stop and a stop fences an outstanding worker claim", () => withStore((store) => {
+  const workflow = create(store);
+  const claim = store.claimNext("worker-a", 1_010, 60_000);
+  assert.ok(claim);
+  assert.throws(() => store.stop("other-user", workflow.id, workflow.version, 1_020), /owner_only/u);
+  const stopped = store.stop("owner-1", workflow.id, workflow.version, 1_020);
+  assert.equal(stopped.status, "paused");
+  assert.equal(stopped.autoMode, false);
+  assert.equal(store.completeStep(workflow.id, claim!.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "event-1", outputRef: "research-1", now: 1_030,
+  }), false);
+  assert.equal(store.get(workflow.id)?.stage, "research");
+}));
+
+test("claim lease prevents concurrent work and expired claims can be recovered", () => withStore((store) => {
+  const workflow = create(store);
+  const first = store.claimNext("worker-a", 1_010, 1_000);
+  assert.ok(first);
+  assert.equal(store.claimNext("worker-b", 1_500, 1_000), null);
+  const recovered = store.claimNext("worker-b", 2_011, 1_000);
+  assert.ok(recovered);
+  assert.notEqual(recovered.claimToken, first.claimToken);
+  assert.equal(store.completeStep(workflow.id, first.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "stale-event", outputRef: "stale", now: 1_112,
+  }), false);
+}));
+
+test("plan approval is bound to exact version and digest, and development needs a second owner action", () => withStore((store) => {
+  let workflow = create(store);
+  const research = store.claimNext("worker", 1_010, 10_000)!;
+  assert.equal(store.completeStep(workflow.id, research.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "research-done", outputRef: "research-1", now: 1_020,
+  }), true);
+  workflow = store.get(workflow.id)!;
+  const debate = store.claimNext("worker", 1_030, 10_000)!;
+  assert.equal(store.completeStep(workflow.id, debate.claimToken, workflow.version, {
+    nextStage: "plan_approval", eventId: "debate-done", outputRef: "plan-v1", outputDigest: planDigest, planVersion: "plan-v1", now: 1_040,
+  }), true);
+  workflow = store.get(workflow.id)!;
+  assert.equal(workflow.status, "awaiting_owner");
+  assert.throws(() => store.approvePlan("owner-1", workflow.id, workflow.version - 1, "plan-v1", planDigest, 1_050), /stale_workflow_version/u);
+  assert.throws(() => store.approvePlan("owner-1", workflow.id, workflow.version, "plan-v1", "b".repeat(64), 1_050), /plan_digest_mismatch/u);
+  workflow = store.approvePlan("owner-1", workflow.id, workflow.version, "plan-v1", planDigest, 1_050);
+  assert.equal(workflow.stage, "development_approval");
+  assert.equal(workflow.status, "awaiting_owner");
+  assert.equal(store.claimNext("worker", 1_060, 10_000), null);
+  workflow = store.startDevelopment("owner-1", workflow.id, workflow.version, planDigest, 1_060);
+  assert.equal(workflow.stage, "development");
+  assert.equal(workflow.status, "running");
+  assert.equal(workflow.autoMode, true);
+}));
+
+test("safe steps advance once, failures consume a bounded retry budget, and exhausted work pauses", () => withStore((store) => {
+  let workflow = create(store);
+  const claim = store.claimNext("worker", 1_010, 10_000)!;
+  assert.equal(store.failStep(workflow.id, claim.claimToken, workflow.version, "temporary", true, 1_020), "retry");
+  workflow = store.get(workflow.id)!;
+  assert.equal(workflow.attempts, 1);
+  const retry = store.claimNext("worker", 2_030, 10_000)!;
+  assert.equal(store.failStep(workflow.id, retry.claimToken, workflow.version, "temporary", true, 2_040), "retry");
+  workflow = store.get(workflow.id)!;
+  const finalTry = store.claimNext("worker", 4_050, 10_000)!;
+  assert.equal(store.failStep(workflow.id, finalTry.claimToken, workflow.version, "temporary", true, 4_060), "paused");
+  workflow = store.get(workflow.id)!;
+  assert.equal(workflow.status, "paused");
+  assert.equal(workflow.autoMode, false);
+  assert.equal(workflow.lastErrorCode, "temporary");
+}));
+
+test("completed event replay is idempotent and conflicting payload is rejected", () => withStore((store) => {
+  const workflow = create(store);
+  const claim = store.claimNext("worker", 1_010, 10_000)!;
+  const transition = { nextStage: "debate" as const, eventId: "research-done", outputRef: "research-1", now: 1_020 };
+  assert.equal(store.completeStep(workflow.id, claim.claimToken, workflow.version, transition), true);
+  assert.equal(store.completeStep(workflow.id, claim.claimToken, workflow.version, transition), true);
+  assert.equal(store.get(workflow.id)?.version, 2);
+  assert.throws(() => store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+    ...transition, outputRef: "different",
+  }), /event_id_conflict/u);
+}));
+
+test("automatic worker advances research and debate, then stops at the plan approval gate", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const calls: string[] = [];
+  const worker = new ProjectWorkflowWorker(store, {
+    research: async () => { calls.push("research"); return { nextStage: "debate", eventId: "research-e", outputRef: "research-1", now: 2_000 }; },
+    debate: async () => { calls.push("debate"); return { nextStage: "plan_approval", eventId: "debate-e", outputRef: "plan-v1", planVersion: "plan-v1", now: 3_000 }; },
+  }, { workerId: "worker-auto", leaseMs: 10_000, stepTimeoutMs: 500 });
+  assert.equal((await worker.processNext(1_010)).status, "completed");
+  assert.equal((await worker.processNext(2_010)).status, "awaiting_owner");
+  assert.equal((await worker.processNext(3_010)).status, "idle");
+  assert.deepEqual(calls, ["research", "debate"]);
+  assert.equal(store.get(workflow.id)?.status, "awaiting_owner");
+}));
+
+test("owner stop aborts active work and prevents its late result from advancing the workflow", async () => withStore(async (store) => {
+  const workflow = create(store);
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  const worker = new ProjectWorkflowWorker(store, {
+    research: async (_workflow, signal) => new Promise((resolve, reject) => {
+      entered();
+      signal.addEventListener("abort", () => reject(new WorkflowStepError("cancelled", false)), { once: true });
+    }),
+  }, { workerId: "worker-auto", leaseMs: 10_000, stepTimeoutMs: 1_000 });
+  const running = worker.processNext(1_010);
+  await started;
+  const current = store.get(workflow.id)!;
+  store.stop("owner-1", workflow.id, current.version, 1_020);
+  worker.cancelWorkflow(workflow.id);
+  assert.equal((await running).status, "stale");
+  assert.equal(store.get(workflow.id)?.stage, "research");
+  assert.equal(store.get(workflow.id)?.status, "paused");
+}));
+
+test("unknown worker failure pauses instead of retrying forever", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const worker = new ProjectWorkflowWorker(store, {
+    research: async () => { throw new Error("secret or provider detail"); },
+  }, { workerId: "worker-auto", leaseMs: 10_000, stepTimeoutMs: 500 });
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.autoMode, false);
+  assert.equal(after.lastErrorCode, "step_failed");
+}));
+
+test("retryable failures wait before another claim", () => withStore((store) => {
+  const workflow = create(store);
+  const claim = store.claimNext("worker", 1_010, 10_000)!;
+  assert.equal(store.failStep(workflow.id, claim.claimToken, workflow.version, "temporary", true, 1_020), "retry");
+  assert.equal(store.claimNext("worker", 1_500, 10_000), null);
+  assert.ok(store.claimNext("worker", 2_021, 10_000));
+}));
+
+test("worker renews an active lease so another process cannot claim long-running work", async () => withStore(async (store) => {
+  const workflow = create(store, { now: Date.now() });
+  const now = () => Date.now();
+  const worker = new ProjectWorkflowWorker(store, {
+    research: async (_item, signal) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve({ nextStage: "debate", eventId: "long-research", outputRef: "r1" }), 1_200);
+      signal.addEventListener("abort", () => { clearTimeout(timer); reject(new WorkflowStepError("cancelled", false)); }, { once: true });
+    }),
+  }, { workerId: "worker-a", leaseMs: 1_000, stepTimeoutMs: 4_000, now });
+  const running = worker.processNext();
+  await new Promise((resolve) => setTimeout(resolve, 1_050));
+  assert.equal(store.claimNext("worker-b", now(), 1_000), null);
+  assert.equal((await running).status, "completed");
+  assert.equal(store.get(workflow.id)?.stage, "debate");
+}));

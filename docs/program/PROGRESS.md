@@ -10,6 +10,13 @@
 - [입력/경계] 사용자 제공 기획-v4.1 ZIP과 수집-v1.2 ZIP을 읽기 전용으로 확인했다. 실제 provider/Discord/GitHub 호출·로그인·등록·배포·외부 write는 수행하지 않는다. 기존 서버/백업/original/upstream은 건드리지 않는다.
 - [다음] 단계 1 durable workflow state/lease/idempotency와 stop/resume tests부터 BOT-03을 구현한다. 이어 project channel provisioning, research/debate/owner/development handoff, auto runner, BOT-04 GitHub/security gates를 순차 구현한다. 검증 후 독립 whole-branch review를 거쳐 push 승인 대기 상태로 남긴다.
 
+### 2026-12-11 · BOT-03 durable workflow foundation
+
+- [구현] `project-workflow.ts`에 SQLite workflow ledger, idempotency key, optimistic version, stage DAG, owner-only stop/resume/plan approval/development approval, plan digest binding, bounded transition receipts, fenced lease claim/renewal, 3-attempt exponential retry를 추가했다. `project-workflow-worker.ts`는 injected handlers만 호출하고 owner gate에서 멈춘다. DB claim/worker는 실제 provider나 Discord를 호출하지 않는다.
+- [검증] `apps/discord` focused `node --import tsx --test tests/project-workflow.test.ts` 11/11 통과. `npm run typecheck` 통과. Full package `npm test`와 `npm run build`를 이어 확인한다.
+- [실패/시정] 최초 typecheck는 Zod record API의 `.min()`/`.strict()` 미지원으로 실패했다. key/value validation을 유지하고 map cardinality를 명시 검사하도록 고쳐 typecheck를 재통과했다. retry backoff와 lease heartbeat를 RED 테스트로 추가한 뒤 통과시켰다.
+- [경계] Discord 채널 생성, GPT/Codex 호출, slash 등록, GitHub API, 서버/운영 연결은 아직 수행하지 않았다. automatic mode는 중단 가능하고 안전한 queued stage만 처리하며 승인 대기 시 자동으로 넘어가지 않는다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.

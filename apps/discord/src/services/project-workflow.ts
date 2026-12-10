@@ -1,0 +1,368 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
+
+export const projectWorkflowStageSchema = z.enum([
+  "research", "debate", "plan_approval", "development_approval", "development",
+  "security_review", "code_review", "done",
+]);
+export type ProjectWorkflowStage = z.infer<typeof projectWorkflowStageSchema>;
+export type ProjectWorkflowStatus = "running" | "awaiting_owner" | "paused" | "failed" | "cancelled" | "done";
+
+const sourceSchema = z.object({
+  kind: z.enum(["contest", "brief"]),
+  ref: z.string().trim().min(1).max(2048),
+  filename: z.string().trim().min(1).max(255).optional(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+}).strict();
+
+export interface ProjectWorkflow {
+  id: string;
+  idempotencyKey: string;
+  ownerId: string;
+  guildId: string;
+  title: string;
+  source: z.infer<typeof sourceSchema>;
+  status: ProjectWorkflowStatus;
+  stage: ProjectWorkflowStage;
+  version: number;
+  autoMode: boolean;
+  attempts: number;
+  categoryId?: string;
+  channels?: Record<string, string>;
+  planVersion?: string;
+  planDigest?: string;
+  approvedPlanVersion?: string;
+  approvedPlanDigest?: string;
+  developmentJobId?: string;
+  lastErrorCode?: string;
+  retryAt?: number;
+  stopRequested: boolean;
+  lease?: { workerId: string; claimToken: string; expiresAt: number };
+  transitions: Array<{ eventId: string; from: ProjectWorkflowStage; to: ProjectWorkflowStage; outputRef: string; digest: string }>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CreateProjectWorkflowInput {
+  id: string;
+  idempotencyKey: string;
+  ownerId: string;
+  guildId: string;
+  title: string;
+  source: unknown;
+  now?: number;
+}
+
+export interface ProjectWorkflowStepResult {
+  nextStage: ProjectWorkflowStage;
+  eventId: string;
+  outputRef: string;
+  outputDigest?: string;
+  planVersion?: string;
+  now?: number;
+}
+
+export interface ClaimedProjectWorkflow {
+  workflow: ProjectWorkflow;
+  claimToken: string;
+}
+
+const runnableStages = new Set<ProjectWorkflowStage>([
+  "research", "debate", "development", "security_review", "code_review",
+]);
+const allowedTransitions: Record<ProjectWorkflowStage, ReadonlySet<ProjectWorkflowStage>> = {
+  research: new Set(["debate"]),
+  debate: new Set(["plan_approval"]),
+  plan_approval: new Set(),
+  development_approval: new Set(),
+  development: new Set(["security_review"]),
+  security_review: new Set(["code_review"]),
+  code_review: new Set(["done"]),
+  done: new Set(),
+};
+const MAX_STEP_ATTEMPTS = 3;
+const MAX_TRANSITIONS = 100;
+
+/** Durable workflow state for resumable, explicitly owner-controlled project automation. */
+export class SQLiteProjectWorkflowStore {
+  private readonly db: DatabaseSync;
+
+  constructor(path: string) {
+    const absolutePath = resolve(path);
+    mkdirSync(dirname(absolutePath), { recursive: true });
+    this.db = new DatabaseSync(absolutePath);
+    this.db.exec(`
+      PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS project_workflows (
+        workflow_id TEXT PRIMARY KEY,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        payload TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_project_workflows_ready
+        ON project_workflows(updated_at, workflow_id);
+    `);
+  }
+
+  create(input: CreateProjectWorkflowInput): ProjectWorkflow {
+    const parsed = z.object({
+      id: z.string().trim().min(1).max(120),
+      idempotencyKey: z.string().trim().min(1).max(240),
+      ownerId: z.string().trim().min(1).max(120),
+      guildId: z.string().trim().min(1).max(120),
+      title: z.string().trim().min(2).max(160),
+      source: sourceSchema,
+      now: z.number().int().nonnegative().default(Date.now()),
+    }).strict().parse(input);
+    return this.exclusive(() => {
+      const existing = this.db.prepare("SELECT payload FROM project_workflows WHERE idempotency_key = ?")
+        .get(parsed.idempotencyKey) as { payload: string } | undefined;
+      if (existing) {
+        const prior = JSON.parse(existing.payload) as ProjectWorkflow;
+        const sameRequest = prior.ownerId === parsed.ownerId && prior.guildId === parsed.guildId
+          && prior.title === parsed.title && isDeepEqual(prior.source, parsed.source);
+        if (!sameRequest) throw new Error("workflow_idempotency_conflict");
+        return prior;
+      }
+      const workflow: ProjectWorkflow = {
+        id: parsed.id,
+        idempotencyKey: parsed.idempotencyKey,
+        ownerId: parsed.ownerId,
+        guildId: parsed.guildId,
+        title: parsed.title,
+        source: parsed.source,
+        status: "running",
+        stage: "research",
+        version: 1,
+        autoMode: true,
+        attempts: 0,
+        stopRequested: false,
+        transitions: [],
+        createdAt: parsed.now,
+        updatedAt: parsed.now,
+      };
+      this.save(workflow);
+      return structuredClone(workflow);
+    });
+  }
+
+  get(id: string): ProjectWorkflow | null {
+    const row = this.db.prepare("SELECT payload FROM project_workflows WHERE workflow_id = ?").get(id) as { payload: string } | undefined;
+    return row ? JSON.parse(row.payload) as ProjectWorkflow : null;
+  }
+
+  getByIdempotencyKey(key: string): ProjectWorkflow | null {
+    const row = this.db.prepare("SELECT payload FROM project_workflows WHERE idempotency_key = ?").get(key) as { payload: string } | undefined;
+    return row ? JSON.parse(row.payload) as ProjectWorkflow : null;
+  }
+
+  setDiscordProject(id: string, ownerId: string, expectedVersion: number, categoryId: string, channels: Record<string, string>, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.categoryId && (workflow.categoryId !== categoryId || !isDeepEqual(workflow.channels, channels))) {
+        throw new Error("workflow_project_binding_conflict");
+      }
+      const next = { ...workflow, categoryId, channels: validateChannelMap(channels), version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  claimNext(workerId: string, now: number, leaseMs: number): ClaimedProjectWorkflow | null {
+    const parsedWorker = z.string().trim().min(1).max(120).parse(workerId);
+    const duration = z.number().int().min(1_000).max(15 * 60_000).parse(leaseMs);
+    return this.exclusive(() => {
+      const rows = this.db.prepare("SELECT payload FROM project_workflows ORDER BY updated_at, workflow_id LIMIT 500").all() as Array<{ payload: string }>;
+      const candidates = rows.map((row) => JSON.parse(row.payload) as ProjectWorkflow)
+        .filter((item) => item.status === "running" && item.autoMode && !item.stopRequested && runnableStages.has(item.stage)
+          && (item.retryAt === undefined || item.retryAt <= now)
+          && (!item.lease || item.lease.expiresAt <= now));
+      const workflow = candidates[0];
+      if (!workflow) return null;
+      if (workflow.attempts >= MAX_STEP_ATTEMPTS) {
+        this.save({ ...workflow, status: "paused", autoMode: false, lastErrorCode: workflow.lastErrorCode ?? "step_retry_budget_exhausted", lease: undefined, version: workflow.version + 1, updatedAt: now });
+        return null;
+      }
+      const claimToken = randomUUID();
+      const claimed = { ...workflow, lease: { workerId: parsedWorker, claimToken, expiresAt: now + duration } };
+      this.save(claimed);
+      return { workflow: structuredClone(claimed), claimToken };
+    });
+  }
+
+  renewClaim(id: string, claimToken: string, expectedVersion: number, now: number, leaseMs: number): boolean {
+    const duration = z.number().int().min(1_000).max(15 * 60_000).parse(leaseMs);
+    return this.exclusive(() => {
+      const workflow = this.get(id);
+      if (!workflow || workflow.status !== "running" || !workflow.autoMode || workflow.stopRequested
+        || workflow.version !== expectedVersion || workflow.lease?.claimToken !== claimToken) return false;
+      this.save({ ...workflow, lease: { ...workflow.lease, expiresAt: now + duration } });
+      return true;
+    });
+  }
+
+  completeStep(id: string, claimToken: string, expectedVersion: number, result: ProjectWorkflowStepResult): boolean {
+    const parsed = z.object({
+      nextStage: projectWorkflowStageSchema,
+      eventId: z.string().trim().min(1).max(160),
+      outputRef: z.string().trim().min(1).max(500),
+      outputDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+      planVersion: z.string().trim().min(1).max(120).optional(),
+      now: z.number().int().nonnegative().default(Date.now()),
+    }).strict().parse(result);
+    return this.exclusive(() => {
+      const workflow = this.get(id);
+      if (!workflow) throw new Error("workflow_not_found");
+      const digest = parsed.outputDigest ?? sha256(parsed.outputRef);
+      const replay = workflow.transitions.find((event) => event.eventId === parsed.eventId);
+      if (replay) {
+        if (replay.to !== parsed.nextStage || replay.outputRef !== parsed.outputRef || replay.digest !== digest) throw new Error("workflow_event_id_conflict");
+        return true;
+      }
+      if (workflow.status !== "running" || !workflow.autoMode || workflow.stopRequested) return false;
+      if (workflow.version !== expectedVersion || workflow.lease?.claimToken !== claimToken) return false;
+      if (!allowedTransitions[workflow.stage].has(parsed.nextStage)) throw new Error("workflow_transition_not_allowed");
+      const transition = { eventId: parsed.eventId, from: workflow.stage, to: parsed.nextStage, outputRef: parsed.outputRef, digest };
+      const awaitingOwner = parsed.nextStage === "plan_approval";
+      const complete = parsed.nextStage === "done";
+      const next: ProjectWorkflow = {
+        ...workflow,
+        stage: parsed.nextStage,
+        status: awaitingOwner ? "awaiting_owner" : complete ? "done" : "running",
+        autoMode: awaitingOwner || complete ? false : workflow.autoMode,
+        ...(parsed.nextStage === "plan_approval" ? { planVersion: parsed.planVersion ?? `plan-${workflow.version + 1}`, planDigest: digest } : {}),
+        attempts: 0,
+        lastErrorCode: undefined,
+        retryAt: undefined,
+        lease: undefined,
+        version: workflow.version + 1,
+        transitions: [...workflow.transitions, transition].slice(-MAX_TRANSITIONS),
+        updatedAt: parsed.now,
+      };
+      this.save(next);
+      return true;
+    });
+  }
+
+  failStep(id: string, claimToken: string, expectedVersion: number, errorCode: string, retryable: boolean, now = Date.now()): "retry" | "paused" | "stale" {
+    const safeCode = z.string().regex(/^[a-z0-9_-]{1,80}$/u).parse(errorCode);
+    return this.exclusive(() => {
+      const workflow = this.get(id);
+      if (!workflow) throw new Error("workflow_not_found");
+      if (workflow.status !== "running" || workflow.version !== expectedVersion || workflow.lease?.claimToken !== claimToken) return "stale";
+      const attempts = workflow.attempts + 1;
+      const canRetry = retryable && attempts < MAX_STEP_ATTEMPTS && workflow.autoMode && !workflow.stopRequested;
+      const retryAt = canRetry ? now + Math.min(30_000, 1_000 * (2 ** (attempts - 1))) : undefined;
+      this.save({
+        ...workflow,
+        status: canRetry ? "running" : "paused",
+        autoMode: canRetry,
+        attempts,
+        lastErrorCode: safeCode,
+        retryAt,
+        lease: undefined,
+        version: workflow.version + 1,
+        updatedAt: now,
+      });
+      return canRetry ? "retry" : "paused";
+    });
+  }
+
+  stop(ownerId: string, id: string, expectedVersion: number, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (["done", "cancelled"].includes(workflow.status)) throw new Error("workflow_terminal");
+      const next = { ...workflow, status: "paused" as const, autoMode: false, stopRequested: true, lease: undefined, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  resume(ownerId: string, id: string, expectedVersion: number, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.status !== "paused" && workflow.status !== "failed") throw new Error("workflow_not_resumable");
+      if (!runnableStages.has(workflow.stage)) throw new Error("workflow_owner_gate_required");
+      const next = { ...workflow, status: "running" as const, autoMode: true, stopRequested: false, attempts: 0, lastErrorCode: undefined, retryAt: undefined, lease: undefined, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  approvePlan(ownerId: string, id: string, expectedVersion: number, planVersion: string, planDigest: string, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      if (!/^[a-f0-9]{64}$/u.test(planDigest)) throw new Error("invalid_plan_digest");
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("plan_not_awaiting_approval");
+      if (workflow.planVersion !== planVersion || workflow.planDigest !== planDigest) throw new Error("plan_digest_mismatch");
+      const next = { ...workflow, stage: "development_approval" as const, status: "awaiting_owner" as const,
+        approvedPlanVersion: planVersion, approvedPlanDigest: planDigest, autoMode: false, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  startDevelopment(ownerId: string, id: string, expectedVersion: number, approvedPlanDigest: string, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.stage !== "development_approval" || workflow.status !== "awaiting_owner") throw new Error("development_not_awaiting_approval");
+      if (!workflow.approvedPlanDigest || workflow.approvedPlanDigest !== approvedPlanDigest) throw new Error("approved_plan_digest_mismatch");
+      const next = { ...workflow, stage: "development" as const, status: "running" as const,
+        autoMode: true, stopRequested: false, attempts: 0, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  recordDevelopmentJob(ownerId: string, id: string, expectedVersion: number, jobId: string, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.stage !== "development" || !workflow.approvedPlanDigest) throw new Error("development_not_authorized");
+      if (workflow.developmentJobId && workflow.developmentJobId !== jobId) throw new Error("development_job_conflict");
+      const next = { ...workflow, developmentJobId: z.string().trim().min(1).max(160).parse(jobId), version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  close(): void { this.db.close(); }
+
+  private requireCurrent(id: string, ownerId: string, expectedVersion: number): ProjectWorkflow {
+    const workflow = this.get(id);
+    if (!workflow) throw new Error("workflow_not_found");
+    if (workflow.ownerId !== ownerId) throw new Error("owner_only");
+    if (workflow.version !== expectedVersion) throw new Error("stale_workflow_version");
+    return workflow;
+  }
+
+  private save(workflow: ProjectWorkflow): void {
+    const clean = { ...workflow };
+    if (!clean.lease) delete clean.lease;
+    this.db.prepare(`INSERT INTO project_workflows (workflow_id, idempotency_key, payload, updated_at)
+      VALUES (?, ?, ?, ?) ON CONFLICT(workflow_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`)
+      .run(clean.id, clean.idempotencyKey, JSON.stringify(clean), clean.updatedAt);
+  }
+
+  private exclusive<T>(operation: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try { const result = operation(); this.db.exec("COMMIT"); return result; }
+    catch (error) { this.db.exec("ROLLBACK"); throw error; }
+  }
+}
+
+export function workflowActionDigest(input: { workflowId: string; version: number; action: string; payload: unknown }): string {
+  const parsed = z.object({ workflowId: z.string().min(1).max(120), version: z.number().int().positive(), action: z.string().min(1).max(80), payload: z.unknown() }).strict().parse(input);
+  return `sha256:${sha256(JSON.stringify(parsed))}`;
+}
+
+function validateChannelMap(value: Record<string, string>): Record<string, string> {
+  const parsed = z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/u), z.string().trim().min(1).max(120)).parse(value);
+  if (Object.keys(parsed).length < 1 || Object.keys(parsed).length > 24) throw new Error("invalid_project_workflow_channels");
+  return { ...parsed };
+}
+
+function sha256(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+function isDeepEqual(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
