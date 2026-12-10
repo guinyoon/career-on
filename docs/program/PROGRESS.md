@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · BOT-01 role GPT model adapter · 작업 worktree
+
+- [구현] 이설·구인윤 DebateAgent를 각각 기존 `ModelRequestRouter`의 role/model 선택에 연결하는 adapter를 추가했다. 요청 ID는 토론 pending event와 역할로 안정화하고, 합성·이전 발언을 JSON으로 전달한다. 응답은 strict JSON turn 스키마와 예상 차례를 통과해야 하며 provider 오류·잘못된 응답은 실패 처리한다.
+- [검증] 집중 합성 테스트는 모듈 누락 RED 후 4/4 GREEN. `apps/discord` 전체 테스트 419/419, `npm run typecheck`, `npm run build`, 루트 `npm run verify` 모두 종료 0. `node scripts/check-feature-list.mjs` 일관성 통과, `git diff --check` 통과.
+- [경계/다음] 실계정·Codex 로그인·토큰·API·Discord 로그인·명령 등록·운영 활성화는 없었다. 현재 런타임의 기본 GPT callback과 app entry point는 여전히 미연결이며 BOT-01 `in_progress` 유지. 다음은 이 adapter를 기본 비활성 두 계정 앱 시작점에 연결하고 합성 로그인/실패 정리 흐름을 검증한다.
+
 ### 2026-12-10 · BOT-01 dual-app command registration plan · `824d6a7`
 
 - [구현] `/debate` registration plan을 추가했다. 기본은 비활성이며 기존 이설 명령만 포함하고 구인윤 앱 credential을 읽지 않는다. 별도 commands flag가 정확히 `true`일 때만 두 개의 서로 다른 token/application ID를 먼저 모두 검증한 뒤, 이설은 기존 명령+토론 명령, 구인윤은 토론 명령만 계획한다. `register-commands.ts`는 이 계획을 사용하지만 실제 REST 쓰기는 실행하지 않았다.

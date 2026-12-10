@@ -269,6 +269,8 @@ export interface DebateAgentContext {
   subject: string;
   taskId: string;
   sourceRevision: string;
+  /** Stable idempotency identity for this actor's response to the pending event. */
+  requestId: string;
   turns: DebateTurn[];
   expectedKind: DebateKind;
   /** Fresh owner mention text for this run; provider adapters decide how to consume it. */
@@ -324,6 +326,7 @@ export class DualBotDebateRunner {
             : actor === "guinyoon" ? "challenge" : "proposal";
       const rawDraft = await agent.generate({
         subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
+        requestId: expectedEventId,
         turns: structuredClone(session.turns), expectedKind,
         ...(options.ownerPrompt?.trim() ? { ownerPrompt: options.ownerPrompt.trim().slice(0, 6000) } : {}),
       });

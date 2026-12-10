@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01 role GPT model adapter · 작업 브랜치
+
+- Added a `DebateAgent` adapter that routes Iseol and GUINYOON through their role-specific `ModelRequestRouter` selections, uses the pending event as a stable request identity, and parses a strict JSON turn. Invalid output and provider failures fail closed.
+- Focused synthetic tests passed 4/4; `apps/discord` `npm test` passed 419/419, `npm run typecheck`, `npm run build`, and root `npm run verify` exited 0. Feature-list check and `git diff --check` passed.
+- No Discord account login, model provider, Codex CLI, token, API call, command registration, or runtime activation was used. The app entry point and real GPT account connections remain unwired, so BOT-01 stays `in_progress`.
+
 ### 2026-12-10 · BOT-01 두 앱 명령 등록 계획 · `824d6a7`
 
 - `DUAL_BOT_DEBATE_COMMANDS_ENABLED` 기본 비활성. 활성 계획은 이설·구인윤의 서로 다른 token과 application ID를 모두 검증한 다음 이설의 기존 명령+`/debate`, 구인윤의 `/debate`만 생성한다. `register-commands.ts`에서 이 plan을 사용하도록 했다. 실제 REST 등록은 호출하지 않았다.
