@@ -58,7 +58,7 @@ npm run debate:demo
 npm run debate:demo -- --session <세션ID>
 ```
 
-이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 실제 계정이 구성된 경우 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 현재 두 Discord Client, agent provider, `onMention` 구현은 주입되지 않았으므로 bridge는 시작되지 않으며 실제 Discord 로그인·모델 응답은 없다.
+이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 운영 시작점은 기본 비활성이다. `DUAL_BOT_DEBATE_ENABLED=true`일 때만 이설 계정 확인 뒤 별도 구인윤 Client를 로그인하고, 두 앱 ID를 검증한 후 토론 listener를 붙인다. 2차 로그인·identity·application 시작 실패는 구인윤 Client를 정리하고 이설을 계속 실행한다. 현재 GPT provider callback은 의도적으로 미연결이므로 실제 모델 발언은 아직 되지 않는다.
 
 `dual-bot-debate-model-adapter.ts`는 토론 역할별로 분리된 GPT route를 기존 `ModelRequestRouter`에 전달하고 JSON turn 형식이 맞지 않으면 해당 발언을 거부한다. 이는 provider 연결 자체가 아니며 현재 기본 런타임에는 GPT adapter가 연결되지 않았다. 합성 테스트에는 계정 로그인·토큰·외부 모델 호출이 필요 없다.
 

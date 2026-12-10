@@ -59,6 +59,9 @@ import {
 import { startWebhookServer } from "./services/webhook-server.js";
 import { createMobileOpsRuntime } from "./services/mobile-ops-runtime.js";
 import { InHouseModelRequestRouter } from "./services/model-selection.js";
+import { DualBotDebateApplication } from "./services/dual-bot-debate-application.js";
+import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-adapter.js";
+import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
 
 const client = new Client({
   intents: [
@@ -69,13 +72,14 @@ const client = new Client({
   ],
 });
 const mobileOps = createMobileOpsRuntime();
+const debateModelRoutes = {
+  iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
+  guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
+};
 // The host application's GPT program is the sole default. Provider adapters are
 // deliberately not activated here; connect them only through their own approved runtime.
 const modelRouter = new InHouseModelRequestRouter({
-  botAccounts: {
-    iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
-    guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
-  },
+  botAccounts: debateModelRoutes,
   gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
 });
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
@@ -330,3 +334,42 @@ const googleToken = await initializeGoogleTokenStorage();
 if (!config.googleRefreshToken && googleToken.status === "ok") config.googleRefreshToken = googleToken.refreshToken;
 
 await client.login(config.discordToken);
+
+if (config.dualBotDebateEnabled) {
+  const guinyoonClient = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  });
+  try {
+    const result = await startDualBotDebateHostIfEnabled(true, {
+      primary: client,
+      secondary: guinyoonClient,
+      secondaryToken: config.guinyoonDiscordToken,
+      expectedIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
+      createApplication: (botUserIds) => new DualBotDebateApplication({
+        clients: { iseol: client, guinyoon: guinyoonClient },
+        botUserIds,
+        ownerIds: modelOwnerIds,
+        resolveOwner: (userId) => modelOwnerIds.has(userId),
+        agents: createModelRoutedDebateAgents(modelRouter, {
+          discordUserIds: botUserIds,
+          accountRefs: {
+            iseol: debateModelRoutes.iseol.accountRef,
+            guinyoon: debateModelRoutes.guinyoon.accountRef,
+          },
+          modelIds: {
+            iseol: debateModelRoutes.iseol.modelId,
+            guinyoon: debateModelRoutes.guinyoon.modelId,
+          },
+        }),
+        databasePaths: {
+          debate: "data/dual-bot-debate.sqlite",
+          inbox: "data/dual-bot-debate-inbox.sqlite",
+          publication: "data/dual-bot-debate-publication.sqlite",
+        },
+      }),
+    });
+    if (result.status === "started") console.log("이설 ↔ 구인윤 토론 runtime 시작 완료");
+  } catch {
+    console.error("이설 ↔ 구인윤 토론 runtime 시작 실패 · 이설 단독으로 계속 실행합니다");
+  }
+}

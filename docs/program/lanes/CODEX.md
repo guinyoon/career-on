@@ -123,11 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
-### 2026-12-10 · BOT-01 role GPT model adapter · 작업 브랜치
+### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 브랜치
 
-- Added a `DebateAgent` adapter that routes Iseol and GUINYOON through their role-specific `ModelRequestRouter` selections, uses the pending event as a stable request identity, and parses a strict JSON turn. Invalid output and provider failures fail closed.
-- Focused synthetic tests passed 4/4; `apps/discord` `npm test` passed 419/419, `npm run typecheck`, `npm run build`, and root `npm run verify` exited 0. Feature-list check and `git diff --check` passed.
-- No Discord account login, model provider, Codex CLI, token, API call, command registration, or runtime activation was used. The app entry point and real GPT account connections remain unwired, so BOT-01 stays `in_progress`.
+- Added role-specific `DebateAgent` routing over `ModelRequestRouter`, stable event request IDs, and strict JSON turn validation. `index.ts` now creates a second Discord client only behind exact `DUAL_BOT_DEBATE_ENABLED=true`, verifies both app identities before starting listeners, and cleans up the secondary client after partial startup failure.
+- Focused adapter/host tests passed 4/4 each; `apps/discord` `npm test` passed 423/423, typecheck and build passed. Root `npm run verify` exited 0: 1185 core tests, 1172 pass / 0 fail / 13 skip; MCP 26/26, CLI 35/35, browser extension 34/34. Feature-list check and `git diff --check` passed.
+- Tests used synthetic clients only. No Discord login/command registration, GPT provider call, Codex CLI, token, or runtime activation occurred. The in-house GPT callback remains disconnected, so BOT-01 stays `in_progress` and live discussion is not ready.
 
 ### 2026-12-10 · BOT-01 두 앱 명령 등록 계획 · `824d6a7`
 

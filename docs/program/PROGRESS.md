@@ -3,11 +3,11 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
-### 2026-12-10 · BOT-01 role GPT model adapter · 작업 worktree
+### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 worktree
 
-- [구현] 이설·구인윤 DebateAgent를 각각 기존 `ModelRequestRouter`의 role/model 선택에 연결하는 adapter를 추가했다. 요청 ID는 토론 pending event와 역할로 안정화하고, 합성·이전 발언을 JSON으로 전달한다. 응답은 strict JSON turn 스키마와 예상 차례를 통과해야 하며 provider 오류·잘못된 응답은 실패 처리한다.
-- [검증] 집중 합성 테스트는 모듈 누락 RED 후 4/4 GREEN. `apps/discord` 전체 테스트 419/419, `npm run typecheck`, `npm run build`, 루트 `npm run verify` 모두 종료 0. `node scripts/check-feature-list.mjs` 일관성 통과, `git diff --check` 통과.
-- [경계/다음] 실계정·Codex 로그인·토큰·API·Discord 로그인·명령 등록·운영 활성화는 없었다. 현재 런타임의 기본 GPT callback과 app entry point는 여전히 미연결이며 BOT-01 `in_progress` 유지. 다음은 이 adapter를 기본 비활성 두 계정 앱 시작점에 연결하고 합성 로그인/실패 정리 흐름을 검증한다.
+- [구현] 각 DebateAgent를 기존 `ModelRequestRouter`의 역할별 계정/model 선택에 연결했다. pending event+역할로 멱등 요청 ID를 만들고 JSON turn·예상 차례를 검증한다. `index.ts`는 `DUAL_BOT_DEBATE_ENABLED=true`일 때만 별도 구인윤 Discord Client를 로그인하고, 설정된 두 앱 ID 확인 뒤 listener를 붙인다. secondary 로그인·ID·app 시작 실패는 secondary를 정리하고 기존 이설 실행을 유지한다. 기본값은 계속 비활성이다.
+- [검증] adapter focused 4/4, host focused 4/4, `apps/discord` 전체 `npm test` 423/423, `npm run typecheck`, `npm run build` 종료 0. 루트 `npm run verify` 종료 0: 본체 1185개 중 1172 통과·0 실패·13 skip, MCP 26/26, CLI 35/35, 브라우저 확장 34/34. feature-list check 및 `git diff --check` 통과.
+- [경계/다음] 합성 client만 썼으며 Discord 계정 로그인·slash 등록·GPT API/프로그램 호출·Codex 실행·token·운영 활성화는 없었다. 기존 GPT callback은 아직 throw하는 미연결 adapter라 토론 시작과 client wiring은 됐어도 실제 봇 간 모델 발언은 불가하다. BOT-01은 `in_progress`; 다음은 기존 GPT 프로그램의 안전한 연결 방식과 시작/종료 수명주기를 검증한다. live test가 필요해지면 Discord 두 bot token과 기존 GPT 연결 경로를 요청하고, 이 데모에는 Codex CLI 로그인이 필요 없다.
 
 ### 2026-12-10 · BOT-01 dual-app command registration plan · `824d6a7`
 
