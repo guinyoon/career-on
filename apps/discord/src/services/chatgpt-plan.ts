@@ -243,8 +243,12 @@ async function waitForOAuthCallback(
     server.on("error", () => fail(new ChatGPTPlanError("oauth_callback_unavailable")));
     server.listen(Number(redirect.port), "127.0.0.1", () => {
       void Promise.resolve(onAuthorizationReady?.(authorizationUrl))
-        .then(() => { if (!settled) launch(); })
-        .catch(() => fail(new ChatGPTPlanError("browser_launch_failed")));
+        .catch(() => console.warn("Could not update the private Discord reply with the OAuth link"))
+        .then(() => {
+          if (settled) return;
+          try { launch(); }
+          catch { console.warn("System browser did not open; use the private same-PC OAuth link"); }
+        });
     });
   });
 }

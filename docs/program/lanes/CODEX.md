@@ -125,7 +125,7 @@
 
 ### 2026-12-10 · BOT-01/02 GPT 연결 브라우저 fallback · 작업 브랜치
 
-- `/gpt connect`에서 OAuth callback listener가 준비되면 Discord ephemeral 응답에 같은 PC용 ChatGPT 로그인 링크를 표시하고 자동 브라우저 열기도 시도한다. 휴대폰에서 누르면 PC loopback callback으로 돌아올 수 없음을 안내한다. 링크에 ID token을 포함하지 않도록 재인증 `id_token_hint`를 생략하고 callback subject 일치 검증은 유지한다.
+- `/gpt connect`에서 OAuth callback listener가 준비되면 Discord ephemeral 응답에 같은 PC용 ChatGPT 로그인 주소를 표시하고 자동 브라우저 열기도 시도한다. 긴 주소가 Discord 링크 버튼 URL 제한을 넘어서던 문제를 수정해 주소 텍스트로 표시하며, 자동 브라우저 열기 실패도 인증 대기를 종료하지 않는다. 휴대폰에서 열면 PC loopback callback으로 돌아올 수 없음을 안내한다. 주소에 ID token을 포함하지 않도록 재인증 `id_token_hint`를 생략하고 callback subject 검증은 유지한다.
 - `apps/discord` `npm run typecheck`, `npm run build` 통과. GUINYOON runtime을 재시작해 1개 서버 연결 및 Codex allowlist 1개 상태를 확인했다. 로그인 동의·GPT 응답·Codex 작업은 실행하지 않았다.
 
 ### 2026-12-10 · BOT-01/02 standalone GPT 기획·조사 연결 · 작업 브랜치

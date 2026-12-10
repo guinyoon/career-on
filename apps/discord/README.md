@@ -91,7 +91,7 @@ npm run start:guinyoon
 
 Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 ChatGPT 로그인 및 권한 동의를 마치면 연결됩니다. 첫 연결은 계정 인증만 하며 모델 응답 요청을 보내지 않습니다. `/gpt plan` 또는 `/gpt research`를 호출하면 해당 요청에 대해 ChatGPT 응답이 실행됩니다.
 
-로그인 창이 자동으로 열리지 않으면 `/gpt connect`의 응답에 있는 **이 PC에서 ChatGPT 로그인 열기** 링크를 같은 PC의 Discord에서 누릅니다. OAuth 수신기는 봇이 실행된 PC의 `127.0.0.1:1455`에만 열리므로 휴대폰에서 링크를 열어 인증할 수 없습니다. 링크에는 ID/access/refresh token을 넣지 않습니다.
+로그인 창이 자동으로 열리지 않으면 `/gpt connect`의 비공개 응답에 표시된 OAuth 주소를 같은 PC의 Discord에서 엽니다. 수신기는 봇이 실행된 PC의 `127.0.0.1:1455`에만 열리므로 휴대폰에서 링크를 열어 인증할 수 없습니다. 주소에는 ID/access/refresh token을 넣지 않습니다.
 
 같은 GUINYOON 봇의 `/codex request`는 허용 workspace에서 검토·구현·테스트 작업을 Codex CLI로 보냅니다. `/codex status`와 `/codex cancel`은 본인 작업만 조회·취소합니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. 이 명령은 `/gpt plan`이나 `/gpt research`로 자동 전환하지 않습니다.
 
