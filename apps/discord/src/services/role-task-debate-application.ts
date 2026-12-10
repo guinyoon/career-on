@@ -94,7 +94,8 @@ export class RoleTaskDebateApplication {
     }
   }
 
-  async handleRemoteCommand(_workerRole: RoleTaskRole, command: AuthenticatedRemoteDebateCommand): Promise<Record<string, unknown>> {
+  async handleRemoteCommand(workerRole: RoleTaskRole, command: AuthenticatedRemoteDebateCommand): Promise<Record<string, unknown>> {
+    if (workerRole !== "guinyoon") throw new Error("remote_debate_role_forbidden");
     if (!this.started || this.disposed) throw new Error("debate_runtime_not_ready");
     if (command.action === "start") {
       const prior = this.debateStore.findByRoot(command.guildId, command.channelId, command.rootMessageId);

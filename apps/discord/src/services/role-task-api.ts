@@ -89,7 +89,7 @@ export function createRoleTaskApi(options: RoleTaskApiOptions) {
         return send(response, status, { error: error.code });
       }
       if (error instanceof Error) {
-        if (error.message === "owner_only") return send(response, 403, { error: "owner_only" });
+        if (error.message === "owner_only" || error.message === "remote_debate_role_forbidden") return send(response, 403, { error: error.message });
         if (error.message === "debate_not_found") return send(response, 404, { error: "debate_not_found" });
         if (error.message === "debate_runtime_not_ready") return send(response, 503, { error: "debate_runtime_not_ready" });
         if (/^stale_debate_|^debate_not_active$|^decision_not_ready$|^debate_root_/u.test(error.message)) return send(response, 409, { error: error.message });

@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 원격 토론 RPC 최소 역할 권한
+
+- [수정] 원격 `/debate` 제어 API는 owner ID 확인에 더해 구인윤 worker credential만 허용한다. 이설 token은 coordinator 내부 동작은 수행하지만 외부 remote-control endpoint를 호출할 수 없다.
+- [검증] `apps/discord`에서 typecheck/build 및 diff 검사 통과. 실제 요청/서버 변경은 없다.
+
 ### 2026-12-11 · BOT-01 두 앱 slash 등록 목록 보존
 
 - [원인] dual-app registration plan이 구인윤 앱 명령 전체를 `/debate` 하나로 교체했고, 별도 `register:guinyoon`도 `/debate`를 지웠다. 이를 실행하면 이미 연결한 `/gpt`·`/codex`·`/guinyoon status`가 사라질 수 있었다.
