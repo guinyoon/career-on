@@ -124,6 +124,8 @@ CODEX_MODEL_WORKSPACE=career-on
 
 이 플래그는 기본 `false`이며 실제 명령 등록·서버 환경 변경은 별도 승인 없이는 하지 않는다. 프로젝트 채널 권한은 시작 버튼을 누른 텍스트 채널의 권한을 복사한다.
 
+GitHub 근거는 `/project github-review workflow:<ID> repository:<허용 저장소>`로 읽는다. `PROJECT_GITHUB_REVIEW_ENABLED=true`와 `PROJECT_GITHUB_REPOSITORIES` allowlist가 필요하며 선택적인 `GITHUB_READONLY_TOKEN`은 read-only 자격만 쓴다. 결과는 SQLite cache/rate budget, 프로젝트별 finding 원장에 저장한다. workflow가 아직 research/debate면 제한된 issue·PR/check·security 요약과 근거 링크를 SHA-256 고정 research artifact로 붙인다. 이 변경은 workflow version을 올려 진행 중인 이전 GPT 응답을 폐기하고 최신 근거로 다시 claim되게 한다. 승인 단계 이후에는 이미 승인된 기획을 수정하지 않는다. GitHub API 제목·본문·alert는 불신 입력으로 표시하고 GitHub 쓰기는 발생하지 않는다.
+
 ```powershell
 npm test
 ```

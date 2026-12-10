@@ -190,6 +190,26 @@ export class SQLiteProjectWorkflowStore {
     return this.attachSourceContext(id, ownerId, expectedVersion, input, now);
   }
 
+  attachResearchEvidence(id: string, ownerId: string, expectedVersion: number, input: { ref: string; text: string; sha256: string }, now = Date.now()): ProjectWorkflow {
+    const parsed = z.object({ ref: z.string().trim().min(1).max(500), text: z.string().trim().min(1).max(30_000),
+      sha256: z.string().regex(/^[a-f0-9]{64}$/u) }).strict().parse(input);
+    if (sha256(parsed.text) !== parsed.sha256) throw new Error("research_evidence_digest_mismatch");
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.status !== "running" || !["research", "debate"].includes(workflow.stage)) throw new Error("research_evidence_stage_closed");
+      const existing = workflow.artifacts?.find((artifact) => artifact.ref === parsed.ref);
+      if (existing) {
+        if (existing.digest !== parsed.sha256) throw new Error("research_evidence_ref_conflict");
+        return workflow;
+      }
+      const next = { ...workflow, artifacts: [...(workflow.artifacts ?? []), {
+        stage: "research" as const, ref: parsed.ref, digest: parsed.sha256, text: parsed.text, createdAt: now,
+      }].slice(-MAX_TRANSITIONS), lease: undefined, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
   attachSourceContext(id: string, ownerId: string, expectedVersion: number, input: { filename: string; text: string; sha256: string }, now = Date.now()): ProjectWorkflow {
     const parsed = z.object({ filename: z.string().trim().min(1).max(255), text: z.string().trim().min(1).max(300_000), sha256: z.string().regex(/^[a-f0-9]{64}$/u) }).strict().parse(input);
     if (sha256(parsed.text) !== parsed.sha256) throw new Error("brief_digest_mismatch");

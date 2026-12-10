@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 승인 전 GitHub evidence를 기획 workflow에 연결
+
+- [구현] owner-only `/project github-review`의 허용 repo snapshot을 current workflow의 `research` artifact로 선택 첨부한다. issue/PR/check/security finding, endpoint unavailable, capture time과 GitHub 근거 URL을 요약하고 SHA-256을 저장한다. workflow stage가 `research` 또는 `debate`이고 아직 `running`인 동안에만 첨부한다.
+- [경합·승인] artifact attach는 workflow version을 올리고 이전 lease를 제거해 해당 version에서 실행 중인 GPT 결과가 commit되지 않게 한다. stale worker가 끝나면 최신 artifact로 다시 claim한다. 같은 snapshot은 ref/digest 멱등 처리한다. 승인 단계 이후 실행한 읽기 검수는 원장 finding만 갱신하고 승인 계획은 건드리지 않는다.
+- [경계] 기존 allowlist, 20분 cache, 시간당 55-unit read budget, HTTPS GitHub GET만 재사용한다. 실제 API 조회·GitHub 쓰기·AI 호출은 없었다. 구현은 feature flags default-off.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 테스트는 추가·실행하지 않았다. BOT-03/BOT-04는 live API·실 Discord 화면과 server QA가 남아 `in_progress`다.
+
 ### 2026-12-11 · BOT-01 양쪽 앱 토론 명령 + 오너 중지
 
 - [구현] 분리 coordinator 사용 시 구인윤 전용 앱의 `/debate start|result|stop|decide`를 HTTPS 역할 worker credential로 이설 coordinator에 전달한다. Discord interaction owner ID는 coordinator의 owner allowlist에서 다시 확인하고 worker ID도 bearer token에 묶인 값과 대조한다. 역할/GPT 계정·세션·프로젝트 channel은 기존 durable debate session을 공유한다.
