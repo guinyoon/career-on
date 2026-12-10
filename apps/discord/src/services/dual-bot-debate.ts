@@ -30,6 +30,14 @@ export type DebateStatus = "active" | "owner_decision" | "cancelled";
 export type DebateKind = z.infer<typeof debateTurnSchema>["kind"];
 export type DebateTurn = z.infer<typeof debateTurnSchema> & { sequence: number };
 
+export function expectedDebateKind(session: Pick<DebateSession, "turns" | "nextActor">): DebateKind {
+  const previous = session.turns.at(-1);
+  return !previous ? "proposal"
+    : previous.kind === "challenge" ? "revision"
+      : previous.kind === "revision" ? "review"
+        : session.nextActor === "guinyoon" ? "challenge" : "proposal";
+}
+
 export interface DebateSession {
   id: string;
   subject: string;
@@ -319,11 +327,7 @@ export class DualBotDebateRunner {
       const agent = this.agents[actor];
       if (agent.discordUserId !== session.botUserIds[actor]) throw new Error("debate_agent_identity_mismatch");
       const expectedEventId = session.pendingEventId;
-      const previous = session.turns.at(-1);
-      const expectedKind: DebateKind = !previous ? "proposal"
-        : previous.kind === "challenge" ? "revision"
-          : previous.kind === "revision" ? "review"
-            : actor === "guinyoon" ? "challenge" : "proposal";
+      const expectedKind = expectedDebateKind(session);
       const rawDraft = await agent.generate({
         subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
         requestId: expectedEventId,

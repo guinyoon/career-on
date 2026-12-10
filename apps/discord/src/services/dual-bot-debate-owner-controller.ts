@@ -1,5 +1,7 @@
+import { expectedDebateKind } from "./dual-bot-debate.js";
 import type {
   DebateRole,
+  DebateKind,
   DebateSession,
   DebateStore,
   DualBotDebate,
@@ -48,6 +50,28 @@ export class DualBotDebateOwnerController {
     this.get(ownerId, sessionId);
     if (!expectedPendingEventId) throw new Error("stale_debate_decision");
     return this.debate.decide(sessionId, ownerId, value, note, expectedPendingEventId);
+  }
+
+  recordManualTurn(
+    ownerId: string,
+    sessionId: string,
+    expectedPendingEventId: string,
+    input: { kind: DebateKind; body: string; evidence: string[]; messageId: string },
+  ): { session: DebateSession; eventId: string } {
+    const session = this.get(ownerId, sessionId);
+    if (session.status !== "active" || session.pendingEventId !== expectedPendingEventId) throw new Error("stale_debate_turn");
+    const actor = session.nextActor;
+    if (input.kind !== expectedDebateKind(session)) throw new Error("unexpected_debate_turn_kind");
+    const result = this.debate.append(sessionId, {
+      eventId: expectedPendingEventId, taskId: session.taskId, guildId: session.guildId, channelId: session.channelId,
+      sourceRevision: session.sourceRevision, messageId: input.messageId, replyToMessageId: session.sourceMessageId,
+      actor, actorUserId: this.botUserIds[actor], body: input.body, kind: input.kind, evidence: input.evidence,
+    });
+    if (!result.accepted) throw new Error(result.reason ?? "manual_debate_turn_rejected");
+    const turn = result.session.turns.at(-1);
+    if (!turn) throw new Error("manual_debate_turn_missing");
+    this.publicationOutbox?.enqueue(result.session, turn);
+    return { session: result.session, eventId: turn.eventId };
   }
 
   publications(ownerId: string, sessionId: string): DebatePublication[] {

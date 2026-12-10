@@ -63,14 +63,26 @@ export class DualBotDebateApplication {
     const ownerController = new DualBotDebateOwnerController(
       debate, this.debateStore, this.botUserIds, options.ownerIds, this.publicationOutbox,
     );
-    this.commandAdapter = new DebateDiscordAdapter({
-      controller: ownerController,
-      botUserIds: this.botUserIds,
-      resolveOwner: options.resolveOwner,
-    });
     this.publisher = new DualBotDebatePublicationDispatcher(
       this.publicationOutbox, this.debateStore, this.clients,
     );
+    this.commandAdapter = new DebateDiscordAdapter({
+      controller: ownerController,
+      botUserIds: this.botUserIds,
+      modelRoutes: {
+        iseol: { accountRef: options.agents.iseol.route.accountRef, modelId: options.agents.iseol.route.model },
+        guinyoon: { accountRef: options.agents.guinyoon.route.accountRef, modelId: options.agents.guinyoon.route.model },
+      },
+      resolveOwner: options.resolveOwner,
+      publishManualTurn: async () => {
+        this.assertClientIdentities();
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          this.assertClientIdentities();
+          const result = await this.publisher.deliverNext("manual-gpt-handoff");
+          if (result.status === "empty") break;
+        }
+      },
+    });
     const processMention = createDebateRunnerMentionProcessor(runner, {
       onTurn: (session, turn) => { this.publicationOutbox.enqueue(session, turn); },
     });
@@ -134,8 +146,11 @@ export class DualBotDebateApplication {
     this.assertClientIdentities();
     if (interaction.isChatInputCommand() && interaction.commandName === "debate") {
       await this.commandAdapter.handleCommand(interaction);
-    } else if (interaction.isButton() && interaction.customId.startsWith("debate:")) {
+    } else if (interaction.isButton() && (interaction.customId.startsWith("debate:")
+      || interaction.customId.startsWith("d:prompt:") || interaction.customId.startsWith("d:answer:"))) {
       await this.commandAdapter.handleButton(interaction);
+    } else if (interaction.isModalSubmit() && interaction.customId.startsWith("d:submit:")) {
+      await this.commandAdapter.handleModal(interaction);
     }
   }
 

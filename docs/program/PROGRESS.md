@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 worktree
+
+- [구현] `/debate` 시작·결과 화면에 이설/구인윤 역할별 버튼을 추가했다. 현재 차례 버튼만 활성이고, 프롬프트는 각 role의 별도 accountRef/model 표식으로 만들어진다. 오너 전용 modal 제출은 session·pending event·next actor·expected turn kind를 다시 확인하고 기록한 뒤 발언을 해당 bot client 발행 outbox에 넣는다.
+- [검증] discord.js InteractionCreate 버튼/모달 합성 흐름, 수동 turn/stale event/오너 거부 focused 10/10; `apps/discord` 전체 `npm test` 426/426, `npm run typecheck` 통과. 실제 토큰·Discord 로그인·AI 호출 없이 수행했다.
+- [결정/경계] 공식 discord.js interaction 패턴에 맞춰 버튼 클릭은 owner 권한을 매번 검사하고 modal은 버튼 interaction의 첫 응답으로 열며 modal submit을 전역 InteractionCreate에서 처리한다. accountRef는 표식이라 ChatGPT 계정을 자동 전환하지 않는다. 이는 Plus 수동 복사/붙여넣기 흐름이며 봇 간 실AI 자동 대화는 아직 provider 연결이 필요하다. Codex 개발 실행은 별도 `/codex` 경로다. BOT-01은 `in_progress`.
+
 ### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 worktree
 
 - [구현] 각 DebateAgent를 기존 `ModelRequestRouter`의 역할별 계정/model 선택에 연결했다. pending event+역할로 멱등 요청 ID를 만들고 JSON turn·예상 차례를 검증한다. `index.ts`는 `DUAL_BOT_DEBATE_ENABLED=true`일 때만 별도 구인윤 Discord Client를 로그인하고, 설정된 두 앱 ID 확인 뒤 listener를 붙인다. secondary 로그인·ID·app 시작 실패는 secondary를 정리하고 기존 이설 실행을 유지한다. 기본값은 계속 비활성이다.

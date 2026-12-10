@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 브랜치
+
+- `/debate`에 이설/구인윤 역할별 GPT prompt 버튼과 오너 전용 JSON modal 제출을 추가했다. 각 차례는 분리된 accountRef/model 표식, 현재 세션 pending event와 expected kind에 결속한다. 응답은 SQLite debate state에 기록하고 그 역할의 Discord client publication outbox를 통해 발행한다.
+- discord.js 공식 buttons/modals 패턴을 따르고 owner authorization을 클릭·제출 양쪽에서 검사한다. synthetic manual-flow tests 2개와 controller turn tests 8개 통과, 앱 전체 424 tests 및 typecheck 통과. 실제 Discord·GPT·Codex 호출과 토큰 사용은 없었다.
+- GPT 기능은 ChatGPT Plus 수동 복사/붙여넣기다. accountRef는 안내 표식이라 실제 계정 세션을 자동 선택하지 않으며, 봇의 자동 모델 대화는 GPT provider 연결 전까지 불가하다. Codex 개발 실행은 별도 명령/adapter 작업으로 남고 BOT-01은 `in_progress`.
+
 ### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 브랜치
 
 - Added role-specific `DebateAgent` routing over `ModelRequestRouter`, stable event request IDs, and strict JSON turn validation. `index.ts` now creates a second Discord client only behind exact `DUAL_BOT_DEBATE_ENABLED=true`, verifies both app identities before starting listeners, and cleans up the secondary client after partial startup failure.
