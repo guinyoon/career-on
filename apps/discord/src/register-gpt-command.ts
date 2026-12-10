@@ -2,11 +2,13 @@ import { REST, Routes } from "discord.js";
 import { gptCommand } from "./commands/gpt.js";
 import { config } from "./config.js";
 
-const token = config.discordToken.trim();
-if (!token) throw new Error("DISCORD_TOKEN is required");
+const profile = process.env.CHATGPT_PLAN_PROFILE?.trim().toLowerCase() || "guinyoon";
+if (profile !== "guinyoon" && profile !== "iseol") throw new Error("CHATGPT_PLAN_PROFILE must be guinyoon or iseol");
+const token = (profile === "iseol" ? config.discordToken : config.guinyoonDiscordToken).trim();
+if (!token) throw new Error(profile === "iseol" ? "DISCORD_TOKEN is required" : "GUINYOON_DISCORD_TOKEN is required");
 
 const rest = new REST({ version: "10" }).setToken(token);
-const configuredApplicationId = config.discordClientId.trim();
+const configuredApplicationId = (profile === "iseol" ? config.discordClientId : config.guinyoonDiscordClientId).trim();
 const applicationId = configuredApplicationId || (await rest.get(Routes.user()) as { id?: string }).id;
 if (!applicationId || !/^\d{17,20}$/u.test(applicationId)) throw new Error("Could not determine a valid Discord application ID");
 
