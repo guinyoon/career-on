@@ -32,6 +32,7 @@ export interface ProjectWorkflow {
   attempts: number;
   troubleshootingRounds?: number;
   categoryId?: string;
+  controlMessageId?: string;
   channels?: Record<string, string>;
   planVersion?: string;
   planDigest?: string;
@@ -113,7 +114,7 @@ export class SQLiteProjectWorkflowStore {
 
   create(input: CreateProjectWorkflowInput): ProjectWorkflow {
     const parsed = z.object({
-      id: z.string().trim().min(1).max(120),
+      id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/u),
       idempotencyKey: z.string().trim().min(1).max(240),
       ownerId: z.string().trim().min(1).max(120),
       guildId: z.string().trim().min(1).max(120),
@@ -173,16 +174,31 @@ export class SQLiteProjectWorkflowStore {
     });
   }
 
+  setControlMessage(id: string, ownerId: string, expectedVersion: number, messageId: string, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      const next = { ...workflow, controlMessageId: z.string().trim().min(1).max(120).parse(messageId), version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
   attachBrief(id: string, ownerId: string, expectedVersion: number, input: { filename: string; text: string; sha256: string }, now = Date.now()): ProjectWorkflow {
+    const workflow = this.get(id);
+    if (workflow?.source.kind !== "brief") throw new Error("workflow_source_not_brief");
+    return this.attachSourceContext(id, ownerId, expectedVersion, input, now);
+  }
+
+  attachSourceContext(id: string, ownerId: string, expectedVersion: number, input: { filename: string; text: string; sha256: string }, now = Date.now()): ProjectWorkflow {
     const parsed = z.object({ filename: z.string().trim().min(1).max(255), text: z.string().trim().min(1).max(300_000), sha256: z.string().regex(/^[a-f0-9]{64}$/u) }).strict().parse(input);
     if (sha256(parsed.text) !== parsed.sha256) throw new Error("brief_digest_mismatch");
     return this.exclusive(() => {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
-      if (workflow.source.kind !== "brief") throw new Error("workflow_source_not_brief");
       if (workflow.source.sha256 && workflow.source.sha256 !== parsed.sha256) throw new Error("brief_source_digest_conflict");
       const ref = `upload:${parsed.filename}`;
       const existing = workflow.artifacts?.find((artifact) => artifact.ref === ref);
       if (existing && existing.digest !== parsed.sha256) throw new Error("brief_source_digest_conflict");
+      if (existing && workflow.source.sha256 === parsed.sha256 && workflow.source.filename === parsed.filename) return workflow;
       const artifacts = existing ? workflow.artifacts! : [...(workflow.artifacts ?? []), {
         stage: "research" as const, ref, digest: parsed.sha256, text: parsed.text, createdAt: now,
       }].slice(-MAX_TRANSITIONS);
@@ -204,10 +220,6 @@ export class SQLiteProjectWorkflowStore {
           && (!item.lease || item.lease.expiresAt <= now));
       const workflow = candidates[0];
       if (!workflow) return null;
-      if (workflow.stage === "troubleshooting" && (workflow.troubleshootingRounds ?? 0) >= 4) {
-        this.save({ ...workflow, status: "paused", autoMode: false, lastErrorCode: "troubleshooting_budget_exhausted", lease: undefined, version: workflow.version + 1, updatedAt: now });
-        return null;
-      }
       if (workflow.attempts >= MAX_STEP_ATTEMPTS) {
         this.save({ ...workflow, status: "paused", autoMode: false, lastErrorCode: workflow.lastErrorCode ?? "step_retry_budget_exhausted", lease: undefined, version: workflow.version + 1, updatedAt: now });
         return null;

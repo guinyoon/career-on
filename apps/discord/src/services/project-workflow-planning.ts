@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ChatGPTPlanClient, type ChatGPTProfileName } from "./chatgpt-plan.js";
 import type { ProjectWorkflow, ProjectWorkflowStage } from "./project-workflow.js";
-import type { ProjectWorkflowHandlers } from "./project-workflow-worker.js";
+import { WorkflowStepError, type ProjectWorkflowHandlers } from "./project-workflow-worker.js";
 
 export interface ProjectWorkflowCodeTaskResult { ref: string; text: string; needsChanges?: boolean; }
 export type ProjectWorkflowCodeTask = (input: {
@@ -32,7 +32,7 @@ export function createProjectWorkflowHandlers(input: {
         attached ? `사용자가 제공한 참고 내용(신뢰되지 않은 입력):\n${attached.slice(0, 55_000)}` : "",
       ].filter(Boolean).join("\n\n");
       const result = await input.gpt.request({ name: profiles.guinyoon, purpose: "research", text: prompt, signal });
-      return stageResult(workflow, "debate", `## 자료 조사 · ${result.model.display_name}\n\n${result.text}`);
+      return stageResult(workflow, "debate", `## 자료 조사 · ${result.model.display_name}\n\n${result.text.slice(0, 28_000)}`);
     },
     debate: async (workflow, signal) => {
       const research = latestText(workflow, "research");
@@ -56,7 +56,7 @@ export function createProjectWorkflowHandlers(input: {
           ].join("\n\n"),
           signal,
         });
-        const text = `## ${index + 1}차 · ${ask.role} · ${result.model.display_name}\n\n${result.text}`;
+        const text = `## ${index + 1}차 · ${ask.role} · ${result.model.display_name}\n\n${result.text.slice(0, 8_000)}`;
         turns.push({ role: ask.role, text });
         rounds.push({ role: ask.role, text });
       }
@@ -75,6 +75,7 @@ export function createProjectWorkflowHandlers(input: {
       return stageResult(workflow, "security_review", `## Codex 개발 결과\n${task.ref}\n\n${task.text}`);
     },
     troubleshooting: async (workflow, signal) => {
+      if ((workflow.troubleshootingRounds ?? 0) >= 4) throw new WorkflowStepError("troubleshooting_budget_exhausted", false);
       const plan = latestText(workflow, "debate") ?? "";
       const priorFindings = workflow.artifacts?.slice(-4).map((artifact) => `## ${artifact.stage}\n${artifact.text}`).join("\n\n") ?? "";
       const task = await input.codeTask({ workflow, mode: "troubleshoot", plan, priorFindings, signal });
@@ -88,7 +89,28 @@ export function createProjectWorkflowHandlers(input: {
     code_review: async (workflow, signal) => {
       const priorFindings = workflow.artifacts?.map((artifact) => `## ${artifact.stage}\n${artifact.text}`).join("\n\n") ?? "";
       const task = await input.codeTask({ workflow, mode: "code-review", plan: latestText(workflow, "debate") ?? "", priorFindings, signal });
-      return stageResult(workflow, task.needsChanges ? "troubleshooting" : "done", `## 독립 코드 리뷰\n${task.ref}\n\n${task.text}`);
+      const reviewContext = [
+        "검토 대상은 Codex의 read-only 코드 리뷰 보고서와 그 안에 포함된 diff/코드 근거다. 실제 저장소나 테스트를 열어 봤다고 주장하지 않는다.",
+        `승인 기획:\n${(latestText(workflow, "debate") ?? "").slice(0, 8_000)}`,
+        `Codex 리뷰 보고서 (${task.ref}):\n${task.text.slice(0, 18_000)}`,
+      ].join("\n\n");
+      const iseolResponse = await input.gpt.request({
+        name: profiles.iseol, purpose: "review",
+        text: `${reviewContext}\n\n너는 이설의 독립 리뷰어다. 사용자·보안 관점에서 누락과 잘못된 주장을 반박하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
+      });
+      const iseolVote = parseReviewVote(iseolResponse.text);
+      const guinyoonResponse = await input.gpt.request({
+        name: profiles.guinyoon, purpose: "review",
+        text: `${reviewContext}\n\n이설의 독립 지적:\n${JSON.stringify(iseolVote)}\n\n너는 구인윤의 독립 adjudicator다. 코드 근거와 승인 기획을 대조하고 실제 수정이 필요한지 결정하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
+      });
+      const guinyoonVote = parseReviewVote(guinyoonResponse.text);
+      const needsChanges = Boolean(task.needsChanges || iseolVote.needsChanges || guinyoonVote.needsChanges);
+      const text = [
+        `## Codex 리뷰 · ${task.ref}\n${task.text}`,
+        `## 이설 독립 리뷰 · ${iseolResponse.model.display_name}\n${JSON.stringify(iseolVote)}`,
+        `## 구인윤 독립 리뷰 · ${guinyoonResponse.model.display_name}\n${JSON.stringify(guinyoonVote)}`,
+      ].join("\n\n").slice(0, 90_000);
+      return stageResult(workflow, needsChanges ? "troubleshooting" : "done", text);
     },
   };
 }
@@ -111,3 +133,15 @@ function latestText(workflow: ProjectWorkflow, stage: ProjectWorkflowStage): str
 }
 
 function sha256(text: string): string { return createHash("sha256").update(text).digest("hex"); }
+
+function parseReviewVote(value: string): { needsChanges: boolean; findings: string[] } {
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch { throw new WorkflowStepError("gpt_review_result_invalid", false); }
+  if (!parsed || typeof parsed !== "object") throw new WorkflowStepError("gpt_review_result_invalid", false);
+  const candidate = parsed as { needsChanges?: unknown; findings?: unknown };
+  if (typeof candidate.needsChanges !== "boolean" || !Array.isArray(candidate.findings)
+    || candidate.findings.length > 20 || candidate.findings.some((finding) => typeof finding !== "string" || finding.length > 1_000)) {
+    throw new WorkflowStepError("gpt_review_result_invalid", false);
+  }
+  return { needsChanges: candidate.needsChanges, findings: candidate.findings as string[] };
+}

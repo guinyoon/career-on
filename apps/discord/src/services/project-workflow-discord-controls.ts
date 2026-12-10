@@ -16,7 +16,7 @@ export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: Proje
 }
 
 export function parseProjectWorkflowButtonId(value: string): { workflowId: string; version: number; action: ProjectWorkflowButtonAction } | null {
-  const match = /^pwf:v1:([A-Za-z0-9_-]{1,120}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development)$/u.exec(value);
+  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development)$/u.exec(value);
   if (!match) return null;
   const [, workflowId, version, action] = match;
   if (!workflowId || !version || !action) return null;

@@ -42,6 +42,14 @@
 - [검증] `apps/discord` typecheck 통과, workflow/계획·버튼 테스트 17/17 통과. 세 번의 수정 pass 이후 추가 루프가 멈추는 synthetic SQLite 테스트를 포함한다.
 - [다음] 리뷰 결과의 `needsChanges` 구조화 계약을 실제 Codex job output에 결합하고, runtime을 Discord project/contest UI에 연결한다.
 
+### 2026-12-11 · BOT-03 Discord and provider runtime integration
+
+- [구현] 오너 전용 `/project brief`(MD/TXT 첨부)와 기존 공모전 `기획 시작` 버튼을 SQLite workflow로 연결했다. 공모전/첨부 출처와 hash를 기록하고 Iseol-style project category, overview/spec/research/discussion/development/security/review channels, 현재 버전 제어 카드를 만든다. 채널 생성은 source text channel의 permission overwrite를 복사한다.
+- [구현] `PROJECT_WORKFLOW_ENABLED`(기본 false), `PROJECT_WORKFLOW_DATABASE`로 host worker를 opt-in 연결했다. worker는 두 GPT profile의 조사·4턴 토론 뒤 계획 승인에서 정지하고, 개발 시작 승인을 받은 후 기존 Codex JobService에 allowlisted implement/security/review job을 보낸다. 최종 코드 검토는 Codex→Iseol GPT→GUINYOON GPT 순서로 독립 판정한다. 작업 카드 stop은 GPT signal과 Codex cancel을 전달한다. 결과는 SQLite 원장과 event marker 포함 Discord project channels에 게시된다.
+- [안전성] API/Discord 명령 등록·로그인·실제 GPT/Codex 요청은 수행하지 않았다. 설정 기본 비활성, profile/owner/Codex workspace 부재 시 실패 폐쇄, stale version/guild/owner 거부, 결과/첨부 크기 제한, workflow 실패 재시도 상한, 3회 자동 수정 상한을 유지한다.
+- [검증] 앱 폴더 `apps/discord`에서 `npm run typecheck`, `npm run build`, `npm test` 468/468 통과. root에서 `node scripts/check-feature-list.mjs` 125항목 통과, `git diff --check` 통과. workflow 관련 focused 테스트는 분리 계정 토론, 승인 gate, stop cancellation, upload digest/host 제한, version-bound button, 최대 troubleshooting loop를 검증한다.
+- [다음] BOT-04: allowlist-bound GitHub read snapshot, security/CI evidence aggregation, exact payload digest owner gate, idempotent issue creation/retry를 구현한다. 이어 whole-branch independent review; 실환경 등록·테스트는 별도 승인/설정 필요.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.

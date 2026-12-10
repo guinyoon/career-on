@@ -102,6 +102,8 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     codexModelWorkspace: read(env, "CODEX_MODEL_WORKSPACE"),
     codexCliJs: read(env, "CODEX_CLI_JS"),
     codexJobsDatabase: read(env, "CODEX_JOBS_DATABASE") || "data/codex-jobs.sqlite",
+    projectWorkflowEnabled: read(env, "PROJECT_WORKFLOW_ENABLED") === "true",
+    projectWorkflowDatabase: read(env, "PROJECT_WORKFLOW_DATABASE") || "data/project-workflows.sqlite",
     guinyoonDiscordClientId: read(env, "GUINYOON_DISCORD_CLIENT_ID"),
     guinyoonDiscordToken: read(env, "GUINYOON_DISCORD_TOKEN"),
     dualBotDebateEnabled: read(env, "DUAL_BOT_DEBATE_ENABLED") === "true",

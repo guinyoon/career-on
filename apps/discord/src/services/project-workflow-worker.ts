@@ -26,6 +26,7 @@ export interface ProjectWorkflowWorkerOptions {
   stepTimeoutMs?: number;
   idleDelayMs?: number;
   now?: () => number;
+  onUpdate?: (workflow: ProjectWorkflow) => void | Promise<void>;
 }
 
 export type ProjectWorkflowRunResult =
@@ -43,6 +44,7 @@ export class ProjectWorkflowWorker {
   private readonly stepTimeoutMs: number;
   private readonly idleDelayMs: number;
   private readonly now: () => number;
+  private readonly onUpdate?: ProjectWorkflowWorkerOptions["onUpdate"];
   private readonly active = new Map<string, AbortController>();
 
   constructor(
@@ -55,6 +57,7 @@ export class ProjectWorkflowWorker {
     this.stepTimeoutMs = bounded(options.stepTimeoutMs ?? 10 * 60_000, 10, 15 * 60_000);
     this.idleDelayMs = bounded(options.idleDelayMs ?? 1_000, 50, 60_000);
     this.now = options.now ?? Date.now;
+    this.onUpdate = options.onUpdate;
   }
 
   async processNext(now = this.now()): Promise<ProjectWorkflowRunResult> {
@@ -90,6 +93,7 @@ export class ProjectWorkflowWorker {
       if (!completed) return { status: "stale", workflowId: workflow.id };
       const current = this.store.get(workflow.id);
       if (!current) return { status: "stale", workflowId: workflow.id };
+      await this.notify(current);
       return current.status === "awaiting_owner"
         ? { status: "awaiting_owner", workflowId: workflow.id }
         : { status: "completed", workflowId: workflow.id, stage: current.stage };
@@ -121,9 +125,16 @@ export class ProjectWorkflowWorker {
   private fail(workflow: ProjectWorkflow, claimToken: string, errorCode: string, retryable: boolean, now: number): ProjectWorkflowRunResult {
     const outcome = this.store.failStep(workflow.id, claimToken, workflow.version, errorCode, retryable, now);
     if (outcome === "stale") return { status: "stale", workflowId: workflow.id };
+    const current = this.store.get(workflow.id);
+    if (current) void this.notify(current);
     return outcome === "retry"
       ? { status: "retry", workflowId: workflow.id, errorCode }
       : { status: "paused", workflowId: workflow.id, errorCode };
+  }
+
+  private async notify(workflow: ProjectWorkflow): Promise<void> {
+    try { await this.onUpdate?.(structuredClone(workflow)); }
+    catch { /* notification failure must not replay completed provider work */ }
   }
 }
 

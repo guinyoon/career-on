@@ -116,6 +116,14 @@ CODEX_MODEL_WORKSPACE=career-on
 
 먼저 같은 Windows 사용자 계정에서 `codex login status`로 Codex CLI 로그인 상태를 확인하고, 해당 작업 폴더에서 Discord bot을 실행한다. 그런 다음 오너가 `/codex request`에 workspace ID(`career-on`), action, 구체적인 task를 넣고 `/codex status`로 결과를 확인한다. 봇 코드 또는 환경설정이 바뀌면 재시작이 필요하다. 로그인/워크스페이스 설정이 없거나 잘못되면 통합은 실패 폐쇄하고 `/codex`를 비활성으로 둔다. 테스트와 typecheck는 fake runner로 수행하며 실제 계정 호출은 별도 수동 요청 전까지 실행하지 않는다.
 
+## 공모전·기획서 프로젝트 workflow (BOT-03)
+
+`PROJECT_WORKFLOW_ENABLED=true`로 켠 뒤 `/project brief title:<이름> file:<.md/.txt>`을 실행하거나 공모전 카드의 `기획 시작`을 누르면, 출처가 기록된 프로젝트 카테고리와 조사·아이디어·토론·개발·보안·리뷰 채널을 만들고 durable SQLite 원장에 작업을 저장한다. 업로드는 Discord CDN의 UTF-8 Markdown/plain text만 받고 최대 300 KB다. 같은 첨부로 재실행하면 저장된 workflow와 누락된 채널만 복구한다.
+
+창업자 ID는 `MODEL_OWNER_DISCORD_IDS`에, 두 GPT 계정은 서버에서 각각 `guinyoon`과 `iseol` profile로 연결해야 한다. 자동 worker는 조사 1회와 두 계정의 제한된 4턴 기획 토론을 진행하고 기획 승인 버튼에서 멈춘다. 개발 시작도 별도 owner 버튼이 필요하며, 코딩·보안 검토는 Codex, 독립 코드 검토는 Codex와 두 GPT profile이 맡는다. Codex는 `CODEX_EXECUTION_ENABLED=true`, allowlisted `CODEX_MODEL_WORKSPACE`, Codex 로그인 설정이 있을 때만 실행된다. 리뷰 수정 루프는 최대 3회이고 작업 카드의 `자동 진행 중지` 버튼은 활성 GPT/Codex 요청을 취소한다. 승인되지 않은 merge, deploy, submission, GitHub write는 자동으로 실행하지 않는다.
+
+이 플래그는 기본 `false`이며 실제 명령 등록·서버 환경 변경은 별도 승인 없이는 하지 않는다. 프로젝트 채널 권한은 시작 버튼을 누른 텍스트 채널의 권한을 복사한다.
+
 ```powershell
 npm test
 ```

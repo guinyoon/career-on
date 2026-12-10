@@ -94,6 +94,7 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
       parent: input.categoryId,
       topic: input.marker,
       reason: `project workflow ${input.workflowId} channel ${input.key}`,
+      ...(this.permissionOverwrites ? { permissionOverwrites: this.permissionOverwrites } : {}),
     });
     this.channels.set(created.id, created);
     return created.id;

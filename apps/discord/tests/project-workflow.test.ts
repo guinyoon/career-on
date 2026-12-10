@@ -215,7 +215,8 @@ test("automatic troubleshooting is capped at three fix passes and then pauses fo
   const lastReview = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
   store.completeStep(workflow.id, lastReview.claimToken, workflow.version, { nextStage: "troubleshooting", eventId: "review-exhausted", outputRef: "review-exhausted", now: workflow.updatedAt + 2 });
   workflow = store.get(workflow.id)!;
-  assert.equal(store.claimNext("worker", workflow.updatedAt + 1, 10_000), null);
+  const exhaustedClaim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  assert.equal(store.failStep(workflow.id, exhaustedClaim.claimToken, workflow.version, "troubleshooting_budget_exhausted", false, workflow.updatedAt + 2), "paused");
   const paused = store.get(workflow.id)!;
   assert.equal(paused.status, "paused");
   assert.equal(paused.autoMode, false);

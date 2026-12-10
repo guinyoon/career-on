@@ -52,6 +52,8 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.codexModelWorkspace, "");
   assert.equal(empty.codexCliJs, "");
   assert.equal(empty.codexJobsDatabase, "data/codex-jobs.sqlite");
+  assert.equal(empty.projectWorkflowEnabled, false);
+  assert.equal(empty.projectWorkflowDatabase, "data/project-workflows.sqlite");
   assert.equal(empty.guinyoonDiscordClientId, "");
 });
 
@@ -69,6 +71,15 @@ test("local Codex execution is opt-in and takes its workspace mapping from trust
   assert.equal(configured.codexCliJs, "C:/tools/codex.js");
   assert.equal(configured.codexJobsDatabase, "data/test-codex.sqlite");
   assert.equal(createConfig({ CODEX_EXECUTION_ENABLED: "TRUE" }, noStoredToken).codexExecutionEnabled, false);
+});
+
+test("project workflow automation is opt-in and uses a trusted host database path", () => {
+  const disabled = createConfig({}, noStoredToken);
+  assert.equal(disabled.projectWorkflowEnabled, false);
+  const enabled = createConfig({ PROJECT_WORKFLOW_ENABLED: "true", PROJECT_WORKFLOW_DATABASE: "/var/lib/guinyoon/workflows.sqlite" }, noStoredToken);
+  assert.equal(enabled.projectWorkflowEnabled, true);
+  assert.equal(enabled.projectWorkflowDatabase, "/var/lib/guinyoon/workflows.sqlite");
+  assert.equal(createConfig({ PROJECT_WORKFLOW_ENABLED: "TRUE" }, noStoredToken).projectWorkflowEnabled, false);
 });
 
 test("model owner IDs and second Discord application ID are optional configuration only", () => {

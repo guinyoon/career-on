@@ -9,7 +9,9 @@ import {
   Guild,
   PermissionFlagsBits,
   SlashCommandBuilder,
+  TextChannel,
 } from "discord.js";
+import { randomUUID } from "node:crypto";
 import { config, type Config } from "../config.js";
 import { CalendarStateStore } from "../services/calendar/calendar-state.js";
 import { GoogleCalendarService } from "../services/calendar/google-calendar.js";
@@ -18,6 +20,10 @@ import { GitHubWebhookService } from "../services/github.js";
 import { showProjectCreateNameModal } from "../services/project-experience/project-create-flow.js";
 import { deleteProject, findProject, listProjects, type StoredProject } from "../services/projects.js";
 import { resolveProjectFromChannel, type ProjectContextDeps } from "../ux/project-context.js";
+import { readPlanningBriefAttachment } from "../services/project-brief-intake.js";
+import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
+import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
+import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 
 export const projectCommand = new SlashCommandBuilder()
   .setName("project")
@@ -37,7 +43,12 @@ export const projectCommand = new SlashCommandBuilder()
         .setDescription("삭제할 프로젝트 (프로젝트 채널 안에서는 비워도 돼요)")
         .setRequired(false)
         .setAutocomplete(true)),
-  );
+  )
+  .addSubcommand((subcommand) => subcommand
+    .setName("brief")
+    .setDescription("기획서를 프로젝트에 넣고 GPT 조사·상호 검토를 시작합니다.")
+    .addStringOption((option) => option.setName("title").setDescription("프로젝트 이름").setRequired(true).setMaxLength(100))
+    .addAttachmentOption((option) => option.setName("file").setDescription(".md 또는 .txt 기획서 (최대 300 KB)").setRequired(true)));
 
 export async function handleProjectAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
   if (!interaction.inGuild() || !interaction.guild || interaction.commandName !== "project") return;
@@ -218,7 +229,10 @@ export function projectDeleteConfirmPanel(project: StoredProject) {
   };
 }
 
-export type ProjectCommandDeps = { context?: ProjectContextDeps };
+export type ProjectCommandDeps = {
+  context?: ProjectContextDeps;
+  workflow?: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
+};
 
 async function canManageProjectCategory(
   guild: Guild,
@@ -313,7 +327,59 @@ export async function handleProjectCommand(
     await showProjectCreateNameModal(interaction);
     return;
   }
+  if (subcommand === "brief") {
+    await handleProjectBrief(interaction, deps.workflow);
+    return;
+  }
   if (subcommand === "delete") {
     await handleDeleteProject(interaction, deps);
+  }
+}
+
+async function handleProjectBrief(
+  interaction: ChatInputCommandInteraction,
+  workflowDeps: ProjectCommandDeps["workflow"],
+): Promise<void> {
+  if (!workflowDeps?.enabled) {
+    await interaction.reply({ content: "프로젝트 자동화는 서버에서 비활성 상태입니다. 관리자가 승인된 workflow 설정을 켜야 합니다.", ephemeral: true });
+    return;
+  }
+  if (!workflowDeps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "프로젝트 기획은 등록된 창업자 계정만 시작할 수 있습니다.", ephemeral: true });
+    return;
+  }
+  const title = interaction.options.getString("title", true).trim();
+  const attachment = interaction.options.getAttachment("file", true);
+  if (!(interaction.channel instanceof TextChannel)) {
+    await interaction.reply({ content: "프로젝트 권한을 이어받을 서버 텍스트 채널에서 실행해 주세요.", ephemeral: true });
+    return;
+  }
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const brief = await readPlanningBriefAttachment({ url: attachment.url, filename: attachment.name, contentType: attachment.contentType ?? undefined });
+    let workflow = workflowDeps.store.create({
+      id: randomUUID(), idempotencyKey: `brief:${interaction.guildId}:${interaction.user.id}:${attachment.id}`,
+      ownerId: interaction.user.id, guildId: interaction.guildId!, title,
+      source: { kind: "brief", ref: `discord:attachment:${attachment.id}`, filename: brief.filename, sha256: brief.sha256 },
+    });
+    workflow = workflowDeps.store.attachBrief(workflow.id, interaction.user.id, workflow.version, brief, Date.now());
+    const space = await provisionProjectWorkflowSpace({
+      store: workflowDeps.store,
+      port: new DiscordGuildProjectWorkflowPort(interaction.guild!, interaction.channel),
+      workflowId: workflow.id,
+      guildId: interaction.guildId!,
+      actorId: interaction.user.id,
+    });
+    workflow = space.workflow;
+    const overview = await interaction.guild!.channels.fetch(space.channels.overview).catch(() => null);
+    if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
+    const message = await overview.send({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+    workflow = workflowDeps.store.setControlMessage(workflow.id, interaction.user.id, workflow.version, message.id);
+    await message.edit(projectWorkflowCard(workflow));
+    await interaction.editReply(`✅ **${title}** 프로젝트 공간과 기획 workflow를 만들었습니다.\n📁 ${space.categoryName}\n자동 진행 상태는 <#${space.channels.overview}>에서 확인할 수 있습니다.`);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "project_brief_start_failed";
+    const safe = /^[a-z0-9_:-]{1,90}$/iu.test(code) ? code : "project_brief_start_failed";
+    await interaction.editReply(`❌ 기획 workflow를 시작하지 못했습니다.\n\`${safe}\`\n같은 기획서 파일로 다시 실행하면 저장된 프로젝트 공간 복구를 시도합니다.`);
   }
 }

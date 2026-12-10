@@ -20,7 +20,9 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     const handlers = createProjectWorkflowHandlers({
       gpt: { request: async (request) => {
         gptCalls.push(request);
-        return { model: { slug: "fake", display_name: "synthetic-model" }, text: `synthetic-${request.name}-${gptCalls.length}` };
+        return { model: { slug: "fake", display_name: "synthetic-model" }, text: request.purpose === "review"
+          ? JSON.stringify({ needsChanges: false, findings: [] })
+          : `synthetic-${request.name}-${gptCalls.length}` };
       } },
       codeTask: async ({ mode }) => { codeCalls.push(mode); return { ref: `codex:${mode}`, text: `synthetic ${mode} result` }; },
     });
@@ -44,6 +46,8 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "done");
     assert.deepEqual(codeCalls, ["implement", "security-review", "code-review"]);
+    assert.deepEqual(gptCalls.slice(-2).map((call) => call.name), ["iseol", "guinyoon"]);
+    assert.deepEqual(gptCalls.slice(-2).map((call) => call.purpose), ["review", "review"]);
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });

@@ -70,6 +70,11 @@ import { DualBotDebateApplication } from "./services/dual-bot-debate-application
 import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-adapter.js";
 import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
 import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
+import { SQLiteProjectWorkflowStore } from "./services/project-workflow.js";
+import { ProjectWorkflowWorker, WorkflowStepError } from "./services/project-workflow-worker.js";
+import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./services/project-workflow-planning.js";
+import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
+import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
 
 const client = new Client({
   intents: [
@@ -120,6 +125,7 @@ const modelAdapter = new ModelDiscordAdapter({
   resolveBot: (interaction) => interaction.applicationId === config.discordClientId ? "iseol"
     : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? "guinyoon" : undefined,
 });
+let projectWorkflowCodeTask: ProjectWorkflowCodeTask | undefined;
 function createHostCodexAdapter(): CodexDiscordAdapter {
   if (!config.codexExecutionEnabled) return new CodexDiscordAdapter();
   let store: SQLiteCodexJobStore | undefined;
@@ -135,6 +141,40 @@ function createHostCodexAdapter(): CodexDiscordAdapter {
     const jobs = createCodexJobCommandAdapter(service, (userId) => modelOwnerIds.has(userId)
       ? { subject: `discord:${userId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] }
       : undefined);
+    if (config.codexModelWorkspace && workspaceRoots[config.codexModelWorkspace]) {
+      projectWorkflowCodeTask = async ({ workflow, mode, plan, priorFindings, signal }) => {
+        const principal = { subject: `discord:${workflow.ownerId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] as const };
+        const action = mode === "implement" || mode === "troubleshoot" ? "implement" as const : "review" as const;
+        const task = [
+          `Project workflow ${mode}. Follow only the approved plan below.`,
+          mode === "code-review" ? "Inspect the actual changed files and relevant diff hunks in this allowlisted workspace. Return exactly one JSON object: {\"needsChanges\": boolean, \"findings\": [{\"severity\":\"critical|high|medium|low\",\"file\":string,\"snippet\":string,\"summary\":string,\"testEvidence\":string}]}. Keep snippets/evidence concise and grounded in files/commands. Set needsChanges true only for actionable findings. Do not edit files." : "Return concise findings and exact files/commands. Do not deploy, publish, submit, merge, or change external systems.",
+          `Approved plan:\n${plan.slice(0, 12_000)}`,
+          priorFindings ? `Prior implementation/review record:\n${priorFindings.slice(0, 12_000)}` : "",
+        ].filter(Boolean).join("\n\n");
+        const request = service.submit(principal, {
+          idempotencyKey: `workflow:${workflow.id}:${mode}:v${workflow.version}`,
+          workspaceId: config.codexModelWorkspace!, action, task,
+        });
+        if (signal.aborted) throw new WorkflowStepError("workflow_stopped", false);
+        const cancelOnStop = () => { try { service.cancel(principal, request.job.id); } catch { /* job already terminal */ } };
+        signal.addEventListener("abort", cancelOnStop, { once: true });
+        let job: typeof request.job;
+        try { job = request.duplicate && request.job.status === "succeeded" ? request.job : await service.run(request.job.id); }
+        finally { signal.removeEventListener("abort", cancelOnStop); }
+        if (signal.aborted) throw new WorkflowStepError("workflow_stopped", false);
+        if (job.status !== "succeeded") throw new WorkflowStepError("codex_job_failed", false);
+        const result = job.result && typeof job.result === "object" ? job.result as Record<string, unknown> : {};
+        const summary = typeof result.summary === "string" ? result.summary : "";
+        if (!summary) throw new WorkflowStepError("codex_result_missing", false);
+        if (mode !== "code-review") return { ref: `codex-job:${job.id}`, text: summary };
+        let parsed: unknown;
+        try { parsed = JSON.parse(summary); } catch { throw new WorkflowStepError("codex_review_result_invalid", false); }
+        if (!parsed || typeof parsed !== "object" || typeof (parsed as { needsChanges?: unknown }).needsChanges !== "boolean") {
+          throw new WorkflowStepError("codex_review_result_invalid", false);
+        }
+        return { ref: `codex-job:${job.id}`, text: summary, needsChanges: (parsed as { needsChanges: boolean }).needsChanges };
+      };
+    }
     let draining = false;
     const pending: string[] = [];
     const drain = async () => {
@@ -163,9 +203,29 @@ function createHostCodexAdapter(): CodexDiscordAdapter {
 }
 
 const codexAdapter = createHostCodexAdapter();
+const projectWorkflowStore = config.projectWorkflowEnabled
+  ? new SQLiteProjectWorkflowStore(config.projectWorkflowDatabase)
+  : undefined;
+const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
+  ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
+    gpt: new ChatGPTPlanClient(),
+    codeTask: async (input) => {
+      if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
+      return projectWorkflowCodeTask(input);
+    },
+  }), {
+    workerId: `discord-${process.pid}`,
+    onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore),
+  })
+  : undefined;
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
+  if (projectWorkflowWorker) {
+    const controller = new AbortController();
+    void projectWorkflowWorker.run(controller.signal).catch(() => console.warn("Project workflow worker stopped"));
+    console.log("Project workflow worker enabled · explicit owner plan/development gates remain active");
+  }
   startWebhookServer(client, mobileOps?.apiOptions);
   startContestFeedPolling(client);
   startContestAudienceFeedPolling(client);
@@ -246,7 +306,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
-      if (interaction.commandName === "project") await handleProjectCommand(interaction);
+      if (interaction.commandName === "project") await handleProjectCommand(interaction, {
+        workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+      });
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
@@ -264,6 +326,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("mro:")) {
       if (mobileOps) await mobileOps.adapter.handleButton(interaction);
       else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("pwf:")) {
+      if (projectWorkflowStore) await handleProjectWorkflowButton(interaction, { store: projectWorkflowStore, worker: projectWorkflowWorker });
+      else await interaction.reply({ content: "프로젝트 workflow가 비활성 상태입니다.", ephemeral: true });
       return;
     }
 
@@ -373,7 +441,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isButton() && interaction.customId.startsWith("contest_plan:")) {
-      await handleContestPlanButton(interaction);
+      await handleContestPlanButton(interaction, projectWorkflowStore ? {
+        workflow: { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) },
+      } : undefined);
       return;
     }
 
