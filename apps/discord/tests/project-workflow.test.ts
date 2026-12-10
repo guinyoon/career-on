@@ -184,6 +184,44 @@ test("retryable failures wait before another claim", () => withStore((store) => 
   assert.ok(store.claimNext("worker", 2_021, 10_000));
 }));
 
+test("automatic troubleshooting is capped at three fix passes and then pauses for the owner", () => withStore((store) => {
+  let workflow = create(store);
+  for (const [nextStage, eventId] of [["debate", "r"], ["plan_approval", "p"]] as const) {
+    const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+    store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+      nextStage, eventId, outputRef: eventId, ...(nextStage === "plan_approval" ? { planVersion: "p1", outputDigest: "a".repeat(64) } : {}),
+      now: workflow.updatedAt + 2,
+    });
+    workflow = store.get(workflow.id)!;
+  }
+  workflow = store.approvePlan("owner-1", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!);
+  workflow = store.startDevelopment("owner-1", workflow.id, workflow.version, workflow.approvedPlanDigest!);
+  for (const [nextStage, eventId] of [["security_review", "dev"], ["code_review", "sec"]] as const) {
+    const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+    store.completeStep(workflow.id, claim.claimToken, workflow.version, { nextStage, eventId, outputRef: eventId, now: workflow.updatedAt + 2 });
+    workflow = store.get(workflow.id)!;
+  }
+  for (let pass = 1; pass <= 3; pass += 1) {
+    const review = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+    store.completeStep(workflow.id, review.claimToken, workflow.version, { nextStage: "troubleshooting", eventId: `review-${pass}`, outputRef: `review-${pass}`, now: workflow.updatedAt + 2 });
+    workflow = store.get(workflow.id)!;
+    const fix = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+    store.completeStep(workflow.id, fix.claimToken, workflow.version, { nextStage: "security_review", eventId: `fix-${pass}`, outputRef: `fix-${pass}`, now: workflow.updatedAt + 2 });
+    workflow = store.get(workflow.id)!;
+    const security = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+    store.completeStep(workflow.id, security.claimToken, workflow.version, { nextStage: "code_review", eventId: `security-${pass}`, outputRef: `security-${pass}`, now: workflow.updatedAt + 2 });
+    workflow = store.get(workflow.id)!;
+  }
+  const lastReview = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  store.completeStep(workflow.id, lastReview.claimToken, workflow.version, { nextStage: "troubleshooting", eventId: "review-exhausted", outputRef: "review-exhausted", now: workflow.updatedAt + 2 });
+  workflow = store.get(workflow.id)!;
+  assert.equal(store.claimNext("worker", workflow.updatedAt + 1, 10_000), null);
+  const paused = store.get(workflow.id)!;
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.autoMode, false);
+  assert.equal(paused.lastErrorCode, "troubleshooting_budget_exhausted");
+}));
+
 test("worker renews an active lease so another process cannot claim long-running work", async () => withStore(async (store) => {
   const workflow = create(store, { now: Date.now() });
   const now = () => Date.now();

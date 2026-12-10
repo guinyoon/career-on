@@ -6,7 +6,7 @@ import { z } from "zod";
 
 export const projectWorkflowStageSchema = z.enum([
   "research", "debate", "plan_approval", "development_approval", "development",
-  "security_review", "code_review", "done",
+  "security_review", "code_review", "troubleshooting", "done",
 ]);
 export type ProjectWorkflowStage = z.infer<typeof projectWorkflowStageSchema>;
 export type ProjectWorkflowStatus = "running" | "awaiting_owner" | "paused" | "failed" | "cancelled" | "done";
@@ -30,6 +30,7 @@ export interface ProjectWorkflow {
   version: number;
   autoMode: boolean;
   attempts: number;
+  troubleshootingRounds?: number;
   categoryId?: string;
   channels?: Record<string, string>;
   planVersion?: string;
@@ -73,7 +74,7 @@ export interface ClaimedProjectWorkflow {
 }
 
 const runnableStages = new Set<ProjectWorkflowStage>([
-  "research", "debate", "development", "security_review", "code_review",
+  "research", "debate", "development", "security_review", "code_review", "troubleshooting",
 ]);
 const allowedTransitions: Record<ProjectWorkflowStage, ReadonlySet<ProjectWorkflowStage>> = {
   research: new Set(["debate"]),
@@ -82,7 +83,8 @@ const allowedTransitions: Record<ProjectWorkflowStage, ReadonlySet<ProjectWorkfl
   development_approval: new Set(),
   development: new Set(["security_review"]),
   security_review: new Set(["code_review"]),
-  code_review: new Set(["done"]),
+  code_review: new Set(["done", "troubleshooting"]),
+  troubleshooting: new Set(["security_review"]),
   done: new Set(),
 };
 const MAX_STEP_ATTEMPTS = 3;
@@ -202,6 +204,10 @@ export class SQLiteProjectWorkflowStore {
           && (!item.lease || item.lease.expiresAt <= now));
       const workflow = candidates[0];
       if (!workflow) return null;
+      if (workflow.stage === "troubleshooting" && (workflow.troubleshootingRounds ?? 0) >= 4) {
+        this.save({ ...workflow, status: "paused", autoMode: false, lastErrorCode: "troubleshooting_budget_exhausted", lease: undefined, version: workflow.version + 1, updatedAt: now });
+        return null;
+      }
       if (workflow.attempts >= MAX_STEP_ATTEMPTS) {
         this.save({ ...workflow, status: "paused", autoMode: false, lastErrorCode: workflow.lastErrorCode ?? "step_retry_budget_exhausted", lease: undefined, version: workflow.version + 1, updatedAt: now });
         return null;
@@ -260,6 +266,7 @@ export class SQLiteProjectWorkflowStore {
         autoMode: awaitingOwner || complete ? false : workflow.autoMode,
         ...(parsed.nextStage === "plan_approval" ? { planVersion: parsed.planVersion ?? `plan-${workflow.version + 1}`, planDigest: digest } : {}),
         attempts: 0,
+        troubleshootingRounds: parsed.nextStage === "troubleshooting" ? (workflow.troubleshootingRounds ?? 0) + 1 : workflow.troubleshootingRounds ?? 0,
         lastErrorCode: undefined,
         retryAt: undefined,
         lease: undefined,
@@ -314,7 +321,9 @@ export class SQLiteProjectWorkflowStore {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
       if (workflow.status !== "paused" && workflow.status !== "failed") throw new Error("workflow_not_resumable");
       if (!runnableStages.has(workflow.stage)) throw new Error("workflow_owner_gate_required");
-      const next = { ...workflow, status: "running" as const, autoMode: true, stopRequested: false, attempts: 0, lastErrorCode: undefined, retryAt: undefined, lease: undefined, version: workflow.version + 1, updatedAt: now };
+      const next = { ...workflow, status: "running" as const, autoMode: true, stopRequested: false, attempts: 0,
+        ...(workflow.stage === "troubleshooting" ? { troubleshootingRounds: 0 } : {}),
+        lastErrorCode: undefined, retryAt: undefined, lease: undefined, version: workflow.version + 1, updatedAt: now };
       this.save(next);
       return structuredClone(next);
     });

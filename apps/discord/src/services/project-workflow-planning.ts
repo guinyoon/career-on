@@ -3,10 +3,10 @@ import { ChatGPTPlanClient, type ChatGPTProfileName } from "./chatgpt-plan.js";
 import type { ProjectWorkflow, ProjectWorkflowStage } from "./project-workflow.js";
 import type { ProjectWorkflowHandlers } from "./project-workflow-worker.js";
 
-export interface ProjectWorkflowCodeTaskResult { ref: string; text: string; }
+export interface ProjectWorkflowCodeTaskResult { ref: string; text: string; needsChanges?: boolean; }
 export type ProjectWorkflowCodeTask = (input: {
   workflow: ProjectWorkflow;
-  mode: "implement" | "security-review" | "code-review";
+  mode: "implement" | "troubleshoot" | "security-review" | "code-review";
   plan: string;
   priorFindings: string;
   signal: AbortSignal;
@@ -74,6 +74,12 @@ export function createProjectWorkflowHandlers(input: {
       const task = await input.codeTask({ workflow, mode: "implement", plan, priorFindings: "", signal });
       return stageResult(workflow, "security_review", `## Codex 개발 결과\n${task.ref}\n\n${task.text}`);
     },
+    troubleshooting: async (workflow, signal) => {
+      const plan = latestText(workflow, "debate") ?? "";
+      const priorFindings = workflow.artifacts?.slice(-4).map((artifact) => `## ${artifact.stage}\n${artifact.text}`).join("\n\n") ?? "";
+      const task = await input.codeTask({ workflow, mode: "troubleshoot", plan, priorFindings, signal });
+      return stageResult(workflow, "security_review", `## 자동 트러블슈팅 수정 결과\n${task.ref}\n\n${task.text}`);
+    },
     security_review: async (workflow, signal) => {
       const priorFindings = latestText(workflow, "development") ?? "";
       const task = await input.codeTask({ workflow, mode: "security-review", plan: latestText(workflow, "debate") ?? "", priorFindings, signal });
@@ -82,7 +88,7 @@ export function createProjectWorkflowHandlers(input: {
     code_review: async (workflow, signal) => {
       const priorFindings = workflow.artifacts?.map((artifact) => `## ${artifact.stage}\n${artifact.text}`).join("\n\n") ?? "";
       const task = await input.codeTask({ workflow, mode: "code-review", plan: latestText(workflow, "debate") ?? "", priorFindings, signal });
-      return stageResult(workflow, "done", `## 독립 코드 리뷰\n${task.ref}\n\n${task.text}`);
+      return stageResult(workflow, task.needsChanges ? "troubleshooting" : "done", `## 독립 코드 리뷰\n${task.ref}\n\n${task.text}`);
     },
   };
 }

@@ -36,6 +36,12 @@
 - [검증] `apps/discord` typecheck 통과. GPT를 모의 응답으로 대체한 workflow 통합 검증과 upload/store/engine 테스트 16/16 통과. 실제 GPT나 Codex 호출은 하지 않았다.
 - [다음] 이 handler를 오너 전용 `/project` 기획 첨부와 공모전 버튼에 연결하고, 등록되지 않은 명령의 REST 등록은 하지 않는다. Codex JobService 및 GitHub 읽기 전용 검토/오너 write 승인 게이트를 이어 붙인다.
 
+### 2026-12-11 · BOT-03 bounded automatic troubleshooting
+
+- [구현] 코드 리뷰가 수정 필요를 반환하면 workflow가 Codex troubleshooting → 보안 재검토 → 코드 리뷰로 되돌아가게 했다. 자동 수정 반복은 최대 3회이며 남은 지적이 있으면 `troubleshooting_budget_exhausted`로 자동 일시 정지한다. 오너가 현재 버전의 재개 버튼을 눌러야 다시 진행한다.
+- [검증] `apps/discord` typecheck 통과, workflow/계획·버튼 테스트 17/17 통과. 세 번의 수정 pass 이후 추가 루프가 멈추는 synthetic SQLite 테스트를 포함한다.
+- [다음] 리뷰 결과의 `needsChanges` 구조화 계약을 실제 Codex job output에 결합하고, runtime을 Discord project/contest UI에 연결한다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.

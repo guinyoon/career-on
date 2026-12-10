@@ -27,7 +27,7 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
   const stageName: Record<ProjectWorkflow["stage"], string> = {
     research: "자료 조사", debate: "상호 검토·반박", plan_approval: "기획 승인 대기",
     development_approval: "개발 시작 승인 대기", development: "개발", security_review: "보안 검토",
-    code_review: "코드 리뷰", done: "완료",
+    code_review: "코드 리뷰", troubleshooting: "자동 트러블슈팅", done: "완료",
   };
   const statusName: Record<ProjectWorkflow["status"], string> = {
     running: "자동 진행 중", awaiting_owner: "창업자 결정 대기", paused: "일시 정지",
