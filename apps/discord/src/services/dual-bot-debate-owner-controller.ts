@@ -52,6 +52,11 @@ export class DualBotDebateOwnerController {
     return this.debate.decide(sessionId, ownerId, value, note, expectedPendingEventId);
   }
 
+  stop(ownerId: string, sessionId: string, expectedPendingEventId: string): DebateSession {
+    this.get(ownerId, sessionId);
+    return this.debate.stop(sessionId, ownerId, expectedPendingEventId);
+  }
+
   recordManualTurn(
     ownerId: string,
     sessionId: string,

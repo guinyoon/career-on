@@ -102,7 +102,10 @@ const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_D
     ownerIds: modelOwnerIds, resolveOwner: (userId) => modelOwnerIds.has(userId), roleTasks: roleTaskCoordinator.ledger,
     databasePaths: { debate: "data/dual-bot-debate.sqlite", inbox: "data/dual-bot-debate-inbox.sqlite", publication: "data/dual-bot-debate-publication.sqlite" } })
   : undefined;
-if (roleTaskDebateApplication && roleTaskCoordinator) roleTaskCoordinator.apiOptions.onSettled = (task) => roleTaskDebateApplication.onRoleTaskSettled(task);
+if (roleTaskDebateApplication && roleTaskCoordinator) {
+  roleTaskCoordinator.apiOptions.onSettled = (task) => roleTaskDebateApplication.onRoleTaskSettled(task);
+  roleTaskCoordinator.apiOptions.handleDebateCommand = (role, command) => roleTaskDebateApplication.handleRemoteCommand(role, command);
+}
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
   interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
@@ -558,7 +561,7 @@ if (!config.googleRefreshToken && googleToken.status === "ok") config.googleRefr
 
 await client.login(config.discordToken);
 
-if (config.dualBotDebateEnabled && !roleTaskDebateApplication) {
+if (config.dualBotDebateEnabled && !roleTaskCoordinator && !roleTaskDebateApplication) {
   const guinyoonClient = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   });

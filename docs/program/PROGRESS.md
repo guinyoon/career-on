@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 양쪽 앱 토론 명령 + 오너 중지
+
+- [구현] 분리 coordinator 사용 시 구인윤 전용 앱의 `/debate start|result|stop|decide`를 HTTPS 역할 worker credential로 이설 coordinator에 전달한다. Discord interaction owner ID는 coordinator의 owner allowlist에서 다시 확인하고 worker ID도 bearer token에 묶인 값과 대조한다. 역할/GPT 계정·세션·프로젝트 channel은 기존 durable debate session을 공유한다.
+- [안전] `/debate stop`은 현재 `pendingEventId`와 일치할 때만 active session을 중지하고 pending event를 교체해 늦은 GPT 응답을 거부한다. 대기/leased GPT task도 취소 상태로 바꾸며 worker의 상태 감시가 provider AbortSignal까지 전달한다. `revise` 결정은 자동 검토를 다시 시작한다. coordinator 재시작은 active session을 불러와 같은 role-task idempotency key로 이어가며, 같은 Discord root message의 원격 start 재전달은 기존 session으로 귀결된다. 모든 coordinator/worker/remote command는 default off다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트·실 Discord 명령 등록·실AI 호출·서버 변경은 하지 않았다.
+- [남음] Discord 등록/버튼·message 권한·학교 서버 TLS 경로, 장시간 restart/pause/resume 검수 및 독립 리뷰는 미완료. API 경로는 `127.0.0.1` 기본이며 서버 설정에 맞춘 reverse proxy가 별도 필요하다. BOT-01은 계속 `in_progress`다.
+
 ### 2026-12-11 · BOT-01 coordinator 기반 `/debate` 및 명시 멘션 연결
 
 - [구현] 한 bot coordinator에서 `/debate start` 자동 실행을 추가했다. 이설/구인윤 GPT 발언은 별도 role task로 각 서버 profile에 전달하고, outbox event·root·reply ID·역할을 묶어 해당 bot 계정으로 발행한다. `MessageCreate` 명시 멘션은 active session/root/owner/다음 차례가 일치할 때만 같은 runner를 호출한다. 결과 발행 ack는 task settlement callback으로 outbox에 반영한다. 오너는 `/debate result`에서 상태를 확인하고 필요한 경우 수동 GPT fallback을 쓸 수 있다.

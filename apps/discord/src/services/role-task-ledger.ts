@@ -150,7 +150,7 @@ export class SQLiteRoleTaskLedger {
     if (!task) throw new RoleTaskError("role_task_not_found");
     if (task.role !== role || task.workflowVersion !== workflowVersion) throw new RoleTaskError("role_task_binding_mismatch");
     if (task.state === "completed" || task.state === "failed" || task.state === "expired" || task.state === "uncertain") throw new RoleTaskError("role_task_not_cancellable");
-    this.db.prepare("UPDATE role_tasks SET state='cancelled',updated_at=? WHERE id=? AND role=? AND workflow_version=? AND state IN ('queued','leased')")
+    this.db.prepare("UPDATE role_tasks SET state='cancelled',updated_at=?,lease_owner=NULL,lease_token=NULL,lease_until=NULL WHERE id=? AND role=? AND workflow_version=? AND state IN ('queued','leased')")
       .run(now, id, role, workflowVersion);
     return this.get(id)!;
   }

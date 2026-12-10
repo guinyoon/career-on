@@ -777,7 +777,7 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 
 이 브리지는 현재 기본 비활성이다. 공모전/project workflow는 조사·기획 토론·GPT 리뷰를 역할별 task로 enqueue하고 결과를 workflow artifact로 기록한다. 이설·구인윤 토론 발언과 리뷰 요약은 각자 역할 worker가 자기 Discord 계정으로 프로젝트 채널에 게시한다. 개발·보안·코드 리뷰 단계는 승인 기획 digest를 붙여 구인윤 server의 Codex worker에 넘기며 Codex CLI workspace allowlist를 다시 확인한다.
 
-`ROLE_TASK_DEBATE_ENABLED=true`와 coordinator를 함께 켜면 Iseol coordinator의 `/debate start`가 두 역할별 GPT worker를 순서대로 실행하고 발언은 각 bot 계정으로 게시한다. 답글 기반 명시 멘션은 원장 세션·오너·현재 차례·root message가 일치할 때만 처리한다. `ROLE_TASK_DEBATE_ENABLED`는 기본 off이며 slash command도 실제 등록하지 않는다. GUINYOON 전용 앱에서 시작하는 `/debate` 상호작용은 coordinator RPC에 연결되지 않았고, 모바일/실서버에서 TLS 경로, restart·취소·Discord 권한과 메시지 검수를 해야 한다. 이 상태들을 완료로 간주하지 않는다.
+`ROLE_TASK_DEBATE_ENABLED=true`와 coordinator를 함께 켜면 이설 coordinator의 `/debate start`가 두 역할별 GPT worker를 순서대로 실행하고 발언은 각 bot 계정으로 게시한다. 이설과 구인윤의 `/debate start|result|stop|decide`는 같은 durable session을 사용한다. 구인윤 쪽 명령은 별도 `ROLE_TASK_DEBATE_REMOTE_ENABLED=true`, HTTPS coordinator URL, 구인윤 역할 worker token/ID가 있어야 하며 오너 ID와 worker ID를 서버에서 다시 검증한다. 같은 시작 interaction이 재전달되면 Discord root message ID로 기존 session을 돌려줘 중복 session을 만들지 않는다. `/debate stop`은 현재 이벤트 ID를 요구하고 실행 중 GPT role task도 취소 상태로 전환한다. `/debate decide`의 수정 요청은 새 자동 검토를 시작한다. coordinator 재시작 때 active session은 저장된 이벤트의 idempotency key로 이어받는다. 답글 기반 명시 멘션은 원장 세션·오너·현재 차례·root message가 일치할 때만 처리한다. 모든 기능은 기본 off이며 slash command 실제 등록은 별도 동작이다. 모바일/실서버 TLS, restart/중지, Discord 권한, 명령 UX와 메시지 검수는 아직 하지 않아 운영 완료로 간주하지 않는다.
 
 백엔드 연결:
 

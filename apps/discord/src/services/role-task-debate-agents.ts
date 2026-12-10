@@ -13,7 +13,8 @@ export function createRoleTaskDebateAgents(ledger: SQLiteRoleTaskLedger, botUser
   const makeAgent = (role: DebateRole): DebateAgent => ({
     role, discordUserId: botUserIds[role],
     route: { provider: "role-task-gpt", model: "default", accountRef: `profile:${role}` },
-    async generate(context: DebateAgentContext): Promise<unknown> {
+    async generate(context: DebateAgentContext, signal?: AbortSignal): Promise<unknown> {
+      if (signal?.aborted) throw new RoleTaskError("debate_agent_cancelled");
       const workflowId = `debate-${createHash("sha256").update(context.taskId).digest("hex").slice(0, 24)}`;
       const workflowVersion = Math.max(1, context.turns.length + 1);
       const idempotencyKey = createHash("sha256").update(`${workflowId}\0${context.requestId}\0${role}`).digest("hex");
@@ -27,7 +28,11 @@ export function createRoleTaskDebateAgents(ledger: SQLiteRoleTaskLedger, botUser
       ].join("\n\n");
       const task = ledger.enqueue({ role, kind: "gpt.debate", workflowId, workflowVersion, idempotencyKey,
         payload: { prompt }, expiresAt: createdAt + 10 * 60_000, now: createdAt });
+      const cancelTask = () => { try { ledger.cancel(task.id, role, workflowVersion, now()); } catch { /* settled or fenced */ } };
+      signal?.addEventListener("abort", cancelTask, { once: true });
+      try {
       while (now() < task.expiresAt) {
+        if (signal?.aborted) throw new RoleTaskError("debate_agent_cancelled");
         const current = ledger.get(task.id);
         if (!current) throw new RoleTaskError("role_task_not_found");
         if (current.state === "completed") {
@@ -39,12 +44,18 @@ export function createRoleTaskDebateAgents(ledger: SQLiteRoleTaskLedger, botUser
         }
         if (current.state === "failed") throw new RoleTaskError(current.errorCode ?? "debate_agent_failed");
         if (["expired", "uncertain", "cancelled"].includes(current.state)) throw new RoleTaskError(`debate_agent_${current.state}`);
-        await delay(350);
+        await delay(350, signal);
       }
       throw new RoleTaskError("debate_agent_timeout");
+      } finally { signal?.removeEventListener("abort", cancelTask); }
     },
   });
   return { iseol: makeAgent("iseol"), guinyoon: makeAgent("guinyoon") };
 }
 
-function delay(ms: number): Promise<void> { return new Promise((resolve) => { const timer = setTimeout(resolve, ms); timer.unref?.(); }); }
+function delay(ms: number, signal?: AbortSignal): Promise<void> { return new Promise((resolve) => {
+  if (signal?.aborted) { resolve(); return; }
+  const timer = setTimeout(done, ms); timer.unref?.();
+  function done() { clearTimeout(timer); signal?.removeEventListener("abort", done); resolve(); }
+  signal?.addEventListener("abort", done, { once: true });
+}); }

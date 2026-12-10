@@ -7,7 +7,8 @@ import { SQLiteDebatePublicationOutbox } from "./dual-bot-debate-publication-out
 import { DualBotDebateMentionInbox, SQLiteMentionInboxStore } from "./dual-bot-debate-mention-inbox.js";
 import { createDebateRunnerMentionProcessor, resolveActiveDebateBinding } from "./dual-bot-debate-runtime.js";
 import type { BotMentionEvent } from "./dual-bot-discord-bridge.js";
-import type { RoleTask } from "./role-task-ledger.js";
+import type { RoleTask, RoleTaskRole } from "./role-task-ledger.js";
+import type { AuthenticatedRemoteDebateCommand } from "./role-task-api.js";
 import { RoleTaskError, SQLiteRoleTaskLedger } from "./role-task-ledger.js";
 import { createRoleTaskDebateAgents } from "./role-task-debate-agents.js";
 
@@ -28,10 +29,12 @@ export class RoleTaskDebateApplication {
   private readonly inboxStore: SQLiteMentionInboxStore;
   private readonly publicationOutbox: SQLiteDebatePublicationOutbox;
   private readonly runner: DualBotDebateRunner;
+  private readonly controller: DualBotDebateOwnerController;
   private readonly mentionInbox: DualBotDebateMentionInbox;
   private readonly commandAdapter: DebateDiscordAdapter;
   private started = false;
   private disposed = false;
+  private readonly automaticRuns = new Map<string, AbortController>();
 
   private readonly onInteraction = (interaction: Interaction): void => { void this.handleInteraction(interaction).catch(() => undefined); };
   private readonly onMessage = (message: Message): void => { void this.handleMessage(message).catch(() => undefined); };
@@ -42,13 +45,15 @@ export class RoleTaskDebateApplication {
     this.publicationOutbox = new SQLiteDebatePublicationOutbox(options.databasePaths.publication);
     const debate = new DualBotDebate(this.debateStore);
     this.runner = new DualBotDebateRunner(this.debateStore, debate, createRoleTaskDebateAgents(options.roleTasks, options.botUserIds));
-    const controller = new DualBotDebateOwnerController(debate, this.debateStore, options.botUserIds, options.ownerIds, this.publicationOutbox);
+    this.controller = new DualBotDebateOwnerController(debate, this.debateStore, options.botUserIds, options.ownerIds, this.publicationOutbox);
     this.commandAdapter = new DebateDiscordAdapter({
-      controller, botUserIds: options.botUserIds,
+      controller: this.controller, botUserIds: options.botUserIds,
       modelRoutes: { iseol: { accountRef: "profile:iseol", modelId: "default" }, guinyoon: { accountRef: "profile:guinyoon", modelId: "default" } },
       resolveOwner: options.resolveOwner,
       publishManualTurn: () => this.dispatchPendingPublications(),
       onStarted: (session) => this.runAutomatic(session.id),
+      onStopped: (session) => this.automaticRuns.get(session.id)?.abort(new Error("owner_stopped_debate")),
+      onDecision: (session) => this.runAutomatic(session.id),
     });
     const processMention = createDebateRunnerMentionProcessor(this.runner, {
       onTurn: async (session, turn) => { this.publicationOutbox.enqueue(session, turn); await this.dispatchPendingPublications(); },
@@ -67,6 +72,7 @@ export class RoleTaskDebateApplication {
     this.options.client.on(Events.InteractionCreate, this.onInteraction);
     this.options.client.on(Events.MessageCreate, this.onMessage);
     this.started = true;
+    for (const session of this.debateStore.listActive()) void this.runAutomatic(session.id);
   }
 
   stop(): void {
@@ -88,9 +94,45 @@ export class RoleTaskDebateApplication {
     }
   }
 
+  async handleRemoteCommand(_workerRole: RoleTaskRole, command: AuthenticatedRemoteDebateCommand): Promise<Record<string, unknown>> {
+    if (!this.started || this.disposed) throw new Error("debate_runtime_not_ready");
+    if (command.action === "start") {
+      const prior = this.debateStore.findByRoot(command.guildId, command.channelId, command.rootMessageId);
+      if (prior.length > 1) throw new Error("debate_root_binding_ambiguous");
+      const existing = prior[0];
+      if (existing) {
+        if (existing.ownerId !== command.actorId || existing.subject !== command.subject || existing.taskId !== command.taskId
+          || existing.sourceRevision !== command.revision || (existing.firstActor ?? (existing.turns.length ? command.firstBot : existing.nextActor)) !== command.firstBot) {
+          throw new Error("debate_root_idempotency_conflict");
+        }
+        if (existing.status === "active" && !this.automaticRuns.has(existing.id)) void this.runAutomatic(existing.id);
+        return sessionSummary(existing);
+      }
+      const session = this.controller.start(command.actorId, { subject: command.subject, taskId: command.taskId, sourceRevision: command.revision,
+        guildId: command.guildId, channelId: command.channelId, sourceMessageId: command.rootMessageId, firstActor: command.firstBot });
+      void this.runAutomatic(session.id);
+      return sessionSummary(session);
+    }
+    if (command.action === "result") return sessionSummary(this.controller.get(command.actorId, command.sessionId));
+    if (command.action === "stop") {
+      const session = this.controller.stop(command.actorId, command.sessionId, command.eventId);
+      this.automaticRuns.get(session.id)?.abort(new Error("owner_stopped_debate"));
+      return sessionSummary(session);
+    }
+    if (command.action === "decide") {
+      const session = this.controller.decide(command.actorId, command.sessionId, command.eventId, command.value, command.note);
+      if (session.status === "active") void this.runAutomatic(session.id);
+      return sessionSummary(session);
+    }
+    throw new Error("invalid_remote_debate_command");
+  }
+
   close(): void {
     if (this.disposed) return;
-    this.stop(); this.inboxStore.close(); this.publicationOutbox.close(); this.debateStore.close(); this.disposed = true;
+    this.stop();
+    for (const controller of this.automaticRuns.values()) controller.abort(new Error("debate_runtime_closed"));
+    this.automaticRuns.clear();
+    this.inboxStore.close(); this.publicationOutbox.close(); this.debateStore.close(); this.disposed = true;
   }
 
   private async handleInteraction(interaction: Interaction): Promise<void> {
@@ -119,8 +161,12 @@ export class RoleTaskDebateApplication {
   }
 
   private async runAutomatic(sessionId: string): Promise<void> {
+    const controller = new AbortController();
+    this.automaticRuns.get(sessionId)?.abort(new Error("debate_run_replaced"));
+    this.automaticRuns.set(sessionId, controller);
     try {
       const session = await this.runner.runUntilOwnerDecision(sessionId, {
+        signal: controller.signal,
         onTurn: async (current, turn) => { this.publicationOutbox.enqueue(current, turn); await this.dispatchPendingPublications(); },
       });
       if (session.report) await this.enqueueReply({ eventId: session.pendingEventId, fromRole: "owner", toRole: "guinyoon",
@@ -128,6 +174,7 @@ export class RoleTaskDebateApplication {
         replyToMessageId: session.sourceMessageId, content: session.subject },
       `공동 검토 완료\n${session.report.conclusion}\n남은 위험: ${session.report.unresolvedRisks.slice(0, 3).join(" / ") || "없음"}\n최종 오너 결정 대기.`);
     } catch { /* failures remain in the durable session; the owner can inspect /debate result */ }
+    finally { if (this.automaticRuns.get(sessionId) === controller) this.automaticRuns.delete(sessionId); }
   }
 
   private async enqueueReply(event: BotMentionEvent, text: string): Promise<void> {
@@ -180,3 +227,10 @@ export class RoleTaskDebateApplication {
 
 function delay(ms: number): Promise<void> { return new Promise((resolve) => { const timer = setTimeout(resolve, ms); timer.unref?.(); }); }
 function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }
+function sessionSummary(session: DebateSession): Record<string, unknown> {
+  return { id: session.id, subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
+    status: session.status, nextActor: session.nextActor, pendingEventId: session.pendingEventId, stopReason: session.stopReason,
+    turns: session.turns.slice(-4).map(({ actor, kind, body, evidence }) => ({ actor, kind, body: body.slice(0, 1_800), evidence: evidence.slice(0, 4) })),
+    ...(session.report ? { report: { conclusion: session.report.conclusion.slice(0, 1_000), unresolvedRisks: session.report.unresolvedRisks.slice(0, 4).map((risk) => risk.slice(0, 500)) } } : {}),
+    ...(session.decision ? { decision: session.decision } : {}) };
+}

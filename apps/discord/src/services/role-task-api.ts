@@ -7,6 +7,18 @@ const claimSchema = z.object({ workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,12
 const renewSchema = z.object({ leaseToken: z.string().min(16).max(200), leaseMs: z.number().int().min(1_000).max(900_000) }).strict();
 const resultSchema = z.object({ leaseToken: z.string().min(16).max(200), state: z.enum(["completed", "failed"]),
   result: z.record(z.string(), z.unknown()).optional(), errorCode: z.string().regex(/^[a-z0-9_:-]{1,80}$/u).optional(), now: z.number().int().positive() }).strict();
+const debateCommandSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("start"), workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), actorId: z.string().regex(/^\d{17,20}$/u), subject: z.string().trim().min(1).max(240),
+    taskId: z.string().min(1).max(120), revision: z.string().min(1).max(120), firstBot: roleTaskRoleSchema,
+    guildId: z.string().min(1).max(120), channelId: z.string().min(1).max(120), rootMessageId: z.string().min(1).max(120) }).strict(),
+  z.object({ action: z.literal("result"), workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), actorId: z.string().regex(/^\d{17,20}$/u), sessionId: z.string().min(1).max(120) }).strict(),
+  z.object({ action: z.literal("stop"), workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), actorId: z.string().regex(/^\d{17,20}$/u), sessionId: z.string().min(1).max(120), eventId: z.string().min(1).max(120) }).strict(),
+  z.object({ action: z.literal("decide"), workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), actorId: z.string().regex(/^\d{17,20}$/u), sessionId: z.string().min(1).max(120), eventId: z.string().min(1).max(120),
+    value: z.enum(["accept", "revise", "reject"]), note: z.string().max(1000).optional() }).strict(),
+]);
+export type AuthenticatedRemoteDebateCommand = z.infer<typeof debateCommandSchema>;
+type StripWorkerId<T> = T extends { workerId: string } ? Omit<T, "workerId"> : never;
+export type RemoteDebateCommand = StripWorkerId<AuthenticatedRemoteDebateCommand>;
 const MAX_BODY_BYTES = 560_000;
 
 export interface RoleTaskApiOptions {
@@ -14,6 +26,7 @@ export interface RoleTaskApiOptions {
   resolveWorker: (token: string) => { role: RoleTaskRole; workerId: string } | undefined;
   now?: () => number;
   onSettled?: (task: RoleTask) => void | Promise<void>;
+  handleDebateCommand?: (workerRole: RoleTaskRole, command: AuthenticatedRemoteDebateCommand) => Promise<Record<string, unknown>>;
 }
 
 /** Route handler only: it does not create a listener or bind a socket. */
@@ -31,6 +44,14 @@ export function createRoleTaskApi(options: RoleTaskApiOptions) {
         if (body.data.workerId !== worker.workerId) return send(response, 403, { error: "worker_identity_mismatch" });
         const task = options.ledger.claimNext(worker.role, worker.workerId, now(), body.data.leaseMs);
         return send(response, 200, { task: task ? publicTask(task) : null });
+      }
+      if (path === "/v1/role-tasks/debate" && request.method === "POST") {
+        if (!options.handleDebateCommand) return send(response, 404, { error: "debate_command_disabled" });
+        const body = debateCommandSchema.safeParse(await readJson(request));
+        if (!body.success) return send(response, 400, { error: "invalid_debate_command" });
+        if (body.data.workerId !== worker.workerId) return send(response, 403, { error: "worker_identity_mismatch" });
+        const result = await options.handleDebateCommand(worker.role, body.data);
+        return send(response, 200, { result });
       }
       const statusRoute = path.match(/^\/v1\/role-tasks\/([^/]+)$/u);
       if (statusRoute && request.method === "GET") {
@@ -59,13 +80,19 @@ export function createRoleTaskApi(options: RoleTaskApiOptions) {
         await options.onSettled?.(task);
         return send(response, 200, { task: { id: task.id, state: task.state, workflowId: task.workflowId, workflowVersion: task.workflowVersion } });
       }
-      if (path === "/v1/role-tasks/claim" || /^\/v1\/role-tasks\/[^/]+$/u.test(path) || /^\/v1\/role-tasks\/[^/]+\/(?:result|renew)$/u.test(path)) return methodNotAllowed(response);
+      if (path === "/v1/role-tasks/claim" || path === "/v1/role-tasks/debate" || /^\/v1\/role-tasks\/[^/]+$/u.test(path) || /^\/v1\/role-tasks\/[^/]+\/(?:result|renew)$/u.test(path)) return methodNotAllowed(response);
       return send(response, 404, { error: "route_not_found" });
     } catch (error) {
       if (error instanceof SyntaxError || error instanceof BodyTooLargeError) return send(response, error instanceof BodyTooLargeError ? 413 : 400, { error: error instanceof BodyTooLargeError ? "body_too_large" : "invalid_json" });
       if (error instanceof RoleTaskError) {
         const status = error.code.endsWith("not_found") ? 404 : error.code.includes("role_mismatch") ? 403 : 409;
         return send(response, status, { error: error.code });
+      }
+      if (error instanceof Error) {
+        if (error.message === "owner_only") return send(response, 403, { error: "owner_only" });
+        if (error.message === "debate_not_found") return send(response, 404, { error: "debate_not_found" });
+        if (error.message === "debate_runtime_not_ready") return send(response, 503, { error: "debate_runtime_not_ready" });
+        if (/^stale_debate_|^debate_not_active$|^decision_not_ready$|^debate_root_/u.test(error.message)) return send(response, 409, { error: error.message });
       }
       return send(response, 500, { error: "internal_error" });
     }

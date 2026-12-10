@@ -32,7 +32,18 @@ export const debateCommand = new SlashCommandBuilder()
       .addChoices({ name: "구인윤", value: "guinyoon" }, { name: "이설", value: "iseol" })))
   .addSubcommand((command) => command.setName("result")
     .setDescription("내 토론 결과와 오너 결정 대기를 확인합니다")
-    .addStringOption((option) => option.setName("session_id").setDescription("토론 session ID").setRequired(true).setMaxLength(120)));
+    .addStringOption((option) => option.setName("session_id").setDescription("토론 session ID").setRequired(true).setMaxLength(120)))
+  .addSubcommand((command) => command.setName("stop")
+    .setDescription("진행 중인 자동 토론을 중지합니다")
+    .addStringOption((option) => option.setName("session_id").setDescription("토론 session ID").setRequired(true).setMaxLength(120))
+    .addStringOption((option) => option.setName("event_id").setDescription("/debate result의 현재 이벤트 ID").setRequired(true).setMaxLength(120)))
+  .addSubcommand((command) => command.setName("decide")
+    .setDescription("공동 검토 결과를 오너가 결정합니다")
+    .addStringOption((option) => option.setName("session_id").setDescription("토론 session ID").setRequired(true).setMaxLength(120))
+    .addStringOption((option) => option.setName("event_id").setDescription("/debate result의 현재 이벤트 ID").setRequired(true).setMaxLength(120))
+    .addStringOption((option) => option.setName("decision").setDescription("결정").setRequired(true)
+      .addChoices({ name: "수용", value: "accept" }, { name: "수정 요청", value: "revise" }, { name: "거절", value: "reject" }))
+    .addStringOption((option) => option.setName("note").setDescription("결정 메모").setMaxLength(1000)));
 
 export interface DebateDiscordAdapterOptions {
   controller: DualBotDebateOwnerController;
@@ -41,6 +52,8 @@ export interface DebateDiscordAdapterOptions {
   resolveOwner: (discordUserId: string) => boolean;
   publishManualTurn?: () => Promise<void>;
   onStarted?: (session: DebateSession) => void | Promise<void>;
+  onStopped?: (session: DebateSession) => void | Promise<void>;
+  onDecision?: (session: DebateSession) => void | Promise<void>;
 }
 
 /** Command adapter only. The application does not instantiate or register it by default. */
@@ -59,6 +72,8 @@ export class DebateDiscordAdapter {
       return;
     }
     if (command === "result") await this.result(interaction);
+    else if (command === "stop") await this.stop(interaction);
+    else if (command === "decide") await this.decide(interaction);
   }
 
   async handleButton(interaction: ButtonInteraction): Promise<boolean> {
@@ -107,6 +122,7 @@ export class DebateDiscordAdapter {
       const session = this.options.controller.decide(
         interaction.user.id, parsed[1]!, parsed[2]!, parsed[3]! as typeof decisionValues[number],
       );
+      if (session.status === "active") void Promise.resolve(this.options.onDecision?.(session)).catch(() => undefined);
       const message = session.status === "active"
         ? "수정 요청을 기록했습니다. 두 봇의 재검토를 기다립니다."
         : `오너 결정 **${decisionLabel(session.decision?.value)}**을 기록했습니다.`;
@@ -189,7 +205,8 @@ export class DebateDiscordAdapter {
       const uncertain = publications.filter((publication) => publication.state === "uncertain");
       const publicationSummary = `\n\n발언 발행: ${publications.filter((publication) => publication.state === "delivered").length}개 완료 · ${publications.filter((publication) => publication.state === "pending").length}개 대기 · ${publications.filter((publication) => publication.state === "claimed").length}개 처리 중 · ${uncertain.length}개 확인 필요`;
       const duplicateWarning = uncertain.length ? "\n재발행 시 이전 전송 성공 여부가 불명확해 중복될 수 있습니다." : "";
-      const content = `토론 ${session.status} · 작업 \`${session.taskId}\` · 버전 \`${session.sourceRevision}\`\n${latest || "아직 기록된 발언이 없습니다."}${report}${publicationSummary}${duplicateWarning}`.slice(0, 1900);
+      const stopped = session.stopReason === "owner_stop" ? " · 오너가 중지함" : "";
+      const content = `토론 ${session.status}${stopped} · 작업 \`${session.taskId}\` · 버전 \`${session.sourceRevision}\` · 현재 이벤트 \`${session.pendingEventId}\`\n${latest || "아직 기록된 발언이 없습니다."}${report}${publicationSummary}${duplicateWarning}`.slice(0, 1900);
       const components = [
         ...(session.status === "active" ? manualPromptButtons(session.id, session.pendingEventId, session.nextActor) : []),
         ...(session.status === "owner_decision" && session.report ? decisionButtons(session.id, session.pendingEventId) : []),
@@ -198,6 +215,32 @@ export class DebateDiscordAdapter {
       await interaction.reply({ content, components, ephemeral: true, allowedMentions: { parse: [] } });
     } catch (error) {
       await interaction.reply({ content: `토론 결과를 불러오지 못했어요: ${safeError(error)}`, ephemeral: true });
+    }
+  }
+
+  private async stop(interaction: ChatInputCommandInteraction): Promise<void> {
+    try {
+      const session = this.options.controller.stop(interaction.user.id,
+        interaction.options.getString("session_id", true), interaction.options.getString("event_id", true));
+      await this.options.onStopped?.(session);
+      await interaction.reply({ content: `자동 토론을 중지했습니다. 이미 전달된 발언은 유지되며 늦게 도착한 응답은 세션에 기록되지 않습니다.\nSession: \`${session.id}\``,
+        ephemeral: true, allowedMentions: { parse: [] } });
+    } catch (error) {
+      await interaction.reply({ content: `토론을 중지하지 못했어요: ${safeError(error)}`, ephemeral: true });
+    }
+  }
+
+  private async decide(interaction: ChatInputCommandInteraction): Promise<void> {
+    try {
+      const session = this.options.controller.decide(interaction.user.id,
+        interaction.options.getString("session_id", true), interaction.options.getString("event_id", true),
+        interaction.options.getString("decision", true) as typeof decisionValues[number], interaction.options.getString("note") ?? undefined);
+      if (session.status === "active") void Promise.resolve(this.options.onDecision?.(session)).catch(() => undefined);
+      const label = decisionLabel(session.decision?.value);
+      await interaction.reply({ content: `오너 결정 **${label}**을 기록했습니다.${session.status === "active" ? " 두 봇이 수정안을 다시 검토합니다." : ""}\nSession: \`${session.id}\``,
+        ephemeral: true, allowedMentions: { parse: [] } });
+    } catch (error) {
+      await interaction.reply({ content: `오너 결정을 적용하지 못했어요: ${safeError(error)}`, ephemeral: true });
     }
   }
 
