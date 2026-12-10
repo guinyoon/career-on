@@ -1143,3 +1143,19 @@
 - B1: git 작성자 정보 → 기준선 커밋(S0-01) → develop 생성(S0-10).
 - 명세 문서들의 독립 리뷰. Mermaid 렌더링은 미검증이다.
 - S0 완료 후 P0 시작: P0-04 이설 테스트, P0-01 계약, P1-A·P1-B 결함 수정을 병렬로 진행한다.
+## 2026-12-11 · BOT-04 GitHub project context (read-only first)
+
+**구현**
+- 프로젝트 GitHub 조회 전용 Octokit 어댑터를 추가했다. 읽는 저장소는 환경변수 allowlist에 정확히 등록된 것만 허용하고, 별도 `GITHUB_READONLY_TOKEN`만 사용한다. 토큰이 없어도 공개 저장소 GET만 가능하다.
+- 저장소별 20분 SQLite cache와 시간당 55 request-unit durable budget을 둬서 rate limit을 보수적으로 관리한다. issue/PR/check/Dependabot/code-scanning 조회는 개수와 문자열 길이를 제한하고, 선택 보안 endpoint 권한 실패는 독립적으로 `unavailable` 처리한다.
+- `/project github-review`는 서버·창업자·workflow 소유권을 확인한 뒤 workflow와 저장소를 불변 바인딩한다. 이슈/PR 원문을 공개하지 않고 제한된 제목·상태만 ephemeral 응답으로 보여주며 mention parsing을 끈다.
+- 기능은 `PROJECT_GITHUB_REVIEW_ENABLED=false` 기본이며, live GET/Discord 등록/쓰기 API를 호출하지 않았다.
+
+**검증**
+- `apps/discord`: project GitHub/config 합성 테스트 19/19, typecheck 통과.
+- 첫 전체 suite에서 config 회귀 1건과 병렬 Windows 임시 디렉터리 `EBUSY`를 확인하고 수정했다. 앱 경로에서 `npm test -- --test-concurrency=1` 재실행 결과 473/473 통과했고, `npm run typecheck`, `npm run build`도 통과했다.
+
+**남음**
+- GitHub 검수 finding을 중복 제거하여 근거·심각도·해결안·CI 링크로 기록한다.
+- GitHub issue/PR draft를 payload digest, 저장소, action, workflow version에 묶고 현재 창업자 버튼 승인 뒤에만 실행하는 write gate와 재시작 중복 방지를 구현한다.
+- BOT-04는 여전히 `in_progress`; 실제 API/등록/서버 검수는 미실행이다.

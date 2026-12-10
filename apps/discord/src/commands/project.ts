@@ -24,6 +24,7 @@ import { readPlanningBriefAttachment } from "../services/project-brief-intake.js
 import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
+import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
 
 export const projectCommand = new SlashCommandBuilder()
   .setName("project")
@@ -49,6 +50,12 @@ export const projectCommand = new SlashCommandBuilder()
     .setDescription("기획서를 프로젝트에 넣고 GPT 조사·상호 검토를 시작합니다.")
     .addStringOption((option) => option.setName("title").setDescription("프로젝트 이름").setRequired(true).setMaxLength(100))
     .addAttachmentOption((option) => option.setName("file").setDescription(".md 또는 .txt 기획서 (최대 300 KB)").setRequired(true)));
+
+projectCommand.addSubcommand((subcommand) => subcommand
+  .setName("github-review")
+  .setDescription("프로젝트에 허용된 저장소의 이슈·PR·검사·보안 상태를 읽습니다.")
+  .addStringOption((option) => option.setName("workflow").setDescription("프로젝트 workflow ID").setRequired(true).setMaxLength(64))
+  .addStringOption((option) => option.setName("repository").setDescription("관리자가 허용목록에 등록한 owner/repo").setRequired(true).setMaxLength(200)));
 
 export async function handleProjectAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
   if (!interaction.inGuild() || !interaction.guild || interaction.commandName !== "project") return;
@@ -232,6 +239,7 @@ export function projectDeleteConfirmPanel(project: StoredProject) {
 export type ProjectCommandDeps = {
   context?: ProjectContextDeps;
   workflow?: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
+  githubReview?: { service: ProjectGitHubSnapshotService; enabled: boolean; isOwner: (userId: string) => boolean };
 };
 
 async function canManageProjectCategory(
@@ -323,6 +331,10 @@ export async function handleProjectCommand(
     return;
   }
   const subcommand = interaction.options.getSubcommand();
+  if (subcommand === "github-review") {
+    await handleProjectGitHubReview(interaction, deps.githubReview, deps.workflow);
+    return;
+  }
   if (subcommand === "create") {
     await showProjectCreateNameModal(interaction);
     return;
@@ -334,6 +346,64 @@ export async function handleProjectCommand(
   if (subcommand === "delete") {
     await handleDeleteProject(interaction, deps);
   }
+}
+
+async function handleProjectGitHubReview(
+  interaction: ChatInputCommandInteraction,
+  githubDeps: ProjectCommandDeps["githubReview"],
+  workflowDeps: ProjectCommandDeps["workflow"],
+): Promise<void> {
+  if (!githubDeps?.enabled || !workflowDeps?.enabled) {
+    await interaction.reply({ content: "프로젝트 GitHub 읽기 검수가 서버에서 비활성 상태입니다.", ephemeral: true });
+    return;
+  }
+  if (!githubDeps.isOwner(interaction.user.id) || !workflowDeps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "등록된 창업자 계정만 사용할 수 있습니다.", ephemeral: true });
+    return;
+  }
+  const workflowId = interaction.options.getString("workflow", true);
+  const repository = interaction.options.getString("repository", true);
+  const workflow = workflowDeps.store.get(workflowId);
+  if (!workflow || workflow.ownerId !== interaction.user.id || workflow.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "이 서버와 창업자 계정에 연결된 workflow를 찾을 수 없습니다.", ephemeral: true });
+    return;
+  }
+  try {
+    githubDeps.service.bindProject({ workflowId: workflow.id, guildId: workflow.guildId, ownerId: workflow.ownerId, repository });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "github_binding_failed";
+    const safe = new Set(["github_repository_not_allowlisted", "github_project_binding_conflict", "invalid_github_repository"]);
+    await interaction.reply({ content: `저장소 연결을 확인할 수 없습니다. \`${safe.has(code) ? code : "github_binding_failed"}\``, ephemeral: true });
+    return;
+  }
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const snapshot = await githubDeps.service.getSnapshot(repository);
+    const issues = snapshot.issues.slice(0, 4).map((item) => `• #${item.number} ${safeGitHubTitle(item.title)}`);
+    const pulls = snapshot.pullRequests.slice(0, 4).map((item) => {
+      const checks = snapshot.checks.find((check) => check.pullNumber === item.number);
+      const state = checks ? ` · checks ${checks.failed} 실패/${checks.pending} 대기` : " · checks 미확인";
+      return `• PR #${item.number} ${safeGitHubTitle(item.title)}${state}`;
+    });
+    const alerts = snapshot.securityAlerts.slice(0, 5).map((item) => `• ${item.source} ${item.severity}: ${safeGitHubTitle(item.summary)}`);
+    await interaction.editReply({ content: [
+      `✅ **${snapshot.repository.owner}/${snapshot.repository.repo}** 읽기 검수 완료 · 프로젝트 \`${workflow.id}\``,
+      `열린 이슈 ${snapshot.issues.length}개 · 열린 PR ${snapshot.pullRequests.length}개 · PR 검사 ${snapshot.checks.length}개`,
+      `보안 경고 ${snapshot.securityAlerts.length}개 · 조회 제한 항목 ${snapshot.unavailable.length}개`,
+      "", "최근 이슈:", ...(issues.length ? issues : ["• 없음"]),
+      "", "최근 PR:", ...(pulls.length ? pulls : ["• 없음"]),
+      "", "보안 경고:", ...(alerts.length ? alerts : ["• 없음"]),
+      `캐시 기준 ${new Date(snapshot.fetchedAt).toISOString()}. API 내용은 신뢰할 수 없는 입력으로 취급하고 외부 동작은 하지 않았습니다.`,
+    ].join("\n"), allowedMentions: { parse: [] } });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "github_read_failed";
+    const safe = new Set(["invalid_github_repository", "github_repository_not_allowlisted", "github_public_read_budget_exhausted"]);
+    await interaction.editReply(`GitHub 읽기 검수를 진행하지 못했습니다. \`${safe.has(code) ? code : "github_read_unavailable"}\``);
+  }
+}
+
+function safeGitHubTitle(value: string): string {
+  return value.replace(/@(everyone|here)/giu, "@$1").replace(/[\r\n\t]+/gu, " ").slice(0, 180);
 }
 
 async function handleProjectBrief(

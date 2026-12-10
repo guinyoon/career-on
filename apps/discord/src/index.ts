@@ -75,6 +75,7 @@ import { ProjectWorkflowWorker, WorkflowStepError } from "./services/project-wor
 import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./services/project-workflow-planning.js";
 import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
 import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
+import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
 
 const client = new Client({
   intents: [
@@ -206,6 +207,13 @@ const codexAdapter = createHostCodexAdapter();
 const projectWorkflowStore = config.projectWorkflowEnabled
   ? new SQLiteProjectWorkflowStore(config.projectWorkflowDatabase)
   : undefined;
+const projectGitHubRepositories = config.projectGitHubRepositories.split(",").map((item) => item.trim()).filter(Boolean);
+const projectGitHubReviewStore = config.projectGitHubReviewEnabled && projectGitHubRepositories.length
+  ? new SQLiteProjectGitHubSnapshotStore(config.projectGitHubCacheDatabase)
+  : undefined;
+const projectGitHubReviewService = projectGitHubReviewStore
+  ? new ProjectGitHubSnapshotService(new OctokitProjectGitHubReadPort(config.githubReadOnlyToken || undefined), projectGitHubRepositories, projectGitHubReviewStore)
+  : undefined;
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
     gpt: new ChatGPTPlanClient(),
@@ -308,6 +316,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
       if (interaction.commandName === "project") await handleProjectCommand(interaction, {
         workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        githubReview: projectGitHubReviewService ? { service: projectGitHubReviewService, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
       });
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);

@@ -3720,7 +3720,7 @@
    "phase": "W",
    "repo": "career-on",
    "priority": "P1",
-   "status": "todo",
+    "status": "in_progress",
    "title": "프로젝트 GitHub 이슈·PR·보안 검수 연결",
    "reqs": ["REQ-MRO-017"],
    "acceptance": [
@@ -3731,7 +3731,7 @@
    ],
    "depends_on": ["BOT-03", "F-18"],
    "owns": ["apps/discord/src/services/project-github*", "apps/discord/src/commands/project-github*", "apps/discord/tests/project-github*"],
-   "notes": "Founder request 2026-12-11. Reuse existing Iseol GitHub client, issue/task flows, review workflow templates, and repo security checks where they satisfy the contract. Actual GitHub writes require the corresponding explicit owner action; provider activation/deployment remains separate.",
+    "notes": "Founder request 2026-12-11. Implemented opt-in GET-only Octokit project snapshots with exact repository allowlist, separate optional read-only token, durable 20-minute cache and conservative SQLite hourly budget; repository binding is durable and immutable per workflow/owner/guild. `/project github-review` verifies founder + workflow ownership, summarizes bounded untrusted issue/PR/security data with mentions disabled, and performs no writes. Synthetic tests/typecheck pass. Still pending: deduplicated review finding records with evidence/remediation/CI references and exact repository/action/version/payload-digest owner-confirmed GitHub issue/PR drafts; no live GitHub reads or writes, command registration, and end-to-end confirmation yet.",
    "risk": ["external-effect", "security"]
   },
   {

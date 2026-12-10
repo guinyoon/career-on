@@ -54,7 +54,27 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.codexJobsDatabase, "data/codex-jobs.sqlite");
   assert.equal(empty.projectWorkflowEnabled, false);
   assert.equal(empty.projectWorkflowDatabase, "data/project-workflows.sqlite");
+  assert.equal(empty.projectGitHubReviewEnabled, false);
+  assert.equal(empty.projectGitHubRepositories, "");
+  assert.equal(empty.projectGitHubCacheDatabase, "data/project-github-cache.sqlite");
   assert.equal(empty.guinyoonDiscordClientId, "");
+});
+
+test("project GitHub review is opt-in and keeps its read-only credential separate", () => {
+  const disabled = createConfig({}, noStoredToken);
+  assert.equal(disabled.githubReadOnlyToken, "");
+  assert.equal(disabled.projectGitHubReviewEnabled, false);
+  const configured = createConfig({
+    GITHUB_READONLY_TOKEN: "read-only-test-token",
+    PROJECT_GITHUB_REVIEW_ENABLED: "true",
+    PROJECT_GITHUB_REPOSITORIES: "guinyoon/career-on,guinyoon/iseol-bot",
+    PROJECT_GITHUB_CACHE_DATABASE: "data/test-project-github.sqlite",
+  }, noStoredToken);
+  assert.equal(configured.githubReadOnlyToken, "read-only-test-token");
+  assert.equal(configured.projectGitHubReviewEnabled, true);
+  assert.equal(configured.projectGitHubRepositories, "guinyoon/career-on,guinyoon/iseol-bot");
+  assert.equal(configured.projectGitHubCacheDatabase, "data/test-project-github.sqlite");
+  assert.equal(createConfig({ PROJECT_GITHUB_REVIEW_ENABLED: "TRUE" }, noStoredToken).projectGitHubReviewEnabled, false);
 });
 
 test("local Codex execution is opt-in and takes its workspace mapping from trusted host config", () => {
