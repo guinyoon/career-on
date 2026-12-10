@@ -1,9 +1,10 @@
-import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
+import { ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { CodexJobError, type CodexJobCommandAdapter } from "../services/codex-executor/domain.js";
 
 export const codexCommand = new SlashCommandBuilder()
   .setName("codex")
   .setDescription("일반 대화와 분리된 Codex 개발 작업을 등록·조회·취소합니다")
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((subcommand) => subcommand.setName("request")
     .setDescription("허용된 workspace에서 개발 작업을 요청합니다")
     .addStringOption((option) => option.setName("workspace").setDescription("사전 허용된 workspace ID").setRequired(true).setMaxLength(120))

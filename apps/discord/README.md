@@ -91,6 +91,8 @@ npm run start:guinyoon
 
 Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 ChatGPT 로그인 및 권한 동의를 마치면 연결됩니다. 첫 연결은 계정 인증만 하며 모델 응답 요청을 보내지 않습니다. `/gpt plan` 또는 `/gpt research`를 호출하면 해당 요청에 대해 ChatGPT 응답이 실행됩니다.
 
+같은 GUINYOON 봇의 `/codex request`는 허용 workspace에서 검토·구현·테스트 작업을 Codex CLI로 보냅니다. `/codex status`와 `/codex cancel`은 본인 작업만 조회·취소합니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. 이 명령은 `/gpt plan`이나 `/gpt research`로 자동 전환하지 않습니다.
+
 기존 `/model`·토론 경로의 GPT route는 별도 host adapter 연결이 필요하며 이 standalone 명령과는 독립적이다. `/gpt plan`과 `/gpt research`만 위 ChatGPT 계정 저장소를 이용한다. 요청에서 지정한 모델이 해당 계정의 `/gpt models` 목록에 없으면 요청을 거부하고 다른 모델이나 Codex로 자동 전환하지 않는다.
 
 GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.

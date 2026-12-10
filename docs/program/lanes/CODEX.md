@@ -125,7 +125,8 @@
 
 ### 2026-12-10 · BOT-01/02 standalone GPT 기획·조사 연결 · 작업 브랜치
 
-- 신규 GUINYOON runtime에 `/gpt connect|status|models|plan|research`를 연결했다. 연결은 OpenAI Sign in with ChatGPT 로컬 OAuth를 쓰며 ChatGPT access/refresh/ID token을 Windows CurrentUser DPAPI로 `%LOCALAPPDATA%\GUINYOON`에 암호화한다. refresh 응답 ID token은 원래 subject와 검증한다. `/gpt plan`은 기획, `/gpt research`는 web search 조사이며 호출 시에만 inference한다. Codex는 기존 별도 `/codex` local CLI 개발 명령으로 유지했다.
+- 신규 GUINYOON runtime에 `/gpt connect|status|models|plan|research`와 `/codex request|status|cancel`을 연결했다. GPT 연결은 OpenAI Sign in with ChatGPT 로컬 OAuth를 쓰며 ChatGPT access/refresh/ID token을 Windows CurrentUser DPAPI로 `%LOCALAPPDATA%\GUINYOON`에 암호화한다. refresh 응답 ID token은 원래 subject와 검증한다. `/gpt plan`은 기획, `/gpt research`는 web search 조사이며 명령 호출 시에만 inference한다. Codex는 기존 Codex CLI 로그인 세션을 쓰며 별도 개발 작업으로 실행한다.
+- 현재 무시되는 로컬 `apps/discord/.env`에는 `CODEX_EXECUTION_ENABLED=true`와 이 작업 worktree 한 개만 allowlist로 설정했다. 구현/테스트는 지정 worktree sandbox 안에서만 할 수 있다. 서비스 기동 시 allowlist 1개, GUINYOON 봇 1개 서버 online을 확인했으며 실제 Codex job은 제출하지 않았다.
 - `apps/discord`에서 `npm run typecheck`, `npm run build`, `git diff --check` 통과. `npm audit`는 기존 Google API 전이 dependency의 moderate 5건(glob/minimatch 계열)을 보고했고 추가한 `jose@6.3.1`, `@primno/dpapi@2.0.1`은 보고에 포함되지 않았다. 자동 audit fix는 하지 않았다. 자동 테스트는 실행하지 않았다.
 - Discord `/gpt` 명령 등록 성공, GUINYOON bot은 1개 서버에서 online. ChatGPT 계정 로그인/동의, inference 요청, Codex 실행은 하지 않았다. Iseol 기존 runtime은 이 adapter에 미연결이며 BOT-01은 `in_progress` 유지.
 
