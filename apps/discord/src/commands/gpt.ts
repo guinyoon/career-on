@@ -68,13 +68,13 @@ export class GPTDiscordAdapter {
       const purpose = subcommand;
       const request = interaction.options.getString("request", true).trim();
       const model = interaction.options.getString("model")?.trim() || undefined;
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ ephemeral: false });
       try {
         const result = await this.client.request({ name: "guinyoon", purpose, text: request, ...(model ? { model } : {}) });
         const chunks = splitDiscordText(`**${purpose === "plan" ? "기획" : "자료조사"} · ${result.model.display_name}**\n\n${result.text}`);
         await interaction.editReply(chunks[0]!);
-        for (const chunk of chunks.slice(1, 8)) await interaction.followUp({ content: chunk, ephemeral: true });
-        if (chunks.length > 8) await interaction.followUp({ content: "응답이 길어 뒤쪽 일부는 생략했어요. 범위를 나눠 다시 요청해 주세요.", ephemeral: true });
+        for (const chunk of chunks.slice(1, 8)) await interaction.followUp({ content: chunk, ephemeral: false });
+        if (chunks.length > 8) await interaction.followUp({ content: "응답이 길어 뒤쪽 일부는 생략했어요. 범위를 나눠 다시 요청해 주세요.", ephemeral: false });
       } catch (error) { await interaction.editReply(requestError(error)); }
     }
   }

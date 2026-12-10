@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspaceAllowlist } from "../src/services/codex-executor/local-cli.js";
+import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspaceAllowlist, runLocalCodexCli } from "../src/services/codex-executor/local-cli.js";
 
 test("workspace allowlist accepts only named absolute existing directories", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "codex-workspace-"));
@@ -81,4 +81,21 @@ test("/model Codex responder is read-only and uses only its explicit allowlisted
   assert.equal((seen as { sandbox: string }).sandbox, "read-only");
   assert.equal((seen as { cwd: string }).cwd, workspace);
   assert.match((seen as { prompt: string }).prompt, /Explain this code\./u);
+});
+
+test("local Codex CLI reports its own per-run token usage when JSONL provides it", async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "codex-usage-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cli = join(directory, "fake-codex.js");
+  writeFileSync(cli, [
+    'console.log(JSON.stringify({type:"item.completed",item:{type:"agent_message",text:"Checked."}}));',
+    'console.log(JSON.stringify({type:"turn.completed",usage:{input_tokens:1200,cached_input_tokens:900,output_tokens:80,reasoning_output_tokens:20}}));',
+  ].join("\n"));
+  const result = await runLocalCodexCli({
+    cwd: directory, prompt: "review", sandbox: "read-only", cliJsPath: cli,
+    signal: new AbortController().signal, onProgress: () => undefined,
+  });
+  assert.match(result, /Checked\./u);
+  assert.match(result, /input 1200 · output 80 · cached input 900 · reasoning output 20/u);
+  assert.match(result, /Account remaining quota is not exposed/u);
 });

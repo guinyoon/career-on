@@ -70,6 +70,7 @@ test("Codex status displays the bounded final worker summary", async () => {
   const call = fake("status", { job_id: "codex-job-1" });
   await new CodexDiscordAdapter({ jobs }).handle(call.interaction);
   assert.match(String(call.replies[0]?.content), /Implemented and checked\./u);
+  assert.equal(call.replies[0]?.ephemeral, false, "the requested task status is visible in the channel");
 });
 
 test("without a host job adapter the command fails closed as disabled", async () => {

@@ -133,7 +133,7 @@ function defaultCodexCliJsPath(): string {
   return join(homedir(), ".npm-global", "lib", "node_modules", "@openai", "codex", "bin", "codex.js");
 }
 
-const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, signal, onProgress }) => new Promise((resolveResult, reject) => {
+export const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, signal, onProgress }) => new Promise((resolveResult, reject) => {
   const cliJs = cliJsPath ? resolve(cliJsPath) : defaultCodexCliJsPath();
   if (!existsSync(cliJs)) { reject(new Error("codex_cli_not_found_set_CODEX_CLI_JS")); return; }
   if (signal.aborted) { reject(new Error("codex_execution_cancelled")); return; }
@@ -145,6 +145,7 @@ const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, sig
   let stdoutBytes = 0;
   let stderrBytes = 0;
   let lastMessage = "";
+  let lastUsage: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number } | undefined;
   let finished = false;
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; child.kill(); }, 15 * 60_000);
@@ -169,10 +170,11 @@ const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, sig
   lines.on("line", (line) => {
     if (finished) return;
     try {
-      const event = JSON.parse(line) as { type?: unknown; item?: { type?: unknown; text?: unknown } };
+      const event = JSON.parse(line) as { type?: unknown; item?: { type?: unknown; text?: unknown }; usage?: unknown };
       const type = typeof event.type === "string" ? event.type : "unknown";
       onProgress("codex:" + type.slice(0, 80));
       if (event.item?.type === "agent_message" && typeof event.item.text === "string") lastMessage = event.item.text;
+      if (type === "turn.completed" && isTokenUsage(event.usage)) lastUsage = event.usage;
     } catch { child.kill(); finish(new Error("codex_invalid_jsonl")); }
   });
   child.on("error", () => finish(new Error("codex_process_start_failed")));
@@ -181,8 +183,25 @@ const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, sig
     if (timedOut) finish(new Error("codex_execution_timeout"));
     else if (signal.aborted) finish(new Error("codex_execution_cancelled"));
     else if (code !== 0) finish(new Error("codex_process_failed"));
-    else finish(undefined, lastMessage);
+    else finish(undefined, lastMessage + formatTokenUsage(lastUsage));
   });
   child.stdin.on("error", () => { if (!finished) { child.kill(); finish(new Error("codex_prompt_write_failed")); } });
   child.stdin.end(prompt, "utf8");
 });
+
+function isTokenUsage(value: unknown): value is NonNullable<Parameters<typeof formatTokenUsage>[0]> {
+  if (!value || typeof value !== "object") return false;
+  const usage = value as Record<string, unknown>;
+  const nonnegative = (count: unknown): count is number => Number.isSafeInteger(count) && (count as number) >= 0;
+  return nonnegative(usage.input_tokens) && nonnegative(usage.output_tokens)
+    && (usage.cached_input_tokens === undefined || nonnegative(usage.cached_input_tokens) && usage.cached_input_tokens <= usage.input_tokens)
+    && (usage.reasoning_output_tokens === undefined || nonnegative(usage.reasoning_output_tokens) && usage.reasoning_output_tokens <= usage.output_tokens);
+}
+
+function formatTokenUsage(usage: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number } | undefined): string {
+  if (!usage) return "\n\nToken usage: Codex did not provide usage metadata for this run.";
+  const parts = [`input ${usage.input_tokens}`, `output ${usage.output_tokens}`];
+  if (usage.cached_input_tokens !== undefined) parts.push(`cached input ${usage.cached_input_tokens}`);
+  if (usage.reasoning_output_tokens !== undefined) parts.push(`reasoning output ${usage.reasoning_output_tokens}`);
+  return `\n\nToken usage (reported by Codex for this run): ${parts.join(" · ")}. Account remaining quota is not exposed by this command.`;
+}

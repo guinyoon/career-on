@@ -68,7 +68,7 @@ export class CodexDiscordAdapter {
       await interaction.reply({
         content: clipDiscordText(`Codex 작업 **${job.status}** · ${job.action}\n작업 ID: \`${job.id}\`${job.errorCode ? `\n오류: ${job.errorCode}` : ""}${summary ? `\n\n결과\n${summary}` : ""}${logs ? `\n\n로그\n${logs}` : ""}`),
         allowedMentions: { parse: [] },
-        ephemeral: true,
+        ephemeral: subcommand !== "status",
       });
     } catch (error) {
       const code = error instanceof CodexJobError ? error.code : "codex_job_failed";
