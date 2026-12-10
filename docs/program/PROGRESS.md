@@ -1,5 +1,11 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 기획 시작에서 GitHub repo 사전 바인딩
+
+- [구현] `/project brief`에 선택 repository를 추가했다. 창업자가 명시한 값은 기존 GitHub allowlist를 거쳐 project workflow와 먼저 고정한다. 연구 worker는 bound repo가 있는 경우에만 cached/rate-budgeted read snapshot과 security/CI findings를 가져와 prompt에 넣고 finding 원장에 기록한다. 저장소 선택 없이 GitHub GET을 하지 않는다.
+- [경계] GET 실패·비공개 권한 없음·budget 소진은 “경고 없음”으로 해석하지 않고 `unavailable` 문맥을 남긴 채 조사 workflow를 계속한다. artifact binding은 변경되지 않고 승인 후 계획도 덮지 않는다. 실제 GitHub 호출은 하지 않았다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 테스트와 실제 GitHub/GPT/Discord 호출은 하지 않았다. BOT-03/BOT-04는 실제 server/API와 Discord 검수가 남아 `in_progress`다.
+
 ### 2026-12-11 · BOT-01 원격 토론 RPC 최소 역할 권한
 
 - [수정] 원격 `/debate` 제어 API는 owner ID 확인에 더해 구인윤 worker credential만 허용한다. 이설 token은 coordinator 내부 동작은 수행하지만 외부 remote-control endpoint를 호출할 수 없다.

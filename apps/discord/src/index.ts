@@ -77,7 +77,7 @@ import { createProjectWorkflowDiscordPublisher } from "./services/project-workfl
 import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
 import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
 import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
-import { SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
+import { buildProjectGitHubResearchContext, SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
 import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
@@ -267,6 +267,13 @@ if (roleTaskCoordinator) {
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
     gpt: roleTaskCoordinator ? new RoleTaskChatGPTRouter(roleTaskCoordinator.ledger) : chatgptClient,
+    githubEvidence: projectGitHubReviewService && projectGitHubFindingStore ? async (workflow) => {
+      const repository = projectGitHubReviewService.getBoundRepository({ workflowId: workflow.id, guildId: workflow.guildId, ownerId: workflow.ownerId });
+      if (!repository) return undefined;
+      const snapshot = await projectGitHubReviewService.getSnapshot(repository);
+      const findings = projectGitHubFindingStore.recordSnapshot(workflow.id, snapshot);
+      return buildProjectGitHubResearchContext(snapshot, findings);
+    } : undefined,
     codeTask: async (input) => {
       if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
       return projectWorkflowCodeTask(input);

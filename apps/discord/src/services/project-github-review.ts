@@ -76,6 +76,12 @@ export class SQLiteProjectGitHubSnapshotStore {
     } catch (error) { this.db.exec("ROLLBACK"); throw error; }
   }
 
+  getBoundRepository(input: { workflowId: string; guildId: string; ownerId: string }): string | null {
+    const row = this.db.prepare("SELECT guild_id, owner_id, repo FROM project_github_bindings WHERE workflow_id = ?")
+      .get(input.workflowId) as { guild_id: string; owner_id: string; repo: string } | undefined;
+    return row && row.guild_id === input.guildId && row.owner_id === input.ownerId ? row.repo : null;
+  }
+
   reserveReadBudget(now = Date.now(), units = MAX_SNAPSHOT_CALLS): boolean {
     if (!Number.isInteger(units) || units < 1 || units > MAX_SNAPSHOT_CALLS) throw new Error("invalid_github_read_budget_units");
     const hourStart = Math.floor(now / 3_600_000) * 3_600_000;
@@ -127,6 +133,14 @@ export class ProjectGitHubSnapshotService {
     if (!this.allowlist.has(ref.key)) throw new Error("github_repository_not_allowlisted");
     this.store.bindProject({ workflowId: input.workflowId, guildId: input.guildId, ownerId: input.ownerId, repo: ref.key, now: this.now() });
     return ref.key;
+  }
+
+  getBoundRepository(input: { workflowId: string; guildId: string; ownerId: string }): string | null {
+    const repository = this.store.getBoundRepository(input);
+    if (!repository) return null;
+    const normalized = normalizeRepository(repository);
+    if (!this.allowlist.has(normalized.key)) throw new Error("github_repository_not_allowlisted");
+    return normalized.key;
   }
 
   reserveReadUnit(repository: string): void {
