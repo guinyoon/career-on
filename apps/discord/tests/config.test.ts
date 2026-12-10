@@ -47,7 +47,28 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.mobileOpsWorkerId, "");
   assert.equal(empty.mobileOpsWorkerToken, "");
   assert.equal(empty.modelOwnerDiscordIds, "");
+  assert.equal(empty.codexExecutionEnabled, false);
+  assert.equal(empty.codexWorkspaces, "");
+  assert.equal(empty.codexModelWorkspace, "");
+  assert.equal(empty.codexCliJs, "");
+  assert.equal(empty.codexJobsDatabase, "data/codex-jobs.sqlite");
   assert.equal(empty.guinyoonDiscordClientId, "");
+});
+
+test("local Codex execution is opt-in and takes its workspace mapping from trusted host config", () => {
+  const configured = createConfig({
+    CODEX_EXECUTION_ENABLED: "true",
+    CODEX_WORKSPACES: '{"career-on":"C:/workspace/career-on"}',
+    CODEX_MODEL_WORKSPACE: "career-on",
+    CODEX_CLI_JS: "C:/tools/codex.js",
+    CODEX_JOBS_DATABASE: "data/test-codex.sqlite",
+  }, noStoredToken);
+  assert.equal(configured.codexExecutionEnabled, true);
+  assert.equal(configured.codexWorkspaces, '{"career-on":"C:/workspace/career-on"}');
+  assert.equal(configured.codexModelWorkspace, "career-on");
+  assert.equal(configured.codexCliJs, "C:/tools/codex.js");
+  assert.equal(configured.codexJobsDatabase, "data/test-codex.sqlite");
+  assert.equal(createConfig({ CODEX_EXECUTION_ENABLED: "TRUE" }, noStoredToken).codexExecutionEnabled, false);
 });
 
 test("model owner IDs and second Discord application ID are optional configuration only", () => {

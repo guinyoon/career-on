@@ -3,6 +3,12 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
+
+- [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.
+- [검증] `apps/discord` focused Codex/config 32/32, 전체 `npm test` 432/432, `npm run typecheck`, `npm run build` 종료 0. feature-list 123항목 검사와 `git diff --check` 통과. `codex login status`는 ChatGPT 로그인됨을 반환했지만 실제 모델 호출은 하지 않았다. Discord 로그인·명령 등록·비밀 환경설정 변경도 하지 않았다.
+- [경계/다음] `.env`에서 `CODEX_EXECUTION_ENABLED=true`, `MODEL_OWNER_DISCORD_IDS`, `CODEX_WORKSPACES`와 필요한 경우 `CODEX_MODEL_WORKSPACE`를 직접 설정하고 봇을 다시 켜야 실사용 가능하다. workspace 내부 읽기/쓰기는 사용자가 Codex에 맡긴 범위에 따라 발생한다. BOT-02는 GPT provider 연결과 실제 Discord `/codex`·`/model` live 확인이 남아 `in_progress`다.
+
 ### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 worktree
 
 - [구현] `/debate` 시작·결과 화면에 이설/구인윤 역할별 버튼을 추가했다. 현재 차례 버튼만 활성이고, 프롬프트는 각 role의 별도 accountRef/model 표식으로 만들어진다. 오너 전용 modal 제출은 session·pending event·next actor·expected turn kind를 다시 확인하고 기록한 뒤 발언을 해당 bot client 발행 outbox에 넣는다.

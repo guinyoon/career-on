@@ -71,7 +71,7 @@ export class InMemoryCodexJobStore implements CodexJobStore {
   }
   findInterrupted(): CodexJob[] {
     return [...this.jobs.values()]
-      .filter((job) => job.status === "running" || job.status === "cancelling")
+      .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
       .map((job) => structuredClone(job));
   }
   runExclusive<T>(operation: () => T): T { return operation(); }
@@ -128,7 +128,7 @@ export class SQLiteCodexJobStore implements CodexJobStore {
   }
 
   findInterrupted(): CodexJob[] {
-    const rows = this.db.prepare("SELECT payload FROM codex_jobs WHERE json_extract(payload, '$.status') IN ('running', 'cancelling')").all() as Array<{ payload: string }>;
+    const rows = this.db.prepare("SELECT payload FROM codex_jobs WHERE json_extract(payload, '$.status') IN ('queued', 'running', 'cancelling')").all() as Array<{ payload: string }>;
     return rows.map((row) => JSON.parse(row.payload) as CodexJob);
   }
 
@@ -231,7 +231,7 @@ export class CodexJobService {
     }
   }
 
-  /** Run once at host startup, after the previous worker instance has stopped. */
+  /** Close stale work at host startup; old queued requests are never replayed unexpectedly. */
   recoverInterruptedJobs(): number {
     return this.options.store.runExclusive(() => {
       const interrupted = this.options.store.findInterrupted();
@@ -239,6 +239,9 @@ export class CodexJobService {
         if (job.status === "running") {
           job.status = "failed";
           job.errorCode = "worker_interrupted_after_restart";
+        } else if (job.status === "queued") {
+          job.status = "cancelled";
+          job.errorCode = "queued_not_resumed_after_restart";
         } else {
           job.status = "cancelled";
           job.errorCode = "cancelled_after_restart";

@@ -80,7 +80,7 @@ test("SQLite ledger persists state and deduplicates the same owner/key across co
   }
 });
 
-test("startup recovery closes persisted running and cancelling jobs with safe outcomes", (context) => {
+test("startup recovery closes persisted queued, running and cancelling jobs without replay", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "codex-job-recovery-"));
   const databasePath = join(directory, "jobs.sqlite");
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -89,6 +89,7 @@ test("startup recovery closes persisted running and cancelling jobs with safe ou
   const firstService = service(undefined, firstStore);
   const running = firstService.submit(owner, request).job;
   const cancelling = firstService.submit(owner, { ...request, idempotencyKey: "request-0002" }).job;
+  const queued = firstService.submit(owner, { ...request, idempotencyKey: "request-0003" }).job;
   running.status = "running";
   running.result = { partial: true };
   cancelling.status = "cancelling";
@@ -99,7 +100,7 @@ test("startup recovery closes persisted running and cancelling jobs with safe ou
   const reopenedStore = new SQLiteCodexJobStore(databasePath);
   try {
     const reopenedService = service(undefined, reopenedStore);
-    assert.equal(reopenedService.recoverInterruptedJobs(), 2);
+    assert.equal(reopenedService.recoverInterruptedJobs(), 3);
     assert.equal(reopenedService.recoverInterruptedJobs(), 0);
     const recoveredRunning = reopenedService.get(owner, running.id);
     assert.equal(recoveredRunning.status, "failed");
@@ -108,6 +109,9 @@ test("startup recovery closes persisted running and cancelling jobs with safe ou
     const recoveredCancelling = reopenedService.get(owner, cancelling.id);
     assert.equal(recoveredCancelling.status, "cancelled");
     assert.equal(recoveredCancelling.errorCode, "cancelled_after_restart");
+    const recoveredQueued = reopenedService.get(owner, queued.id);
+    assert.equal(recoveredQueued.status, "cancelled");
+    assert.equal(recoveredQueued.errorCode, "queued_not_resumed_after_restart");
   } finally {
     reopenedStore.close();
   }

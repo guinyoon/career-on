@@ -59,6 +59,12 @@ import {
 import { startWebhookServer } from "./services/webhook-server.js";
 import { createMobileOpsRuntime } from "./services/mobile-ops-runtime.js";
 import { InHouseModelRequestRouter } from "./services/model-selection.js";
+import {
+  CodexJobService,
+  SQLiteCodexJobStore,
+  createCodexJobCommandAdapter,
+} from "./services/codex-executor/domain.js";
+import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspaceAllowlist } from "./services/codex-executor/local-cli.js";
 import { DualBotDebateApplication } from "./services/dual-bot-debate-application.js";
 import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-adapter.js";
 import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
@@ -72,6 +78,28 @@ const client = new Client({
   ],
 });
 const mobileOps = createMobileOpsRuntime();
+const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
+let codexWorkspaceRoots: Record<string, string> | undefined;
+if (config.codexExecutionEnabled) {
+  try { codexWorkspaceRoots = parseCodexWorkspaceAllowlist(config.codexWorkspaces); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "invalid_workspace_allowlist";
+    console.error(`Local Codex workspace configuration rejected: ${code}`);
+  }
+}
+let codexModelResponder: ReturnType<typeof createLocalCodexResponder> | undefined;
+if (codexWorkspaceRoots && config.codexModelWorkspace) {
+  try {
+    codexModelResponder = createLocalCodexResponder({
+      workspaceRoots: codexWorkspaceRoots,
+      workspaceId: config.codexModelWorkspace,
+      cliJsPath: config.codexCliJs || undefined,
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "codex_model_workspace_not_ready";
+    console.error(`Local Codex model workspace rejected: ${code}`);
+  }
+}
 const debateModelRoutes = {
   iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
   guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
@@ -81,15 +109,57 @@ const debateModelRoutes = {
 const modelRouter = new InHouseModelRequestRouter({
   botAccounts: debateModelRoutes,
   gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
+  ...(codexModelResponder ? { codex: codexModelResponder } : {}),
 });
-const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const modelAdapter = new ModelDiscordAdapter({
   router: modelRouter,
   resolvePrincipal: (userId) => modelOwnerIds.has(userId),
   resolveBot: (interaction) => interaction.applicationId === config.discordClientId ? "iseol"
     : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? "guinyoon" : undefined,
 });
-const codexAdapter = new CodexDiscordAdapter();
+function createHostCodexAdapter(): CodexDiscordAdapter {
+  if (!config.codexExecutionEnabled) return new CodexDiscordAdapter();
+  let store: SQLiteCodexJobStore | undefined;
+  try {
+    const workspaceRoots = codexWorkspaceRoots;
+    if (!workspaceRoots) throw new Error("codex_workspace_allowlist_not_ready");
+    if (modelOwnerIds.size === 0) throw new Error("codex_owner_ids_missing");
+    store = new SQLiteCodexJobStore(config.codexJobsDatabase);
+    const allowlist = Object.fromEntries(Object.keys(workspaceRoots).map((id) => [id, ["review", "implement", "test"] as const]));
+    const service = new CodexJobService({ store, allowlist, executor: createLocalCodexExecutor({ workspaceRoots, cliJsPath: config.codexCliJs || undefined }) });
+    const recovered = service.recoverInterruptedJobs();
+    if (recovered) console.warn(`Codex job recovery closed ${recovered} interrupted job(s)`);
+    const jobs = createCodexJobCommandAdapter(service, (userId) => modelOwnerIds.has(userId)
+      ? { subject: `discord:${userId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] }
+      : undefined);
+    let draining = false;
+    const pending: string[] = [];
+    const drain = async () => {
+      if (draining) return;
+      draining = true;
+      try {
+        while (pending.length) {
+          const id = pending.shift()!;
+          try {
+            const completed = await service.run(id);
+            if (completed.status === "failed") console.warn(`Codex job ${completed.id} failed: ${completed.errorCode ?? "executor_failed"}`);
+          } catch {
+            console.warn(`Codex job ${id} could not be started`);
+          }
+        }
+      } finally { draining = false; }
+    };
+    console.log(`Local Codex executor enabled · ${Object.keys(workspaceRoots).length} allowlisted workspace(s)`);
+    return new CodexDiscordAdapter({ jobs, onQueued: (id) => { pending.push(id); void drain(); } });
+  } catch (error) {
+    store?.close();
+    const code = error instanceof Error ? error.message.replace(/[^A-Za-z0-9_:-]/gu, "_").slice(0, 80) : "invalid_configuration";
+    console.error(`Local Codex executor configuration rejected: ${code}`);
+    return new CodexDiscordAdapter();
+  }
+}
+
+const codexAdapter = createHostCodexAdapter();
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);

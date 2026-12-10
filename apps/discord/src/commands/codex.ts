@@ -23,6 +23,7 @@ export const codexCommand = new SlashCommandBuilder()
 
 export interface CodexDiscordAdapterOptions {
   jobs?: CodexJobCommandAdapter;
+  onQueued?: (jobId: string) => void;
   makeRequestId?: (interaction: ChatInputCommandInteraction) => string;
 }
 
@@ -47,8 +48,9 @@ export class CodexDiscordAdapter {
           action: interaction.options.getString("action", true) as "review" | "implement" | "test",
           task: interaction.options.getString("task", true),
         });
+        if (!result.duplicate && result.job.status === "queued") this.options.onQueued?.(result.job.id);
         await interaction.reply({
-          content: clipDiscordText(`${result.duplicate ? "기존" : "새"} Codex 개발 작업을 대기열에 등록했습니다.\n작업 ID: \`${result.job.id}\`\n상태: ${result.job.status}\n실행은 별도로 승인·연결된 Codex 작업자가 필요합니다.`),
+          content: clipDiscordText(`${result.duplicate ? "기존" : "새"} Codex 개발 작업을 대기열에 등록했습니다.\n작업 ID: \`${result.job.id}\`\n상태: ${result.job.status}\n진행 결과는 /codex status에서 확인하세요.`),
           allowedMentions: { parse: [] },
           ephemeral: true,
         });
@@ -60,8 +62,10 @@ export class CodexDiscordAdapter {
         : subcommand === "cancel" ? jobs.cancel({ userId: interaction.user.id, jobId }) : undefined;
       if (!job) throw new CodexJobError("job_not_found");
       const logs = job.logs.slice(-5).map((entry) => `• ${entry.level}: ${entry.text}`).join("\n");
+      const summary = job.result && typeof job.result === "object" && "summary" in job.result
+        && typeof job.result.summary === "string" ? job.result.summary : "";
       await interaction.reply({
-        content: clipDiscordText(`Codex 작업 **${job.status}** · ${job.action}\n작업 ID: \`${job.id}\`${job.errorCode ? `\n오류: ${job.errorCode}` : ""}${logs ? `\n${logs}` : ""}`),
+        content: clipDiscordText(`Codex 작업 **${job.status}** · ${job.action}\n작업 ID: \`${job.id}\`${job.errorCode ? `\n오류: ${job.errorCode}` : ""}${summary ? `\n\n결과\n${summary}` : ""}${logs ? `\n\n로그\n${logs}` : ""}`),
         allowedMentions: { parse: [] },
         ephemeral: true,
       });

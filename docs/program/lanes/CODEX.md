@@ -123,6 +123,13 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 브랜치
+
+- `/codex` host에서 owner allowlist, SQLite job service, 순차 worker 및 사용자 로그인된 Codex CLI를 연결했다. CLI 경로는 host config allowlist의 named workspace만 허용하고, review는 read-only, implement/test는 workspace-write sandbox와 network disabled config로 제한한다. CLI session은 ephemeral이며 command는 commit/push/deploy/external contact를 금지한다. 결과 요약은 owner의 `/codex status`에서 읽는다.
+- 작업은 `CODEX_EXECUTION_ENABLED=true`가 명시됐을 때만 활성이다. 환경변수로 owner ID와 절대 workspace 경로 JSON을 설정해야 한다. `CODEX_MODEL_WORKSPACE`를 allowlist ID로 지정하면 `/model Codex`도 같은 local CLI로 read-only 응답을 한다. 기본 GPT 경로와 Discord 두 번째 bot 토론은 변경하지 않았다.
+- focused Codex/config tests 32/32 및 `apps/discord` 전체 `npm test` 432/432, `npm run typecheck`, `npm run build` 통과. feature-list 123항목 검사·`git diff --check`도 통과했다. `codex login status`는 ChatGPT 로그인됨을 확인했지만 모델 호출·Discord login·slash REST registration은 하지 않았다.
+- 실사용을 위해 사용자가 local `.env` 설정·봇 재시작 후 명시 `/codex request`를 내야 한다. `BOT-02`는 GPT provider 연결과 두 명령의 실제 Discord 검수가 남아 `in_progress`다.
+
 ### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 브랜치
 
 - `/debate`에 이설/구인윤 역할별 GPT prompt 버튼과 오너 전용 JSON modal 제출을 추가했다. 각 차례는 분리된 accountRef/model 표식, 현재 세션 pending event와 expected kind에 결속한다. 응답은 SQLite debate state에 기록하고 그 역할의 Discord client publication outbox를 통해 발행한다.
