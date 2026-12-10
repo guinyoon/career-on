@@ -1154,8 +1154,8 @@
 - 보안 경고와 실패 CI를 workflow-scoped finding으로 durable upsert한다. alert/PR head SHA로 중복 키를 만들고 심각도, provider evidence, GitHub source link, 고정된 다음 조치를 남긴다. upstream 경고 해제/CI 회복만으로 finding을 자동 종료하지 않는다.
 
 **검증**
-- `apps/discord`: read/config/finding/issue/PR draft 집중 테스트 30/30 통과.
-- 앱 경로에서 직렬 `npm test -- --test-concurrency=1` 결과 484/484 통과, `npm run typecheck`, `npm run build` 통과.
+- `apps/discord`: read/config/finding/issue/PR draft 집중 테스트 31/31 통과.
+- 앱 경로에서 직렬 `npm test -- --test-concurrency=1` 결과 485/485 통과, `npm run typecheck`, `npm run build` 통과.
 
 **남음**
 - Discord 검수 UX/UI 등록은 코드상 연결했고 issue/PR draft는 초안·현재 버전/digest/owner 확인·1회 claim·불확실 응답 무재시도까지 구현했다. live command registration 및 실제 승인 흐름은 미검증이다.
