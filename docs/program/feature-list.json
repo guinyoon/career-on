@@ -3695,6 +3695,46 @@
    ]
   },
   {
+   "id": "BOT-03",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P0",
+   "status": "in_progress",
+   "title": "공모전·기획서 자동 진행과 프로젝트별 워크플로",
+   "reqs": ["REQ-MRO-013", "REQ-MRO-014", "REQ-MRO-015", "REQ-MRO-016", "REQ-MRO-018"],
+   "acceptance": [
+    "공모전 또는 기획서 입력이 조사 → 이설/구인윤 bounded debate → 오너 기획 승인 → Codex 개발 handoff 상태를 공통 project/task ID와 버전으로 기록한다",
+    "owner auto mode가 durable queue를 재개하고 safe troubleshooting을 진행하며 stop/pause, idempotency, lease, retry budget, timeout, restart recovery를 검증한다",
+    "approval, provider unavailable, unsafe/ambiguous request, repeated failure, budget exhaustion에서 fail closed하고 plan/development approval을 자동 대행하지 않는다",
+    "Iseol project category/channel convention을 재사용하되 project setup side-effectful integrations를 invoke하지 않으며 project-scoped records와 channels가 중복 없이 생성된다",
+    "uploaded files and contest pages are untrusted source data, have size/type limits, preserve evidence provenance, and cannot modify tool permissions or workflow policy",
+    "Codex output remains a reviewable task result; merge, deploy, submit, and publication are separate explicit actions"
+   ],
+   "depends_on": ["BOT-01", "BOT-02", "P3-C"],
+   "owns": ["apps/discord/src/services/project-workflow*", "apps/discord/src/services/contest-planning*", "apps/discord/src/commands/contest.ts", "apps/discord/src/commands/project-workflow*", "apps/discord/tests/project-workflow*"],
+   "notes": "Founder request 2026-12-11. Automatic mode means safe, resumable work continues until owner stop, but always pauses at approval/safety gates, budget exhaustion, or unresolved failure. Existing Iseol project setup is a reference, not a function to call wholesale.",
+   "risk": ["ai-call", "external-effect", "security"]
+  },
+  {
+   "id": "BOT-04",
+   "phase": "W",
+   "repo": "career-on",
+   "priority": "P1",
+   "status": "todo",
+   "title": "프로젝트 GitHub 이슈·PR·보안 검수 연결",
+   "reqs": ["REQ-MRO-017"],
+   "acceptance": [
+    "project-bound GitHub context reads issues, PRs, checks, and available security findings with a fixed repository allowlist and bounded public API access",
+    "GitHub issue/PR write payloads are drafts until owner confirms the exact repository, action, version, and payload digest",
+    "security/code review creates deduplicated findings with evidence, severity, remediation, and CI references; no finding auto-closes issues or approves/merges PRs",
+    "network errors, rate limits, missing permissions, untrusted issue/PR content, and stale confirmations fail closed without leaking tokens"
+   ],
+   "depends_on": ["BOT-03", "F-18"],
+   "owns": ["apps/discord/src/services/project-github*", "apps/discord/src/commands/project-github*", "apps/discord/tests/project-github*"],
+   "notes": "Founder request 2026-12-11. Reuse existing Iseol GitHub client, issue/task flows, review workflow templates, and repo security checks where they satisfy the contract. Actual GitHub writes require the corresponding explicit owner action; provider activation/deployment remains separate.",
+   "risk": ["external-effect", "security"]
+  },
+  {
    "id": "BOT-02",
    "phase": "P4",
    "repo": "career-on",

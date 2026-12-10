@@ -3,6 +3,13 @@
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
 
+### 2026-12-11 · BOT-03/BOT-04 kickoff · local worktree `career-on-BOT-01-model-adapter`
+
+- [범위] 창업자 요청에 따라 공모전/기획서 → 근거 조사 → 이설·구인윤 검토 → 오너 승인 → Codex 개발 → 상호 리뷰·보안·트러블슈팅 흐름과 멈출 때까지 안전 범위 작업을 잇는 자동 모드, GitHub 이슈/PR/security 활용을 BOT-03/04와 REQ-MRO-013~018로 분리 등록했다.
+- [설계] 이설 `createProjectExperience()`는 캘린더, Discord/GitHub webhook, review workflow 등 부수 효과가 있으므로 그대로 호출하지 않는다. 채널 convention만 참고하고 project-scoped 공간과 기록은 별도 idempotent provisioner로 만든다. 자동 모드는 owner stop/approval/budget/failure gate를 우회하지 않는다. GitHub write는 정확한 repo/action/version/payload digest에 결합한 owner action으로 둔다.
+- [입력/경계] 사용자 제공 기획-v4.1 ZIP과 수집-v1.2 ZIP을 읽기 전용으로 확인했다. 실제 provider/Discord/GitHub 호출·로그인·등록·배포·외부 write는 수행하지 않는다. 기존 서버/백업/original/upstream은 건드리지 않는다.
+- [다음] 단계 1 durable workflow state/lease/idempotency와 stop/resume tests부터 BOT-03을 구현한다. 이어 project channel provisioning, research/debate/owner/development handoff, auto runner, BOT-04 GitHub/security gates를 순차 구현한다. 검증 후 독립 whole-branch review를 거쳐 push 승인 대기 상태로 남긴다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.
