@@ -1,5 +1,11 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 두 앱 slash 등록 목록 보존
+
+- [원인] dual-app registration plan이 구인윤 앱 명령 전체를 `/debate` 하나로 교체했고, 별도 `register:guinyoon`도 `/debate`를 지웠다. 이를 실행하면 이미 연결한 `/gpt`·`/codex`·`/guinyoon status`가 사라질 수 있었다.
+- [수정] central plan은 구인윤 역할 명령 목록을 별도로 받도록 하고 debate가 켜졌을 때 네 명령을 모두 등록하게 했다. 전용 등록 스크립트는 기존 `/debate` 존재 여부를 읽어 다시 포함한다. 외부 Discord 쓰기 자체는 스크립트 실행에만 발생하며 실행하지 않았다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트와 Discord REST 호출은 하지 않았다. BOT-01은 실제 명령 등록·서버 검수가 남아 `in_progress`.
+
 ### 2026-12-11 · BOT-03 승인 전 GitHub evidence를 기획 workflow에 연결
 
 - [구현] owner-only `/project github-review`의 허용 repo snapshot을 current workflow의 `research` artifact로 선택 첨부한다. issue/PR/check/security finding, endpoint unavailable, capture time과 GitHub 근거 URL을 요약하고 SHA-256을 저장한다. workflow stage가 `research` 또는 `debate`이고 아직 `running`인 동안에만 첨부한다.
