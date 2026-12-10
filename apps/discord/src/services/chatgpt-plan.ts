@@ -44,11 +44,11 @@ export class ChatGPTPlanClient {
     return Boolean(this.readStore().profiles[name]?.scopes.includes("chatgpt.tokens.use.direct"));
   }
 
-  async connect(name: ChatGPTProfileName): Promise<void> {
+  async connect(name: ChatGPTProfileName, onAuthorizationReady?: (url: string) => void): Promise<void> {
     if (!isPlatformSupported) throw new ChatGPTPlanError("windows_dpapi_required");
     if (this.signInPending) throw new ChatGPTPlanError("signin_already_pending");
     this.signInPending = true;
-    try { await this.signIn(name); } finally { this.signInPending = false; }
+    try { await this.signIn(name, onAuthorizationReady); } finally { this.signInPending = false; }
   }
 
   async listModels(name: ChatGPTProfileName): Promise<Model[]> {
@@ -100,7 +100,7 @@ export class ChatGPTPlanClient {
     return { model, text: await readResponseStream(response.body) };
   }
 
-  private async signIn(name: ChatGPTProfileName): Promise<void> {
+  private async signIn(name: ChatGPTProfileName, onAuthorizationReady?: (url: string) => void): Promise<void> {
     const previous = this.readStore().profiles[name];
     const hostId = await this.getHostId();
     const state = randomBytes(32).toString("base64url");
@@ -112,7 +112,8 @@ export class ChatGPTPlanClient {
     authorization.searchParams.set("client_id", previous?.clientId ?? "dynamic_agent_client");
     if (!previous) authorization.searchParams.set("agent_name_hint", "GUINYOON");
     authorization.searchParams.set("ext_agent_host_id", hostId);
-    if (previous) authorization.searchParams.set("id_token_hint", previous.idToken);
+    // Keep the OAuth URL safe to show as a same-PC fallback Discord link; account identity is
+    // checked against the stored subject after consent instead of putting an ID token in the URL.
     authorization.searchParams.set("response_type", "code");
     authorization.searchParams.set("redirect_uri", REDIRECT_URI);
     authorization.searchParams.set("scope", REQUIRED_SCOPES.join(" "));
@@ -122,7 +123,8 @@ export class ChatGPTPlanClient {
     authorization.searchParams.set("code_challenge_method", "S256");
     authorization.searchParams.set("code_challenge", challenge);
 
-    const callback = await waitForOAuthCallback(redirect, state, () => openSystemBrowser(authorization.toString()));
+    const authorizationUrl = authorization.toString();
+    const callback = await waitForOAuthCallback(redirect, state, authorizationUrl, () => openSystemBrowser(authorizationUrl), onAuthorizationReady);
     const clientId = callback.clientId || previous?.clientId;
     if (!clientId || !clientId.startsWith("oaiapp_")) throw new ChatGPTPlanError("missing_issued_client_id");
     if (previous && clientId !== previous.clientId) throw new ChatGPTPlanError("client_id_mismatch");
@@ -209,7 +211,9 @@ function requireBufferFromBase64(value: string): Buffer {
 async function waitForOAuthCallback(
   redirect: URL,
   expectedState: string,
+  authorizationUrl: string,
   launch: () => void,
+  onAuthorizationReady?: (url: string) => void | Promise<void>,
 ): Promise<{ code: string; clientId?: string }> {
   return await new Promise((resolveResult, rejectResult) => {
     const server = createServer((request, response) => {
@@ -238,7 +242,9 @@ async function waitForOAuthCallback(
     const fail = (error: Error) => finish(error);
     server.on("error", () => fail(new ChatGPTPlanError("oauth_callback_unavailable")));
     server.listen(Number(redirect.port), "127.0.0.1", () => {
-      try { launch(); } catch { fail(new ChatGPTPlanError("browser_launch_failed")); }
+      void Promise.resolve(onAuthorizationReady?.(authorizationUrl))
+        .then(() => { if (!settled) launch(); })
+        .catch(() => fail(new ChatGPTPlanError("browser_launch_failed")));
     });
   });
 }

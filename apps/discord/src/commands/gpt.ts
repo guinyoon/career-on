@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { ChatGPTPlanClient, ChatGPTPlanError, type ChatGPTProfileName } from "../services/chatgpt-plan.js";
 
 const profiles = ["guinyoon", "iseol"] as const;
@@ -39,12 +39,17 @@ export class GPTDiscordAdapter {
     if (subcommand === "connect") {
       const profile = interaction.options.getString("profile", true) as ChatGPTProfileName;
       await interaction.deferReply({ ephemeral: true });
-      await interaction.editReply("이 PC에서 ChatGPT 로그인 창을 열고 있어요. 브라우저에서 로그인 및 사용 동의를 마치면 Discord로 돌아오세요.");
       try {
-        await this.client.connect(profile);
-        await interaction.editReply(`✅ ${profile === "guinyoon" ? "구인윤" : "이설"} GPT 계정 연결 완료. 아직 모델 응답 요청은 보내지 않았어요.`);
+        await this.client.connect(profile, async (url) => {
+          const openOnThisPc = new ButtonBuilder().setLabel("이 PC에서 ChatGPT 로그인 열기").setStyle(ButtonStyle.Link).setURL(url);
+          await interaction.editReply({
+            content: "로그인 창을 열었습니다. 창이 보이지 않으면 아래 버튼을 **봇이 실행 중인 이 PC의 Discord**에서 누르세요. 휴대폰에서 누르면 PC의 로컬 인증으로 돌아오지 못합니다.",
+            components: [new ActionRowBuilder<ButtonBuilder>().addComponents(openOnThisPc)],
+          });
+        });
+        await interaction.editReply({ content: `✅ ${profile === "guinyoon" ? "구인윤" : "이설"} GPT 계정 연결 완료. 아직 모델 응답 요청은 보내지 않았어요.`, components: [] });
       } catch (error) {
-        await interaction.editReply(connectionError(error));
+        await interaction.editReply({ content: connectionError(error), components: [] });
       }
       return;
     }

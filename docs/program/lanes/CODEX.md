@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01/02 GPT 연결 브라우저 fallback · 작업 브랜치
+
+- `/gpt connect`에서 OAuth callback listener가 준비되면 Discord ephemeral 응답에 같은 PC용 ChatGPT 로그인 링크를 표시하고 자동 브라우저 열기도 시도한다. 휴대폰에서 누르면 PC loopback callback으로 돌아올 수 없음을 안내한다. 링크에 ID token을 포함하지 않도록 재인증 `id_token_hint`를 생략하고 callback subject 일치 검증은 유지한다.
+- `apps/discord` `npm run typecheck`, `npm run build` 통과. GUINYOON runtime을 재시작해 1개 서버 연결 및 Codex allowlist 1개 상태를 확인했다. 로그인 동의·GPT 응답·Codex 작업은 실행하지 않았다.
+
 ### 2026-12-10 · BOT-01/02 standalone GPT 기획·조사 연결 · 작업 브랜치
 
 - 신규 GUINYOON runtime에 `/gpt connect|status|models|plan|research`와 `/codex request|status|cancel`을 연결했다. GPT 연결은 OpenAI Sign in with ChatGPT 로컬 OAuth를 쓰며 ChatGPT access/refresh/ID token을 Windows CurrentUser DPAPI로 `%LOCALAPPDATA%\GUINYOON`에 암호화한다. refresh 응답 ID token은 원래 subject와 검증한다. `/gpt plan`은 기획, `/gpt research`는 web search 조사이며 명령 호출 시에만 inference한다. Codex는 기존 Codex CLI 로그인 세션을 쓰며 별도 개발 작업으로 실행한다.
