@@ -20,7 +20,9 @@ export const codexCommand = new SlashCommandBuilder()
     .addStringOption((option) => option.setName("job_id").setDescription("Codex 작업 ID").setRequired(true).setMaxLength(120)))
   .addSubcommand((subcommand) => subcommand.setName("cancel")
     .setDescription("내 Codex 작업을 취소합니다")
-    .addStringOption((option) => option.setName("job_id").setDescription("Codex 작업 ID").setRequired(true).setMaxLength(120)));
+    .addStringOption((option) => option.setName("job_id").setDescription("Codex 작업 ID").setRequired(true).setMaxLength(120)))
+  .addSubcommand((subcommand) => subcommand.setName("usage")
+    .setDescription("최근 Codex 작업에서 보고된 누적 토큰을 봅니다"));
 
 export interface CodexDiscordAdapterOptions {
   jobs?: CodexJobCommandAdapter;
@@ -54,6 +56,24 @@ export class CodexDiscordAdapter {
           content: clipDiscordText(`${result.duplicate ? "기존" : "새"} Codex 개발 작업을 대기열에 등록했습니다.\n작업 ID: \`${result.job.id}\`\n상태: ${result.job.status}\n진행 결과는 /codex status에서 확인하세요.`),
           allowedMentions: { parse: [] },
           ephemeral: true,
+        });
+        return;
+      }
+      if (subcommand === "usage") {
+        if (!jobs.usage) {
+          await interaction.reply({ content: "이 Codex host는 작업별 사용량 원장을 제공하지 않습니다.", ephemeral: true });
+          return;
+        }
+        const usage = jobs.usage({ userId: interaction.user.id });
+        const number = (value: number) => value.toLocaleString("ko-KR");
+        await interaction.reply({
+          content: [
+            `최근 Codex 작업 토큰 사용량 · 완료 보고 ${number(usage.reportedJobs)}건 / 조회 ${number(usage.recentJobs)}건 (최대 500건)`,
+            `입력 ${number(usage.inputTokens)} · 출력 ${number(usage.outputTokens)}`,
+            `캐시 입력 ${number(usage.cachedInputTokens)} · 추론 출력 ${number(usage.reasoningOutputTokens)}`,
+            "계정 잔여 한도는 Codex CLI가 제공하지 않아 조회할 수 없습니다. 사용량이 없는 작업과 최근 500건 이전 기록은 합계에서 빠집니다.",
+          ].join("\n"),
+          allowedMentions: { parse: [] }, ephemeral: true,
         });
         return;
       }

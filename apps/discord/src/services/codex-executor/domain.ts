@@ -34,6 +34,22 @@ export interface CodexJobLogEntry {
   text: string;
 }
 
+export interface CodexTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens?: number;
+  reasoningOutputTokens?: number;
+}
+
+export interface CodexUsageSummary {
+  recentJobs: number;
+  reportedJobs: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  reasoningOutputTokens: number;
+}
+
 export interface CodexJob {
   id: string;
   subject: string;
@@ -55,6 +71,7 @@ export interface CodexJobStore {
   put(job: CodexJob): void;
   findByIdempotency(subject: string, key: string): CodexJob | undefined;
   findInterrupted(): CodexJob[];
+  listRecent(subject: string, limit: number): CodexJob[];
   runExclusive<T>(operation: () => T): T;
 }
 
@@ -73,6 +90,10 @@ export class InMemoryCodexJobStore implements CodexJobStore {
     return [...this.jobs.values()]
       .filter((job) => job.status === "queued" || job.status === "running" || job.status === "cancelling")
       .map((job) => structuredClone(job));
+  }
+  listRecent(subject: string, limit: number): CodexJob[] {
+    return [...this.jobs.values()].filter((job) => job.subject === subject)
+      .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, limit).map((job) => structuredClone(job));
   }
   runExclusive<T>(operation: () => T): T { return operation(); }
 }
@@ -129,6 +150,13 @@ export class SQLiteCodexJobStore implements CodexJobStore {
 
   findInterrupted(): CodexJob[] {
     const rows = this.db.prepare("SELECT payload FROM codex_jobs WHERE json_extract(payload, '$.status') IN ('queued', 'running', 'cancelling')").all() as Array<{ payload: string }>;
+    return rows.map((row) => JSON.parse(row.payload) as CodexJob);
+  }
+
+  listRecent(subject: string, limit: number): CodexJob[] {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) throw new Error("invalid_codex_history_limit");
+    const rows = this.db.prepare("SELECT payload FROM codex_jobs WHERE subject = ? ORDER BY updated_at DESC LIMIT ?")
+      .all(subject, limit) as Array<{ payload: string }>;
     return rows.map((row) => JSON.parse(row.payload) as CodexJob);
   }
 
@@ -194,6 +222,7 @@ export interface CodexJobCommandAdapter {
   }): { job: CodexJob; duplicate: boolean };
   get(input: { userId: string; jobId: string }): CodexJob;
   cancel(input: { userId: string; jobId: string }): CodexJob;
+  usage?(input: { userId: string }): CodexUsageSummary;
 }
 
 /** Thin boundary for Discord or another command surface; identity and workspace mapping stay host-owned. */
@@ -212,6 +241,7 @@ export function createCodexJobCommandAdapter(
     }),
     get: ({ userId, jobId }) => service.get(principalFor(userId), jobId),
     cancel: ({ userId, jobId }) => service.cancel(principalFor(userId), jobId),
+    usage: ({ userId }) => service.usage(principalFor(userId)),
   };
 }
 
@@ -278,6 +308,23 @@ export class CodexJobService {
       this.options.store.put(job);
       return { job: structuredClone(job), duplicate: false };
     });
+  }
+
+  usage(principal: CodexJobPrincipal): CodexUsageSummary {
+    this.assertPrincipal(principal, "codex:read");
+    const recent = this.options.store.listRecent(principal.subject, 500);
+    const totals: CodexUsageSummary = { recentJobs: recent.length, reportedJobs: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, reasoningOutputTokens: 0 };
+    for (const job of recent) {
+      if (job.status !== "succeeded" || !job.result || typeof job.result !== "object") continue;
+      const usage = (job.result as { tokenUsage?: unknown }).tokenUsage;
+      if (!isCodexTokenUsage(usage)) continue;
+      totals.reportedJobs++;
+      totals.inputTokens += usage.inputTokens;
+      totals.outputTokens += usage.outputTokens;
+      totals.cachedInputTokens += usage.cachedInputTokens ?? 0;
+      totals.reasoningOutputTokens += usage.reasoningOutputTokens ?? 0;
+    }
+    return totals;
   }
 
   get(principal: CodexJobPrincipal, jobId: string): CodexJob {
@@ -428,6 +475,15 @@ export class CodexJobService {
     }
     if (!principal.scopes.includes(scope)) throw new CodexJobError("insufficient_scope");
   }
+}
+
+function isCodexTokenUsage(value: unknown): value is CodexTokenUsage {
+  if (!value || typeof value !== "object") return false;
+  const usage = value as Record<string, unknown>;
+  const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+  return count(usage.inputTokens) && count(usage.outputTokens)
+    && (usage.cachedInputTokens === undefined || count(usage.cachedInputTokens) && usage.cachedInputTokens <= usage.inputTokens)
+    && (usage.reasoningOutputTokens === undefined || count(usage.reasoningOutputTokens) && usage.reasoningOutputTokens <= usage.outputTokens);
 }
 
 function boundJson(value: unknown, maxBytes: number): unknown | undefined {

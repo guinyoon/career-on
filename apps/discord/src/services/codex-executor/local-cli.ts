@@ -3,7 +3,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { CodexExecutor, CodexExecutorContext, CodexJobAction } from "./domain.js";
+import type { CodexExecutor, CodexExecutorContext, CodexJobAction, CodexTokenUsage } from "./domain.js";
 
 const WORKSPACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/u;
 const MAX_STDOUT_BYTES = 2_000_000;
@@ -71,7 +71,8 @@ export function createLocalCodexExecutor(options: {
         signal: context.signal,
         onProgress: (event) => context.log(event),
       });
-      return { summary: summary.slice(0, MAX_SUMMARY_CHARS) };
+      const tokenUsage = parseReportedTokenUsage(summary);
+      return { summary: summary.slice(0, MAX_SUMMARY_CHARS), ...(tokenUsage ? { tokenUsage } : {}) };
     },
   };
 }
@@ -204,4 +205,16 @@ function formatTokenUsage(usage: { input_tokens?: number; cached_input_tokens?: 
   if (usage.cached_input_tokens !== undefined) parts.push(`cached input ${usage.cached_input_tokens}`);
   if (usage.reasoning_output_tokens !== undefined) parts.push(`reasoning output ${usage.reasoning_output_tokens}`);
   return `\n\nToken usage (reported by Codex for this run): ${parts.join(" · ")}. Account remaining quota is not exposed by this command.`;
+}
+
+function parseReportedTokenUsage(summary: string): CodexTokenUsage | undefined {
+  const match = summary.match(/Token usage \(reported by Codex for this run\): input (\d+) · output (\d+)(?: · cached input (\d+))?(?: · reasoning output (\d+))?/u);
+  if (!match) return undefined;
+  const [inputTokens, outputTokens, cachedInputTokens, reasoningOutputTokens] = match.slice(1).map((value) => value === undefined ? undefined : Number(value));
+  if (!Number.isSafeInteger(inputTokens) || !Number.isSafeInteger(outputTokens)) return undefined;
+  return {
+    inputTokens: inputTokens!, outputTokens: outputTokens!,
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    ...(reasoningOutputTokens !== undefined ? { reasoningOutputTokens } : {}),
+  };
 }

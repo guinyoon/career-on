@@ -1,5 +1,11 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-02 Codex 누적 사용 토큰 조회
+
+- [구현] `/codex usage`가 현재 오너의 최근 완료 작업 최대 500건 중 Codex CLI가 제공한 구조화 input/output, cached input, reasoning output token 수를 합산한다. CLI metadata가 없는 작업은 보고 건수에서 제외한다.
+- [한계] Codex CLI가 계정 잔여 quota를 제공하지 않으므로 API를 추측하거나 호출하지 않고 “조회 불가”로 표시한다. 외부 Codex 실행은 하지 않았다.
+- [검증] `apps/discord` 위치 확인 후 `npm run typecheck`, `npm run build`, feature-list consistency, `git diff --check` 통과. 테스트는 실행하지 않았다.
+
 ### 2026-12-11 · BOT-01 GSMSV 두 서버 연결 준비표
 
 - [문서] 이설 `24160`을 coordinator+Iseol worker, 구인윤 `24136`을 Guinyoon worker+Codex host로 분리한 비밀값 없는 환경 매트릭스를 작성했다. loopback listener와 TLS 경계, 양쪽 별도 GPT OAuth 저장소/암호 키, coordinator 토큰과 worker role 매칭, owner test 순서를 기록했다.

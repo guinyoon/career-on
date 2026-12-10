@@ -21,7 +21,7 @@ function fake(subcommand: string, values: Record<string, string>) {
 test("/codex is separate from chat model selection and offers request/status/cancel", () => {
   const command = codexCommand.toJSON();
   assert.equal(command.name, "codex");
-  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "cancel"]);
+  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "cancel", "usage"]);
 });
 
 test("Iseol help lists the new remote, model and Codex entry points", () => {
