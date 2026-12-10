@@ -78,7 +78,7 @@ Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했
 
 구현 기준: [OpenAI 로컬 앱 로그인 문서](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [계정 및 토큰 보관](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [모델 및 Responses 요청](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
 
-`/gpt plan`은 기획, `/gpt research`는 웹 검색을 포함한 자료조사를 실행합니다. 이 요청만 ChatGPT 플랜을 사용하며 응답은 채널에 공개됩니다. 입력은 Discord에 참여한 사람이 볼 수 있으므로 공개해도 되는 내용만 요청에 넣으세요. `/gpt models profile:구인윤`은 선택 가능한 모델 ID를 보여줍니다. ChatGPT Plus 사용량은 이 앱만의 별도 한도가 아니며 사용자의 다른 연결 앱과 공유됩니다. 사용자는 ChatGPT 설정에서 앱 접근과 사용량을 관리할 수 있습니다. 이 흐름은 ChatGPT 대화 기록을 읽지 않습니다.
+`/gpt plan`은 기획, `/gpt research`는 웹 검색을 포함한 자료조사를 실행합니다. 이 요청만 ChatGPT 플랜을 사용하며 결과는 호출자에게만 보입니다. `/gpt models profile:구인윤`은 선택 가능한 모델 ID를 보여줍니다. ChatGPT Plus 사용량은 이 앱만의 별도 한도가 아니며 사용자의 다른 연결 앱과 공유됩니다. 사용자는 ChatGPT 설정에서 앱 접근과 사용량을 관리할 수 있습니다. 이 흐름은 ChatGPT 대화 기록을 읽지 않습니다.
 
 현재 standalone GUINYOON 런타임에만 이 GPT adapter가 연결되어 있습니다. `iseol` 자격 증명 프로필은 저장 형식에 포함되어 있지만 기존 이설 봇 런타임은 아직 이 adapter로 연결하지 않았습니다. Codex 개발은 GPT와 분리된 기존 `/codex` 작업 명령 및 Codex CLI 로그인 세션을 사용합니다.
 
@@ -93,9 +93,7 @@ Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 Chat
 
 로그인 창이 자동으로 열리지 않으면 `/gpt connect`의 비공개 응답에 표시된 OAuth 주소를 같은 PC의 Discord에서 엽니다. 수신기는 봇이 실행된 PC의 `127.0.0.1:1455`에만 열리므로 휴대폰에서 링크를 열어 인증할 수 없습니다. 주소에는 ID/access/refresh token을 넣지 않습니다.
 
-같은 GUINYOON 봇의 `/codex request`는 허용 workspace에서 검토·구현·테스트 작업을 Codex CLI로 보냅니다. `/codex status`는 작업 요약과 진행 로그를 채널에 공개하고, `/codex cancel`과 작업 접수 응답은 비공개입니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. JSONL이 사용량을 반환하면 작업별 입력·출력·캐시·추론 토큰 수를 결과에 표시합니다. Codex가 제공하지 않는 계정 잔여 토큰 수는 확인 불가로 표시합니다. 이 명령은 `/gpt plan`이나 `/gpt research`로 자동 전환하지 않습니다.
-
-모든 Codex 작업은 시작 전에 `GUINYOON_PLANNING_BRIEF_ZIP`의 ZIP 안 `기획.md` 전체와 `기획-lite.md`를 읽어 프롬프트에 포함합니다. 기본 경로는 `%USERPROFILE%\Downloads\기획-v4.1.zip`입니다. ZIP·두 문서·버전이 확인되지 않으면 Codex를 실행하지 않습니다. 원본 ZIP은 추출하거나 수정하지 않습니다. 전체 기획 문서를 요청마다 전달하므로 각 Codex 작업의 입력 토큰 사용량이 커집니다.
+같은 GUINYOON 봇의 `/codex request`는 허용 workspace에서 검토·구현·테스트 작업을 Codex CLI로 보냅니다. `/codex status`와 `/codex cancel`은 본인 작업만 조회·취소합니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. 이 명령은 `/gpt plan`이나 `/gpt research`로 자동 전환하지 않습니다.
 
 기존 `/model`·토론 경로의 GPT route는 별도 host adapter 연결이 필요하며 이 standalone 명령과는 독립적이다. `/gpt plan`과 `/gpt research`만 위 ChatGPT 계정 저장소를 이용한다. 요청에서 지정한 모델이 해당 계정의 `/gpt models` 목록에 없으면 요청을 거부하고 다른 모델이나 Codex로 자동 전환하지 않는다.
 
@@ -109,7 +107,6 @@ GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니
 CODEX_EXECUTION_ENABLED=true
 MODEL_OWNER_DISCORD_IDS=내_Discord_사용자_ID
 CODEX_WORKSPACES={"career-on":"C:/Users/user/Documents/GUINYOON/.worktrees/career-on-BOT-01-model-adapter"}
-GUINYOON_PLANNING_BRIEF_ZIP=C:/Users/user/Downloads/기획-v4.1.zip
 CODEX_MODEL_WORKSPACE=career-on
 # CODEX_CLI_JS는 기본 설치 경로 자동 감지가 실패할 때만 지정한다.
 # CODEX_CLI_JS=C:/Users/user/AppData/Roaming/npm/node_modules/@openai/codex/bin/codex.js
