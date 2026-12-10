@@ -72,7 +72,26 @@ Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했
 
 ## 모델 선택과 GPT/Codex 경로 (BOT-02)
 
-`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 호출자는 `MODEL_OWNER_DISCORD_IDS` allowlist에 있어야 하고, 봇 역할은 interaction의 application ID로 결정한다. 두 번째 앱 ID·오너 목록이 비어 있으면 요청을 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다. 현재 GPT 경로는 기본으로 표시되지만 host runtime 어댑터가 없어서 상태는 미연결이다.
+### 구인윤 GPT 기획·조사 명령
+
+새 GUINYOON 봇은 `/gpt connect`로 ChatGPT 계정을 브라우저에서 연결하고, `/gpt status`로 연결 상태를 확인합니다. 연결은 OpenAI의 Sign in with ChatGPT 로컬 앱 OAuth 절차를 사용합니다. Windows의 현재 사용자 계정에 묶인 DPAPI로 refresh/access/ID 토큰을 `%LOCALAPPDATA%\GUINYOON`에 암호화 저장하며, 토큰은 Discord나 로그로 보내지 않습니다. 다른 PC나 Windows 계정에서 같은 암호화 파일을 복사해 쓸 수 없습니다.
+
+구현 기준: [OpenAI 로컬 앱 로그인 문서](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [계정 및 토큰 보관](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [모델 및 Responses 요청](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
+
+`/gpt plan`은 기획, `/gpt research`는 웹 검색을 포함한 자료조사를 실행합니다. 이 요청만 ChatGPT 플랜을 사용하며 결과는 호출자에게만 보입니다. `/gpt models profile:구인윤`은 선택 가능한 모델 ID를 보여줍니다. ChatGPT Plus 사용량은 이 앱만의 별도 한도가 아니며 사용자의 다른 연결 앱과 공유됩니다. 사용자는 ChatGPT 설정에서 앱 접근과 사용량을 관리할 수 있습니다. 이 흐름은 ChatGPT 대화 기록을 읽지 않습니다.
+
+현재 standalone GUINYOON 런타임에만 이 GPT adapter가 연결되어 있습니다. `iseol` 자격 증명 프로필은 저장 형식에 포함되어 있지만 기존 이설 봇 런타임은 아직 이 adapter로 연결하지 않았습니다. Codex 개발은 GPT와 분리된 기존 `/codex` 작업 명령 및 Codex CLI 로그인 세션을 사용합니다.
+
+로컬에서 명령을 등록하려면 GUINYOON 앱 자격 증명과 오너 권한을 `.env`에 구성한 뒤 아래를 `apps/discord` 폴더에서 실행합니다. 실제 bot token은 채팅이나 저장소에 붙여 넣지 마세요.
+
+```powershell
+npm run register:guinyoon
+npm run start:guinyoon
+```
+
+Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 ChatGPT 로그인 및 권한 동의를 마치면 연결됩니다. 첫 연결은 계정 인증만 하며 모델 응답 요청을 보내지 않습니다. `/gpt plan` 또는 `/gpt research`를 호출하면 해당 요청에 대해 ChatGPT 응답이 실행됩니다.
+
+기존 `/model`·토론 경로의 GPT route는 별도 host adapter 연결이 필요하며 이 standalone 명령과는 독립적이다. `/gpt plan`과 `/gpt research`만 위 ChatGPT 계정 저장소를 이용한다. 요청에서 지정한 모델이 해당 계정의 `/gpt models` 목록에 없으면 요청을 거부하고 다른 모델이나 Codex로 자동 전환하지 않는다.
 
 GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.
 

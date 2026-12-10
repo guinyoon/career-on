@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01/02 standalone GPT 기획·조사 연결 · 작업 브랜치
+
+- 신규 GUINYOON runtime에 `/gpt connect|status|models|plan|research`를 연결했다. 연결은 OpenAI Sign in with ChatGPT 로컬 OAuth를 쓰며 ChatGPT access/refresh/ID token을 Windows CurrentUser DPAPI로 `%LOCALAPPDATA%\GUINYOON`에 암호화한다. refresh 응답 ID token은 원래 subject와 검증한다. `/gpt plan`은 기획, `/gpt research`는 web search 조사이며 호출 시에만 inference한다. Codex는 기존 별도 `/codex` local CLI 개발 명령으로 유지했다.
+- `apps/discord`에서 `npm run typecheck`, `npm run build`, `git diff --check` 통과. `npm audit`는 기존 Google API 전이 dependency의 moderate 5건(glob/minimatch 계열)을 보고했고 추가한 `jose@6.3.1`, `@primno/dpapi@2.0.1`은 보고에 포함되지 않았다. 자동 audit fix는 하지 않았다. 자동 테스트는 실행하지 않았다.
+- Discord `/gpt` 명령 등록 성공, GUINYOON bot은 1개 서버에서 online. ChatGPT 계정 로그인/동의, inference 요청, Codex 실행은 하지 않았다. Iseol 기존 runtime은 이 adapter에 미연결이며 BOT-01은 `in_progress` 유지.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 브랜치
 
 - `/codex` host에서 owner allowlist, SQLite job service, 순차 worker 및 사용자 로그인된 Codex CLI를 연결했다. CLI 경로는 host config allowlist의 named workspace만 허용하고, review는 read-only, implement/test는 workspace-write sandbox와 network disabled config로 제한한다. CLI session은 ephemeral이며 command는 commit/push/deploy/external contact를 금지한다. 결과 요약은 owner의 `/codex status`에서 읽는다.
