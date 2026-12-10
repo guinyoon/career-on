@@ -107,6 +107,7 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     projectGitHubRepositories: read(env, "PROJECT_GITHUB_REPOSITORIES"),
     projectGitHubCacheDatabase: read(env, "PROJECT_GITHUB_CACHE_DATABASE") || "data/project-github-cache.sqlite",
     projectGitHubReviewEnabled: read(env, "PROJECT_GITHUB_REVIEW_ENABLED") === "true",
+    projectGitHubWritesEnabled: read(env, "PROJECT_GITHUB_WRITES_ENABLED") === "true",
     projectWorkflowEnabled: read(env, "PROJECT_WORKFLOW_ENABLED") === "true",
     projectWorkflowDatabase: read(env, "PROJECT_WORKFLOW_DATABASE") || "data/project-workflows.sqlite",
     guinyoonDiscordClientId: read(env, "GUINYOON_DISCORD_CLIENT_ID"),

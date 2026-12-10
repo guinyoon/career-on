@@ -13,7 +13,7 @@ import { GPTDiscordAdapter } from "./commands/gpt.js";
 import { ModelDiscordAdapter } from "./commands/model.js";
 import { CodexDiscordAdapter } from "./commands/codex.js";
 import { config } from "./config.js";
-import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
+import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton, handleProjectGitHubDraftButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
@@ -76,6 +76,8 @@ import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./s
 import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
 import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
 import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
+import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
+import { SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
 
 const client = new Client({
   intents: [
@@ -211,8 +213,17 @@ const projectGitHubRepositories = config.projectGitHubRepositories.split(",").ma
 const projectGitHubReviewStore = config.projectGitHubReviewEnabled && projectGitHubRepositories.length
   ? new SQLiteProjectGitHubSnapshotStore(config.projectGitHubCacheDatabase)
   : undefined;
+const projectGitHubFindingStore = projectGitHubReviewStore
+  ? new SQLiteProjectGitHubFindingStore(config.projectGitHubCacheDatabase)
+  : undefined;
 const projectGitHubReviewService = projectGitHubReviewStore
   ? new ProjectGitHubSnapshotService(new OctokitProjectGitHubReadPort(config.githubReadOnlyToken || undefined), projectGitHubRepositories, projectGitHubReviewStore)
+  : undefined;
+const projectGitHubDraftStore = config.projectGitHubWritesEnabled && projectGitHubReviewStore
+  ? new SQLiteProjectGitHubIssueDraftStore(config.projectGitHubCacheDatabase)
+  : undefined;
+const projectGitHubIssueDraftService = projectGitHubDraftStore && projectGitHubReviewService
+  ? new ProjectGitHubIssueDraftService(projectGitHubDraftStore, projectGitHubReviewService, projectGitHubRepositories, new OctokitProjectGitHubIssueWritePort(config.githubToken, config.githubReadOnlyToken || undefined))
   : undefined;
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
@@ -316,7 +327,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
       if (interaction.commandName === "project") await handleProjectCommand(interaction, {
         workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
-        githubReview: projectGitHubReviewService ? { service: projectGitHubReviewService, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        githubReview: projectGitHubReviewService && projectGitHubFindingStore ? { service: projectGitHubReviewService, findings: projectGitHubFindingStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        githubDraft: projectGitHubIssueDraftService && projectGitHubDraftStore ? { service: projectGitHubIssueDraftService, store: projectGitHubDraftStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
       });
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
@@ -341,6 +353,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("pwf:")) {
       if (projectWorkflowStore) await handleProjectWorkflowButton(interaction, { store: projectWorkflowStore, worker: projectWorkflowWorker });
       else await interaction.reply({ content: "프로젝트 workflow가 비활성 상태입니다.", ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("pga:")) {
+      if (projectGitHubDraftStore && projectGitHubIssueDraftService && projectWorkflowStore) {
+        await handleProjectGitHubDraftButton(interaction, { drafts: projectGitHubIssueDraftService, store: projectGitHubDraftStore, workflows: projectWorkflowStore, isOwner: (userId) => modelOwnerIds.has(userId) });
+      } else await interaction.reply({ content: "GitHub 이슈 쓰기 기능은 서버에서 비활성 상태입니다.", ephemeral: true });
       return;
     }
 

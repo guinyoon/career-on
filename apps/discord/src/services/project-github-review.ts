@@ -129,6 +129,12 @@ export class ProjectGitHubSnapshotService {
     return ref.key;
   }
 
+  reserveReadUnit(repository: string): void {
+    const ref = normalizeRepository(repository);
+    if (!this.allowlist.has(ref.key)) throw new Error("github_repository_not_allowlisted");
+    if (!this.store.reserveReadBudget(this.now(), 1)) throw new Error("github_public_read_budget_exhausted");
+  }
+
   private async fetchSnapshot(owner: string, repo: string): Promise<ProjectGitHubSnapshot> {
     const repoData = await this.port.getRepository(owner, repo);
     const [issues, pullRequests, dependabotResult, codeScanningResult] = await Promise.all([

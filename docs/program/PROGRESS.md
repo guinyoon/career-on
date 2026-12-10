@@ -1150,12 +1150,13 @@
 - 저장소별 20분 SQLite cache와 시간당 55 request-unit durable budget을 둬서 rate limit을 보수적으로 관리한다. issue/PR/check/Dependabot/code-scanning 조회는 개수와 문자열 길이를 제한하고, 선택 보안 endpoint 권한 실패는 독립적으로 `unavailable` 처리한다.
 - `/project github-review`는 서버·창업자·workflow 소유권을 확인한 뒤 workflow와 저장소를 불변 바인딩한다. 이슈/PR 원문을 공개하지 않고 제한된 제목·상태만 ephemeral 응답으로 보여주며 mention parsing을 끈다.
 - 기능은 `PROJECT_GITHUB_REVIEW_ENABLED=false` 기본이며, live GET/Discord 등록/쓰기 API를 호출하지 않았다.
+- `issue-draft`는 별도 `PROJECT_GITHUB_WRITES_ENABLED=false` 기본이다. workflow/repo/action/버전/전체 payload SHA-256을 고정해 창업자 전용 확인 버튼을 내고, 실행권을 DB에서 단 한 번 claim한다. GitHub 응답이 불확실하면 POST를 재시도하지 않고 수동 확인 상태로 둔다. 같은 payload 초안은 중복 생성하지 않는다.
+- 보안 경고와 실패 CI를 workflow-scoped finding으로 durable upsert한다. alert/PR head SHA로 중복 키를 만들고 심각도, provider evidence, GitHub source link, 고정된 다음 조치를 남긴다. upstream 경고 해제/CI 회복만으로 finding을 자동 종료하지 않는다.
 
 **검증**
-- `apps/discord`: project GitHub/config 합성 테스트 19/19, typecheck 통과.
-- 첫 전체 suite에서 config 회귀 1건과 병렬 Windows 임시 디렉터리 `EBUSY`를 확인하고 수정했다. 앱 경로에서 `npm test -- --test-concurrency=1` 재실행 결과 473/473 통과했고, `npm run typecheck`, `npm run build`도 통과했다.
+- `apps/discord`: read/config/finding/issue/PR draft 집중 테스트 30/30 통과.
+- 앱 경로에서 직렬 `npm test -- --test-concurrency=1` 결과 484/484 통과, `npm run typecheck`, `npm run build` 통과.
 
 **남음**
-- GitHub 검수 finding을 중복 제거하여 근거·심각도·해결안·CI 링크로 기록한다.
-- GitHub issue/PR draft를 payload digest, 저장소, action, workflow version에 묶고 현재 창업자 버튼 승인 뒤에만 실행하는 write gate와 재시작 중복 방지를 구현한다.
+- Discord 검수 UX/UI 등록은 코드상 연결했고 issue/PR draft는 초안·현재 버전/digest/owner 확인·1회 claim·불확실 응답 무재시도까지 구현했다. live command registration 및 실제 승인 흐름은 미검증이다.
 - BOT-04는 여전히 `in_progress`; 실제 API/등록/서버 검수는 미실행이다.

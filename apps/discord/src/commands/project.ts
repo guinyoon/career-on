@@ -21,10 +21,18 @@ import { showProjectCreateNameModal } from "../services/project-experience/proje
 import { deleteProject, findProject, listProjects, type StoredProject } from "../services/projects.js";
 import { resolveProjectFromChannel, type ProjectContextDeps } from "../ux/project-context.js";
 import { readPlanningBriefAttachment } from "../services/project-brief-intake.js";
-import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
+import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
+import {
+  issueDraftApprovalCard,
+  issueDraftButtonId,
+  parseIssueDraftButtonId,
+  ProjectGitHubIssueDraftService,
+  SQLiteProjectGitHubIssueDraftStore,
+} from "../services/project-github-actions.js";
+import type { SQLiteProjectGitHubFindingStore } from "../services/project-github-findings.js";
 
 export const projectCommand = new SlashCommandBuilder()
   .setName("project")
@@ -56,6 +64,24 @@ projectCommand.addSubcommand((subcommand) => subcommand
   .setDescription("프로젝트에 허용된 저장소의 이슈·PR·검사·보안 상태를 읽습니다.")
   .addStringOption((option) => option.setName("workflow").setDescription("프로젝트 workflow ID").setRequired(true).setMaxLength(64))
   .addStringOption((option) => option.setName("repository").setDescription("관리자가 허용목록에 등록한 owner/repo").setRequired(true).setMaxLength(200)));
+
+projectCommand.addSubcommand((subcommand) => subcommand
+  .setName("issue-draft")
+  .setDescription("프로젝트 버전에 묶인 GitHub 이슈 초안을 만들고 별도 승인 대기합니다.")
+  .addStringOption((option) => option.setName("workflow").setDescription("프로젝트 workflow ID").setRequired(true).setMaxLength(64))
+  .addStringOption((option) => option.setName("repository").setDescription("허용목록 저장소 owner/repo").setRequired(true).setMaxLength(200))
+  .addStringOption((option) => option.setName("title").setDescription("이슈 제목").setRequired(true).setMaxLength(300))
+  .addStringOption((option) => option.setName("body").setDescription("이슈 내용").setRequired(true).setMaxLength(6_000)));
+
+projectCommand.addSubcommand((subcommand) => subcommand
+  .setName("pull-request-draft")
+  .setDescription("프로젝트 버전에 묶인 GitHub PR 초안을 만들고 별도 승인 대기합니다.")
+  .addStringOption((option) => option.setName("workflow").setDescription("프로젝트 workflow ID").setRequired(true).setMaxLength(64))
+  .addStringOption((option) => option.setName("repository").setDescription("허용목록 저장소 owner/repo").setRequired(true).setMaxLength(200))
+  .addStringOption((option) => option.setName("head").setDescription("PR 원본 브랜치").setRequired(true).setMaxLength(255))
+  .addStringOption((option) => option.setName("base").setDescription("PR 대상 브랜치").setRequired(true).setMaxLength(255))
+  .addStringOption((option) => option.setName("title").setDescription("PR 제목").setRequired(true).setMaxLength(300))
+  .addStringOption((option) => option.setName("body").setDescription("PR 설명").setRequired(true).setMaxLength(6_000)));
 
 export async function handleProjectAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
   if (!interaction.inGuild() || !interaction.guild || interaction.commandName !== "project") return;
@@ -239,7 +265,8 @@ export function projectDeleteConfirmPanel(project: StoredProject) {
 export type ProjectCommandDeps = {
   context?: ProjectContextDeps;
   workflow?: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
-  githubReview?: { service: ProjectGitHubSnapshotService; enabled: boolean; isOwner: (userId: string) => boolean };
+  githubReview?: { service: ProjectGitHubSnapshotService; findings: SQLiteProjectGitHubFindingStore; enabled: boolean; isOwner: (userId: string) => boolean };
+  githubDraft?: { service: ProjectGitHubIssueDraftService; store: SQLiteProjectGitHubIssueDraftStore; enabled: boolean; isOwner: (userId: string) => boolean };
 };
 
 async function canManageProjectCategory(
@@ -335,6 +362,14 @@ export async function handleProjectCommand(
     await handleProjectGitHubReview(interaction, deps.githubReview, deps.workflow);
     return;
   }
+  if (subcommand === "issue-draft") {
+    await handleProjectWriteDraft(interaction, deps, "create_issue");
+    return;
+  }
+  if (subcommand === "pull-request-draft") {
+    await handleProjectWriteDraft(interaction, deps, "create_pr");
+    return;
+  }
   if (subcommand === "create") {
     await showProjectCreateNameModal(interaction);
     return;
@@ -346,6 +381,88 @@ export async function handleProjectCommand(
   if (subcommand === "delete") {
     await handleDeleteProject(interaction, deps);
   }
+}
+
+async function handleProjectWriteDraft(interaction: ChatInputCommandInteraction, deps: ProjectCommandDeps, action: "create_issue" | "create_pr"): Promise<void> {
+  const github = deps.githubDraft;
+  const workflowDeps = deps.workflow;
+  if (!github?.enabled || !workflowDeps?.enabled) {
+    await interaction.reply({ content: "GitHub 이슈 초안 기능은 서버에서 비활성 상태입니다.", ephemeral: true });
+    return;
+  }
+  if (!github.isOwner(interaction.user.id) || !workflowDeps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "등록된 창업자 계정만 사용할 수 있습니다.", ephemeral: true });
+    return;
+  }
+  const workflow = workflowDeps.store.get(interaction.options.getString("workflow", true));
+  if (!workflow || workflow.ownerId !== interaction.user.id || workflow.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "이 서버와 창업자 계정에 연결된 workflow를 찾을 수 없습니다.", ephemeral: true });
+    return;
+  }
+  if (!["awaiting_owner", "paused", "done"].includes(workflow.status)) {
+    await interaction.reply({ content: "자동 작업이 진행 중입니다. workflow가 승인 대기·중지·완료 상태일 때만 GitHub 이슈 초안을 만들 수 있습니다.", ephemeral: true });
+    return;
+  }
+  try {
+    const input = { workflowId: workflow.id, workflowVersion: workflow.version, guildId: workflow.guildId, ownerId: workflow.ownerId,
+      repository: interaction.options.getString("repository", true), title: interaction.options.getString("title", true), body: interaction.options.getString("body", true) };
+    const draft = action === "create_issue"
+      ? github.service.createDraft(input)
+      : github.service.createPullRequestDraft({ ...input, headBranch: interaction.options.getString("head", true), baseBranch: interaction.options.getString("base", true) });
+    const card = issueDraftApprovalCard(draft);
+    const components = [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(issueDraftButtonId("approve", draft)).setLabel(draft.action === "create_pr" ? "이 초안으로 PR 생성" : "이 초안으로 이슈 생성").setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(issueDraftButtonId("cancel", draft)).setLabel("취소").setStyle(ButtonStyle.Secondary),
+    )];
+    await interaction.reply({ ...card, components, ephemeral: true });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "github_draft_failed";
+    const safe = new Set(["github_repository_not_allowlisted", "github_project_binding_conflict", "invalid_github_repository"]);
+    await interaction.reply({ content: `GitHub 이슈 초안을 만들지 못했습니다. \`${safe.has(code) ? code : "github_draft_failed"}\``, ephemeral: true });
+  }
+}
+
+export async function handleProjectGitHubDraftButton(
+  interaction: ButtonInteraction,
+  deps: { drafts: ProjectGitHubIssueDraftService; store: SQLiteProjectGitHubIssueDraftStore; workflows: SQLiteProjectWorkflowStore; isOwner: (userId: string) => boolean },
+): Promise<boolean> {
+  const parsed = parseIssueDraftButtonId(interaction.customId);
+  if (!parsed) return false;
+  if (!interaction.guildId || !deps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "등록된 창업자 계정만 승인할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  const draft = deps.store.get(parsed.id);
+  const workflow: ProjectWorkflow | null = draft ? deps.workflows.get(draft.workflowId) : null;
+  if (!draft || !workflow || workflow.guildId !== interaction.guildId || workflow.ownerId !== interaction.user.id) {
+    await interaction.reply({ content: "초안이나 연결 workflow를 확인할 수 없습니다.", ephemeral: true });
+    return true;
+  }
+  await interaction.deferUpdate();
+  if (parsed.action === "cancel") {
+    const cancelled = deps.drafts.cancel({ id: parsed.id, actorId: interaction.user.id, guildId: interaction.guildId,
+      workflowVersion: parsed.workflowVersion, digestPrefix: parsed.digestPrefix });
+    await interaction.editReply({ content: cancelled ? "GitHub 이슈 초안을 취소했습니다." : "이미 처리된 초안입니다. 새 작업은 실행하지 않았습니다.", components: [], allowedMentions: { parse: [] } });
+    return true;
+  }
+  try {
+    const result = await deps.drafts.approve({ id: parsed.id, actorId: interaction.user.id, guildId: interaction.guildId,
+      currentWorkflowVersion: workflow.version, workflowVersion: parsed.workflowVersion, digestPrefix: parsed.digestPrefix,
+      isWorkflowVersionCurrent: () => deps.workflows.get(workflow.id)?.version === parsed.workflowVersion });
+    const message = result.state === "created"
+      ? `✅ GitHub ${result.action === "create_pr" ? "PR" : "이슈"} 생성 완료: ${result.issueUrl}`
+      : result.state === "uncertain" || result.state === "executing"
+        ? "⚠️ GitHub 요청 결과를 확정할 수 없어 재실행하지 않았습니다. 저장소에서 초안의 SHA 표식을 확인한 뒤 수동으로 조치하세요."
+        : "초안 상태가 이미 변경되어 새 요청을 보내지 않았습니다.";
+    await interaction.editReply({ content: message, components: [], allowedMentions: { parse: [] } });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "github_draft_confirmation_failed";
+    const message = code === "github_draft_workflow_stale" || code === "github_draft_confirmation_stale"
+      ? "workflow 버전이나 payload digest가 바뀌어 승인을 거부했습니다. 새 초안을 작성하세요."
+      : "초안 승인 권한을 확인할 수 없어 GitHub 요청을 보내지 않았습니다.";
+    await interaction.editReply({ content: message, components: [], allowedMentions: { parse: [] } });
+  }
+  return true;
 }
 
 async function handleProjectGitHubReview(
@@ -379,6 +496,10 @@ async function handleProjectGitHubReview(
   await interaction.deferReply({ ephemeral: true });
   try {
     const snapshot = await githubDeps.service.getSnapshot(repository);
+    const findings = githubDeps.findings.recordSnapshot(workflow.id, snapshot);
+    const severityCounts = ["critical", "high", "medium", "low", "unknown"]
+      .map((severity) => `${severity} ${findings.filter((finding) => finding.severity === severity).length}`)
+      .filter((entry) => !entry.endsWith(" 0"));
     const issues = snapshot.issues.slice(0, 4).map((item) => `• #${item.number} ${safeGitHubTitle(item.title)}`);
     const pulls = snapshot.pullRequests.slice(0, 4).map((item) => {
       const checks = snapshot.checks.find((check) => check.pullNumber === item.number);
@@ -390,9 +511,11 @@ async function handleProjectGitHubReview(
       `✅ **${snapshot.repository.owner}/${snapshot.repository.repo}** 읽기 검수 완료 · 프로젝트 \`${workflow.id}\``,
       `열린 이슈 ${snapshot.issues.length}개 · 열린 PR ${snapshot.pullRequests.length}개 · PR 검사 ${snapshot.checks.length}개`,
       `보안 경고 ${snapshot.securityAlerts.length}개 · 조회 제한 항목 ${snapshot.unavailable.length}개`,
+      `기록된 finding ${findings.length}개 (중복 ID는 갱신, 자동 닫기 없음)${severityCounts.length ? ` · ${severityCounts.join(", ")}` : ""}`,
       "", "최근 이슈:", ...(issues.length ? issues : ["• 없음"]),
       "", "최근 PR:", ...(pulls.length ? pulls : ["• 없음"]),
       "", "보안 경고:", ...(alerts.length ? alerts : ["• 없음"]),
+      "", "프로젝트 finding:", ...findings.slice(0, 3).map((finding) => `• [${finding.severity}] ${safeGitHubTitle(finding.summary).slice(0, 120)} — ${safeGitHubTitle(finding.remediation).slice(0, 100)}`),
       `캐시 기준 ${new Date(snapshot.fetchedAt).toISOString()}. API 내용은 신뢰할 수 없는 입력으로 취급하고 외부 동작은 하지 않았습니다.`,
     ].join("\n"), allowedMentions: { parse: [] } });
   } catch (error) {
