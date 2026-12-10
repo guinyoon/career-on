@@ -123,6 +123,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-11 · BOT-01/BOT-02 role GPT 라우팅 회귀 보강 · 작업 worktree
+
+- `apps/discord/src/index.ts`가 `/gpt`, 프로젝트 workflow, dual-bot debate에서 같은 `ChatGPTPlanClient`를 사용한다. debate 기본/선택 모델 호출은 봇별 `iseol`·`guinyoon` OAuth profile로 분리했고 연결은 매 요청 확인한다. 기본 모델 slug를 양쪽 공유할 수 있게 해 accountRef만 분리 유지한다. debate purpose는 web search/tool을 붙이지 않고 untrusted 문맥과 JSON turn contract를 적용한다.
+- RED 재현: 기존 `tests/project-workflow-planning.test.ts`가 최근 worker binding gate 이후 category/control card 없이 workflow를 claim하려 해 `idle`로 실패. 테스트 fixture에 실제 Discord project binding을 넣고 회귀 통과.
+- 앱 작업폴더 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-BOT-01-model-adapter\apps\discord`: `node --import tsx --test --test-name-pattern="GPT connection is checked dynamically|custom listed models are resolved|each debate role|invalid model output|model request errors|roles may share" tests/model-selection.test.ts tests/dual-bot-debate-model-adapter.test.ts` 6/6; planning+router focused 16/16; `npm test` 종료 0, 488/488; `npm run typecheck` 종료 0; `npm run build` 종료 0.
+- 루트 `node scripts/check-feature-list.mjs` 종료 0 (125 items); `git diff --check` 종료 0. feature-list notes와 PROGRESS를 동기화. 가짜 adapter만 사용; OpenAI/Discord/Codex 네트워크 호출·login·command registration·배포 없음. 두 프로필의 실제 로그인과 live Discord 검증은 미완료라 BOT-01/BOT-02 `in_progress`.
+- 다음: 자동 workflow/GitHub 안전 게이트 전체 교차 검토 후 로컬 checkpoint commit. 변경은 현재 worktree에만 있으며 push는 하지 않는다.
+
 ### 2026-12-11 · BOT-01 공모전 기획 시작 버튼 · 로컬 후보
 
 - [확인] 구인윤·이설 공모전 신규 카드와 기존 카드의 과반수 투표 CTA를 **기획 시작**으로 바꿨다. 기존 카드는 다음 성공한 feed sync에서 `contest_vote:` 버튼을 찾아 마이그레이션한다. 버튼 클릭은 참여 대상만 처리하고 공고 URL·수집된 자격·마감·첨부를 GPT 기획 요청에 넣는다. 기획-v4.1의 G0 공식 공고·접수 양식 확인부터 초안을 만들고 공모전별 `아이디어` 채널에 기록한다. 외부 제출·연락은 하지 않는다. 처리 상태·중복 클릭 차단·실패 재시도·15분 후 stale 실행 재개를 포함한다.

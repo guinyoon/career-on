@@ -15,7 +15,7 @@ test("each debate role uses its own GPT route and returns a structured turn", as
   const agents = createModelRoutedDebateAgents(router, {
     discordUserIds: { iseol: "iseol-bot", guinyoon: "guinyoon-bot" },
     accountRefs: { iseol: "iseol-chatgpt", guinyoon: "guinyoon-chatgpt" },
-    modelIds: { iseol: "gpt-iseol", guinyoon: "gpt-guinyoon" },
+    modelIds: { iseol: "gpt-default", guinyoon: "gpt-default" },
   });
 
   const context = {
@@ -29,8 +29,8 @@ test("each debate role uses its own GPT route and returns a structured turn", as
   assert.deepEqual(iseolDraft, { kind: "proposal", body: "검토 제안", evidence: ["공개 기록"] });
   assert.deepEqual(guinyoonDraft, iseolDraft);
   assert.deepEqual(calls.map(({ bot, userId, selection }) => ({ bot, userId, selection })), [
-    { bot: "iseol", userId: "iseol-bot", selection: { provider: "guinyoon-gpt", modelId: "gpt-iseol" } },
-    { bot: "guinyoon", userId: "guinyoon-bot", selection: { provider: "guinyoon-gpt", modelId: "gpt-guinyoon" } },
+    { bot: "iseol", userId: "iseol-bot", selection: { provider: "guinyoon-gpt", modelId: "gpt-default" } },
+    { bot: "guinyoon", userId: "guinyoon-bot", selection: { provider: "guinyoon-gpt", modelId: "gpt-default" } },
   ]);
   assert.notEqual(calls[0]?.requestId, calls[1]?.requestId);
   assert.match(String(calls[0]?.content), /합성 주제/u);
@@ -44,7 +44,7 @@ test("invalid model output fails closed instead of fabricating a turn", async ()
   const agents = createModelRoutedDebateAgents(router, {
     discordUserIds: { iseol: "iseol-bot", guinyoon: "guinyoon-bot" },
     accountRefs: { iseol: "iseol-chatgpt", guinyoon: "guinyoon-chatgpt" },
-    modelIds: { iseol: "gpt-iseol", guinyoon: "gpt-guinyoon" },
+    modelIds: { iseol: "gpt-default", guinyoon: "gpt-default" },
   });
 
   await assert.rejects(agents.iseol.generate({
@@ -61,7 +61,7 @@ test("model request errors propagate and identical retries keep an idempotency k
   const agents = createModelRoutedDebateAgents(router, {
     discordUserIds: { iseol: "iseol-bot", guinyoon: "guinyoon-bot" },
     accountRefs: { iseol: "iseol-chatgpt", guinyoon: "guinyoon-chatgpt" },
-    modelIds: { iseol: "gpt-iseol", guinyoon: "gpt-guinyoon" },
+    modelIds: { iseol: "gpt-default", guinyoon: "gpt-default" },
   });
   const context = { subject: "retry", taskId: "task-3", sourceRevision: "r1", requestId: "event-3", turns: [], expectedKind: "proposal" as const };
 
@@ -71,7 +71,7 @@ test("model request errors propagate and identical retries keep an idempotency k
   assert.equal(requestIds[0], requestIds[1]);
 });
 
-test("roles cannot share a GPT account reference or model ID", () => {
+test("roles may share a model ID but cannot share a GPT account reference", () => {
   const router: ModelRequestRouter = {
     async catalog() { throw new Error("not_used"); },
     async submit(input) { return { status: "accepted", route: input.selection, message: "{}" }; },
@@ -79,6 +79,6 @@ test("roles cannot share a GPT account reference or model ID", () => {
   assert.throws(() => createModelRoutedDebateAgents(router, {
     discordUserIds: { iseol: "iseol-bot", guinyoon: "guinyoon-bot" },
     accountRefs: { iseol: "same", guinyoon: "same" },
-    modelIds: { iseol: "gpt-iseol", guinyoon: "gpt-guinyoon" },
+    modelIds: { iseol: "gpt-default", guinyoon: "gpt-default" },
   }), /distinct_debate_model_accounts_required/u);
 });

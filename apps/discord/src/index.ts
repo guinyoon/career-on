@@ -89,7 +89,8 @@ const client = new Client({
 });
 const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
-const gptAdapter = new GPTDiscordAdapter(new ChatGPTPlanClient(), modelOwnerIds);
+const chatgptClient = new ChatGPTPlanClient();
+const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds);
 let codexWorkspaceRoots: Record<string, string> | undefined;
 if (config.codexExecutionEnabled) {
   try { codexWorkspaceRoots = parseCodexWorkspaceAllowlist(config.codexWorkspaces); }
@@ -115,11 +116,24 @@ const debateModelRoutes = {
   iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
   guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
 };
-// The host application's GPT program is the sole default. Provider adapters are
-// deliberately not activated here; connect them only through their own approved runtime.
+const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
+// These profiles are independently stored by the existing ChatGPT OAuth client. Availability
+// is checked per request so a connection made after this process starts takes effect immediately.
 const modelRouter = new InHouseModelRequestRouter({
   botAccounts: debateModelRoutes,
-  gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
+  gptConnected: ({ bot }) => chatgptClient.isConnected(chatgptProfiles[bot]),
+  listCustomModels: async ({ bot, signal }) => {
+    if (!chatgptClient.isConnected(chatgptProfiles[bot])) return [];
+    try { return (await chatgptClient.listModels(chatgptProfiles[bot], signal)).slice(0, 30).map(({ slug }) => slug); }
+    catch { return []; }
+  },
+  gpt: async ({ bot, content, modelId, signal }) => (await chatgptClient.request({
+    name: chatgptProfiles[bot], purpose: "debate", text: content,
+    ...(modelId === "gpt-default" ? {} : { model: modelId }), signal,
+  })).text,
+  custom: async ({ bot, userId, content, modelId, signal }) => (await chatgptClient.request({
+    name: chatgptProfiles[bot], purpose: "debate", text: content, model: modelId, signal,
+  })).text,
   ...(codexModelResponder ? { codex: codexModelResponder } : {}),
 });
 const modelAdapter = new ModelDiscordAdapter({
@@ -227,7 +241,7 @@ const projectGitHubIssueDraftService = projectGitHubDraftStore && projectGitHubR
   : undefined;
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
-    gpt: new ChatGPTPlanClient(),
+    gpt: chatgptClient,
     codeTask: async (input) => {
       if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
       return projectWorkflowCodeTask(input);

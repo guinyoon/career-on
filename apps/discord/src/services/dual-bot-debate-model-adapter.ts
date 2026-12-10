@@ -17,7 +17,6 @@ export function createModelRoutedDebateAgents(
 ): Record<DebateRole, DebateAgent> {
   assertDistinct(options.discordUserIds, "distinct_debate_bot_accounts_required");
   assertDistinct(options.accountRefs, "distinct_debate_model_accounts_required");
-  assertDistinct(options.modelIds, "distinct_debate_models_required");
 
   const makeAgent = (role: DebateRole): DebateAgent => ({
     role,

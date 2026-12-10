@@ -15,6 +15,8 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "brief:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "brief", ref: "discord:file" }, now: 100 });
     const brief = "사용자 문제와 기능 범위";
     workflow = store.attachBrief(workflow.id, "owner", workflow.version, { filename: "brief.md", text: brief, sha256: createHash("sha256").update(brief).digest("hex") }, 101);
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 102);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 103);
     const gptCalls: Array<{ name: string; purpose: string; text: string; signal?: AbortSignal }> = [];
     const codeCalls: string[] = [];
     const handlers = createProjectWorkflowHandlers({

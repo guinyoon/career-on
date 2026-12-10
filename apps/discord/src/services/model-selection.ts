@@ -47,10 +47,10 @@ export class InHouseModelRequestRouter implements ModelRequestRouter {
   constructor(private readonly options: {
     gpt: (input: { bot: "iseol" | "guinyoon"; userId: string; requestId: string; content: string; accountRef: string; modelId: string; signal: AbortSignal }) => Promise<string>;
     botAccounts?: Partial<Record<"iseol" | "guinyoon", { accountRef: string; modelId: string }>>;
-    /** Host sets true only when connected to the existing GUINYOON GPT program adapter. */
-    gptConnected?: boolean;
+    /** May be a callback because the owner can connect a profile after startup. */
+    gptConnected?: boolean | ((input: { bot: "iseol" | "guinyoon"; userId: string; accountRef: string }) => boolean);
     codex?: (input: { bot: "iseol" | "guinyoon"; userId: string; requestId: string; content: string; signal: AbortSignal }) => Promise<string>;
-    custom?: (input: { bot: "iseol" | "guinyoon"; userId: string; requestId: string; content: string; modelId: string; signal: AbortSignal }) => Promise<string>;
+    custom?: (input: { bot: "iseol" | "guinyoon"; userId: string; requestId: string; content: string; modelId: string; accountRef?: string; signal: AbortSignal }) => Promise<string>;
     listCustomModels?: (input: { bot: "iseol" | "guinyoon"; userId: string; signal: AbortSignal }) => Promise<string[]>;
     timeoutMs?: number;
   }) {
@@ -65,10 +65,11 @@ export class InHouseModelRequestRouter implements ModelRequestRouter {
     return withRequestTimeout(this.timeoutMs, async (signal) => {
       const customModels = await this.options.listCustomModels?.({ ...input, signal }) ?? [];
       const account = this.options.botAccounts?.[input.bot];
+      const connected = account ? this.isGptConnected({ ...input, accountRef: account.accountRef }) : false;
       return {
         default: { provider: "guinyoon-gpt", modelId: account?.modelId ?? "gpt-default" },
         routes: [
-          { provider: "guinyoon-gpt", modelId: account?.modelId ?? "gpt-default", label: "GPT · GUINYOON 프로그램", status: this.options.gptConnected && account ? "available" : "not_connected", description: "기본 모델. 기존 GUINYOON GPT 작업 흐름을 사용합니다." },
+          { provider: "guinyoon-gpt", modelId: account?.modelId ?? "gpt-default", label: "GPT · GUINYOON 프로그램", status: connected ? "available" : "not_connected", description: "기본 모델. 연결된 봇별 GPT 프로필을 사용합니다." },
           { provider: "codex", label: "Codex", status: this.options.codex ? "available" : "not_connected", description: "개발 작업용 별도 Codex 연결." },
           ...customModels.map((modelId) => ({
             provider: "custom" as const, modelId, label: modelId, status: this.options.custom ? "available" as const : "not_connected" as const,
@@ -87,7 +88,7 @@ export class InHouseModelRequestRouter implements ModelRequestRouter {
         if (parsed.modelId && parsed.modelId !== (account?.modelId ?? "gpt-default")) {
           throw new ModelRouteUnavailableError("unknown_model");
         }
-        if (!account || !this.options.gptConnected) throw new ModelRouteUnavailableError("provider_not_connected");
+        if (!account || !this.isGptConnected({ bot: input.bot, userId: input.userId, accountRef: account.accountRef })) throw new ModelRouteUnavailableError("provider_not_connected");
         return this.options.gpt({ ...input, ...account, signal });
       }
       if (parsed.provider === "codex") {
@@ -97,9 +98,19 @@ export class InHouseModelRequestRouter implements ModelRequestRouter {
       const customModels = await this.options.listCustomModels?.({ bot: input.bot, userId: input.userId, signal }) ?? [];
       if (!customModels.includes(parsed.modelId!)) throw new ModelRouteUnavailableError("unknown_model");
       if (!this.options.custom) throw new ModelRouteUnavailableError("provider_not_connected");
-      return this.options.custom({ ...input, modelId: parsed.modelId!, signal });
+      const account = this.options.botAccounts?.[input.bot];
+      if (account && !this.isGptConnected({ bot: input.bot, userId: input.userId, accountRef: account.accountRef })) {
+        throw new ModelRouteUnavailableError("provider_not_connected");
+      }
+      return this.options.custom({ ...input, modelId: parsed.modelId!, ...(account ? { accountRef: account.accountRef } : {}), signal });
     });
     return { status: "accepted" as const, route: parsed, message: output };
+  }
+
+  private isGptConnected(input: { bot: "iseol" | "guinyoon"; userId: string; accountRef: string }): boolean {
+    return typeof this.options.gptConnected === "function"
+      ? this.options.gptConnected(input)
+      : this.options.gptConnected === true;
   }
 }
 
