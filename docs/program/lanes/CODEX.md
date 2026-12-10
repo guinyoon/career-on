@@ -123,6 +123,11 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-10 · BOT-01/02 OAuth 연결 실패 진단 코드 · 작업 브랜치
+
+- `/gpt connect` 실패 때 OAuth 단계별 안전 코드만 ephemeral 응답과 콘솔에 표시한다. OAuth provider 원문 응답·토큰·인증 코드는 노출하지 않고, ID token 검증·암호 저장 오류도 분리한다.
+- `apps/discord` typecheck/build 통과. GUINYOON runtime 재시작 및 1개 서버 online 확인. 실제 로그인 재시도는 창업자 Discord 조작 대기.
+
 ### 2026-12-10 · BOT-01/02 GPT 연결 브라우저 fallback · 작업 브랜치
 
 - `/gpt connect` 오류 원인은 OAuth URL이 Discord 버튼의 512자 한도를 넘어 interaction 응답 갱신이 실패한 것이었다. 버튼 대신 ephemeral 메시지 content에 같은 PC용 주소를 표시하고 자동 브라우저 열기 실패도 인증 대기를 유지한다. 주소에 ID token을 넣지 않으며 callback subject 검증을 유지한다.

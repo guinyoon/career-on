@@ -48,7 +48,9 @@ export class GPTDiscordAdapter {
         });
         await interaction.editReply({ content: `✅ ${profile === "guinyoon" ? "구인윤" : "이설"} GPT 계정 연결 완료. 아직 모델 응답 요청은 보내지 않았어요.`, components: [] });
       } catch (error) {
-        await interaction.editReply({ content: connectionError(error), components: [] });
+        const code = safeDiagnosticCode(error);
+        console.warn(`[ChatGPT connect] failed: ${code}`);
+        await interaction.editReply({ content: `${connectionError(error)}\n진단 코드: \`${code}\``, components: [] });
       }
       return;
     }
@@ -110,7 +112,19 @@ function connectionError(error: unknown): string {
   if (code === "account_identity_mismatch") return "기존 프로필과 다른 계정으로 로그인했습니다. 다른 봇 프로필을 선택해 연결해 주세요.";
   if (code === "plan_scope_missing") return "ChatGPT 플랜 사용 권한이 승인되지 않았습니다. 연결을 다시 진행해 사용 동의를 확인해 주세요.";
   if (code === "credential_store_unavailable") return "로컬 암호화 자격 증명을 읽을 수 없습니다. 데이터 파일을 보존한 상태로 연결 상태를 점검해야 합니다.";
-  return "ChatGPT 연결을 완료하지 못했습니다. 상태를 확인한 뒤 다시 시도해 주세요.";
+  if (code === "credential_store_write_failed") return "ChatGPT 인증은 됐지만 Windows 암호화 저장소에 저장하지 못했습니다.";
+  if (code === "oauth_token_invalid_grant") return "ChatGPT 인증 코드가 만료되었거나 이미 사용됐습니다. 새 연결을 시작해 주세요.";
+  if (code.startsWith("oauth_token_")) return "ChatGPT 토큰 교환이 거부됐습니다. 진단 코드를 확인해 주세요.";
+  if (code === "id_token_validation_failed" || code === "id_token_signature_invalid") return "ChatGPT에서 받은 계정 확인을 검증하지 못했습니다.";
+  if (code.startsWith("oauth_")) return "ChatGPT 로그인 승인 과정이 완료되지 않았습니다.";
+  return "ChatGPT 연결을 완료하지 못했습니다. 진단 코드를 확인해 주세요.";
+}
+
+function safeDiagnosticCode(error: unknown): string {
+  const value = error instanceof ChatGPTPlanError ? error.code
+    : error && typeof error === "object" && "code" in error && typeof error.code === "string" ? `runtime_${error.code}`
+      : error instanceof Error ? `runtime_${error.name}` : "unexpected_error";
+  return /^[A-Za-z0-9_-]{1,100}$/u.test(value) ? value : "unexpected_error";
 }
 
 function requestError(error: unknown): string {

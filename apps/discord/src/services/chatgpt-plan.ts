@@ -131,7 +131,8 @@ export class ChatGPTPlanClient {
     const token = await exchangeToken({ grant_type: "authorization_code", client_id: clientId, code: callback.code, code_verifier: verifier, redirect_uri: REDIRECT_URI, resource: RESOURCE });
     const profile = await validateTokenResponse(name, clientId, token, nonce);
     if (previous && previous.subject !== profile.subject) throw new ChatGPTPlanError("account_identity_mismatch");
-    this.writeStore({ ...this.readStore(), profiles: { ...this.readStore().profiles, [name]: profile } });
+    try { this.writeStore({ ...this.readStore(), profiles: { ...this.readStore().profiles, [name]: profile } }); }
+    catch { throw new ChatGPTPlanError("credential_store_write_failed"); }
   }
 
   private async freshProfile(name: ChatGPTProfileName): Promise<Profile> {
@@ -142,7 +143,9 @@ export class ChatGPTPlanClient {
     if (typeof token.access_token !== "string" || typeof token.refresh_token !== "string") throw new ChatGPTPlanError("invalid_refresh_response");
     let idToken = profile.idToken;
     if (typeof token.id_token === "string") {
-      const { payload } = await jwtVerify(token.id_token, JWKS, { issuer: ISSUER, audience: profile.clientId });
+      let payload;
+      try { ({ payload } = await jwtVerify(token.id_token, JWKS, { issuer: ISSUER, audience: profile.clientId })); }
+      catch { throw new ChatGPTPlanError("id_token_signature_invalid"); }
       if (payload.sub !== profile.subject) throw new ChatGPTPlanError("account_identity_mismatch");
       idToken = token.id_token;
     }
@@ -224,7 +227,11 @@ async function waitForOAuthCallback(
       const state = url.searchParams.get("state") ?? "";
       if (!safeEqual(state, expectedState)) { writeHttp(response, 400, "Authorization state mismatch"); fail(new ChatGPTPlanError("oauth_state_mismatch")); return; }
       const error = url.searchParams.get("error");
-      if (error) { writeHttp(response, 400, "Sign-in was not completed. You may close this tab."); fail(new ChatGPTPlanError(error === "access_denied" ? "consent_declined" : "oauth_failed")); return; }
+      if (error) {
+        writeHttp(response, 400, "Sign-in was not completed. You may close this tab.");
+        const safeError = /^[a-z0-9_]{1,64}$/u.test(error) ? error : "unknown";
+        fail(new ChatGPTPlanError(error === "access_denied" ? "consent_declined" : `oauth_${safeError}`)); return;
+      }
       const code = url.searchParams.get("code");
       if (!code) { writeHttp(response, 400, "Missing authorization code"); fail(new ChatGPTPlanError("oauth_code_missing")); return; }
       const clientId = url.searchParams.get("client_id") ?? undefined;
@@ -280,7 +287,14 @@ async function exchangeToken(fields: Record<string, string>): Promise<Record<str
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(fields), signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok) throw new ChatGPTPlanError(`token_exchange_http_${response.status}`);
+  if (!response.ok) {
+    let providerCode = "";
+    try {
+      const body = await response.json() as { error?: unknown };
+      if (typeof body.error === "string" && /^[a-z0-9_]{1,64}$/u.test(body.error)) providerCode = body.error;
+    } catch { /* Never return provider response text. */ }
+    throw new ChatGPTPlanError(providerCode ? `oauth_token_${providerCode}` : `oauth_token_http_${response.status}`);
+  }
   return await response.json() as Record<string, unknown>;
 }
 
@@ -306,7 +320,9 @@ async function validateTokenResponse(
   if (typeof token.id_token !== "string" || typeof token.access_token !== "string" || typeof token.refresh_token !== "string") {
     throw new ChatGPTPlanError("oauth_tokens_missing");
   }
-  const { payload } = await jwtVerify(token.id_token, JWKS, { issuer: ISSUER, audience: clientId });
+  let payload;
+  try { ({ payload } = await jwtVerify(token.id_token, JWKS, { issuer: ISSUER, audience: clientId })); }
+  catch { throw new ChatGPTPlanError("id_token_signature_invalid"); }
   if (payload.nonce !== nonce || typeof payload.sub !== "string") throw new ChatGPTPlanError("id_token_validation_failed");
   const scopes = parseScopes(token.scope) ?? [];
   if (!REQUIRED_SCOPES.every((scope) => scopes.includes(scope))) throw new ChatGPTPlanError("plan_scope_missing");
