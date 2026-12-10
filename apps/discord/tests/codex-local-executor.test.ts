@@ -5,6 +5,9 @@ import { join } from "node:path";
 import test from "node:test";
 import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspaceAllowlist, runLocalCodexCli } from "../src/services/codex-executor/local-cli.js";
 
+const testPlanningBrief = { sourcePath: "C:\\Users\\owner\\Downloads\\기획-v4.1.zip", master: "# 기획.md v4.1\nmandatory planning rules", lite: "# 기획-lite.md v4.1\nshort rules" };
+const readTestBrief = async () => testPlanningBrief;
+
 test("workspace allowlist accepts only named absolute existing directories", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "codex-workspace-"));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -24,6 +27,7 @@ test("local Codex executor scopes the prompt and uses an allowlisted cwd without
   const calls: unknown[] = [];
   const executor = createLocalCodexExecutor({
     workspaceRoots: { "career-on": workspace },
+    readBrief: readTestBrief,
     runCodex: async (input) => { calls.push(input); input.onProgress("codex:turn.started"); return "Implemented safely."; },
   });
   const logged: string[] = [];
@@ -36,6 +40,8 @@ test("local Codex executor scopes the prompt and uses an allowlisted cwd without
   assert.equal((calls[0] as { cwd: string }).cwd, workspace);
   assert.match((calls[0] as { prompt: string }).prompt, /Never commit, push, create a pull request, deploy/u);
   assert.match((calls[0] as { prompt: string }).prompt, /Add a tiny example/u);
+  assert.match((calls[0] as { prompt: string }).prompt, /mandatory planning rules/u);
+  assert.match((calls[0] as { prompt: string }).prompt, /short rules/u);
   assert.equal((calls[0] as { sandbox: string }).sandbox, "workspace-write");
   assert.deepEqual(logged, ["codex:turn.started"]);
   assert.deepEqual(result, { summary: "Implemented safely." });
@@ -49,6 +55,7 @@ test("review jobs are read-only and unlisted workspaces fail before Codex starts
   const calls: unknown[] = [];
   const executor = createLocalCodexExecutor({
     workspaceRoots: { "career-on": workspace },
+    readBrief: readTestBrief,
     runCodex: async (input) => { calls.push(input); return "Reviewed."; },
   });
   const base = {
@@ -70,7 +77,7 @@ test("/model Codex responder is read-only and uses only its explicit allowlisted
   mkdirSync(workspace);
   let seen: unknown;
   const respond = createLocalCodexResponder({
-    workspaceRoots: { "career-on": workspace }, workspaceId: "career-on",
+    workspaceRoots: { "career-on": workspace }, workspaceId: "career-on", readBrief: readTestBrief,
     runCodex: async (input) => { seen = input; return "Codex response."; },
   });
   const answer = await respond({
@@ -81,6 +88,23 @@ test("/model Codex responder is read-only and uses only its explicit allowlisted
   assert.equal((seen as { sandbox: string }).sandbox, "read-only");
   assert.equal((seen as { cwd: string }).cwd, workspace);
   assert.match((seen as { prompt: string }).prompt, /Explain this code\./u);
+  assert.match((seen as { prompt: string }).prompt, /mandatory planning rules/u);
+});
+
+test("Codex fails closed if the mandatory planning guide cannot be read", async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "codex-missing-plan-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  let started = false;
+  const executor = createLocalCodexExecutor({
+    workspaceRoots: { "career-on": directory },
+    readBrief: async () => { throw new Error("planning_brief_not_found"); },
+    runCodex: async () => { started = true; return "must not run"; },
+  });
+  await assert.rejects(executor.execute({
+    job: { id: "job-1", subject: "owner", idempotencyKey: "request-0001", workspaceId: "career-on", action: "review", task: "Review." },
+    signal: new AbortController().signal, log: () => undefined,
+  }), /planning_brief_not_found/u);
+  assert.equal(started, false);
 });
 
 test("local Codex CLI reports its own per-run token usage when JSONL provides it", async (context) => {
@@ -96,6 +120,7 @@ test("local Codex CLI reports its own per-run token usage when JSONL provides it
     signal: new AbortController().signal, onProgress: () => undefined,
   });
   assert.match(result, /Checked\./u);
+  assert.ok(result.indexOf("Token usage") < result.indexOf("Checked."), "usage appears before the clipped task summary");
   assert.match(result, /input 1200 · output 80 · cached input 900 · reasoning output 20/u);
   assert.match(result, /Account remaining quota is not exposed/u);
 });
