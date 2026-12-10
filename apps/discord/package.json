@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --use-system-ca --watch --import tsx src/index.ts",
     "register": "tsx src/register-commands.ts",
+    "register:gpt": "tsx src/register-gpt-command.ts",
     "register:guinyoon": "tsx src/register-guinyoon-command.ts",
     "register:prod": "node --use-system-ca dist/register-commands.js",
     "build": "tsc -p tsconfig.json",
