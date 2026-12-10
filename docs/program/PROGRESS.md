@@ -24,6 +24,12 @@
 - [검증] 앱 경로 `apps/discord`에서 `npm run typecheck` 통과, focused workflow/provisioning/control tests 18/18 통과, `git diff --check` 통과.
 - [다음] 기존 공모전 기획 버튼과 파일 업로드 intake를 workflow 원장·공간·결과 카드에 연결하고, 두 봇의 분리된 GPT 조사/반박 단계를 signal/timeout과 예산 제한으로 구성한다. 이후 Codex 작업 큐, 상호 코드·보안 검토, GitHub read/write approval gate를 연결한다. 실제 Discord/GPT/Codex/GitHub 실행은 계속 하지 않는다.
 
+### 2026-12-11 · BOT-03 planning brief intake
+
+- [구현] Discord CDN에서만 HTTPS 첨부를 가져오고 `.md`/`.txt` UTF-8 파일을 300 KB로 제한한다. redirect, 외부 host, 지원하지 않는 MIME/확장자, 빈·이진 파일은 거부한다. 기획서 본문은 오너 소유의 `brief` workflow artifact에 SHA-256과 함께 영속 저장한다.
+- [검증] `apps/discord`의 `npm run typecheck` 통과, workflow·Discord 공간·버튼·파일 입력 집중 테스트 21/21 통과, `git diff --check` 통과.
+- [다음] 입력을 Discord `/project` UX와 기존 공모전 `기획 시작` 버튼에 잇고, 요청된 GPT 두 계정 연구·상호 토론과 Codex 개발 job을 workflow stage handler에 연결한다. 실제 호출은 하지 않는다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.

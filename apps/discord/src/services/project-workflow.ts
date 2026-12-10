@@ -171,6 +171,26 @@ export class SQLiteProjectWorkflowStore {
     });
   }
 
+  attachBrief(id: string, ownerId: string, expectedVersion: number, input: { filename: string; text: string; sha256: string }, now = Date.now()): ProjectWorkflow {
+    const parsed = z.object({ filename: z.string().trim().min(1).max(255), text: z.string().trim().min(1).max(300_000), sha256: z.string().regex(/^[a-f0-9]{64}$/u) }).strict().parse(input);
+    if (sha256(parsed.text) !== parsed.sha256) throw new Error("brief_digest_mismatch");
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.source.kind !== "brief") throw new Error("workflow_source_not_brief");
+      if (workflow.source.sha256 && workflow.source.sha256 !== parsed.sha256) throw new Error("brief_source_digest_conflict");
+      const ref = `upload:${parsed.filename}`;
+      const existing = workflow.artifacts?.find((artifact) => artifact.ref === ref);
+      if (existing && existing.digest !== parsed.sha256) throw new Error("brief_source_digest_conflict");
+      const artifacts = existing ? workflow.artifacts! : [...(workflow.artifacts ?? []), {
+        stage: "research" as const, ref, digest: parsed.sha256, text: parsed.text, createdAt: now,
+      }].slice(-MAX_TRANSITIONS);
+      const next = { ...workflow, source: { ...workflow.source, filename: parsed.filename, sha256: parsed.sha256 }, artifacts,
+        version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
   claimNext(workerId: string, now: number, leaseMs: number): ClaimedProjectWorkflow | null {
     const parsedWorker = z.string().trim().min(1).max(120).parse(workerId);
     const duration = z.number().int().min(1_000).max(15 * 60_000).parse(leaseMs);
