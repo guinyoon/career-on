@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-01 coordinator 기반 `/debate` 및 명시 멘션 연결
+
+- [구현] 한 bot coordinator에서 `/debate start` 자동 실행을 추가했다. 이설/구인윤 GPT 발언은 별도 role task로 각 서버 profile에 전달하고, outbox event·root·reply ID·역할을 묶어 해당 bot 계정으로 발행한다. `MessageCreate` 명시 멘션은 active session/root/owner/다음 차례가 일치할 때만 같은 runner를 호출한다. 결과 발행 ack는 task settlement callback으로 outbox에 반영한다. 오너는 `/debate result`에서 상태를 확인하고 필요한 경우 수동 GPT fallback을 쓸 수 있다.
+- [활성화 경계] `ROLE_TASK_DEBATE_ENABLED=true`와 coordinator가 모두 있을 때만 Iseol coordinator listener가 붙는다. 토론 turn runner와 Discord publisher worker는 역할별 authenticated queue를 쓴다.
+- [검증] `apps/discord`에서 typecheck/build 통과. 테스트 미실행. 실제 Discord 메시지 관찰·명령 등록·GPT 호출·학교 서버 설정은 하지 않았다.
+- [미완] GUINYOON 전용 app에서 시작하는 `/debate` interaction은 coordinator RPC에 미연결이다. 실제 message content intent, 양 bot channel 권한, worker disconnect/cancel, TLS reverse proxy, end-to-end 화면 검수 및 독립 검토가 남아 BOT-01/02 상태는 `in_progress`다.
+
 ### 2026-12-11 · BOT-01 worker credential binding 보강
 
 - [수정] task claim body의 `workerId`가 bearer credential에 고정된 역할/worker identity와 일치하는지 coordinator가 확인한다. coordinator는 역할별 worker ID를 명시 env 또는 `iseol-server`/`guinyoon-server` 기본값으로 바인딩한다.

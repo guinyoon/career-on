@@ -83,6 +83,7 @@ import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js"
 import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
 import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
+import { RoleTaskDebateApplication } from "./services/role-task-debate-application.js";
 
 const client = new Client({
   intents: [
@@ -96,6 +97,12 @@ const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const chatgptClient = new ChatGPTPlanClient();
 const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
+const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
+  ? new RoleTaskDebateApplication({ client, botUserIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
+    ownerIds: modelOwnerIds, resolveOwner: (userId) => modelOwnerIds.has(userId), roleTasks: roleTaskCoordinator.ledger,
+    databasePaths: { debate: "data/dual-bot-debate.sqlite", inbox: "data/dual-bot-debate-inbox.sqlite", publication: "data/dual-bot-debate-publication.sqlite" } })
+  : undefined;
+if (roleTaskDebateApplication && roleTaskCoordinator) roleTaskCoordinator.apiOptions.onSettled = (task) => roleTaskDebateApplication.onRoleTaskSettled(task);
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
   interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
@@ -269,6 +276,10 @@ const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
+  if (roleTaskDebateApplication) {
+    try { roleTaskDebateApplication.start(); console.log("Distributed debate command/mention runtime enabled · role workers remain separately authenticated"); }
+    catch { console.error("Distributed debate runtime identity check failed; feature remains stopped"); }
+  }
   const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: {
     ...createRoleTaskGptHandlers(chatgptClient, "iseol"),
     "discord.publish": createRoleTaskDiscordPublisher(client),
@@ -547,7 +558,7 @@ if (!config.googleRefreshToken && googleToken.status === "ok") config.googleRefr
 
 await client.login(config.discordToken);
 
-if (config.dualBotDebateEnabled) {
+if (config.dualBotDebateEnabled && !roleTaskDebateApplication) {
   const guinyoonClient = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   });

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import { RoleTaskError, SQLiteRoleTaskLedger, roleTaskRoleSchema, type RoleTaskRole } from "./role-task-ledger.js";
+import { RoleTaskError, SQLiteRoleTaskLedger, roleTaskRoleSchema, type RoleTask, type RoleTaskRole } from "./role-task-ledger.js";
 
 const claimSchema = z.object({ workerId: z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/u), waitMs: z.literal(0), leaseMs: z.number().int().min(1_000).max(900_000).default(60_000) }).strict();
 const renewSchema = z.object({ leaseToken: z.string().min(16).max(200), leaseMs: z.number().int().min(1_000).max(900_000) }).strict();
@@ -13,6 +13,7 @@ export interface RoleTaskApiOptions {
   ledger: SQLiteRoleTaskLedger;
   resolveWorker: (token: string) => { role: RoleTaskRole; workerId: string } | undefined;
   now?: () => number;
+  onSettled?: (task: RoleTask) => void | Promise<void>;
 }
 
 /** Route handler only: it does not create a listener or bind a socket. */
@@ -55,6 +56,7 @@ export function createRoleTaskApi(options: RoleTaskApiOptions) {
         const body = resultSchema.safeParse(await readJson(request));
         if (!body.success) return send(response, 400, { error: "invalid_result" });
         const task = options.ledger.settle({ id, role: worker.role, workerId: worker.workerId, ...body.data });
+        await options.onSettled?.(task);
         return send(response, 200, { task: { id: task.id, state: task.state, workflowId: task.workflowId, workflowVersion: task.workflowVersion } });
       }
       if (path === "/v1/role-tasks/claim" || /^\/v1\/role-tasks\/[^/]+$/u.test(path) || /^\/v1\/role-tasks\/[^/]+\/(?:result|renew)$/u.test(path)) return methodNotAllowed(response);

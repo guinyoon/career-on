@@ -40,6 +40,7 @@ export interface DebateDiscordAdapterOptions {
   modelRoutes: Record<DebateRole, { accountRef: string; modelId: string }>;
   resolveOwner: (discordUserId: string) => boolean;
   publishManualTurn?: () => Promise<void>;
+  onStarted?: (session: DebateSession) => void | Promise<void>;
 }
 
 /** Command adapter only. The application does not instantiate or register it by default. */
@@ -165,10 +166,11 @@ export class DebateDiscordAdapter {
       };
       const session = this.options.controller.start(interaction.user.id, input);
       await interaction.editReply({
-        content: `토론을 시작했어요.\n주제: **${session.subject}**\n작업: \`${session.taskId}\` · 버전: \`${session.sourceRevision}\`\n첫 검토자: **${roleLabel(session.nextActor)}**\nSession: \`${session.id}\`\n\n현재 차례 봇의 GPT 프롬프트 버튼을 눌러 수동 전달하고, 응답 JSON을 제출해 주세요. 최종 승인은 오너 결정으로만 처리됩니다.`,
-        components: manualPromptButtons(session.id, session.pendingEventId, session.nextActor),
+        content: `토론을 시작했어요.\n주제: **${session.subject}**\n작업: \`${session.taskId}\` · 버전: \`${session.sourceRevision}\`\n첫 검토자: **${roleLabel(session.nextActor)}**\nSession: \`${session.id}\`\n\n${this.options.onStarted ? "두 역할의 GPT가 순서대로 검토합니다. 각 발언은 해당 bot 계정으로 게시되며 최종 승인은 오너 결정으로만 처리됩니다." : "현재 차례 봇의 GPT 프롬프트 버튼을 눌러 수동 전달하고, 응답 JSON을 제출해 주세요. 최종 승인은 오너 결정으로만 처리됩니다."}`,
+        components: this.options.onStarted ? [] : manualPromptButtons(session.id, session.pendingEventId, session.nextActor),
         allowedMentions: { parse: [] },
       });
+      if (this.options.onStarted) void Promise.resolve(this.options.onStarted(session)).catch(() => undefined);
     } catch (error) {
       await interaction.editReply("토론을 시작하지 못했어요. 요청 값과 오너 권한을 확인해 주세요.");
       void safeError(error);
