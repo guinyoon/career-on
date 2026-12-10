@@ -26,6 +26,9 @@ import {
   updateContestVote,
   type ContestVote,
 } from "../services/contest-votes.js";
+import { defaultProfile } from "./gpt.js";
+import { ChatGPTPlanClient, ChatGPTPlanError } from "../services/chatgpt-plan.js";
+import { executeContestPlanning } from "../services/contest-planning.js";
 
 export const contestCommand = new SlashCommandBuilder()
   .setName("contest")
@@ -57,6 +60,7 @@ export const contestCommand = new SlashCommandBuilder()
     .setDescription("내가 투표한 공모전 목록을 확인합니다."));
 
 const processingVotes = new Set<string>();
+const processingPlans = new Set<string>();
 
 function voterMentions(voterIds: string[]): string {
   if (voterIds.length === 0) return "아직 투표한 사람이 없습니다.";
@@ -326,8 +330,8 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
 
     if (vote.finalized) {
       await interaction.message.edit({
-        embeds: [contestVoteEmbed(vote, vote.voterIds.length, majority, true)],
-        components: contestVoteComponents(vote.id, contestLink, true),
+        embeds: [contestVoteEmbed(vote, vote.voterIds.length, majority, true, vote.planningStatus)],
+        components: contestVoteComponents(vote.id, contestLink, true, vote.planningStatus),
       });
       await interaction.followUp({ content: "이미 참여가 확정된 공모전입니다.", ephemeral: true });
       return;
@@ -359,8 +363,8 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
     if (!updated) throw new Error("투표 상태를 저장하지 못했습니다.");
 
     await interaction.message.edit({
-      embeds: [contestVoteEmbed(updated, voterIds.length, majority, reachedMajority)],
-      components: contestVoteComponents(updated.id, updated.homepage || updated.url, reachedMajority),
+      embeds: [contestVoteEmbed(updated, voterIds.length, majority, reachedMajority, updated.planningStatus)],
+      components: contestVoteComponents(updated.id, updated.homepage || updated.url, reachedMajority, updated.planningStatus),
     });
 
     const voteMessageUrl = `https://discord.com/channels/${updated.guildId}/${updated.channelId}/${updated.messageId}`;
@@ -390,4 +394,123 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
   } finally {
     processingVotes.delete(voteId);
   }
+}
+
+export async function handleContestPlanButton(interaction: ButtonInteraction): Promise<void> {
+  if (!interaction.customId.startsWith("contest_plan:")) return;
+  const voteId = interaction.customId.slice("contest_plan:".length);
+  if (!voteId) return;
+  if (processingPlans.has(voteId)) {
+    await interaction.reply({ content: "이미 기획 요청을 처리 중입니다. 잠시 뒤 준비 공간을 확인해 주세요.", ephemeral: true });
+    return;
+  }
+
+  processingPlans.add(voteId);
+  await interaction.deferUpdate();
+  try {
+    const vote = await findContestVote(voteId);
+    if (!vote || !interaction.guild || interaction.guildId !== vote.guildId
+      || (interaction.message.id !== vote.messageId && interaction.message.id !== vote.deadlineReminderMessageId)) {
+      await interaction.followUp({ content: "이 공고 카드의 기획 정보를 찾을 수 없습니다.", ephemeral: true });
+      return;
+    }
+    if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id)) {
+      await interaction.followUp({ content: "이 채널에서 공모전 기획을 시작할 수 있는 대상이 아닙니다.", ephemeral: true });
+      return;
+    }
+    if (vote.planningStatus === "in_progress") {
+      await interaction.followUp({ content: "이미 기획을 진행 중입니다. 준비 공간을 확인해 주세요.", ephemeral: true });
+      return;
+    }
+    if (vote.planningStatus === "complete") {
+      await interaction.followUp({ content: "이미 기획 초안이 기록되어 있습니다. 준비 공간을 확인해 주세요.", ephemeral: true });
+      return;
+    }
+
+    const source = await interaction.guild.channels.fetch(vote.channelId).catch(() => null);
+    if (!(source instanceof TextChannel)) {
+      await interaction.followUp({ content: "공고 채널을 찾지 못해 기획을 시작하지 못했습니다.", ephemeral: true });
+      return;
+    }
+
+    const outcome = await executeContestPlanning(vote, {
+      actorId: interaction.user.id,
+      save: async (updates) => {
+        const updated = await updateContestVote(vote.id, updates);
+        if (!updated) throw new Error("contest_record_update_failed");
+      },
+      ensureRoom: async () => {
+        if (vote.prepCategoryId && vote.prepIdeaChannelId) {
+          const idea = await interaction.guild!.channels.fetch(vote.prepIdeaChannelId).catch(() => null);
+          if (idea instanceof TextChannel) return { categoryId: vote.prepCategoryId, ideaChannelId: idea.id };
+        }
+        if (vote.prepCategoryId) {
+          const channels = await interaction.guild!.channels.fetch().catch(() => null);
+          const idea = channels?.find((channel) => channel != null && channel.parentId === vote.prepCategoryId && channel.name.includes("아이디어"));
+          if (idea instanceof TextChannel) return { categoryId: vote.prepCategoryId, ideaChannelId: idea.id };
+        }
+        const room = await createPrepRoom(source, vote);
+        return { categoryId: room.categoryId, ideaChannelId: room.ideaChannelId };
+      },
+      generate: async (prompt) => {
+        const result = await new ChatGPTPlanClient().request({ name: defaultProfile, purpose: "plan", text: prompt });
+        return { modelName: result.model.display_name, text: result.text };
+      },
+      publish: async (room, text) => {
+        const idea = await interaction.guild!.channels.fetch(room.ideaChannelId).catch(() => null);
+        if (!(idea instanceof TextChannel)) throw new Error("contest_idea_channel_unavailable");
+        const chunks = splitContestPlanningText(text);
+        const first = await idea.send({ content: chunks[0], allowedMentions: { parse: [] } });
+        for (const chunk of chunks.slice(1, 8)) await idea.send({ content: chunk, allowedMentions: { parse: [] } });
+        if (chunks.length > 8) await idea.send({ content: "응답이 길어 일부만 기록했습니다. 기획 범위를 나눠 이어서 요청해 주세요.", allowedMentions: { parse: [] } });
+        return first.id;
+      },
+    });
+
+    const finalVote = await findContestVote(vote.id);
+    if (outcome.status === "complete") {
+      await interaction.followUp({
+        content: `✅ **${vote.title}** 기획 초안을 준비 공간에 기록했습니다.${finalVote?.prepIdeaChannelId ? `\n<#${finalVote.prepIdeaChannelId}>` : ""}`,
+        ephemeral: false,
+        allowedMentions: { parse: [] },
+      });
+    }
+    const updated = finalVote;
+    if (updated) await interaction.message.edit({
+      embeds: [contestVoteEmbed(updated, updated.voterIds.length, updated.majority ?? 1, updated.finalized, updated.planningStatus)],
+      components: contestVoteComponents(updated.id, updated.homepage || updated.url, updated.finalized, updated.planningStatus),
+    });
+  } catch (error) {
+    console.error(`공모전 기획 처리 실패 (${voteId})`, error instanceof ChatGPTPlanError ? error.code : error instanceof Error ? error.name : "unknown");
+    await interaction.followUp({ content: contestPlanningErrorMessage(error), ephemeral: true }).catch(() => undefined);
+    const vote = await findContestVote(voteId).catch(() => null);
+    if (vote) await interaction.message.edit({
+      embeds: [contestVoteEmbed(vote, vote.voterIds.length, vote.majority ?? 1, vote.finalized, vote.planningStatus)],
+      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus),
+    }).catch(() => undefined);
+  } finally {
+    processingPlans.delete(voteId);
+  }
+}
+
+function splitContestPlanningText(value: string, max = 1800): string[] {
+  const safe = value.replace(/@/gu, "@\u200b");
+  const chunks: string[] = [];
+  let rest = safe;
+  while (rest.length > max && chunks.length < 8) {
+    let boundary = rest.lastIndexOf("\n", max);
+    if (boundary < max * 0.6) boundary = max;
+    chunks.push(rest.slice(0, boundary));
+    rest = rest.slice(boundary).trimStart();
+  }
+  if (rest) chunks.push(rest.slice(0, max));
+  return chunks;
+}
+
+function contestPlanningErrorMessage(error: unknown): string {
+  const code = error instanceof ChatGPTPlanError ? error.code : "";
+  if (code === "signin_required") return "기획 요청을 보내지 못했습니다. 이설 서버에 별도 연결된 GPT 계정이 필요합니다. `/gpt connect profile:이설`로 연결해 주세요.";
+  if (code === "response_http_429" || code === "usage_limit_exceeded") return "GPT 사용 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.";
+  if (code === "planning_brief_not_found" || code === "planning_brief_invalid") return "서버에서 기획-v4.1 기준 파일을 읽지 못했습니다. 서버의 ZIP 경로를 확인해 주세요.";
+  return "공모전 기획 초안을 만들지 못했습니다. GPT 연결과 서버의 기획-v4.1 파일을 확인한 뒤 다시 시도해 주세요.";
 }

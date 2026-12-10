@@ -123,6 +123,14 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-11 · BOT-01 공모전 기획 시작 버튼 · 로컬 후보
+
+- [확인] 구인윤·이설 공모전 신규 카드와 기존 카드의 과반수 투표 CTA를 **기획 시작**으로 바꿨다. 기존 카드는 다음 성공한 feed sync에서 `contest_vote:` 버튼을 찾아 마이그레이션한다. 버튼 클릭은 참여 대상만 처리하고 공고 URL·수집된 자격·마감·첨부를 GPT 기획 요청에 넣는다. 기획-v4.1의 G0 공식 공고·접수 양식 확인부터 초안을 만들고 공모전별 `아이디어` 채널에 기록한다. 외부 제출·연락은 하지 않는다. 처리 상태·중복 클릭 차단·실패 재시도·15분 후 stale 실행 재개를 포함한다.
+- [확인] 사용자가 제공한 `기획-v4.1.zip`의 master 47,804자·lite 1,938자 및 수집 v1.2 master/lite를 읽기 전용 확인했다. Ubuntu에서 기존 기획 ZIP 판독기가 Windows PowerShell 전용임을 발견해 Node 표준 ZIP 판독으로 교체했다. 압축 해제·ZIP 수정은 없다.
+- [검증] `apps/discord`에서 build 종료0, typecheck 종료0, npm test 444/444. 첫 전체 테스트 실행은 기존 `ux-scrum.test.ts` Windows temp 정리 EBUSY로 실패했고 재실행 444/444 통과. 실제 제공 기획 ZIP master/lite 로드 확인, 수집 ZIP v1.2 로드 확인, `git diff --check` 및 feature-list 검사는 문서 반영 후 재실행 대기.
+- [확인] 승인된 호스트·포트로 읽기 전용 SSH/PM2 조회: 구인윤 24136 online, restart 0, uptime 약 3h; 이설 24160 online, restart 1, uptime 약 2h. 이는 프로세스 supervisor 상태이며 Discord gateway·계정별 GPT 응답까지 검증한 것은 아니다. 실제 GPT 호출·Discord 버튼 클릭·토큰 출력은 하지 않았다.
+- [미완/창업자 대기] 봇은 상대 봇의 slash command를 직접 호출할 수 없다. 봇간 호출은 mention/message bridge 또는 backend event가 필요하다. 현재 로컬 후보는 미push·미배포라 실제 Discord 카드/기능에는 미반영이다. 실 GPT 연결·이설 서버의 기획 ZIP/Profile 배치·새 버튼 클릭·두 봇 교차 응답은 미검증. 운영 배포·재시작은 별도 승인 뒤 진행한다. BOT-01은 `in_progress` 유지.
+
 ### 2026-12-10 · BOT-01/02 OAuth 연결 실패 진단 코드 · 작업 브랜치
 
 - `/gpt connect` 실패 때 OAuth 단계별 안전 코드만 ephemeral 응답과 콘솔에 표시한다. OAuth provider 원문 응답·토큰·인증 코드는 노출하지 않고, ID token 검증·암호 저장 오류도 분리한다.

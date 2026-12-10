@@ -6,7 +6,7 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import { handleContestCommandV2 } from "./commands/contest-v2.js";
-import { handleContestVoteButton } from "./commands/contest.js";
+import { handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { GPTDiscordAdapter } from "./commands/gpt.js";
@@ -369,6 +369,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("contest_vote:")) {
       await handleContestVoteButton(interaction);
       await ensureContestPrepAnnouncementChannels(client);
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("contest_plan:")) {
+      await handleContestPlanButton(interaction);
       return;
     }
 

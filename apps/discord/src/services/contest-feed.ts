@@ -614,33 +614,51 @@ export function contestInfoEmbed(contest: ContestCardData): EmbedBuilder {
 
 export function contestVoteEmbed(
   contest: ContestCardData,
-  voteCount: number,
-  majority: number,
-  finalized: boolean,
+  _voteCount: number,
+  _majority: number,
+  _finalized: boolean,
+  planningStatus?: "in_progress" | "complete" | "failed",
 ): EmbedBuilder {
   const embed = contestInfoEmbed(contest)
-    .setTitle(`${finalized ? "✅ " : "🏆 "}${contest.title}`)
-    .setDescription(finalized ? "과반수 투표로 준비가 확정된 공모전입니다." : "참여하고 싶은 사람은 아래 **투표** 버튼을 눌러주세요.");
-
-  embed.addFields({ name: "투표", value: `${voteCount} / ${majority}명 이상`, inline: true });
+    .setTitle(`${planningStatus === "complete" ? "📝 " : "🏆 "}${contest.title}`)
+    .setDescription(planningStatus === "complete"
+      ? "기획 초안이 준비 공간에 기록되었습니다. 아래에서 공모전 공식 자료와 초안을 확인하세요."
+      : planningStatus === "in_progress"
+        ? "공식 공고와 제출 양식을 확인하며 기획 초안을 작성하고 있습니다."
+        : "공식 공고를 확인하고 기획 초안을 시작하려면 아래 버튼을 누르세요.");
   return embed;
 }
 
-export function contestVoteComponents(voteId: string, contestUrl: string, finalized: boolean) {
+export function contestVoteComponents(
+  voteId: string,
+  contestUrl: string,
+  _finalized: boolean,
+  planningStatus?: "in_progress" | "complete" | "failed",
+) {
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
-        .setCustomId(`contest_vote:${voteId}`)
-        .setLabel(finalized ? "참여 확정" : "투표")
-        .setEmoji(finalized ? "✅" : "🗳️")
-        .setStyle(finalized ? ButtonStyle.Success : ButtonStyle.Primary)
-        .setDisabled(finalized),
+        .setCustomId(`contest_plan:${voteId}`)
+        .setLabel(planningStatus === "complete" ? "기획 완료" : planningStatus === "in_progress" ? "기획 중" : planningStatus === "failed" ? "기획 다시 시도" : "기획 시작")
+        .setEmoji(planningStatus === "complete" ? "📝" : "🚀")
+        .setStyle(planningStatus === "complete" ? ButtonStyle.Success : ButtonStyle.Primary)
+        .setDisabled(planningStatus === "complete" || planningStatus === "in_progress"),
       new ButtonBuilder()
         .setLabel("공모전 보기")
         .setStyle(ButtonStyle.Link)
         .setURL(contestUrl),
     ),
   ];
+}
+
+export function hasLegacyContestVoteButton(rows: readonly unknown[]): boolean {
+  return rows.some((row) => {
+    if (typeof row !== "object" || row === null || !("components" in row) || !Array.isArray(row.components)) return false;
+    return row.components.some((component: unknown) =>
+      typeof component === "object" && component !== null && "customId" in component
+      && typeof component.customId === "string" && component.customId.startsWith("contest_vote:"),
+    );
+  });
 }
 
 function deadlineReminderEmbed(vote: ContestVote, majority: number): EmbedBuilder {
@@ -657,9 +675,7 @@ function deadlineReminderEmbed(vote: ContestVote, majority: number): EmbedBuilde
     .setTitle(`⏰ ${label} · ${vote.title}`)
     .setDescription(daysLeft !== null && daysLeft < 0
       ? "제출 기간이 마감된 공모전입니다."
-      : vote.finalized
-        ? `제출 마감이 **${label}**로 임박했습니다. 참여 확정된 공모전입니다.`
-        : `제출 마감이 **${label}**로 임박했습니다. 참여할 사람은 아래 투표 버튼을 눌러주세요.`);
+      : `제출 마감이 **${label}**입니다. 공식 공고와 양식을 확인하고 기획을 시작하려면 아래 버튼을 누르세요.`);
 }
 
 export async function createContestFeed(guild: Guild): Promise<ContestFeedState> {
@@ -694,7 +710,7 @@ export async function createContestFeed(guild: Guild): Promise<ContestFeedState>
     await channel.send({
       embeds: [new EmbedBuilder()
         .setTitle("🏆 IT 공모전 자동 수집")
-        .setDescription("이설이가 여러 공모전 사이트를 주기적으로 확인하고, 새 웹/모바일/IT 공모전만 이 채널에 올립니다.\n\n같은 공모전은 중복 제거하며 과반수 투표가 모이면 별도 준비 공간을 자동으로 생성합니다. 제출 마감이 D-10 이하가 되면 해당 공모전을 한 번 더 알려드립니다. `/contest filter`로 참가대상 필터를 설정할 수 있습니다.")],
+        .setDescription("이설이가 공모전 공고를 수집하고 중복을 확인해 이 채널에 올립니다.\n\n공고 카드의 **기획 시작**을 누르면 공식 공고·접수 양식 확인부터 기획 초안 작성까지 시작합니다. 결과는 공모전별 준비 공간에 기록되며 실제 제출은 하지 않습니다. `/contest filter`로 참가대상 기준을 설정할 수 있습니다.")],
     });
 
     return state;
@@ -796,31 +812,33 @@ async function refreshDeadlineCard(
     }
   }
 
-  if (!current.deadlineDate) return current;
-
   const today = seoulDateKey();
-  if (current.deadlineLastRenderedDate === today) return current;
+  const refreshDeadline = current.deadlineLastRenderedDate !== today;
+  const message = await channel.messages.fetch(current.messageId).catch(() => null);
+  const migrateButton = message ? hasLegacyContestVoteButton(message.components) : false;
+  if ((!refreshDeadline || !current.deadlineDate) && !migrateButton) return current;
 
   const majority = current.majority ?? majorityOf(current.eligibleVoterIds?.length ?? 0);
-  const message = await channel.messages.fetch(current.messageId).catch(() => null);
   if (message) {
     await message.edit({
-      embeds: [contestVoteEmbed(current, current.voterIds.length, majority, current.finalized)],
-      components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized),
+      embeds: [contestVoteEmbed(current, current.voterIds.length, majority, current.finalized, current.planningStatus)],
+      components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized, current.planningStatus),
     });
   }
 
   if (current.deadlineReminderMessageId) {
     const reminderMessage = await channel.messages.fetch(current.deadlineReminderMessageId).catch(() => null);
-    if (reminderMessage) {
+    if (reminderMessage && (refreshDeadline || hasLegacyContestVoteButton(reminderMessage.components))) {
       await reminderMessage.edit({
         embeds: [deadlineReminderEmbed(current, majority)],
-        components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized),
+        components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized, current.planningStatus),
       });
     }
   }
 
-  const updated = await updateContestVote(current.id, { deadlineLastRenderedDate: today });
+  const updated = current.deadlineDate && refreshDeadline
+    ? await updateContestVote(current.id, { deadlineLastRenderedDate: today })
+    : null;
   current = updated ?? current;
   return current;
 }
@@ -842,7 +860,7 @@ async function publishDeadlineReminder(
   const contestLink = vote.homepage || vote.url;
   const reminderMessage = await channel.send({
     embeds: [deadlineReminderEmbed(vote, vote.majority ?? fallbackMajority)],
-    components: contestVoteComponents(vote.id, contestLink, vote.finalized),
+    components: contestVoteComponents(vote.id, contestLink, vote.finalized, vote.planningStatus),
   });
 
   await updateContestVote(vote.id, {

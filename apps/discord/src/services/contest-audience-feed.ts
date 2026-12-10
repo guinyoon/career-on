@@ -12,6 +12,7 @@ import {
   contestAudienceFilterLabel,
   contestVoteComponents,
   contestVoteEmbed,
+  hasLegacyContestVoteButton,
   describeContestSyncOutcome,
   findContestFeed,
   getEligibleHumans,
@@ -134,7 +135,7 @@ export async function createContestAudienceFeed(
   await channel.send({
     embeds: [new EmbedBuilder()
       .setTitle(`🏆 ${label} 대상 IT 공모전`)
-      .setDescription(`이설이가 진행 중인 **웹/모바일/IT 공모전** 중 참가대상이 **${label}** 조건에 맞는 공모전만 이 채널에 올립니다.\n현재 공모전을 바로 가져오고 이후 **1시간마다** 새 공모전을 확인합니다. 과반수 투표가 모이면 기존 공모전 기능과 동일하게 준비 공간을 생성할 수 있습니다.`)],
+      .setDescription(`이설이가 진행 중인 **웹/모바일/IT 공모전** 중 참가대상이 **${label}** 조건에 맞는 공모전만 이 채널에 올립니다.\n현재 공모전을 바로 가져오고 이후 **1시간마다** 새 공모전을 확인합니다. 공고 카드의 **기획 시작**을 누르면 공식 자료 확인과 기획 초안 작성이 시작됩니다.`)],
   });
 
   return { state, created: true };
@@ -244,21 +245,20 @@ async function refreshContestDeadlineCards(channel: TextChannel): Promise<void> 
   const votes = await listContestVotesForChannel(channel.guild.id, channel.id);
 
   for (const vote of votes) {
-    if (vote.deadlineLastRenderedDate === today) continue;
-
     const resolved = resolveContestDeadline(vote);
-    if (!resolved.deadlineDate) continue;
-
     const message = await channel.messages.fetch(vote.messageId).catch(() => null);
     if (!message) continue;
+    const refreshDeadline = vote.deadlineLastRenderedDate !== today;
+    const migrateButton = hasLegacyContestVoteButton(message.components);
+    if ((!refreshDeadline || !resolved.deadlineDate) && !migrateButton) continue;
 
     const majority = vote.majority ?? majorityOf(vote.eligibleVoterIds?.length ?? 0);
     await message.edit({
-      embeds: [contestVoteEmbed(resolved, vote.voterIds.length, majority, vote.finalized)],
-      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized),
+      embeds: [contestVoteEmbed(resolved, vote.voterIds.length, majority, vote.finalized, vote.planningStatus)],
+      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus),
     });
 
-    await updateContestVote(vote.id, {
+    if (resolved.deadlineDate && refreshDeadline) await updateContestVote(vote.id, {
       deadlineDate: resolved.deadlineDate,
       deadlineLastRenderedDate: today,
     });

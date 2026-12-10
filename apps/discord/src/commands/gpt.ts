@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, PermissionFlagsBits, SlashCommandBuilder }
 import { ChatGPTPlanClient, ChatGPTPlanError, type ChatGPTProfileName } from "../services/chatgpt-plan.js";
 
 const profiles = ["guinyoon", "iseol"] as const;
-const defaultProfile: ChatGPTProfileName = process.env.CHATGPT_PLAN_PROFILE?.trim().toLowerCase() === "iseol" ? "iseol" : "guinyoon";
+export const defaultProfile: ChatGPTProfileName = process.env.CHATGPT_PLAN_PROFILE?.trim().toLowerCase() === "iseol" ? "iseol" : "guinyoon";
 
 export const gptCommand = new SlashCommandBuilder()
   .setName("gpt")

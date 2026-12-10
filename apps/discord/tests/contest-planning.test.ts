@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
+import { executeContestPlanning, type ContestPlanningDependencies } from "../src/services/contest-planning.js";
+
+const contest = {
+  id: "contest-1",
+  title: "청소년 AI 아이디어 공모전",
+  url: "https://example.org/notice/1",
+  homepage: "https://example.org/apply/1",
+  field: "AI",
+  target: "고등학생",
+  host: "공공기관",
+  period: "2026-12-20",
+  status: "접수 중",
+  totalPrize: "100만원",
+  attachments: [],
+  planningStatus: undefined,
+};
+
+function createDependencies(overrides: Partial<ContestPlanningDependencies> = {}) {
+  const saved: Array<Record<string, unknown>> = [];
+  const prompts: string[] = [];
+  const published: string[] = [];
+  const dependencies: ContestPlanningDependencies = {
+    actorId: "owner-1",
+    save: async (updates) => { saved.push(updates); },
+    ensureRoom: async () => ({ categoryId: "category-1", ideaChannelId: "idea-1" }),
+    generate: async (prompt) => { prompts.push(prompt); return { modelName: "GPT", text: "초안\n다음 행동" }; },
+    publish: async (_room, text) => { published.push(text); return "message-1"; },
+    ...overrides,
+  };
+  return { dependencies, saved, prompts, published };
+}
+
+test("planning button starts a single durable draft using the official contest facts", async () => {
+  const { dependencies, saved, prompts, published } = createDependencies();
+  const result = await executeContestPlanning(contest, dependencies);
+
+  assert.equal(result.status, "complete");
+  assert.match(prompts[0] ?? "", /청소년 AI 아이디어 공모전/u);
+  assert.match(prompts[0] ?? "", /https:\/\/example\.org\/notice\/1/u);
+  assert.match(prompts[0] ?? "", /고등학생/u);
+  assert.match(prompts[0] ?? "", /모르는 조건은 미확인/u);
+  assert.deepEqual(published, ["**공모전 기획 초안 · GPT**\n\n초안\n다음 행동"]);
+  assert.equal(saved[0]?.planningStatus, "in_progress");
+  assert.equal(saved.at(-1)?.planningStatus, "complete");
+  assert.equal(saved.at(-1)?.planningMessageId, "message-1");
+});
+
+test("duplicate clicks do not run another plan while it is active or complete", async () => {
+  const { dependencies, prompts, published } = createDependencies();
+  const active = await executeContestPlanning({ ...contest, planningStatus: "in_progress" }, dependencies);
+  const complete = await executeContestPlanning({ ...contest, planningStatus: "complete" }, dependencies);
+
+  assert.equal(active.status, "in_progress");
+  assert.equal(complete.status, "complete");
+  assert.equal(prompts.length, 0);
+  assert.equal(published.length, 0);
+});
+
+test("a planning run left active by a server restart becomes retryable after its lease expires", async () => {
+  const now = new Date("2026-12-11T03:00:00.000Z");
+  const { dependencies, prompts } = createDependencies({ now });
+  const result = await executeContestPlanning({
+    ...contest,
+    planningStatus: "in_progress",
+    planningStartedAt: new Date(now.getTime() - 16 * 60_000).toISOString(),
+  }, dependencies);
+  assert.equal(result.status, "complete");
+  assert.equal(prompts.length, 1);
+});
+
+test("planning failure is recorded and can be retried", async () => {
+  const { dependencies, saved } = createDependencies({ generate: async () => { throw new Error("provider unavailable"); } });
+  await assert.rejects(() => executeContestPlanning(contest, dependencies), /provider unavailable/u);
+  assert.equal(saved.at(-1)?.planningStatus, "failed");
+});
+
+test("existing contest cards with vote controls are detected for button migration", () => {
+  assert.equal(hasLegacyContestVoteButton([{ components: [{ customId: "contest_vote:abc123" }] }]), true);
+  assert.equal(hasLegacyContestVoteButton([{ components: [{ customId: "contest_plan:abc123" }] }]), false);
+});
