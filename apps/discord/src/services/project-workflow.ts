@@ -42,6 +42,7 @@ export interface ProjectWorkflow {
   stopRequested: boolean;
   lease?: { workerId: string; claimToken: string; expiresAt: number };
   transitions: Array<{ eventId: string; from: ProjectWorkflowStage; to: ProjectWorkflowStage; outputRef: string; digest: string }>;
+  artifacts?: Array<{ stage: ProjectWorkflowStage; ref: string; digest: string; text: string; createdAt: number }>;
   createdAt: number;
   updatedAt: number;
 }
@@ -61,6 +62,7 @@ export interface ProjectWorkflowStepResult {
   eventId: string;
   outputRef: string;
   outputDigest?: string;
+  outputText?: string;
   planVersion?: string;
   now?: number;
 }
@@ -162,9 +164,7 @@ export class SQLiteProjectWorkflowStore {
   setDiscordProject(id: string, ownerId: string, expectedVersion: number, categoryId: string, channels: Record<string, string>, now = Date.now()): ProjectWorkflow {
     return this.exclusive(() => {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
-      if (workflow.categoryId && (workflow.categoryId !== categoryId || !isDeepEqual(workflow.channels, channels))) {
-        throw new Error("workflow_project_binding_conflict");
-      }
+      if (workflow.categoryId && workflow.categoryId !== categoryId) throw new Error("workflow_project_binding_conflict");
       const next = { ...workflow, categoryId, channels: validateChannelMap(channels), version: workflow.version + 1, updatedAt: now };
       this.save(next);
       return structuredClone(next);
@@ -210,16 +210,21 @@ export class SQLiteProjectWorkflowStore {
       eventId: z.string().trim().min(1).max(160),
       outputRef: z.string().trim().min(1).max(500),
       outputDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+      outputText: z.string().min(1).max(100_000).optional(),
       planVersion: z.string().trim().min(1).max(120).optional(),
       now: z.number().int().nonnegative().default(Date.now()),
     }).strict().parse(result);
     return this.exclusive(() => {
       const workflow = this.get(id);
       if (!workflow) throw new Error("workflow_not_found");
-      const digest = parsed.outputDigest ?? sha256(parsed.outputRef);
+      const digest = parsed.outputDigest ?? (parsed.outputText ? sha256(parsed.outputText) : sha256(parsed.outputRef));
+      if (parsed.outputText && sha256(parsed.outputText) !== digest) throw new Error("workflow_artifact_digest_mismatch");
       const replay = workflow.transitions.find((event) => event.eventId === parsed.eventId);
       if (replay) {
-        if (replay.to !== parsed.nextStage || replay.outputRef !== parsed.outputRef || replay.digest !== digest) throw new Error("workflow_event_id_conflict");
+        if (replay.to !== parsed.nextStage || replay.outputRef !== parsed.outputRef || replay.digest !== digest
+          || (parsed.outputText && !workflow.artifacts?.some((item) => item.ref === parsed.outputRef && item.digest === digest))) {
+          throw new Error("workflow_event_id_conflict");
+        }
         return true;
       }
       if (workflow.status !== "running" || !workflow.autoMode || workflow.stopRequested) return false;
@@ -240,6 +245,9 @@ export class SQLiteProjectWorkflowStore {
         lease: undefined,
         version: workflow.version + 1,
         transitions: [...workflow.transitions, transition].slice(-MAX_TRANSITIONS),
+        ...(parsed.outputText ? { artifacts: [...(workflow.artifacts ?? []), {
+          stage: workflow.stage, ref: parsed.outputRef, digest, text: parsed.outputText, createdAt: parsed.now,
+        }].slice(-MAX_TRANSITIONS) } : {}),
         updatedAt: parsed.now,
       };
       this.save(next);

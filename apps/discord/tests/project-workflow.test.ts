@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,6 +113,22 @@ test("completed event replay is idempotent and conflicting payload is rejected",
   assert.throws(() => store.completeStep(workflow.id, claim.claimToken, workflow.version, {
     ...transition, outputRef: "different",
   }), /event_id_conflict/u);
+}));
+
+test("workflow output is stored as a digest-checked durable artifact for later review", () => withStore((store) => {
+  const workflow = create(store);
+  const claim = store.claimNext("worker", 1_010, 10_000)!;
+  const outputText = "합성 조사 요약";
+  const outputDigest = createHash("sha256").update(outputText).digest("hex");
+  assert.throws(() => store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "bad-output", outputRef: "research-1", outputText, outputDigest: "b".repeat(64),
+  }), /artifact_digest_mismatch/u);
+  assert.equal(store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "good-output", outputRef: "research-1", outputText, outputDigest,
+  }), true);
+  const saved = store.get(workflow.id)!;
+  assert.equal(saved.artifacts?.[0]?.text, outputText);
+  assert.equal(saved.artifacts?.[0]?.digest, outputDigest);
 }));
 
 test("automatic worker advances research and debate, then stops at the plan approval gate", async () => withStore(async (store) => {

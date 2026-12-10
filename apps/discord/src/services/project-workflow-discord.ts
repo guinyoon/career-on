@@ -1,0 +1,172 @@
+import { z } from "zod";
+import { ChannelType, type Guild, type GuildBasedChannel, type TextChannel } from "discord.js";
+import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
+
+export const PROJECT_WORKFLOW_CHANNELS = {
+  overview: "📌・프로젝트",
+  specification: "📄・기능명세서",
+  research: "🔎・조사",
+  ideas: "💡・아이디어",
+  discussion: "💬・토론",
+  scrum: "📋・스크럼",
+  frontend: "💻・frontend-log",
+  backend: "🛠・backend-log",
+  infra: "☁️・infra",
+  contracts: "🔍・contracts",
+  security: "🔐・security",
+  other: "🧱・other",
+  calendar: "📅・일정",
+} as const;
+
+export type ProjectWorkflowChannelKey = keyof typeof PROJECT_WORKFLOW_CHANNELS;
+
+export interface ProjectWorkflowDiscordPort {
+  ensureCategory(input: { workflowId: string; name: string; existingId?: string }): Promise<string>;
+  ensureTextChannel(input: {
+    workflowId: string;
+    categoryId: string;
+    key: ProjectWorkflowChannelKey;
+    name: string;
+    existingId?: string;
+    marker: string;
+  }): Promise<string>;
+}
+
+/** Discord adapter that reuses only channels bearing this workflow's exact marker. */
+export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPort {
+  private readonly channels = new Map<string, GuildBasedChannel>();
+  private loaded = false;
+  private readonly permissionOverwrites?: Array<{ id: string; type: number; allow: bigint; deny: bigint }>;
+
+  constructor(private readonly guild: Guild, sourceChannel?: TextChannel) {
+    this.permissionOverwrites = sourceChannel?.permissionOverwrites.cache.map((overwrite) => ({
+      id: overwrite.id,
+      type: overwrite.type,
+      allow: overwrite.allow.bitfield,
+      deny: overwrite.deny.bitfield,
+    }));
+  }
+
+  async ensureCategory(input: { workflowId: string; name: string; existingId?: string }): Promise<string> {
+    await this.loadChannels();
+    const current = input.existingId ? this.channels.get(input.existingId) : [...this.channels.values()].find((channel) =>
+      channel.type === ChannelType.GuildCategory && channel.name === input.name);
+    if (current) {
+      if (current.type !== ChannelType.GuildCategory || current.name !== input.name || current.guildId !== this.guild.id) {
+        throw new Error("workflow_category_binding_conflict");
+      }
+      return current.id;
+    }
+    const created = await this.guild.channels.create({
+      name: input.name,
+      type: ChannelType.GuildCategory,
+      reason: `project workflow ${input.workflowId}`,
+      ...(this.permissionOverwrites ? { permissionOverwrites: this.permissionOverwrites } : {}),
+    });
+    this.channels.set(created.id, created);
+    return created.id;
+  }
+
+  async ensureTextChannel(input: {
+    workflowId: string;
+    categoryId: string;
+    key: ProjectWorkflowChannelKey;
+    name: string;
+    existingId?: string;
+    marker: string;
+  }): Promise<string> {
+    await this.loadChannels();
+    const matches = input.existingId
+      ? [this.channels.get(input.existingId)].filter((channel): channel is GuildBasedChannel => channel !== undefined)
+      : [...this.channels.values()].filter((channel) => channel.parentId === input.categoryId && channel.name === input.name);
+    if (matches.length > 1) throw new Error("workflow_channel_ambiguous");
+    const current = matches[0];
+    if (current) {
+      if (current.type !== ChannelType.GuildText || current.parentId !== input.categoryId
+        || current.name !== input.name || current.topic !== input.marker || current.guildId !== this.guild.id) {
+        throw new Error("workflow_channel_binding_conflict");
+      }
+      return current.id;
+    }
+    const created = await this.guild.channels.create({
+      name: input.name,
+      type: ChannelType.GuildText,
+      parent: input.categoryId,
+      topic: input.marker,
+      reason: `project workflow ${input.workflowId} channel ${input.key}`,
+    });
+    this.channels.set(created.id, created);
+    return created.id;
+  }
+
+  private async loadChannels(): Promise<void> {
+    if (this.loaded) return;
+    const channels = await this.guild.channels.fetch();
+    for (const channel of channels.values()) if (channel) this.channels.set(channel.id, channel);
+    this.loaded = true;
+  }
+}
+
+export interface ProjectWorkflowSpace {
+  workflowId: string;
+  categoryId: string;
+  categoryName: string;
+  channels: Record<ProjectWorkflowChannelKey, string>;
+  workflow: ProjectWorkflow;
+}
+
+export async function provisionProjectWorkflowSpace(input: {
+  store: SQLiteProjectWorkflowStore;
+  port: ProjectWorkflowDiscordPort;
+  workflowId: string;
+  guildId: string;
+  actorId: string;
+  now?: number;
+}): Promise<ProjectWorkflowSpace> {
+  const workflow = input.store.get(input.workflowId);
+  if (!workflow) throw new Error("workflow_not_found");
+  if (workflow.ownerId !== input.actorId) throw new Error("owner_only");
+  if (workflow.guildId !== input.guildId) throw new Error("workflow_guild_mismatch");
+
+  const categoryName = projectWorkflowCategoryName(workflow.title, workflow.id);
+  const categoryId = await input.port.ensureCategory({
+    workflowId: workflow.id,
+    name: categoryName,
+    ...(workflow.categoryId ? { existingId: workflow.categoryId } : {}),
+  });
+  const channels = {} as Record<ProjectWorkflowChannelKey, string>;
+  for (const [key, name] of Object.entries(PROJECT_WORKFLOW_CHANNELS) as Array<[ProjectWorkflowChannelKey, string]>) {
+    const existingId = workflow.channels?.[key];
+    channels[key] = await input.port.ensureTextChannel({
+      workflowId: workflow.id,
+      categoryId,
+      key,
+      name,
+      ...(existingId ? { existingId } : {}),
+      marker: `career-project-workflow:${workflow.id}:${key}`,
+    });
+  }
+
+  const sameBinding = workflow.categoryId === categoryId
+    && (Object.keys(channels) as ProjectWorkflowChannelKey[]).every((key) => workflow.channels?.[key] === channels[key]);
+  const saved = sameBinding ? workflow : input.store.setDiscordProject(
+    workflow.id,
+    input.actorId,
+    workflow.version,
+    categoryId,
+    channels,
+    input.now,
+  );
+  return { workflowId: workflow.id, categoryId, categoryName, channels, workflow: saved };
+}
+
+export function projectWorkflowCategoryName(title: string, workflowId: string): string {
+  const safeTitle = z.string().trim().min(2).max(160).parse(title)
+    .replace(/[\r\n\t]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .replace(/[\/:*?"<>|]/gu, "-")
+    .trim()
+    .slice(0, 68);
+  const shortId = z.string().regex(/^[A-Za-z0-9_-]{6,120}$/u).parse(workflowId).slice(-6);
+  return `📁 ${safeTitle} · ${shortId}`;
+}

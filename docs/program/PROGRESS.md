@@ -17,6 +17,13 @@
 - [실패/시정] 최초 typecheck는 Zod record API의 `.min()`/`.strict()` 미지원으로 실패했다. key/value validation을 유지하고 map cardinality를 명시 검사하도록 고쳐 typecheck를 재통과했다. retry backoff와 lease heartbeat를 RED 테스트로 추가한 뒤 통과시켰다.
 - [경계] Discord 채널 생성, GPT/Codex 호출, slash 등록, GitHub API, 서버/운영 연결은 아직 수행하지 않았다. automatic mode는 중단 가능하고 안전한 queued stage만 처리하며 승인 대기 시 자동으로 넘어가지 않는다.
 
+### 2026-12-11 · BOT-03 project space, durable artifacts, owner controls
+
+- [구현] Iseol project convention을 따르는 별도 Discord 프로젝트 공간 provisioner를 추가했다. owner/guild 검증, 채널 marker, 저장된 Discord ID 재사용, 부분 생성 뒤 누락 채널만 복구한다. 기존 `createProjectExperience()`의 부수 효과는 호출하지 않는다.
+- [구현] 워크플로 산출물 본문을 SQLite 원장에 제한 크기로 기록하고, digest 불일치를 거부한다. 카드에는 현재 단계·상태·최근 결과·작업 버전을 표시한다. 버튼 ID가 작업 ID·버전에 묶이고 owner/guild 검증 후 중지·재개·기획 승인·개발 시작만 허용한다. 구버전 버튼은 거부한다.
+- [검증] 앱 경로 `apps/discord`에서 `npm run typecheck` 통과, focused workflow/provisioning/control tests 18/18 통과, `git diff --check` 통과.
+- [다음] 기존 공모전 기획 버튼과 파일 업로드 intake를 workflow 원장·공간·결과 카드에 연결하고, 두 봇의 분리된 GPT 조사/반박 단계를 signal/timeout과 예산 제한으로 구성한다. 이후 Codex 작업 큐, 상호 코드·보안 검토, GitHub read/write approval gate를 연결한다. 실제 Discord/GPT/Codex/GitHub 실행은 계속 하지 않는다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.
