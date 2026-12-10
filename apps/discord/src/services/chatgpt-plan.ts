@@ -6,6 +6,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
+import { readPlanningBrief, type PlanningBrief } from "./planning-brief.js";
 
 const ISSUER = "https://auth.openai.com";
 const AUTH_URL = `${ISSUER}/api/accounts/authorize`;
@@ -39,6 +40,7 @@ export class ChatGPTPlanError extends Error {
 
 export class ChatGPTPlanClient {
   private signInPending = false;
+  private planningBrief?: Promise<PlanningBrief>;
 
   isConnected(name: ChatGPTProfileName): boolean {
     return Boolean(this.readStore().profiles[name]?.scopes.includes("chatgpt.tokens.use.direct"));
@@ -74,14 +76,14 @@ export class ChatGPTPlanClient {
     text: string;
     model?: string;
   }): Promise<{ model: Model; text: string }> {
+    // Read the full founder guide locally before making any model or catalog request.
+    const brief = await this.getPlanningBrief();
     const models = await this.listModels(input.name);
     if (!models.length) throw new ChatGPTPlanError("no_models_available");
     const model = input.model ? models.find((candidate) => candidate.slug === input.model) : models[0];
     if (!model) throw new ChatGPTPlanError("model_not_available");
     const profile = await this.freshProfile(input.name);
-    const instructions = input.purpose === "plan"
-      ? "You are GUINYOON's planning and research assistant. Work in Korean unless asked otherwise. Produce a clear plan, assumptions, acceptance criteria, risks, and next actions. Do not claim you changed files or performed external actions."
-      : "You are GUINYOON's research assistant. Work in Korean unless asked otherwise. Use web search for current or source-dependent facts. Separate verified facts, inference, and unknowns, and include source URLs for factual claims. Do not claim you changed files or performed external actions.";
+    const instructions = buildPlanningInstructions(input.purpose, brief);
     const response = await fetch(`${RESOURCE}/responses`, {
       method: "POST",
       headers: { authorization: `Bearer ${profile.accessToken}`, "content-type": "application/json" },
@@ -89,7 +91,7 @@ export class ChatGPTPlanClient {
         model: model.slug,
         instructions,
         input: [{ role: "user", content: input.text }],
-        ...(input.purpose === "research" ? { tools: [{ type: "web_search" }] } : {}),
+        tools: [{ type: "web_search" }],
         store: false,
         stream: true,
       }),
@@ -98,6 +100,15 @@ export class ChatGPTPlanClient {
     if (!response.ok) throw await responseError(response, "response");
     if (!response.body) throw new ChatGPTPlanError("response_stream_missing");
     return { model, text: await readResponseStream(response.body) };
+  }
+
+  private async getPlanningBrief(): Promise<PlanningBrief> {
+    const pending = this.planningBrief ??= readPlanningBrief();
+    try { return await pending; }
+    catch (error) {
+      if (this.planningBrief === pending) this.planningBrief = undefined;
+      throw error;
+    }
   }
 
   private async signIn(name: ChatGPTProfileName, onAuthorizationReady?: (url: string) => void): Promise<void> {
@@ -199,6 +210,19 @@ export class ChatGPTPlanClient {
     writeFileSync(temporary, ciphertext, { encoding: "utf8", flag: "wx" });
     renameSync(temporary, profilesPath);
   }
+}
+
+export function buildPlanningInstructions(purpose: "plan" | "research", brief: PlanningBrief): string {
+  const role = purpose === "plan"
+    ? "You are GUINYOON's contest planning assistant. Work in Korean unless asked otherwise. Read and apply the full master guide and lite guide before starting. Use web search to verify the official contest page, latest corrections, and provided application form. Shape the draft to the official form's fields, order, length, and evaluation criteria. If the official form cannot be verified, say so and mark form-dependent content as pending. Prepare a draft only; never submit it. Produce assumptions, evidence, acceptance criteria, risks, and next actions."
+    : "You are GUINYOON's contest collection and research assistant. Work in Korean unless asked otherwise. Read and apply the lite guide before collecting information. Use web search to find official contest sources and latest corrections first, then record source URLs, access dates, and document revision dates. Separate verified facts, reported claims, inference, and unknowns. Do not draft unsupported claims or submit anything.";
+  return [
+    role,
+    "Do not claim you changed files or performed external actions.",
+    `Planning reference source: ${brief.sourcePath}`,
+    "<planning-lite-v4.1>", brief.lite, "</planning-lite-v4.1>",
+    ...(purpose === "plan" ? ["<planning-master-v4.1>", brief.master, "</planning-master-v4.1>"] : []),
+  ].join("\n\n");
 }
 
 function requireStringFromFile(value: string): string {
