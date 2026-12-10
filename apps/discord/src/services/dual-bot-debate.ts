@@ -30,6 +30,14 @@ export type DebateStatus = "active" | "owner_decision" | "cancelled";
 export type DebateKind = z.infer<typeof debateTurnSchema>["kind"];
 export type DebateTurn = z.infer<typeof debateTurnSchema> & { sequence: number };
 
+export function expectedDebateKind(session: Pick<DebateSession, "turns" | "nextActor">): DebateKind {
+  const previous = session.turns.at(-1);
+  return !previous ? "proposal"
+    : previous.kind === "challenge" ? "revision"
+      : previous.kind === "revision" ? "review"
+        : session.nextActor === "guinyoon" ? "challenge" : "proposal";
+}
+
 export interface DebateSession {
   id: string;
   subject: string;
@@ -40,6 +48,7 @@ export interface DebateSession {
   channelId: string;
   sourceMessageId: string;
   sourceRevision: string;
+  firstActor?: DebateRole;
   pendingEventId: string;
   status: DebateStatus;
   nextActor: DebateRole;
@@ -54,10 +63,13 @@ export interface DebateSession {
     ownerDecisionRequired: true;
   };
   decision?: { ownerId: string; value: "accept" | "revise" | "reject"; note?: string };
+  stopReason?: "owner_stop";
 }
 
 export interface DebateStore {
   get(id: string): DebateSession | undefined;
+  listActive(): DebateSession[];
+  findByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[];
   findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[];
   put(session: DebateSession): void;
   runExclusive<T>(id: string, operation: () => T): T;
@@ -68,6 +80,11 @@ export class InMemoryDebateStore implements DebateStore {
   get(id: string): DebateSession | undefined {
     const value = this.sessions.get(id);
     return value ? structuredClone(value) : undefined;
+  }
+  listActive(): DebateSession[] { return [...this.sessions.values()].filter((session) => session.status === "active").map((session) => structuredClone(session)); }
+  findByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
+    return [...this.sessions.values()].filter((session) => session.guildId === guildId && session.channelId === channelId && session.sourceMessageId === rootMessageId)
+      .map((session) => structuredClone(session));
   }
   findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
     return [...this.sessions.values()]
@@ -104,6 +121,20 @@ export class SQLiteDebateStore implements DebateStore {
   get(id: string): DebateSession | undefined {
     const row = this.db.prepare("SELECT payload FROM dual_bot_debates WHERE session_id = ?").get(id) as { payload?: string } | undefined;
     return row?.payload ? JSON.parse(row.payload) as DebateSession : undefined;
+  }
+
+  listActive(): DebateSession[] {
+    const rows = this.db.prepare("SELECT payload FROM dual_bot_debates WHERE json_extract(payload, '$.status') = 'active' ORDER BY updated_at, session_id")
+      .all() as Array<{ payload: string }>;
+    return rows.map(({ payload }) => JSON.parse(payload) as DebateSession);
+  }
+
+  findByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
+    const rows = this.db.prepare(`SELECT payload FROM dual_bot_debates
+      WHERE json_extract(payload, '$.guildId') = ? AND json_extract(payload, '$.channelId') = ?
+        AND json_extract(payload, '$.sourceMessageId') = ? ORDER BY updated_at, session_id`)
+      .all(guildId, channelId, rootMessageId) as Array<{ payload: string }>;
+    return rows.map(({ payload }) => JSON.parse(payload) as DebateSession);
   }
 
   findActiveByRoot(guildId: string, channelId: string, rootMessageId: string): DebateSession[] {
@@ -238,6 +269,22 @@ export class DualBotDebate {
     return this.store.runExclusive(sessionId, () => this.decideLocked(sessionId, ownerId, value, note, expectedPendingEventId));
   }
 
+  stop(sessionId: string, ownerId: string, expectedPendingEventId: string): DebateSession {
+    return this.store.runExclusive(sessionId, () => {
+      const session = this.store.get(sessionId);
+      if (!session) throw new Error("debate_not_found");
+      if (session.ownerId !== ownerId) throw new Error("owner_only");
+      if (!expectedPendingEventId || session.pendingEventId !== expectedPendingEventId) throw new Error("stale_debate_stop");
+      if (session.status !== "active") throw new Error("debate_not_active");
+      const stopped = structuredClone(session);
+      stopped.status = "cancelled";
+      stopped.stopReason = "owner_stop";
+      stopped.pendingEventId = randomUUID();
+      this.store.put(stopped);
+      return stopped;
+    });
+  }
+
   private decideLocked(sessionId: string, ownerId: string, value: "accept" | "revise" | "reject", note?: string, expectedPendingEventId?: string): DebateSession {
     const session = this.store.get(sessionId);
     if (!session) throw new Error("debate_not_found");
@@ -269,6 +316,8 @@ export interface DebateAgentContext {
   subject: string;
   taskId: string;
   sourceRevision: string;
+  /** Stable idempotency identity for this actor's response to the pending event. */
+  requestId: string;
   turns: DebateTurn[];
   expectedKind: DebateKind;
   /** Fresh owner mention text for this run; provider adapters decide how to consume it. */
@@ -279,11 +328,12 @@ export interface DebateAgent {
   role: DebateRole;
   discordUserId: string;
   route: { provider: string; model: string; accountRef: string };
-  generate(context: DebateAgentContext): Promise<unknown>;
+  generate(context: DebateAgentContext, signal?: AbortSignal): Promise<unknown>;
 }
 
 export interface DebateRunOptions {
   ownerPrompt?: string;
+  signal?: AbortSignal;
   /** Must durably and idempotently queue the turn by eventId; publication happens separately. */
   onTurn?: (session: DebateSession, turn: DebateTurn) => Promise<void> | void;
 }
@@ -317,20 +367,19 @@ export class DualBotDebateRunner {
       const agent = this.agents[actor];
       if (agent.discordUserId !== session.botUserIds[actor]) throw new Error("debate_agent_identity_mismatch");
       const expectedEventId = session.pendingEventId;
-      const previous = session.turns.at(-1);
-      const expectedKind: DebateKind = !previous ? "proposal"
-        : previous.kind === "challenge" ? "revision"
-          : previous.kind === "revision" ? "review"
-            : actor === "guinyoon" ? "challenge" : "proposal";
+      if (options.signal?.aborted) return session;
+      const expectedKind = expectedDebateKind(session);
       const rawDraft = await agent.generate({
         subject: session.subject, taskId: session.taskId, sourceRevision: session.sourceRevision,
+        requestId: expectedEventId,
         turns: structuredClone(session.turns), expectedKind,
         ...(options.ownerPrompt?.trim() ? { ownerPrompt: options.ownerPrompt.trim().slice(0, 6000) } : {}),
-      });
+      }, options.signal);
       const draft = agentDraftSchema.parse(rawDraft);
       if (draft.kind !== expectedKind) throw new Error("unexpected_agent_turn_kind");
       const current = this.store.get(sessionId);
       if (!current) throw new Error("debate_not_found");
+      if (current.status !== "active") { session = current; break; }
       if (current.pendingEventId !== expectedEventId) {
         session = current;
         continue;

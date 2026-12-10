@@ -16,6 +16,7 @@ export function buildDualBotCommandRegistrationPlan(input: {
   iseol: DebateCommandBotRegistration;
   guinyoon?: DebateCommandBotRegistration;
   standardCommands: unknown[];
+  guinyoonCommands?: unknown[];
   debateCommand: unknown;
 }): DebateCommandRegistrationTarget[] {
   if (input.enabled !== true) {
@@ -44,7 +45,7 @@ export function buildDualBotCommandRegistrationPlan(input: {
       role: "guinyoon",
       token: guinyoon.token,
       applicationId: guinyoon.applicationId,
-      commands: [input.debateCommand],
+      commands: [...(input.guinyoonCommands ?? []), input.debateCommand],
     },
   ];
 }

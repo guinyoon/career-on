@@ -1,7 +1,164 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-02 Codex 누적 사용 토큰 조회
+
+- [구현] `/codex usage`가 현재 오너의 최근 완료 작업 최대 500건 중 Codex CLI가 제공한 구조화 input/output, cached input, reasoning output token 수를 합산한다. CLI metadata가 없는 작업은 보고 건수에서 제외한다.
+- [한계] Codex CLI가 계정 잔여 quota를 제공하지 않으므로 API를 추측하거나 호출하지 않고 “조회 불가”로 표시한다. 외부 Codex 실행은 하지 않았다.
+- [검증] `apps/discord` 위치 확인 후 `npm run typecheck`, `npm run build`, feature-list consistency, `git diff --check` 통과. 테스트는 실행하지 않았다.
+
+### 2026-12-11 · BOT-01 GSMSV 두 서버 연결 준비표
+
+- [문서] 이설 `24160`을 coordinator+Iseol worker, 구인윤 `24136`을 Guinyoon worker+Codex host로 분리한 비밀값 없는 환경 매트릭스를 작성했다. loopback listener와 TLS 경계, 양쪽 별도 GPT OAuth 저장소/암호 키, coordinator 토큰과 worker role 매칭, owner test 순서를 기록했다.
+- [검증 경계] 설정은 feature-off 상태로 남겼다. 실제 서버 `.env`, reverse proxy, Discord 등록, SSH 접속, GPT/Codex 호출, 배포는 하지 않았다.
+
+### 2026-12-11 · BOT-01 구인윤 상태 명령에 역할 서버 상태 표시
+
+- [구현] `/guinyoon status`가 GPT 연결 정보 보유 여부, 구성된 Codex workspace 수, 구인윤 역할 relay의 최근 성공 coordinator 응답과 마지막 안전 오류 코드, 원격 토론 bridge 설정을 표시한다. GitHub/OpenAI 호출은 하지 않으며 실제 Codex 로그인 여부는 미검증임을 구분한다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 실제 서버 상태는 요청하지 않았다.
+
+### 2026-12-11 · BOT-03 공모전 버튼의 단일 GPT fallback 제거
+
+- [수정] 공모전 `기획 시작`은 durable project workflow가 켜지고 창업자 권한이 확인될 때만 프로젝트 공간을 만든다. 설정이 빠지거나 비활성인 서버에서 예전 단일 GPT 초안 경로로 우회하지 않는다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 외부 AI/Discord 호출 없음.
+
+### 2026-12-11 · BOT-03 오너 중지 시 GitHub 조사 요청 취소
+
+- [구현] 프로젝트 조사 중 GitHub 스냅샷 GET에 workflow `AbortSignal`을 전달한다. 오너가 자동 진행을 중단하면 Octokit 요청도 취소하고, 취소를 일반적인 권한/네트워크 오류로 바꿔 GPT 조사를 계속하지 않는다.
+- [동시성] 다른 workflow가 같은 저장소 snapshot을 기다리는 중 한쪽 취소가 다른 쪽을 취소하지 않도록, 취소 가능한 요청은 취소 불가능 요청의 in-flight promise와 공유하지 않는다. 기존 캐시와 durable 시간당 예산은 그대로 적용한다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 실제 GitHub/GPT/Discord 호출은 하지 않았다.
+
+### 2026-12-11 · BOT-03 기획 시작에서 GitHub repo 사전 바인딩
+
+- [구현] `/project brief`에 선택 repository를 추가했다. 창업자가 명시한 값은 기존 GitHub allowlist를 거쳐 project workflow와 먼저 고정한다. 연구 worker는 bound repo가 있는 경우에만 cached/rate-budgeted read snapshot과 security/CI findings를 가져와 prompt에 넣고 finding 원장에 기록한다. 저장소 선택 없이 GitHub GET을 하지 않는다.
+- [경계] GET 실패·비공개 권한 없음·budget 소진은 “경고 없음”으로 해석하지 않고 `unavailable` 문맥을 남긴 채 조사 workflow를 계속한다. artifact binding은 변경되지 않고 승인 후 계획도 덮지 않는다. 실제 GitHub 호출은 하지 않았다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 테스트와 실제 GitHub/GPT/Discord 호출은 하지 않았다. BOT-03/BOT-04는 실제 server/API와 Discord 검수가 남아 `in_progress`다.
+
+### 2026-12-11 · BOT-01 원격 토론 RPC 최소 역할 권한
+
+- [수정] 원격 `/debate` 제어 API는 owner ID 확인에 더해 구인윤 worker credential만 허용한다. 이설 token은 coordinator 내부 동작은 수행하지만 외부 remote-control endpoint를 호출할 수 없다.
+- [검증] `apps/discord`에서 typecheck/build 및 diff 검사 통과. 실제 요청/서버 변경은 없다.
+
+### 2026-12-11 · BOT-01 두 앱 slash 등록 목록 보존
+
+- [원인] dual-app registration plan이 구인윤 앱 명령 전체를 `/debate` 하나로 교체했고, 별도 `register:guinyoon`도 `/debate`를 지웠다. 이를 실행하면 이미 연결한 `/gpt`·`/codex`·`/guinyoon status`가 사라질 수 있었다.
+- [수정] central plan은 구인윤 역할 명령 목록을 별도로 받도록 하고 debate가 켜졌을 때 네 명령을 모두 등록하게 했다. 전용 등록 스크립트는 기존 `/debate` 존재 여부를 읽어 다시 포함한다. 외부 Discord 쓰기 자체는 스크립트 실행에만 발생하며 실행하지 않았다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트와 Discord REST 호출은 하지 않았다. BOT-01은 실제 명령 등록·서버 검수가 남아 `in_progress`.
+
+### 2026-12-11 · BOT-03 승인 전 GitHub evidence를 기획 workflow에 연결
+
+- [구현] owner-only `/project github-review`의 허용 repo snapshot을 current workflow의 `research` artifact로 선택 첨부한다. issue/PR/check/security finding, endpoint unavailable, capture time과 GitHub 근거 URL을 요약하고 SHA-256을 저장한다. workflow stage가 `research` 또는 `debate`이고 아직 `running`인 동안에만 첨부한다.
+- [경합·승인] artifact attach는 workflow version을 올리고 이전 lease를 제거해 해당 version에서 실행 중인 GPT 결과가 commit되지 않게 한다. stale worker가 끝나면 최신 artifact로 다시 claim한다. 같은 snapshot은 ref/digest 멱등 처리한다. 승인 단계 이후 실행한 읽기 검수는 원장 finding만 갱신하고 승인 계획은 건드리지 않는다.
+- [경계] 기존 allowlist, 20분 cache, 시간당 55-unit read budget, HTTPS GitHub GET만 재사용한다. 실제 API 조회·GitHub 쓰기·AI 호출은 없었다. 구현은 feature flags default-off.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build`, feature-list 일관성 검사, `git diff --check` 통과. 테스트는 추가·실행하지 않았다. BOT-03/BOT-04는 live API·실 Discord 화면과 server QA가 남아 `in_progress`다.
+
+### 2026-12-11 · BOT-01 양쪽 앱 토론 명령 + 오너 중지
+
+- [구현] 분리 coordinator 사용 시 구인윤 전용 앱의 `/debate start|result|stop|decide`를 HTTPS 역할 worker credential로 이설 coordinator에 전달한다. Discord interaction owner ID는 coordinator의 owner allowlist에서 다시 확인하고 worker ID도 bearer token에 묶인 값과 대조한다. 역할/GPT 계정·세션·프로젝트 channel은 기존 durable debate session을 공유한다.
+- [안전] `/debate stop`은 현재 `pendingEventId`와 일치할 때만 active session을 중지하고 pending event를 교체해 늦은 GPT 응답을 거부한다. 대기/leased GPT task도 취소 상태로 바꾸며 worker의 상태 감시가 provider AbortSignal까지 전달한다. `revise` 결정은 자동 검토를 다시 시작한다. coordinator 재시작은 active session을 불러와 같은 role-task idempotency key로 이어가며, 같은 Discord root message의 원격 start 재전달은 기존 session으로 귀결된다. 모든 coordinator/worker/remote command는 default off다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트·실 Discord 명령 등록·실AI 호출·서버 변경은 하지 않았다.
+- [남음] Discord 등록/버튼·message 권한·학교 서버 TLS 경로, 장시간 restart/pause/resume 검수 및 독립 리뷰는 미완료. API 경로는 `127.0.0.1` 기본이며 서버 설정에 맞춘 reverse proxy가 별도 필요하다. BOT-01은 계속 `in_progress`다.
+
+### 2026-12-11 · BOT-01 coordinator 기반 `/debate` 및 명시 멘션 연결
+
+- [구현] 한 bot coordinator에서 `/debate start` 자동 실행을 추가했다. 이설/구인윤 GPT 발언은 별도 role task로 각 서버 profile에 전달하고, outbox event·root·reply ID·역할을 묶어 해당 bot 계정으로 발행한다. `MessageCreate` 명시 멘션은 active session/root/owner/다음 차례가 일치할 때만 같은 runner를 호출한다. 결과 발행 ack는 task settlement callback으로 outbox에 반영한다. 오너는 `/debate result`에서 상태를 확인하고 필요한 경우 수동 GPT fallback을 쓸 수 있다.
+- [활성화 경계] `ROLE_TASK_DEBATE_ENABLED=true`와 coordinator가 모두 있을 때만 Iseol coordinator listener가 붙는다. 토론 turn runner와 Discord publisher worker는 역할별 authenticated queue를 쓴다.
+- [검증] `apps/discord`에서 typecheck/build 통과. 테스트 미실행. 실제 Discord 메시지 관찰·명령 등록·GPT 호출·학교 서버 설정은 하지 않았다.
+- [미완] GUINYOON 전용 app에서 시작하는 `/debate` interaction은 coordinator RPC에 미연결이다. 실제 message content intent, 양 bot channel 권한, worker disconnect/cancel, TLS reverse proxy, end-to-end 화면 검수 및 독립 검토가 남아 BOT-01/02 상태는 `in_progress`다.
+
+### 2026-12-11 · BOT-01 worker credential binding 보강
+
+- [수정] task claim body의 `workerId`가 bearer credential에 고정된 역할/worker identity와 일치하는지 coordinator가 확인한다. coordinator는 역할별 worker ID를 명시 env 또는 `iseol-server`/`guinyoon-server` 기본값으로 바인딩한다.
+- [검증] 앱 위치 확인 후 typecheck/build, feature-list, diff checks 통과. 테스트는 미실행.
+
+### 2026-12-11 · BOT-01 workflow 결과를 역할별 Discord bot으로 게시
+
+- [구현] project workflow publisher는 분리 coordinator mode에서 research를 GUINYOON, 토론 각 차례를 실제 이설/구인윤 역할별 `discord.publish` task로 분리한다. 리뷰의 Codex 결과와 GPT 독립 의견도 역할에 맞춰 게시한다. 각 server의 Discord worker는 자신의 client로만 발언하고 event marker·idempotency key로 재시도를 막으며 `allowedMentions`를 비운다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 테스트는 추가·실행하지 않았다.
+- [미완] 기존 standalone `/debate` start/result·명시 멘션 inbox는 여전히 same-process two-client runtime이라 분리 서버 토론 경로에 붙지 않았다. 실제 Discord 채널 권한·메시지 검수, coordinator proxy/env 설정, 계정·worker 운영 검수도 남아 있다. 기본 비활성 및 외부 요청 미실행 유지.
+- [다음] direct debate command/mention route를 같은 원장에 연결하고, 취소·재시작·결과 불명에 대한 synthetic 검수와 API/worker 계약 검토를 이어간다.
+
+### 2026-12-11 · BOT-01 두 서버 역할 작업 브리지 기초 · `feat/BOT-01-model-adapter`
+
+- [발견] 기존 `DualBotDebateApplication`은 두 Discord client와 SQLite를 한 Node 프로세스에서 사용한다. 별도 학교 서버 배치에서는 공통 작업 ID와 저장소가 공유되지 않으므로 단일 프로세스 wiring만으로는 목표를 만족하지 못한다.
+- [구현] SQLite 역할 task 원장, 역할 토큰 인증 API, HTTPS outbound poller를 추가했다. project workflow는 역할별 GPT 연구·토론·리뷰 task를 enqueue하고 결과를 artifact로 받는다. Codex 개발·보안·코드 리뷰는 승인 기획 원문 SHA-256, owner, workflow version에 결합해 구인윤 역할로 enqueue하고, 구인윤 worker의 existing Codex job service가 allowlisted workspace로 실행한다. 취소 상태 감시와 lease renewal도 추가했다. 만료 lease는 외부 실행 결과가 모호하므로 `uncertain`으로 남기고 자동 재실행하지 않는다. coordinator·worker 시작 gate는 기본 off이며 HTTP bind 기본값은 loopback이다.
+- [검증] `apps/discord` 위치 확인 후 `npm run typecheck`, `npm run build` 통과. `node scripts/check-feature-list.mjs` 일관성 검사와 `git diff --check` 통과. 테스트는 추가·실행하지 않았다.
+- [미완] 기존 `/debate`의 직접 세션·멘션을 분리 원장/outbox로 라우팅, GitHub 이슈/보안 finding의 프로젝트 workflow 연결, TLS reverse proxy·양 서버 env, 실제 restart/취소/Discord 화면 검수가 남아 BOT-01/02/03/04 `in_progress` 유지. 실제 GPT/Codex inference, Discord/GitHub 쓰기, 서버 활성화는 하지 않았다.
+- [다음] direct debate/outbox 연결과 workflow 프로젝트 채널/공동 결과 UX를 이어 만들고, 코드 전반의 재시작·취소 경계를 점검한다. 이후 외부 계정·서버 설정이 필요한 항목만 명확히 인수인계한다.
+
 세션마다 한 항목을 **맨 위에** 추가한다. 작업 상태의 원본은 feature-list.json이고, 여기에는 무엇을 했고, 무엇을 확인했고, 무엇이 남았는지를 적는다.
 형식: 날짜 · 작업자 · 단계 / 한 일 / 확인한 증거 / 결정·발견 / 다음
+
+### 2026-12-11 · BOT-01/BOT-02 실제 역할 계정 모델 라우팅 · 작업 worktree
+
+- [원인] dual-bot debate가 기존 role adapter를 거쳐도 `index.ts`의 GPT callback이 항상 `in_house_gpt_program_adapter_not_connected`를 던졌고, 고정 `gptConnected` boolean은 프로세스 시작 뒤 OAuth 연결을 반영하지 못했다. 추가로 각 프로필에 존재한다는 보장이 없는 `gpt-iseol`/`gpt-guinyoon` 슬러그를 강제해 기본 역할도 정상 모델 선택이 불가능했다.
+- [구현] 같은 ChatGPT client를 `/gpt`, 프로젝트 workflow, debate router가 공유한다. 역할별 `iseol`/`guinyoon` 프로필 연결 상태를 요청마다 확인하고, 기본 GPT와 허용 목록 모델을 각각 해당 프로필의 실제 모델 목록/Responses 경로에 연결했다. `/gpt plan`·`/gpt research`도 Discord application ID에 맞춰 프로필을 선택하고 모르는 앱은 거부한다. 이설 공모전 버튼은 이설 프로필을 사용한다. Debate purpose는 계획 ZIP을 요구하지 않고 웹 검색 도구를 붙이지 않으며, 자료·이전 발언을 불신 입력으로 취급하고 JSON turn 출력만 지시한다. 두 역할은 모델 ID를 공유할 수 있지만 Discord identity와 GPT account reference는 계속 달라야 한다.
+- [검증] `apps/discord`에서 라우팅·debate focused 6/6, GPT command focused 2/2, 전체 테스트 490/490, `npm run typecheck`, `npm run build` 통과. 회귀 실행에서 발견된 workflow planning fixture의 Discord category/control-card binding 누락을 테스트 준비 단계에 반영했다. 가짜 adapter만 사용했으며 ChatGPT 네트워크 요청·추론·Discord 로그인/등록·Codex 실행은 하지 않았다.
+- [경계/다음] 사용자가 각각 `/gpt connect`로 두 프로필을 연결하고 `/debate` 런타임을 명시 활성화하기 전에는 실토론이 동작하지 않는다. BOT-01/BOT-02는 Discord 양 앱 명령 등록·실기기/실계정 검수와 Codex-개발 흐름의 실제 안전 검수 때문에 `in_progress` 유지. 자동 워크플로·GitHub 경로의 경계 점검과 전체 변경 review를 이어서 한다.
+
+### 2026-12-11 · BOT-03/BOT-04 kickoff · local worktree `career-on-BOT-01-model-adapter`
+
+- [범위] 창업자 요청에 따라 공모전/기획서 → 근거 조사 → 이설·구인윤 검토 → 오너 승인 → Codex 개발 → 상호 리뷰·보안·트러블슈팅 흐름과 멈출 때까지 안전 범위 작업을 잇는 자동 모드, GitHub 이슈/PR/security 활용을 BOT-03/04와 REQ-MRO-013~018로 분리 등록했다.
+- [설계] 이설 `createProjectExperience()`는 캘린더, Discord/GitHub webhook, review workflow 등 부수 효과가 있으므로 그대로 호출하지 않는다. 채널 convention만 참고하고 project-scoped 공간과 기록은 별도 idempotent provisioner로 만든다. 자동 모드는 owner stop/approval/budget/failure gate를 우회하지 않는다. GitHub write는 정확한 repo/action/version/payload digest에 결합한 owner action으로 둔다.
+- [입력/경계] 사용자 제공 기획-v4.1 ZIP과 수집-v1.2 ZIP을 읽기 전용으로 확인했다. 실제 provider/Discord/GitHub 호출·로그인·등록·배포·외부 write는 수행하지 않는다. 기존 서버/백업/original/upstream은 건드리지 않는다.
+- [다음] 단계 1 durable workflow state/lease/idempotency와 stop/resume tests부터 BOT-03을 구현한다. 이어 project channel provisioning, research/debate/owner/development handoff, auto runner, BOT-04 GitHub/security gates를 순차 구현한다. 검증 후 독립 whole-branch review를 거쳐 push 승인 대기 상태로 남긴다.
+
+### 2026-12-11 · BOT-03 durable workflow foundation
+
+- [구현] `project-workflow.ts`에 SQLite workflow ledger, idempotency key, optimistic version, stage DAG, owner-only stop/resume/plan approval/development approval, plan digest binding, bounded transition receipts, fenced lease claim/renewal, 3-attempt exponential retry를 추가했다. `project-workflow-worker.ts`는 injected handlers만 호출하고 owner gate에서 멈춘다. DB claim/worker는 실제 provider나 Discord를 호출하지 않는다.
+- [검증] `apps/discord` focused `node --import tsx --test tests/project-workflow.test.ts` 11/11 통과. `npm run typecheck` 통과. Full package `npm test`와 `npm run build`를 이어 확인한다.
+- [실패/시정] 최초 typecheck는 Zod record API의 `.min()`/`.strict()` 미지원으로 실패했다. key/value validation을 유지하고 map cardinality를 명시 검사하도록 고쳐 typecheck를 재통과했다. retry backoff와 lease heartbeat를 RED 테스트로 추가한 뒤 통과시켰다.
+- [경계] Discord 채널 생성, GPT/Codex 호출, slash 등록, GitHub API, 서버/운영 연결은 아직 수행하지 않았다. automatic mode는 중단 가능하고 안전한 queued stage만 처리하며 승인 대기 시 자동으로 넘어가지 않는다.
+
+### 2026-12-11 · BOT-03 project space, durable artifacts, owner controls
+
+- [구현] Iseol project convention을 따르는 별도 Discord 프로젝트 공간 provisioner를 추가했다. owner/guild 검증, 채널 marker, 저장된 Discord ID 재사용, 부분 생성 뒤 누락 채널만 복구한다. 기존 `createProjectExperience()`의 부수 효과는 호출하지 않는다.
+- [구현] 워크플로 산출물 본문을 SQLite 원장에 제한 크기로 기록하고, digest 불일치를 거부한다. 카드에는 현재 단계·상태·최근 결과·작업 버전을 표시한다. 버튼 ID가 작업 ID·버전에 묶이고 owner/guild 검증 후 중지·재개·기획 승인·개발 시작만 허용한다. 구버전 버튼은 거부한다.
+- [검증] 앱 경로 `apps/discord`에서 `npm run typecheck` 통과, focused workflow/provisioning/control tests 18/18 통과, `git diff --check` 통과.
+- [다음] 기존 공모전 기획 버튼과 파일 업로드 intake를 workflow 원장·공간·결과 카드에 연결하고, 두 봇의 분리된 GPT 조사/반박 단계를 signal/timeout과 예산 제한으로 구성한다. 이후 Codex 작업 큐, 상호 코드·보안 검토, GitHub read/write approval gate를 연결한다. 실제 Discord/GPT/Codex/GitHub 실행은 계속 하지 않는다.
+
+### 2026-12-11 · BOT-03 planning brief intake
+
+- [구현] Discord CDN에서만 HTTPS 첨부를 가져오고 `.md`/`.txt` UTF-8 파일을 300 KB로 제한한다. redirect, 외부 host, 지원하지 않는 MIME/확장자, 빈·이진 파일은 거부한다. 기획서 본문은 오너 소유의 `brief` workflow artifact에 SHA-256과 함께 영속 저장한다.
+- [검증] `apps/discord`의 `npm run typecheck` 통과, workflow·Discord 공간·버튼·파일 입력 집중 테스트 21/21 통과, `git diff --check` 통과.
+- [다음] 입력을 Discord `/project` UX와 기존 공모전 `기획 시작` 버튼에 잇고, 요청된 GPT 두 계정 연구·상호 토론과 Codex 개발 job을 workflow stage handler에 연결한다. 실제 호출은 하지 않는다.
+
+### 2026-12-11 · BOT-03 dual-account research and planning stages
+
+- [구현] injectable workflow handler를 추가했다. 구인윤 GPT 계정이 출처·첨부 기반 조사를 하고, 이설↔구인윤이 4회 정해진 왕복(반박→계획 제안→레드팀→최종안)으로 기획을 다듬는다. 호출 수는 제한되며, 결과가 계획 승인 단계에 도착하면 자동 worker는 멈춘다. GPT 요청은 owner stop/timeout AbortSignal을 전달한다. 개발/보안/코드 리뷰는 host가 주입한 Codex 실행기로만 처리한다.
+- [검증] `apps/discord` typecheck 통과. GPT를 모의 응답으로 대체한 workflow 통합 검증과 upload/store/engine 테스트 16/16 통과. 실제 GPT나 Codex 호출은 하지 않았다.
+- [다음] 이 handler를 오너 전용 `/project` 기획 첨부와 공모전 버튼에 연결하고, 등록되지 않은 명령의 REST 등록은 하지 않는다. Codex JobService 및 GitHub 읽기 전용 검토/오너 write 승인 게이트를 이어 붙인다.
+
+### 2026-12-11 · BOT-03 bounded automatic troubleshooting
+
+- [구현] 코드 리뷰가 수정 필요를 반환하면 workflow가 Codex troubleshooting → 보안 재검토 → 코드 리뷰로 되돌아가게 했다. 자동 수정 반복은 최대 3회이며 남은 지적이 있으면 `troubleshooting_budget_exhausted`로 자동 일시 정지한다. 오너가 현재 버전의 재개 버튼을 눌러야 다시 진행한다.
+- [검증] `apps/discord` typecheck 통과, workflow/계획·버튼 테스트 17/17 통과. 세 번의 수정 pass 이후 추가 루프가 멈추는 synthetic SQLite 테스트를 포함한다.
+- [다음] 리뷰 결과의 `needsChanges` 구조화 계약을 실제 Codex job output에 결합하고, runtime을 Discord project/contest UI에 연결한다.
+
+### 2026-12-11 · BOT-03 Discord and provider runtime integration
+
+- [구현] 오너 전용 `/project brief`(MD/TXT 첨부)와 기존 공모전 `기획 시작` 버튼을 SQLite workflow로 연결했다. 공모전/첨부 출처와 hash를 기록하고 Iseol-style project category, overview/spec/research/discussion/development/security/review channels, 현재 버전 제어 카드를 만든다. 채널 생성은 source text channel의 permission overwrite를 복사한다.
+- [구현] `PROJECT_WORKFLOW_ENABLED`(기본 false), `PROJECT_WORKFLOW_DATABASE`로 host worker를 opt-in 연결했다. worker는 두 GPT profile의 조사·4턴 토론 뒤 계획 승인에서 정지하고, 개발 시작 승인을 받은 후 기존 Codex JobService에 allowlisted implement/security/review job을 보낸다. 최종 코드 검토는 Codex→Iseol GPT→GUINYOON GPT 순서로 독립 판정한다. 작업 카드 stop은 GPT signal과 Codex cancel을 전달한다. 결과는 SQLite 원장과 event marker 포함 Discord project channels에 게시된다.
+- [안전성] API/Discord 명령 등록·로그인·실제 GPT/Codex 요청은 수행하지 않았다. 설정 기본 비활성, profile/owner/Codex workspace 부재 시 실패 폐쇄, stale version/guild/owner 거부, 결과/첨부 크기 제한, workflow 실패 재시도 상한, 3회 자동 수정 상한을 유지한다.
+- [검증] 앱 폴더 `apps/discord`에서 `npm run typecheck`, `npm run build`, `npm test` 468/468 통과. root에서 `node scripts/check-feature-list.mjs` 125항목 통과, `git diff --check` 통과. workflow 관련 focused 테스트는 분리 계정 토론, 승인 gate, stop cancellation, upload digest/host 제한, version-bound button, 최대 troubleshooting loop를 검증한다.
+- [다음] BOT-04: allowlist-bound GitHub read snapshot, security/CI evidence aggregation, exact payload digest owner gate, idempotent issue creation/retry를 구현한다. 이어 whole-branch independent review; 실환경 등록·테스트는 별도 승인/설정 필요.
+
+### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
+
+- [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.
+- [검증] `apps/discord` focused Codex/config 32/32, 전체 `npm test` 432/432, `npm run typecheck`, `npm run build` 종료 0. feature-list 123항목 검사와 `git diff --check` 통과. `codex login status`는 ChatGPT 로그인됨을 반환했지만 실제 모델 호출은 하지 않았다. Discord 로그인·명령 등록·비밀 환경설정 변경도 하지 않았다.
+- [경계/다음] `.env`에서 `CODEX_EXECUTION_ENABLED=true`, `MODEL_OWNER_DISCORD_IDS`, `CODEX_WORKSPACES`와 필요한 경우 `CODEX_MODEL_WORKSPACE`를 직접 설정하고 봇을 다시 켜야 실사용 가능하다. workspace 내부 읽기/쓰기는 사용자가 Codex에 맡긴 범위에 따라 발생한다. BOT-02는 GPT provider 연결과 실제 Discord `/codex`·`/model` live 확인이 남아 `in_progress`다.
+
+### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 worktree
+
+- [구현] `/debate` 시작·결과 화면에 이설/구인윤 역할별 버튼을 추가했다. 현재 차례 버튼만 활성이고, 프롬프트는 각 role의 별도 accountRef/model 표식으로 만들어진다. 오너 전용 modal 제출은 session·pending event·next actor·expected turn kind를 다시 확인하고 기록한 뒤 발언을 해당 bot client 발행 outbox에 넣는다.
+- [검증] discord.js InteractionCreate 버튼/모달 합성 흐름, 수동 turn/stale event/오너 거부 focused 10/10; `apps/discord` 전체 `npm test` 426/426, `npm run typecheck` 통과. 실제 토큰·Discord 로그인·AI 호출 없이 수행했다.
+- [결정/경계] 공식 discord.js interaction 패턴에 맞춰 버튼 클릭은 owner 권한을 매번 검사하고 modal은 버튼 interaction의 첫 응답으로 열며 modal submit을 전역 InteractionCreate에서 처리한다. accountRef는 표식이라 ChatGPT 계정을 자동 전환하지 않는다. 이는 Plus 수동 복사/붙여넣기 흐름이며 봇 간 실AI 자동 대화는 아직 provider 연결이 필요하다. Codex 개발 실행은 별도 `/codex` 경로다. BOT-01은 `in_progress`.
+
+### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 worktree
+
+- [구현] 각 DebateAgent를 기존 `ModelRequestRouter`의 역할별 계정/model 선택에 연결했다. pending event+역할로 멱등 요청 ID를 만들고 JSON turn·예상 차례를 검증한다. `index.ts`는 `DUAL_BOT_DEBATE_ENABLED=true`일 때만 별도 구인윤 Discord Client를 로그인하고, 설정된 두 앱 ID 확인 뒤 listener를 붙인다. secondary 로그인·ID·app 시작 실패는 secondary를 정리하고 기존 이설 실행을 유지한다. 기본값은 계속 비활성이다.
+- [검증] adapter focused 4/4, host focused 4/4, `apps/discord` 전체 `npm test` 423/423, `npm run typecheck`, `npm run build` 종료 0. 루트 `npm run verify` 종료 0: 본체 1185개 중 1172 통과·0 실패·13 skip, MCP 26/26, CLI 35/35, 브라우저 확장 34/34. feature-list check 및 `git diff --check` 통과.
+- [경계/다음] 합성 client만 썼으며 Discord 계정 로그인·slash 등록·GPT API/프로그램 호출·Codex 실행·token·운영 활성화는 없었다. 기존 GPT callback은 아직 throw하는 미연결 adapter라 토론 시작과 client wiring은 됐어도 실제 봇 간 모델 발언은 불가하다. BOT-01은 `in_progress`; 다음은 기존 GPT 프로그램의 안전한 연결 방식과 시작/종료 수명주기를 검증한다. live test가 필요해지면 Discord 두 bot token과 기존 GPT 연결 경로를 요청하고, 이 데모에는 Codex CLI 로그인이 필요 없다.
 
 ### 2026-12-10 · BOT-01 dual-app command registration plan · `824d6a7`
 
@@ -1078,3 +1235,25 @@
 - B1: git 작성자 정보 → 기준선 커밋(S0-01) → develop 생성(S0-10).
 - 명세 문서들의 독립 리뷰. Mermaid 렌더링은 미검증이다.
 - S0 완료 후 P0 시작: P0-04 이설 테스트, P0-01 계약, P1-A·P1-B 결함 수정을 병렬로 진행한다.
+## 2026-12-11 · BOT-04 GitHub project context (read-only first)
+
+**구현**
+- 프로젝트 GitHub 조회 전용 Octokit 어댑터를 추가했다. 읽는 저장소는 환경변수 allowlist에 정확히 등록된 것만 허용하고, 별도 `GITHUB_READONLY_TOKEN`만 사용한다. 토큰이 없어도 공개 저장소 GET만 가능하다.
+- 저장소별 20분 SQLite cache와 시간당 55 request-unit durable budget을 둬서 rate limit을 보수적으로 관리한다. issue/PR/check/Dependabot/code-scanning 조회는 개수와 문자열 길이를 제한하고, 선택 보안 endpoint 권한 실패는 독립적으로 `unavailable` 처리한다.
+- `/project github-review`는 서버·창업자·workflow 소유권을 확인한 뒤 workflow와 저장소를 불변 바인딩한다. 이슈/PR 원문을 공개하지 않고 제한된 제목·상태만 ephemeral 응답으로 보여주며 mention parsing을 끈다.
+- 기능은 `PROJECT_GITHUB_REVIEW_ENABLED=false` 기본이며, live GET/Discord 등록/쓰기 API를 호출하지 않았다.
+- `issue-draft`는 별도 `PROJECT_GITHUB_WRITES_ENABLED=false` 기본이다. workflow/repo/action/버전/전체 payload SHA-256을 고정해 창업자 전용 확인 버튼을 내고, 실행권을 DB에서 단 한 번 claim한다. GitHub 응답이 불확실하면 POST를 재시도하지 않고 수동 확인 상태로 둔다. 같은 payload 초안은 중복 생성하지 않는다.
+- 보안 경고와 실패 CI를 workflow-scoped finding으로 durable upsert한다. alert/PR head SHA로 중복 키를 만들고 심각도, provider evidence, GitHub source link, 고정된 다음 조치를 남긴다. upstream 경고 해제/CI 회복만으로 finding을 자동 종료하지 않는다.
+
+**검증**
+- `apps/discord`: read/config/finding/issue/PR draft 집중 테스트 31/31 통과.
+- 앱 경로에서 직렬 `npm test -- --test-concurrency=1` 결과 485/485 통과, `npm run typecheck`, `npm run build` 통과.
+
+**남음**
+- Discord 검수 UX/UI 등록은 코드상 연결했고 issue/PR draft는 초안·현재 버전/digest/owner 확인·1회 claim·불확실 응답 무재시도까지 구현했다. live command registration 및 실제 승인 흐름은 미검증이다.
+- BOT-04는 여전히 `in_progress`; 실제 API/등록/서버 검수는 미실행이다.
+
+## 2026-12-11 · BOT-03 provisioning race guard
+
+- worker가 workflow DB에 category, overview channel, control message ID가 기록되기 전에는 claim하지 않도록 했다. Discord 공간 생성 도중 research가 먼저 끝나 결과 메시지가 빠지는 순서 경쟁을 막는다.
+- 앱 경로의 workflow store/Discord controls/provisioning 집중 테스트 20/20, typecheck 통과. 채널/카드 준비 전에 중단된 workflow는 자동 실행하지 않고 owner가 복구해야 한다.

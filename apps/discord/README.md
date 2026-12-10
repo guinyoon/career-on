@@ -58,7 +58,11 @@ npm run debate:demo
 npm run debate:demo -- --session <세션ID>
 ```
 
-이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 실제 계정이 구성된 경우 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 현재 두 Discord Client, agent provider, `onMention` 구현은 주입되지 않았으므로 bridge는 시작되지 않으며 실제 Discord 로그인·모델 응답은 없다.
+이 시뮬레이터는 토론 규칙과 저장 복구를 확인하는 도구다. `dual-bot-discord-bridge.ts`는 사람 또는 상대 bot의 명시 멘션만 받도록 transport adapter를 제공하고, 둘을 동시에 언급하거나 제3 봇/자기 멘션/중복 이벤트를 무시한다. 운영 시작점은 기본 비활성이다. `DUAL_BOT_DEBATE_ENABLED=true`일 때만 이설 계정 확인 뒤 별도 구인윤 Client를 로그인하고, 두 앱 ID를 검증한 후 토론 listener를 붙인다. 2차 로그인·identity·application 시작 실패는 구인윤 Client를 정리하고 이설을 계속 실행한다. 현재 GPT provider callback은 의도적으로 미연결이므로 실제 모델 발언은 아직 되지 않는다.
+
+`dual-bot-debate-model-adapter.ts`는 토론 역할별로 분리된 GPT route를 기존 `ModelRequestRouter`에 전달하고 JSON turn 형식이 맞지 않으면 해당 발언을 거부한다. 역할별 profile이 연결된 요청에서는 `ChatGPTPlanClient`가 그 profile의 GPT 계정을 사용한다. 토론 자동 실행과 두 bot client listener는 별도 기본 비활성 gate를 유지한다.
+
+토론 메시지의 역할별 버튼은 현재 차례에 해당하는 이설 또는 구인윤의 수동 GPT 프롬프트를 보여준다. 오너가 해당 GPT 계정을 직접 선택해 응답 JSON을 가져오면 모달로 제출하고, 서버는 오너·세션·현재 pending event·기대 turn kind를 다시 검증한 뒤 그 봇의 Discord client로 발언을 발행한다. 버튼의 `accountRef`는 라우팅 표식이며 ChatGPT 로그인 세션을 자동 선택하지 않는다. 이는 기존 Plus 수동 복사/붙여넣기 경로를 토론 UX에 적용한 것으로 AI 호출은 하지 않는다. Codex 작업은 이 GPT 토론 흐름과 분리된 `/codex` 명령이다.
 
 모바일 원격 운영의 공통 원장(`mobile-command-ledger.ts`), 인증 콜백을 받는 HTTP handler(`mobile-command-api.ts`), PC 쪽 HTTPS outbound client(`mobile-outbound-relay.ts`)를 구현했다. API는 모바일 명령 제출·소유자 확인·상태 조회와 PC heartbeat/claim/result를 SQLite 원장에 연결한다. PC client는 로컬 listener를 열지 않고 heartbeat→claim→allowlist handler→result 순서로 동작하며 idle 대기·최대 30초 재시도·취소 신호를 지원한다. `MOBILE_OPS_OWNER_API_TOKEN` 또는 PC worker 자격 증명을 설정하면 기존 integration server에 handler가 주입되며 기본은 `/v1/mobile`·`/v1/remote`를 닫는다. 공통 entry `POST /v1/mobile/entry`는 token에서 유래한 source로 Jebris/portal/Discord/CLI/MCP 입력을 같은 catalog·scope·TTL·idempotency 검증에 통과시킨다. Jebris token(`MOBILE_OPS_JEBRIS_API_TOKEN`)은 정확히 하나의 Discord owner ID 또는 별도 owner API token이 있어야 허용되고 `command:approve` scope를 받지 않는다. 기본 설정은 비어 있으며 endpoint는 비활성이다. server 기본 bind는 127.0.0.1이고, 외부 연결에는 승인된 HTTPS reverse proxy가 별도로 필요하다. 실제 token·proxy·PC worker handler 설정은 하지 않았고 외부 배포도 하지 않았다. API 통합 테스트는 가짜 토큰과 `127.0.0.1` 임시 포트만 사용한다. 회귀 테스트는 다음 명령으로 실행한다.
 
@@ -68,11 +72,59 @@ Discord 모바일 입구 `/remote request|approvals|status|factory`도 구현했
 
 ## 모델 선택과 GPT/Codex 경로 (BOT-02)
 
-`/model`은 기본 GPT·Codex·사용자 추가 모델 연결 목록을 보여주고, `provider` 또는 `model_id`와 `request`를 함께 주면 선택을 해당 요청에만 적용한다. 이설·구인윤은 별도 GPT accountRef를 가진다. 저장 기본값은 GPT로 유지되며, 허용 목록에 없는 모델 ID는 거부한다. 호출자는 `MODEL_OWNER_DISCORD_IDS` allowlist에 있어야 하고, 봇 역할은 interaction의 application ID로 결정한다. 두 번째 앱 ID·오너 목록이 비어 있으면 요청을 거부한다. 요청에 provider가 명시됐는데 연결되지 않았으면 GPT로 몰래 대체하지 않고 실패한다. 현재 GPT 경로는 기본으로 표시되지만 host runtime 어댑터가 없어서 상태는 미연결이다.
+### 구인윤 GPT 기획·조사 명령
+
+새 GUINYOON 봇은 `/gpt connect`로 ChatGPT 계정을 브라우저에서 연결하고, `/gpt status`로 연결 상태를 확인합니다. 연결은 OpenAI의 Sign in with ChatGPT 로컬 앱 OAuth 절차를 사용합니다. Windows에서는 현재 사용자 계정에 묶인 DPAPI를 사용하고, Ubuntu 같은 비Windows 서버에서는 `CHATGPT_PLAN_STORAGE_KEY`의 별도 32바이트 비밀값으로 AES-256-GCM 암호화합니다. 저장 디렉터리는 0700, 자격 증명 파일은 0600 권한으로 씁니다. 토큰과 암호화 키는 Discord나 로그에 보내지 않습니다. Windows DPAPI 파일은 다른 장치로 옮겨 읽을 수 없으며, 서버는 해당 서버의 고정 host ID와 서버별 키로 별도 연결해야 합니다.
+
+구현 기준: [OpenAI 로컬 앱 로그인 문서](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [계정 및 토큰 보관](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [모델 및 Responses 요청](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
+
+`/gpt plan`은 기획, `/gpt research`는 웹 검색을 포함한 공모전 수집·조사를 실행합니다. 두 요청은 연결한 ChatGPT 계정을 사용하며 응답은 채널에 공개됩니다. 입력은 Discord 참여자가 볼 수 있으니 공개 가능한 내용만 입력하세요. `/gpt plan`은 요청 시작 전에 `GUINYOON_PLANNING_BRIEF_ZIP`의 v4.1 마스터와 lite를 읽어 적용하고, 공식 공고 양식에 맞춘 초안 작성 지침도 받습니다. ZIP은 두 OS 모두 표준 라이브러리로 읽으며 압축을 풀거나 수정하지 않습니다. 서버에서는 ZIP을 `data/planning-v4.1.zip`에 두고 `GUINYOON_PLANNING_BRIEF_ZIP=data/planning-v4.1.zip`으로 지정합니다. 읽지 못하면 GPT 요청을 보내지 않습니다. `/gpt models profile:구인윤`은 선택 가능한 모델 ID를 보여줍니다. ChatGPT Plus 사용량은 이 앱만의 별도 한도가 아니며 사용자의 다른 연결 앱과 공유됩니다. 사용자는 ChatGPT 설정에서 앱 접근과 사용량을 관리할 수 있습니다. 이 흐름은 ChatGPT 대화 기록을 읽지 않습니다.
+
+standalone GUINYOON 런타임과 기존 이설 런타임 모두 이 GPT adapter를 사용할 수 있습니다. `CHATGPT_PLAN_PROFILE=guinyoon` 또는 `iseol`로 각 서버에서 `/gpt plan`·`/gpt research`가 사용할 계정 프로필을 정합니다. 각 서버는 고유한 `CHATGPT_PLAN_STORAGE_KEY`와 별도 브라우저 로그인을 사용해야 합니다. `/gpt research`는 `GUINYOON_COLLECTION_BRIEF_ZIP`의 `수집.md`·`수집-lite.md`를 읽고, 기본 경로는 `data/collection-v1.2.zip`입니다. 이 기준서는 실제 수집에 맞춰 조정할 수 있는 초기 기준입니다. Codex 개발은 GPT와 분리된 기존 `/codex` 작업 명령 및 Codex CLI 로그인 세션을 사용합니다.
+
+로컬에서 명령을 등록하려면 GUINYOON 앱 자격 증명과 오너 권한을 `.env`에 구성한 뒤 아래를 `apps/discord` 폴더에서 실행합니다. 실제 bot token은 채팅이나 저장소에 붙여 넣지 마세요.
+
+```powershell
+npm run register:guinyoon
+npm run start:guinyoon
+```
+
+Discord에서 `/gpt connect profile:구인윤`을 실행해 브라우저의 ChatGPT 로그인 및 권한 동의를 마치면 연결됩니다. 첫 연결은 계정 인증만 하며 모델 응답 요청을 보내지 않습니다. `/gpt plan` 또는 `/gpt research`를 호출하면 해당 요청에 대해 ChatGPT 응답이 실행됩니다.
+
+로컬 로그인은 `/gpt connect`의 비공개 응답에 표시된 OAuth 주소를 봇 PC의 브라우저에서 엽니다. 서버 로그인은 `127.0.0.1:1455` 수신기를 외부에 공개하지 않고, 서버 `.env`의 `CHATGPT_PLAN_SSH_TUNNEL_COMMAND`에 적힌 SSH 로컬 포워딩을 PC에서 유지한 채 PC 브라우저로 인증합니다. 주소에는 ID/access/refresh token을 넣지 않습니다. 비Windows 서버에서 OAuth를 시작하기 전에 `CHATGPT_PLAN_STORAGE_KEY`가 비밀 설정에 있어야 하며, 서버 재생성·데이터 복원 때는 host ID와 키를 함께 보존해야 합니다.
+
+Ubuntu 배포 시 각 서버에서 `.env`의 `CHATGPT_PLAN_PROFILE`을 구인윤은 `guinyoon`, 이설은 `iseol`로 지정하고, 기획 ZIP은 `data/planning-v4.1.zip`, 수집 ZIP은 `data/collection-v1.2.zip`에 읽기 전용으로 둡니다. 두 봇의 GPT 프로필은 서버별로 각각 연결해야 합니다. 공모전 카드의 **기획 시작**은 `PROJECT_WORKFLOW_ENABLED=true` 및 owner 설정이 유효할 때 프로젝트 workflow를 열어 자료조사·두 봇 토론·오너 승인으로 이어집니다. 통합 workflow가 꺼져 있으면 이전 단일 GPT 초안 경로를 실행하지 않고 fail-closed합니다. bot 토큰·저장 키는 서버별 `.env`에만 둡니다. 수집 요청은 `/gpt research`를 사용자가 호출할 때 실행되며 서버에서 자동 반복 수집을 시작하지 않습니다.
+
+같은 GUINYOON 봇의 `/codex request`는 GPT가 승인한 계획을 바탕으로 허용 workspace에서 검토·구현·테스트를 Codex CLI로 보냅니다. `/codex status`는 작업 요약과 로그를, `/codex usage`는 오너의 최근 최대 500개 작업 중 Codex CLI가 실제 보고한 누적 토큰을 비공개로 보여줍니다. 계정 잔여 한도는 Codex CLI가 제공하지 않아 표시하지 않습니다. `/codex cancel`은 본인 작업만 취소합니다. 실행은 `CODEX_EXECUTION_ENABLED=true`와 `CODEX_WORKSPACES`의 신뢰하는 절대 경로를 host `.env`에 설정했을 때만 켜집니다. 구현/테스트는 해당 workspace만 편집할 수 있고 CLI sandbox에서 네트워크는 비활성화됩니다. Codex는 공모전 수집·기획을 하지 않으며 GPT로 자동 전환하지 않습니다.
+
+기존 `/model`·토론 경로의 GPT route는 별도 host adapter 연결이 필요하며 이 standalone 명령과는 독립적이다. `/gpt plan`과 `/gpt research`만 위 ChatGPT 계정 저장소를 이용한다. 요청에서 지정한 모델이 해당 계정의 `/gpt models` 목록에 없으면 요청을 거부하고 다른 모델이나 Codex로 자동 전환하지 않는다.
 
 GUINYOON 프로그램의 기존 GPT 기능은 OpenAI API 자동 호출이 아니라, 승인된 작업에 대해 ChatGPT Plus 프롬프트를 만드는 수동 handoff다. `/api/gpt-handoffs`는 employee/task/version과 `work:write` + `agent-account:manage` 권한이 필요하며 Discord 사용자↔창업자 principal 연결은 아직 없다. 그러므로 Discord의 자유 문장 요청을 기존 handoff에 바로 넘기지 않는다. Codex도 별도 작업 명령으로 나눈다.
 
-`/codex request|status|cancel`은 작업을 일반 채팅과 분리해 scope·workspace/action allowlist·작업 ID·멱등성·상태·취소·로그 제한을 적용하는 SQLite-backed Codex job domain에 연결되도록 했다. 실행 claim은 트랜잭션에서 원자 처리하며, 호스트는 시작 때 `recoverInterruptedJobs()`를 호출해 이전 worker가 남긴 running/cancelling job을 종료 상태로 복구해야 한다. 현재 Discord host에는 allowlist/principal resolver/executor가 주입되지 않았으므로 명령은 비활성 응답을 하고, Codex 프로세스 실행은 하지 않는다. 모델 목록/선택과 작업 원장은 합성 검증만 수행했다. 토큰 입력, 모델 호출, Codex 실행, Discord 명령 원격 등록은 수행하지 않았다.
+`/codex request|status|cancel|usage`는 기본 비활성이다. 로컬 사용을 명시적으로 켜면 오너 ID, 호스트가 정한 workspace allowlist, SQLite 작업 원장, 순차 worker, 기존 Codex CLI 로그인 세션을 연결한다. `review`는 read-only, `implement`와 `test`는 지정 workspace에만 workspace-write sandbox로 실행하며 매 실행은 ephemeral이다. 구현 프롬프트는 커밋·push·배포·외부 연락을 금지하고, Discord 결과 조회는 job 소유자만 할 수 있다. 완료 요약과 제한된 진행 로그는 `/codex status`에서 확인한다. 재시작 때 이전 실행의 running job은 실패 처리하고 queued job은 실행하지 않고 취소해 오래된 명령이 뒤늦게 실행되지 않게 한다. 실제 Codex 모델 호출은 `/codex request` 또는 허용 workspace를 설정한 `/model provider:Codex request:...`에서만 발생한다.
+
+로컬 사용 설정은 `apps/discord/.env`에 직접 입력한다. 실제 workspace 경로를 읽거나 편집할 수 있는 Codex 작업이므로 신뢰하는 작업 폴더만 allowlist에 넣고, 최소 owner ID만 설정한다. JSON 경로는 Windows에서도 `C:/...` 형태를 쓸 수 있다. `/model provider:Codex`를 함께 쓸 경우 `CODEX_MODEL_WORKSPACE`를 allowlist ID 하나로 지정한다. 이 요청 경로는 설명·검토 전용 read-only로 동작하며, 파일을 바꾸는 일은 `/codex request`의 implement 작업으로 보낸다.
+
+```env
+CODEX_EXECUTION_ENABLED=true
+MODEL_OWNER_DISCORD_IDS=내_Discord_사용자_ID
+CODEX_WORKSPACES={"career-on":"C:/Users/user/Documents/GUINYOON/.worktrees/career-on-BOT-01-model-adapter"}
+CODEX_MODEL_WORKSPACE=career-on
+# CODEX_CLI_JS는 기본 설치 경로 자동 감지가 실패할 때만 지정한다.
+# CODEX_CLI_JS=C:/Users/user/AppData/Roaming/npm/node_modules/@openai/codex/bin/codex.js
+```
+
+먼저 같은 Windows 사용자 계정에서 `codex login status`로 Codex CLI 로그인 상태를 확인하고, 해당 작업 폴더에서 Discord bot을 실행한다. 그런 다음 오너가 `/codex request`에 workspace ID(`career-on`), action, 구체적인 task를 넣고 `/codex status`로 결과를 확인한다. 봇 코드 또는 환경설정이 바뀌면 재시작이 필요하다. 로그인/워크스페이스 설정이 없거나 잘못되면 통합은 실패 폐쇄하고 `/codex`를 비활성으로 둔다. 테스트와 typecheck는 fake runner로 수행하며 실제 계정 호출은 별도 수동 요청 전까지 실행하지 않는다.
+
+## 공모전·기획서 프로젝트 workflow (BOT-03)
+
+`PROJECT_WORKFLOW_ENABLED=true`로 켠 뒤 `/project brief title:<이름> file:<.md/.txt> repository:<선택>`을 실행하거나 공모전 카드의 `기획 시작`을 누르면, 출처가 기록된 프로젝트 카테고리와 조사·아이디어·토론·개발·보안·리뷰 채널을 만들고 durable SQLite 원장에 작업을 저장한다. 업로드는 Discord CDN의 UTF-8 Markdown/plain text만 받고 최대 300 KB다. 같은 첨부로 재실행하면 저장된 workflow와 누락된 채널만 복구한다. 선택한 repository는 `PROJECT_GITHUB_REPOSITORIES` 허용목록 안에서만 연결하며, research stage가 SQLite cache/rate budget을 거쳐 공개 GET 또는 별도 read-only token으로 issue·PR·CI·security 요약을 가져온다. 저장소를 선택하지 않으면 GitHub API를 호출하지 않는다.
+
+창업자 ID는 `MODEL_OWNER_DISCORD_IDS`에, 두 GPT 계정은 서버에서 각각 `guinyoon`과 `iseol` profile로 연결해야 한다. 자동 worker는 조사 1회와 두 계정의 제한된 4턴 기획 토론을 진행하고 기획 승인 버튼에서 멈춘다. 개발 시작도 별도 owner 버튼이 필요하며, 코딩·보안 검토는 Codex, 독립 코드 검토는 Codex와 두 GPT profile이 맡는다. Codex는 `CODEX_EXECUTION_ENABLED=true`, allowlisted `CODEX_MODEL_WORKSPACE`, Codex 로그인 설정이 있을 때만 실행된다. 리뷰 수정 루프는 최대 3회이고 작업 카드의 `자동 진행 중지` 버튼은 활성 GPT/Codex 요청을 취소한다. 승인되지 않은 merge, deploy, submission, GitHub write는 자동으로 실행하지 않는다.
+
+이 플래그는 기본 `false`이며 실제 명령 등록·서버 환경 변경은 별도 승인 없이는 하지 않는다. 프로젝트 채널 권한은 시작 버튼을 누른 텍스트 채널의 권한을 복사한다.
+
+GitHub 근거는 `/project github-review workflow:<ID> repository:<허용 저장소>`로 읽는다. `PROJECT_GITHUB_REVIEW_ENABLED=true`와 `PROJECT_GITHUB_REPOSITORIES` allowlist가 필요하며 선택적인 `GITHUB_READONLY_TOKEN`은 read-only 자격만 쓴다. 결과는 SQLite cache/rate budget, 프로젝트별 finding 원장에 저장한다. workflow가 아직 research/debate면 제한된 issue·PR/check·security 요약과 근거 링크를 SHA-256 고정 research artifact로 붙인다. 이 변경은 workflow version을 올려 진행 중인 이전 GPT 응답을 폐기하고 최신 근거로 다시 claim되게 한다. 승인 단계 이후에는 이미 승인된 기획을 수정하지 않는다. GitHub API 제목·본문·alert는 불신 입력으로 표시하고 GitHub 쓰기는 발생하지 않는다.
 
 ```powershell
 npm test
@@ -562,7 +614,7 @@ GUINYOON_DISCORD_TOKEN=
 GUINYOON_DISCORD_CLIENT_ID=
 ```
 
-`DUAL_BOT_DEBATE_COMMANDS_ENABLED=true`일 때만 `npm run register`가 양쪽 애플리케이션에 `/debate`를 포함합니다. 런타임 플래그 `DUAL_BOT_DEBATE_ENABLED`와는 분리되어 있습니다. 등록 명령은 Discord에 실제 쓰기를 하므로 창업자 승인 뒤에만 실행해야 합니다. Discord의 두 앱 쓰기는 원자적이지 않아서 한쪽만 성공할 수 있습니다. 실패·재시도 전에 두 앱의 등록 상태를 각각 확인하세요. 현재는 등록·로그인·AI 연결을 하지 않았습니다.
+`DUAL_BOT_DEBATE_COMMANDS_ENABLED=true`일 때만 `npm run register`가 양쪽 애플리케이션에 `/debate`를 포함합니다. 이설 앱에는 표준 이설 명령을, 구인윤 앱에는 `/guinyoon status`, `/gpt`, `/codex`와 `/debate`를 함께 유지합니다. 별도 `npm run register:guinyoon`도 기존 `/debate` 등록을 보존합니다. 런타임 플래그와는 분리되어 있습니다. 등록 명령은 Discord에 실제 쓰기를 하므로 창업자 승인 뒤에만 실행해야 합니다. Discord의 두 앱 쓰기는 원자적이지 않아서 한쪽만 성공할 수 있습니다. 실패·재시도 전에 두 앱의 등록 상태를 각각 확인하세요. 현재는 등록·로그인·AI 연결을 하지 않았습니다.
 
 ---
 
@@ -715,6 +767,23 @@ F-3는 전날 KST의 활동 기록을 기존 스크럼 작성 모달의 빈 DID�
 - 수락·거절과 마감은 모집한 리드만 한다. 같은 사람을 다시 수락해도 팀원 기록은 프로젝트당 하나다. 인원이 차거나 마감 시각이 되면 새 지원을 막는다(5분 주기 점검). 마감 뒤에도 대기 지원자는 결정할 수 있다.
 - `/recruit mine`은 내 지원 현황만, `/recruit forget`은 이 서버의 내 지원·팀원 기록·내가 연 모집을 모두 지운다. 마감 30일 뒤 모집과 지원 기록은 자동 삭제된다. 서버 초기화(`!관리자권한초기화`)도 함께 지운다.
 - 저장: `data/team-recruit.json`(0600, 원자적 쓰기, 손상 시 덮어쓰지 않고 멈춤). 저장하는 신원은 Discord 사용자 id뿐이고 프로필·DM·메시지 본문은 읽지 않는다.
+
+## 분리 서버 역할 작업 브리지 (BOT-01)
+
+GSMSV 두 서버의 역할 배치와 환경 변수 연결 순서는 [`BOT-01-GSMSV-DEPLOYMENT.md`](../../docs/program/BOT-01-GSMSV-DEPLOYMENT.md)에 있다. 문서는 무비밀 설정표이며 어떤 설정도 실제 서버에 적용하지 않는다.
+
+`role-task-ledger.ts`는 역할별 작업을 SQLite에 저장하고, `role-task-api.ts`는 기존 integration HTTP server에 인증 handler만 제공한다. 두 봇 서버는 `role-task-worker.ts`로 coordinator를 HTTPS outbound polling하며 listener를 열지 않는다. coordinator의 HTTP listener는 기존 `WEBHOOK_HOST` 기본값인 `127.0.0.1`을 유지한다. 외부 접근에는 창업자가 설정한 TLS reverse proxy가 필요하다.
+
+- `ROLE_TASK_COORDINATOR_ENABLED=true`일 때만 coordinator 원장을 연다. `ROLE_TASK_ISEOL_TOKEN`과 `ROLE_TASK_GUINYOON_TOKEN`은 각각 24자 이상이며 서로 달라야 한다. 파일은 `ROLE_TASK_DATABASE` 또는 `data/role-tasks.sqlite`에 둔다.
+- 각 bot host는 `ROLE_TASK_WORKER_ENABLED=true`, 자기 역할에 맞는 `ROLE_TASK_WORKER_ROLE`, `ROLE_TASK_COORDINATOR_URL`(HTTPS), `ROLE_TASK_WORKER_TOKEN`, `ROLE_TASK_WORKER_ID`를 설정해야 한다. worker ID는 coordinator의 `ROLE_TASK_ISEOL_WORKER_ID`(기본 `iseol-server`) 또는 `ROLE_TASK_GUINYOON_WORKER_ID`(기본 `guinyoon-server`)와 정확히 일치해야 한다. claim 시 bearer token의 역할·worker ID 조합도 검증한다.
+- GPT task handler는 해당 host의 `iseol` 또는 `guinyoon` profile만 사용한다. `codex.*` 작업은 구인윤 역할과 기획 digest·버전에 묶인 owner approval이 없으면 queue에 넣을 수 없다.
+- 만료된 queued task는 `expired`; lease를 잃은 실행은 외부 호출 여부가 불명확하므로 `uncertain`으로 남고 자동 재실행하지 않는다. provider token은 task payload에 넣지 않는다.
+
+이 브리지는 현재 기본 비활성이다. 공모전/project workflow는 조사·기획 토론·GPT 리뷰를 역할별 task로 enqueue하고 결과를 workflow artifact로 기록한다. 이설·구인윤 토론 발언과 리뷰 요약은 각자 역할 worker가 자기 Discord 계정으로 프로젝트 채널에 게시한다. 개발·보안·코드 리뷰 단계는 승인 기획 digest를 붙여 구인윤 server의 Codex worker에 넘기며 Codex CLI workspace allowlist를 다시 확인한다.
+
+`ROLE_TASK_DEBATE_ENABLED=true`와 coordinator를 함께 켜면 이설 coordinator의 `/debate start`가 두 역할별 GPT worker를 순서대로 실행하고 발언은 각 bot 계정으로 게시한다. 이설과 구인윤의 `/debate start|result|stop|decide`는 같은 durable session을 사용한다. 구인윤 쪽 명령은 별도 `ROLE_TASK_DEBATE_REMOTE_ENABLED=true`, HTTPS coordinator URL, 구인윤 역할 worker token/ID가 있어야 하며 오너 ID와 worker ID를 서버에서 다시 검증한다. 같은 시작 interaction이 재전달되면 Discord root message ID로 기존 session을 돌려줘 중복 session을 만들지 않는다. `/debate stop`은 현재 이벤트 ID를 요구하고 실행 중 GPT role task도 취소 상태로 전환한다. `/debate decide`의 수정 요청은 새 자동 검토를 시작한다. coordinator 재시작 때 active session은 저장된 이벤트의 idempotency key로 이어받는다. 답글 기반 명시 멘션은 원장 세션·오너·현재 차례·root message가 일치할 때만 처리한다. 모든 기능은 기본 off이며 slash command 실제 등록은 별도 동작이다. 모바일/실서버 TLS, restart/중지, Discord 권한, 명령 UX와 메시지 검수는 아직 하지 않아 운영 완료로 간주하지 않는다.
+
+`/guinyoon status`는 서버가 이미 가지고 있는 상태만 보여준다: 저장된 GPT 연결 정보, 구성된 Codex workspace 수(실제 Codex 로그인은 작업 전까지 미검증), role task relay의 최근 성공 응답 시각/마지막 안전 오류 코드, remote debate 설정 여부다. 상태 조회로 GPT 모델·quota를 호출하지 않으며 relay가 켜져 있어도 coordinator 응답을 한 번 받기 전에는 연결됨으로 표시하지 않는다.
 
 백엔드 연결:
 

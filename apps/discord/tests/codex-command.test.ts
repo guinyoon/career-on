@@ -21,7 +21,7 @@ function fake(subcommand: string, values: Record<string, string>) {
 test("/codex is separate from chat model selection and offers request/status/cancel", () => {
   const command = codexCommand.toJSON();
   assert.equal(command.name, "codex");
-  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "cancel"]);
+  assert.deepEqual(command.options?.map((option) => option.name), ["request", "status", "cancel", "usage"]);
 });
 
 test("Iseol help lists the new remote, model and Codex entry points", () => {
@@ -34,6 +34,7 @@ test("Iseol help lists the new remote, model and Codex entry points", () => {
 
 test("Codex request is queued through the injected scoped job adapter", async () => {
   const submitted: unknown[] = [];
+  const queuedIds: string[] = [];
   const jobs: CodexJobCommandAdapter = {
     submit: (input) => {
       submitted.push(input);
@@ -47,12 +48,29 @@ test("Codex request is queued through the injected scoped job adapter", async ()
     cancel: () => { throw new Error("unused"); },
   };
   const call = fake("request", { workspace: "repo-a", action: "review", task: "review this change" });
-  await new CodexDiscordAdapter({ jobs }).handle(call.interaction);
+  await new CodexDiscordAdapter({ jobs, onQueued: (id) => queuedIds.push(id) }).handle(call.interaction);
   assert.deepEqual(submitted, [{
     userId: "owner-1", requestId: "interaction-123", workspaceId: "repo-a", action: "review", task: "review this change",
   }]);
   assert.match(String(call.replies[0]?.content), /대기열에 등록/u);
-  assert.match(String(call.replies[0]?.content), /별도로 승인·연결/u);
+  assert.match(String(call.replies[0]?.content), /\/codex status/u);
+  assert.deepEqual(queuedIds, ["codex-job-1"]);
+});
+
+test("Codex status displays the bounded final worker summary", async () => {
+  const jobs: CodexJobCommandAdapter = {
+    submit: () => { throw new Error("unused"); },
+    get: () => ({
+      id: "codex-job-1", subject: "owner-1", idempotencyKey: "request-0001", workspaceId: "repo-a",
+      action: "implement", task: "task", status: "succeeded", createdAt: 1, updatedAt: 2,
+      logs: [], logsTruncated: false, result: { summary: "Implemented and checked." },
+    }),
+    cancel: () => { throw new Error("unused"); },
+  };
+  const call = fake("status", { job_id: "codex-job-1" });
+  await new CodexDiscordAdapter({ jobs }).handle(call.interaction);
+  assert.match(String(call.replies[0]?.content), /Implemented and checked\./u);
+  assert.equal(call.replies[0]?.ephemeral, false, "the requested task status is visible in the channel");
 });
 
 test("without a host job adapter the command fails closed as disabled", async () => {

@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+import {
+  SQLiteProjectWorkflowStore,
+  type ProjectWorkflow,
+  type ProjectWorkflowStage,
+  type ProjectWorkflowStepResult,
+} from "./project-workflow.js";
+
+export type ProjectWorkflowStepHandler = (
+  workflow: ProjectWorkflow,
+  signal: AbortSignal,
+) => Promise<ProjectWorkflowStepResult>;
+
+export type ProjectWorkflowHandlers = Partial<Record<ProjectWorkflowStage, ProjectWorkflowStepHandler>>;
+
+export class WorkflowStepError extends Error {
+  constructor(readonly code: string, readonly retryable: boolean) {
+    super(code);
+    this.name = "WorkflowStepError";
+  }
+}
+
+export interface ProjectWorkflowWorkerOptions {
+  workerId?: string;
+  leaseMs?: number;
+  stepTimeoutMs?: number;
+  idleDelayMs?: number;
+  now?: () => number;
+  onUpdate?: (workflow: ProjectWorkflow) => void | Promise<void>;
+}
+
+export type ProjectWorkflowRunResult =
+  | { status: "idle" }
+  | { status: "completed"; workflowId: string; stage: ProjectWorkflowStage }
+  | { status: "awaiting_owner"; workflowId: string }
+  | { status: "retry"; workflowId: string; errorCode: string }
+  | { status: "paused"; workflowId: string; errorCode: string }
+  | { status: "stale"; workflowId: string };
+
+/** Runs only explicitly queued stages; approval gates are represented by the store and cannot be bypassed. */
+export class ProjectWorkflowWorker {
+  private readonly workerId: string;
+  private readonly leaseMs: number;
+  private readonly stepTimeoutMs: number;
+  private readonly idleDelayMs: number;
+  private readonly now: () => number;
+  private readonly onUpdate?: ProjectWorkflowWorkerOptions["onUpdate"];
+  private readonly active = new Map<string, AbortController>();
+
+  constructor(
+    private readonly store: SQLiteProjectWorkflowStore,
+    private readonly handlers: ProjectWorkflowHandlers,
+    options: ProjectWorkflowWorkerOptions = {},
+  ) {
+    this.workerId = options.workerId ?? `project-workflow-${randomUUID()}`;
+    this.leaseMs = bounded(options.leaseMs ?? 60_000, 1_000, 15 * 60_000);
+    this.stepTimeoutMs = bounded(options.stepTimeoutMs ?? 10 * 60_000, 10, 15 * 60_000);
+    this.idleDelayMs = bounded(options.idleDelayMs ?? 1_000, 50, 60_000);
+    this.now = options.now ?? Date.now;
+    this.onUpdate = options.onUpdate;
+  }
+
+  async processNext(now = this.now()): Promise<ProjectWorkflowRunResult> {
+    const claim = this.store.claimNext(this.workerId, now, this.leaseMs);
+    if (!claim) return { status: "idle" };
+    const { workflow, claimToken } = claim;
+    const handler = this.handlers[workflow.stage];
+    if (!handler) return this.fail(workflow, claimToken, "step_handler_unavailable", false, now);
+
+    const controller = new AbortController();
+    this.active.set(workflow.id, controller);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const heartbeat = setInterval(() => {
+      if (!this.store.renewClaim(workflow.id, claimToken, workflow.version, this.now(), this.leaseMs)) {
+        controller.abort(new WorkflowStepError("lease_lost", false));
+      }
+    }, Math.max(250, Math.floor(this.leaseMs / 3)));
+    heartbeat.unref?.();
+    try {
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          controller.abort(new Error("step_timeout"));
+          reject(new WorkflowStepError("step_timeout", false));
+        }, this.stepTimeoutMs);
+        timer.unref?.();
+      });
+      const result = await Promise.race([handler(structuredClone(workflow), controller.signal), timeout]);
+      if (controller.signal.aborted) return { status: "stale", workflowId: workflow.id };
+      const completed = this.store.completeStep(workflow.id, claimToken, workflow.version, {
+        ...result,
+        now: Math.max(this.now(), result.now ?? now),
+      });
+      if (!completed) return { status: "stale", workflowId: workflow.id };
+      const current = this.store.get(workflow.id);
+      if (!current) return { status: "stale", workflowId: workflow.id };
+      await this.notify(current);
+      return current.status === "awaiting_owner"
+        ? { status: "awaiting_owner", workflowId: workflow.id }
+        : { status: "completed", workflowId: workflow.id, stage: current.stage };
+    } catch (error) {
+      if (controller.signal.aborted && this.store.get(workflow.id)?.status !== "running") {
+        return { status: "stale", workflowId: workflow.id };
+      }
+      const failure = error instanceof WorkflowStepError ? error : new WorkflowStepError("step_failed", false);
+      return this.fail(workflow, claimToken, failure.code, failure.retryable, this.now());
+    } finally {
+      if (timer) clearTimeout(timer);
+      clearInterval(heartbeat);
+      if (this.active.get(workflow.id) === controller) this.active.delete(workflow.id);
+    }
+  }
+
+  cancelWorkflow(workflowId: string, reason: unknown = new Error("workflow_stopped")): void {
+    this.active.get(workflowId)?.abort(reason);
+  }
+
+  async run(signal: AbortSignal): Promise<void> {
+    while (!signal.aborted) {
+      const result = await this.processNext();
+      if (result.status !== "idle") continue;
+      await delay(this.idleDelayMs, signal);
+    }
+  }
+
+  private fail(workflow: ProjectWorkflow, claimToken: string, errorCode: string, retryable: boolean, now: number): ProjectWorkflowRunResult {
+    const outcome = this.store.failStep(workflow.id, claimToken, workflow.version, errorCode, retryable, now);
+    if (outcome === "stale") return { status: "stale", workflowId: workflow.id };
+    const current = this.store.get(workflow.id);
+    if (current) void this.notify(current);
+    return outcome === "retry"
+      ? { status: "retry", workflowId: workflow.id, errorCode }
+      : { status: "paused", workflowId: workflow.id, errorCode };
+  }
+
+  private async notify(workflow: ProjectWorkflow): Promise<void> {
+    try { await this.onUpdate?.(structuredClone(workflow)); }
+    catch { /* notification failure must not replay completed provider work */ }
+  }
+}
+
+function bounded(value: number, min: number, max: number): number {
+  if (!Number.isInteger(value) || value < min || value > max) throw new Error("invalid_project_workflow_worker_limit");
+  return value;
+}
+
+function delay(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) { resolve(); return; }
+    const timer = setTimeout(done, milliseconds);
+    function done(): void { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); }
+    signal.addEventListener("abort", done, { once: true });
+  });
+}

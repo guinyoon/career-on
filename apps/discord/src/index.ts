@@ -6,13 +6,14 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import { handleContestCommandV2 } from "./commands/contest-v2.js";
-import { handleContestVoteButton } from "./commands/contest.js";
+import { handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
+import { GPTDiscordAdapter } from "./commands/gpt.js";
 import { ModelDiscordAdapter } from "./commands/model.js";
 import { CodexDiscordAdapter } from "./commands/codex.js";
 import { config } from "./config.js";
-import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton } from "./commands/project.js";
+import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton, handleProjectGitHubDraftButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
@@ -59,6 +60,30 @@ import {
 import { startWebhookServer } from "./services/webhook-server.js";
 import { createMobileOpsRuntime } from "./services/mobile-ops-runtime.js";
 import { InHouseModelRequestRouter } from "./services/model-selection.js";
+import {
+  CodexJobService,
+  SQLiteCodexJobStore,
+  createCodexJobCommandAdapter,
+} from "./services/codex-executor/domain.js";
+import { createLocalCodexExecutor, createLocalCodexResponder, parseCodexWorkspaceAllowlist } from "./services/codex-executor/local-cli.js";
+import { DualBotDebateApplication } from "./services/dual-bot-debate-application.js";
+import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-adapter.js";
+import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
+import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
+import { SQLiteProjectWorkflowStore } from "./services/project-workflow.js";
+import { ProjectWorkflowWorker, WorkflowStepError } from "./services/project-workflow-worker.js";
+import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./services/project-workflow-planning.js";
+import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
+import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
+import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
+import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
+import { buildProjectGitHubResearchContext, SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
+import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
+import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
+import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
+import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
+import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
+import { RoleTaskDebateApplication } from "./services/role-task-debate-application.js";
 
 const client = new Client({
   intents: [
@@ -69,27 +94,214 @@ const client = new Client({
   ],
 });
 const mobileOps = createMobileOpsRuntime();
-// The host application's GPT program is the sole default. Provider adapters are
-// deliberately not activated here; connect them only through their own approved runtime.
-const modelRouter = new InHouseModelRequestRouter({
-  botAccounts: {
-    iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
-    guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
-  },
-  gpt: async () => { throw new Error("in_house_gpt_program_adapter_not_connected"); },
-});
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
+const chatgptClient = new ChatGPTPlanClient();
+const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
+const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
+  ? new RoleTaskDebateApplication({ client, botUserIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
+    ownerIds: modelOwnerIds, resolveOwner: (userId) => modelOwnerIds.has(userId), roleTasks: roleTaskCoordinator.ledger,
+    databasePaths: { debate: "data/dual-bot-debate.sqlite", inbox: "data/dual-bot-debate-inbox.sqlite", publication: "data/dual-bot-debate-publication.sqlite" } })
+  : undefined;
+if (roleTaskDebateApplication && roleTaskCoordinator) {
+  roleTaskCoordinator.apiOptions.onSettled = (task) => roleTaskDebateApplication.onRoleTaskSettled(task);
+  roleTaskCoordinator.apiOptions.handleDebateCommand = (role, command) => roleTaskDebateApplication.handleRemoteCommand(role, command);
+}
+const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
+const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
+  interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
+    : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? chatgptProfiles.guinyoon : undefined);
+let codexWorkspaceRoots: Record<string, string> | undefined;
+if (config.codexExecutionEnabled) {
+  try { codexWorkspaceRoots = parseCodexWorkspaceAllowlist(config.codexWorkspaces); }
+  catch (error) {
+    const code = error instanceof Error ? error.message : "invalid_workspace_allowlist";
+    console.error(`Local Codex workspace configuration rejected: ${code}`);
+  }
+}
+let codexModelResponder: ReturnType<typeof createLocalCodexResponder> | undefined;
+if (codexWorkspaceRoots && config.codexModelWorkspace) {
+  try {
+    codexModelResponder = createLocalCodexResponder({
+      workspaceRoots: codexWorkspaceRoots,
+      workspaceId: config.codexModelWorkspace,
+      cliJsPath: config.codexCliJs || undefined,
+    });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "codex_model_workspace_not_ready";
+    console.error(`Local Codex model workspace rejected: ${code}`);
+  }
+}
+const debateModelRoutes = {
+  iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
+  guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
+};
+// These profiles are independently stored by the existing ChatGPT OAuth client. Availability
+// is checked per request so a connection made after this process starts takes effect immediately.
+const modelRouter = new InHouseModelRequestRouter({
+  botAccounts: debateModelRoutes,
+  gptConnected: ({ bot }) => chatgptClient.isConnected(chatgptProfiles[bot]),
+  listCustomModels: async ({ bot, signal }) => {
+    if (!chatgptClient.isConnected(chatgptProfiles[bot])) return [];
+    try { return (await chatgptClient.listModels(chatgptProfiles[bot], signal)).slice(0, 30).map(({ slug }) => slug); }
+    catch { return []; }
+  },
+  gpt: async ({ bot, content, modelId, signal }) => (await chatgptClient.request({
+    name: chatgptProfiles[bot], purpose: "debate", text: content,
+    ...(modelId === "gpt-default" ? {} : { model: modelId }), signal,
+  })).text,
+  custom: async ({ bot, userId, content, modelId, signal }) => (await chatgptClient.request({
+    name: chatgptProfiles[bot], purpose: "debate", text: content, model: modelId, signal,
+  })).text,
+  ...(codexModelResponder ? { codex: codexModelResponder } : {}),
+});
 const modelAdapter = new ModelDiscordAdapter({
   router: modelRouter,
   resolvePrincipal: (userId) => modelOwnerIds.has(userId),
   resolveBot: (interaction) => interaction.applicationId === config.discordClientId ? "iseol"
     : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? "guinyoon" : undefined,
 });
-const codexAdapter = new CodexDiscordAdapter();
+let projectWorkflowCodeTask: ProjectWorkflowCodeTask | undefined;
+function createHostCodexAdapter(): CodexDiscordAdapter {
+  if (!config.codexExecutionEnabled) return new CodexDiscordAdapter();
+  let store: SQLiteCodexJobStore | undefined;
+  try {
+    const workspaceRoots = codexWorkspaceRoots;
+    if (!workspaceRoots) throw new Error("codex_workspace_allowlist_not_ready");
+    if (modelOwnerIds.size === 0) throw new Error("codex_owner_ids_missing");
+    store = new SQLiteCodexJobStore(config.codexJobsDatabase);
+    const allowlist = Object.fromEntries(Object.keys(workspaceRoots).map((id) => [id, ["review", "implement", "test"] as const]));
+    const service = new CodexJobService({ store, allowlist, executor: createLocalCodexExecutor({ workspaceRoots, cliJsPath: config.codexCliJs || undefined }) });
+    const recovered = service.recoverInterruptedJobs();
+    if (recovered) console.warn(`Codex job recovery closed ${recovered} interrupted job(s)`);
+    const jobs = createCodexJobCommandAdapter(service, (userId) => modelOwnerIds.has(userId)
+      ? { subject: `discord:${userId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] }
+      : undefined);
+    if (config.codexModelWorkspace && workspaceRoots[config.codexModelWorkspace]) {
+      projectWorkflowCodeTask = async ({ workflow, mode, plan, priorFindings, signal }) => {
+        const principal = { subject: `discord:${workflow.ownerId}`, scopes: ["codex:run", "codex:read", "codex:cancel"] as const };
+        const action = mode === "implement" || mode === "troubleshoot" ? "implement" as const : "review" as const;
+        const task = [
+          `Project workflow ${mode}. Follow only the approved plan below.`,
+          mode === "code-review" ? "Inspect the actual changed files and relevant diff hunks in this allowlisted workspace. Return exactly one JSON object: {\"needsChanges\": boolean, \"findings\": [{\"severity\":\"critical|high|medium|low\",\"file\":string,\"snippet\":string,\"summary\":string,\"testEvidence\":string}]}. Keep snippets/evidence concise and grounded in files/commands. Set needsChanges true only for actionable findings. Do not edit files." : "Return concise findings and exact files/commands. Do not deploy, publish, submit, merge, or change external systems.",
+          `Approved plan:\n${plan.slice(0, 12_000)}`,
+          priorFindings ? `Prior implementation/review record:\n${priorFindings.slice(0, 12_000)}` : "",
+        ].filter(Boolean).join("\n\n");
+        const request = service.submit(principal, {
+          idempotencyKey: `workflow:${workflow.id}:${mode}:v${workflow.version}`,
+          workspaceId: config.codexModelWorkspace!, action, task,
+        });
+        if (signal.aborted) throw new WorkflowStepError("workflow_stopped", false);
+        const cancelOnStop = () => { try { service.cancel(principal, request.job.id); } catch { /* job already terminal */ } };
+        signal.addEventListener("abort", cancelOnStop, { once: true });
+        let job: typeof request.job;
+        try { job = request.duplicate && request.job.status === "succeeded" ? request.job : await service.run(request.job.id); }
+        finally { signal.removeEventListener("abort", cancelOnStop); }
+        if (signal.aborted) throw new WorkflowStepError("workflow_stopped", false);
+        if (job.status !== "succeeded") throw new WorkflowStepError("codex_job_failed", false);
+        const result = job.result && typeof job.result === "object" ? job.result as Record<string, unknown> : {};
+        const summary = typeof result.summary === "string" ? result.summary : "";
+        if (!summary) throw new WorkflowStepError("codex_result_missing", false);
+        if (mode !== "code-review") return { ref: `codex-job:${job.id}`, text: summary };
+        let parsed: unknown;
+        try { parsed = JSON.parse(summary); } catch { throw new WorkflowStepError("codex_review_result_invalid", false); }
+        if (!parsed || typeof parsed !== "object" || typeof (parsed as { needsChanges?: unknown }).needsChanges !== "boolean") {
+          throw new WorkflowStepError("codex_review_result_invalid", false);
+        }
+        return { ref: `codex-job:${job.id}`, text: summary, needsChanges: (parsed as { needsChanges: boolean }).needsChanges };
+      };
+    }
+    let draining = false;
+    const pending: string[] = [];
+    const drain = async () => {
+      if (draining) return;
+      draining = true;
+      try {
+        while (pending.length) {
+          const id = pending.shift()!;
+          try {
+            const completed = await service.run(id);
+            if (completed.status === "failed") console.warn(`Codex job ${completed.id} failed: ${completed.errorCode ?? "executor_failed"}`);
+          } catch {
+            console.warn(`Codex job ${id} could not be started`);
+          }
+        }
+      } finally { draining = false; }
+    };
+    console.log(`Local Codex executor enabled · ${Object.keys(workspaceRoots).length} allowlisted workspace(s)`);
+    return new CodexDiscordAdapter({ jobs, onQueued: (id) => { pending.push(id); void drain(); } });
+  } catch (error) {
+    store?.close();
+    const code = error instanceof Error ? error.message.replace(/[^A-Za-z0-9_:-]/gu, "_").slice(0, 80) : "invalid_configuration";
+    console.error(`Local Codex executor configuration rejected: ${code}`);
+    return new CodexDiscordAdapter();
+  }
+}
+
+const codexAdapter = createHostCodexAdapter();
+const projectWorkflowStore = config.projectWorkflowEnabled
+  ? new SQLiteProjectWorkflowStore(config.projectWorkflowDatabase)
+  : undefined;
+const projectGitHubRepositories = config.projectGitHubRepositories.split(",").map((item) => item.trim()).filter(Boolean);
+const projectGitHubReviewStore = config.projectGitHubReviewEnabled && projectGitHubRepositories.length
+  ? new SQLiteProjectGitHubSnapshotStore(config.projectGitHubCacheDatabase)
+  : undefined;
+const projectGitHubFindingStore = projectGitHubReviewStore
+  ? new SQLiteProjectGitHubFindingStore(config.projectGitHubCacheDatabase)
+  : undefined;
+const projectGitHubReviewService = projectGitHubReviewStore
+  ? new ProjectGitHubSnapshotService(new OctokitProjectGitHubReadPort(config.githubReadOnlyToken || undefined), projectGitHubRepositories, projectGitHubReviewStore)
+  : undefined;
+const projectGitHubDraftStore = config.projectGitHubWritesEnabled && projectGitHubReviewStore
+  ? new SQLiteProjectGitHubIssueDraftStore(config.projectGitHubCacheDatabase)
+  : undefined;
+const projectGitHubIssueDraftService = projectGitHubDraftStore && projectGitHubReviewService
+  ? new ProjectGitHubIssueDraftService(projectGitHubDraftStore, projectGitHubReviewService, projectGitHubRepositories, new OctokitProjectGitHubIssueWritePort(config.githubToken, config.githubReadOnlyToken || undefined))
+  : undefined;
+if (roleTaskCoordinator) {
+  const workspaceId = process.env.ROLE_TASK_CODEX_WORKSPACE_ID?.trim();
+  projectWorkflowCodeTask = async (input) => {
+    if (!workspaceId) throw new WorkflowStepError("remote_codex_workspace_id_required", false);
+    return new RoleTaskCodexRouter(roleTaskCoordinator.ledger, workspaceId).run(input);
+  };
+}
+const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
+  ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
+    gpt: roleTaskCoordinator ? new RoleTaskChatGPTRouter(roleTaskCoordinator.ledger) : chatgptClient,
+    githubEvidence: projectGitHubReviewService && projectGitHubFindingStore ? async (workflow, signal) => {
+      const repository = projectGitHubReviewService.getBoundRepository({ workflowId: workflow.id, guildId: workflow.guildId, ownerId: workflow.ownerId });
+      if (!repository) return undefined;
+      const snapshot = await projectGitHubReviewService.getSnapshot(repository, signal);
+      const findings = projectGitHubFindingStore.recordSnapshot(workflow.id, snapshot);
+      return buildProjectGitHubResearchContext(snapshot, findings);
+    } : undefined,
+    codeTask: async (input) => {
+      if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
+      return projectWorkflowCodeTask(input);
+    },
+  }), {
+    workerId: `discord-${process.pid}`,
+    onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore, roleTaskCoordinator?.ledger),
+  })
+  : undefined;
 
 client.once(Events.ClientReady, async (readyClient) => {
   console.log(`${readyClient.user.tag} 로그인 완료 · 연결 서버 ${readyClient.guilds.cache.size}개`);
-  startWebhookServer(client, mobileOps?.apiOptions);
+  if (roleTaskDebateApplication) {
+    try { roleTaskDebateApplication.start(); console.log("Distributed debate command/mention runtime enabled · role workers remain separately authenticated"); }
+    catch { console.error("Distributed debate runtime identity check failed; feature remains stopped"); }
+  }
+  const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: {
+    ...createRoleTaskGptHandlers(chatgptClient, "iseol"),
+    "discord.publish": createRoleTaskDiscordPublisher(client),
+  }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
+  if (projectWorkflowWorker) {
+    const controller = new AbortController();
+    void projectWorkflowWorker.run(controller.signal).catch(() => console.warn("Project workflow worker stopped"));
+    console.log("Project workflow worker enabled · explicit owner plan/development gates remain active");
+  }
+  startWebhookServer(client, mobileOps?.apiOptions, roleTaskCoordinator?.apiOptions);
+  if (roleTaskCoordinator) console.log("Role task coordinator enabled · HTTP bind remains loopback by default");
+  if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=iseol");
   startContestFeedPolling(client);
   startContestAudienceFeedPolling(client);
   startJobFeedPolling(client);
@@ -168,7 +380,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isChatInputCommand()) {
-      if (interaction.commandName === "project") await handleProjectCommand(interaction);
+      if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
+      if (interaction.commandName === "project") await handleProjectCommand(interaction, {
+        workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        githubReview: projectGitHubReviewService && projectGitHubFindingStore ? { service: projectGitHubReviewService, findings: projectGitHubFindingStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        githubDraft: projectGitHubIssueDraftService && projectGitHubDraftStore ? { service: projectGitHubIssueDraftService, store: projectGitHubDraftStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+      });
       if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
@@ -186,6 +403,19 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("mro:")) {
       if (mobileOps) await mobileOps.adapter.handleButton(interaction);
       else await interaction.reply({ content: "원격 명령은 아직 꺼져 있습니다.", ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("pwf:")) {
+      if (projectWorkflowStore) await handleProjectWorkflowButton(interaction, { store: projectWorkflowStore, worker: projectWorkflowWorker });
+      else await interaction.reply({ content: "프로젝트 workflow가 비활성 상태입니다.", ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("pga:")) {
+      if (projectGitHubDraftStore && projectGitHubIssueDraftService && projectWorkflowStore) {
+        await handleProjectGitHubDraftButton(interaction, { drafts: projectGitHubIssueDraftService, store: projectGitHubDraftStore, workflows: projectWorkflowStore, isOwner: (userId) => modelOwnerIds.has(userId) });
+      } else await interaction.reply({ content: "GitHub 이슈 쓰기 기능은 서버에서 비활성 상태입니다.", ephemeral: true });
       return;
     }
 
@@ -294,6 +524,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
+    if (interaction.isButton() && interaction.customId.startsWith("contest_plan:")) {
+      await handleContestPlanButton(interaction, projectWorkflowStore ? {
+        workflow: { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) },
+      } : undefined);
+      return;
+    }
+
     if (interaction.isModalSubmit() && interaction.customId === "project_setup_modal") {
       if (await handleProjectSetupModal(interaction)) return;
     }
@@ -330,3 +567,42 @@ const googleToken = await initializeGoogleTokenStorage();
 if (!config.googleRefreshToken && googleToken.status === "ok") config.googleRefreshToken = googleToken.refreshToken;
 
 await client.login(config.discordToken);
+
+if (config.dualBotDebateEnabled && !roleTaskCoordinator && !roleTaskDebateApplication) {
+  const guinyoonClient = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  });
+  try {
+    const result = await startDualBotDebateHostIfEnabled(true, {
+      primary: client,
+      secondary: guinyoonClient,
+      secondaryToken: config.guinyoonDiscordToken,
+      expectedIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
+      createApplication: (botUserIds) => new DualBotDebateApplication({
+        clients: { iseol: client, guinyoon: guinyoonClient },
+        botUserIds,
+        ownerIds: modelOwnerIds,
+        resolveOwner: (userId) => modelOwnerIds.has(userId),
+        agents: createModelRoutedDebateAgents(modelRouter, {
+          discordUserIds: botUserIds,
+          accountRefs: {
+            iseol: debateModelRoutes.iseol.accountRef,
+            guinyoon: debateModelRoutes.guinyoon.accountRef,
+          },
+          modelIds: {
+            iseol: debateModelRoutes.iseol.modelId,
+            guinyoon: debateModelRoutes.guinyoon.modelId,
+          },
+        }),
+        databasePaths: {
+          debate: "data/dual-bot-debate.sqlite",
+          inbox: "data/dual-bot-debate-inbox.sqlite",
+          publication: "data/dual-bot-debate-publication.sqlite",
+        },
+      }),
+    });
+    if (result.status === "started") console.log("이설 ↔ 구인윤 토론 runtime 시작 완료");
+  } catch {
+    console.error("이설 ↔ 구인윤 토론 runtime 시작 실패 · 이설 단독으로 계속 실행합니다");
+  }
+}

@@ -21,6 +21,7 @@ import { refreshProjectHubForProject } from "./project-experience/project-hub.js
 import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
 import { createMobileCommandApi, type MobileCommandApiOptions } from "./mobile-command-api.js";
+import { createRoleTaskApi, type RoleTaskApiOptions } from "./role-task-api.js";
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -380,6 +381,7 @@ type IntegrationHttpOptions = {
   deliveryDatabase?: string;
   dispatchGitHub?: (event: string, payload: unknown) => Promise<void>;
   mobileApi?: MobileCommandApiOptions;
+  roleTaskApi?: RoleTaskApiOptions;
 };
 
 export function startIntegrationHttpServer(client: Client, options: IntegrationHttpOptions = {}): Server {
@@ -390,6 +392,7 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   const host = options.host ?? resolveWebhookHost();
   const dispatchGitHub = options.dispatchGitHub ?? ((event, payload) => dispatchGitHubAutomation(client, event, payload));
   const mobileApi = options.mobileApi ? createMobileCommandApi(options.mobileApi) : undefined;
+  const roleTaskApi = options.roleTaskApi ? createRoleTaskApi(options.roleTaskApi) : undefined;
   let deliveries: GitHubDeliveryStore | undefined;
   if (githubEnabled) {
     const path = options.deliveryDatabase ?? (process.env.GITHUB_DELIVERY_DATABASE?.trim() || DEFAULT_DELIVERY_DATABASE);
@@ -418,6 +421,12 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
     if (path.startsWith("/v1/mobile/") || path.startsWith("/v1/remote/")) {
       if (!mobileApi) { res.writeHead(404).end("not found"); return; }
       void mobileApi(req, res);
+      return;
+    }
+
+    if (path.startsWith("/v1/role-tasks/")) {
+      if (!roleTaskApi) { res.writeHead(404).end("not found"); return; }
+      void roleTaskApi(req, res);
       return;
     }
 
@@ -480,7 +489,7 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
     });
   });
 
-  server.once("close", () => deliveries?.close());
+  server.once("close", () => { deliveries?.close(); options.roleTaskApi?.ledger.close(); });
   server.listen(port, host, () => {
     const routes = [
       "/healthz",
@@ -492,8 +501,8 @@ export function startIntegrationHttpServer(client: Client, options: IntegrationH
   return server;
 }
 
-export function startWebhookServer(client: Client, mobileApi?: MobileCommandApiOptions): NodeJS.Timeout {
-  startIntegrationHttpServer(client, mobileApi ? { mobileApi } : {});
+export function startWebhookServer(client: Client, mobileApi?: MobileCommandApiOptions, roleTaskApi?: RoleTaskApiOptions): NodeJS.Timeout {
+  startIntegrationHttpServer(client, { ...(mobileApi ? { mobileApi } : {}), ...(roleTaskApi ? { roleTaskApi } : {}) });
   let running = false;
 
   const run = async () => {

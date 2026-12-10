@@ -1,0 +1,119 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  type ButtonInteraction,
+} from "discord.js";
+import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
+import type { ProjectWorkflowWorker } from "./project-workflow-worker.js";
+
+const ACTIONS = ["stop", "resume", "approve-plan", "start-development"] as const;
+export type ProjectWorkflowButtonAction = typeof ACTIONS[number];
+
+export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: ProjectWorkflowButtonAction): string {
+  return `pwf:v1:${workflow.id}:${workflow.version}:${action}`;
+}
+
+export function parseProjectWorkflowButtonId(value: string): { workflowId: string; version: number; action: ProjectWorkflowButtonAction } | null {
+  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development)$/u.exec(value);
+  if (!match) return null;
+  const [, workflowId, version, action] = match;
+  if (!workflowId || !version || !action) return null;
+  return { workflowId, version: Number(version), action: action as ProjectWorkflowButtonAction };
+}
+
+export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
+  const stageName: Record<ProjectWorkflow["stage"], string> = {
+    research: "자료 조사", debate: "상호 검토·반박", plan_approval: "기획 승인 대기",
+    development_approval: "개발 시작 승인 대기", development: "개발", security_review: "보안 검토",
+    code_review: "코드 리뷰", troubleshooting: "자동 트러블슈팅", done: "완료",
+  };
+  const statusName: Record<ProjectWorkflow["status"], string> = {
+    running: "자동 진행 중", awaiting_owner: "창업자 결정 대기", paused: "일시 정지",
+    failed: "오류", cancelled: "취소", done: "완료",
+  };
+  const latestArtifact = workflow.artifacts?.at(-1);
+  const description = [
+    `**단계:** ${stageName[workflow.stage]}`,
+    `**상태:** ${statusName[workflow.status]}`,
+    `**작업 ID:** \`${workflow.id}\` · 버전 ${workflow.version}`,
+    latestArtifact ? `\n**최근 기록 (${latestArtifact.stage})**\n${latestArtifact.text.slice(0, 2_500)}` : "",
+    workflow.lastErrorCode ? `\n**오류 코드:** \`${workflow.lastErrorCode}\`` : "",
+  ].filter(Boolean).join("\n");
+  const embed = new EmbedBuilder().setTitle(`🗂️ ${workflow.title}`).setDescription(description).setFooter({ text: "오너 전용 제어 · 버튼은 현재 작업 버전에만 유효" });
+  const buttons: ButtonBuilder[] = [];
+  if (workflow.stage === "plan_approval" && workflow.status === "awaiting_owner") {
+    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "approve-plan")).setLabel("기획 승인").setStyle(ButtonStyle.Primary));
+  }
+  if (workflow.stage === "development_approval" && workflow.status === "awaiting_owner") {
+    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "start-development")).setLabel("개발 시작").setStyle(ButtonStyle.Success));
+  }
+  if (workflow.status === "running") {
+    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "stop")).setLabel("자동 진행 중지").setStyle(ButtonStyle.Danger));
+  } else if (["paused", "failed"].includes(workflow.status) && !["plan_approval", "development_approval"].includes(workflow.stage)) {
+    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "resume")).setLabel("이어하기").setStyle(ButtonStyle.Secondary));
+  }
+  return { embeds: [embed], components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [] };
+}
+
+export function applyProjectWorkflowButton(input: {
+  store: SQLiteProjectWorkflowStore;
+  customId: string;
+  actorId: string;
+  guildId: string;
+  now?: number;
+  cancel?: (workflowId: string) => void;
+}): ProjectWorkflow {
+  const parsed = parseProjectWorkflowButtonId(input.customId);
+  if (!parsed) throw new Error("invalid_workflow_button");
+  const workflow = input.store.get(parsed.workflowId);
+  if (!workflow) throw new Error("workflow_not_found");
+  if (workflow.ownerId !== input.actorId) throw new Error("owner_only");
+  if (workflow.guildId !== input.guildId) throw new Error("workflow_guild_mismatch");
+  if (workflow.version !== parsed.version) throw new Error("stale_workflow_version");
+  const now = input.now ?? Date.now();
+  switch (parsed.action) {
+    case "stop": {
+      const stopped = input.store.stop(input.actorId, workflow.id, parsed.version, now);
+      input.cancel?.(workflow.id);
+      return stopped;
+    }
+    case "resume": return input.store.resume(input.actorId, workflow.id, parsed.version, now);
+    case "approve-plan":
+      if (!workflow.planVersion || !workflow.planDigest) throw new Error("plan_digest_missing");
+      return input.store.approvePlan(input.actorId, workflow.id, parsed.version, workflow.planVersion, workflow.planDigest, now);
+    case "start-development":
+      if (!workflow.approvedPlanDigest) throw new Error("approved_plan_digest_missing");
+      return input.store.startDevelopment(input.actorId, workflow.id, parsed.version, workflow.approvedPlanDigest, now);
+  }
+}
+
+export async function handleProjectWorkflowButton(
+  interaction: ButtonInteraction,
+  input: { store: SQLiteProjectWorkflowStore; worker?: ProjectWorkflowWorker },
+): Promise<boolean> {
+  if (!interaction.customId.startsWith("pwf:")) return false;
+  if (!interaction.inGuild() || !interaction.guildId) {
+    await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  try {
+    const next = applyProjectWorkflowButton({
+      store: input.store,
+      customId: interaction.customId,
+      actorId: interaction.user.id,
+      guildId: interaction.guildId,
+      cancel: (id) => input.worker?.cancelWorkflow(id),
+    });
+    await interaction.update(projectWorkflowCard(next));
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "workflow_action_failed";
+    const message = code === "owner_only" ? "작업 소유자만 이 버튼을 사용할 수 있습니다."
+      : code === "workflow_guild_mismatch" ? "이 작업이 만들어진 서버에서만 사용할 수 있습니다."
+        : code === "stale_workflow_version" ? "이 버튼은 이전 작업 버전입니다. 최신 프로젝트 카드를 확인해 주세요."
+          : "작업 상태가 바뀌었거나 승인 조건을 확인할 수 없습니다. 최신 프로젝트 카드를 확인해 주세요.";
+    await interaction.reply({ content: message, ephemeral: true });
+  }
+  return true;
+}

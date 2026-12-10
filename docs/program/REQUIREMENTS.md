@@ -427,6 +427,12 @@
 | REQ-MRO-010 | 이설·구인윤 | 토론·반박·재검토 | 두 봇은 근거를 포함해 독립 의견·반박·수정·검토를 주고받고 반복·회차 상한에 종료해야 한다. | Must | 합성 4턴에서 반박·수정·검토·공동 보고를 남기고 자동 승인 없이 오너 결정을 기다린다. | — | 창업자 결정 2026-12-08 | discord | 부분 [SQLite runner·시뮬레이터 구현, Discord adapter 미구현] | v0.2 | Codex |
 | REQ-MRO-011 | 이설·구인윤 | 독립 모델 계정 | 두 봇은 서로 다른 AI 계정 설정과 모델 경로를 사용하며 기본 GPT 설정을 가져야 한다. | Must | synthetic config에서 두 accountRef/model route 구분; 설정 누락 시 provider call 0회. | — | 창업자 결정 2026-12-08 | discord | 부분 [/model 선택 계약·별도 refs, 실제 GPT 어댑터/계정 연결은 미완] | v0.2 | Codex |
 | REQ-MRO-012 | 창업자 | 사용자 모델 선택·Codex 실행 | 사용자 지시 모델 선택과 Codex 개발 실행은 일반 대화와 분리해 작업 ID·권한·취소·로그를 기록해야 한다. | Must | 미허용 모델·범위 밖 Codex 작업 → 실행 0건; 취소/실패가 원장에 반영된다. | — | 창업자 결정 2026-12-08 | discord, backend | 부분 [/model 요청 선택·/codex job domain과 disabled UX, 실행 worker·계정 연결·운영 검수 미완] | v0.2 | Codex |
+| REQ-MRO-013 | 창업자 | 자동 작업 재개·중지 | 자동 모드는 승인된 범위의 재개 가능한 작업을 수행하고, 오너 중지·재시작 복구·budget/lease 경계를 지켜야 한다. | Must | stop 요청 뒤 새 단계 claim 0건; 재시작 뒤 동일 task 중복 실행 0건; approval gate는 자동 통과 0건. | — | 창업자 결정 2026-12-11 | discord, backend | 계획 | v0.3 | Codex |
+| REQ-MRO-014 | 공모전·기획자 | 조사부터 승인까지 | 공모전 또는 기획서 입력은 공식근거 조사와 두 봇의 bounded critique/revision을 거쳐 버전이 있는 계획안으로 이어져야 한다. | Must | 합성 입력에서 공식근거 없는 필수조건은 unknown; bounded turns 후 정확한 plan version이 owner decision 대기. | — | 창업자 결정 2026-12-11, 기획-v4.1 | discord | 계획 | v0.3 | Codex |
+| REQ-MRO-015 | 창업자 | 프로젝트별 Discord 공간 | 각 흐름은 Iseol project experience convention에 따라 project category와 역할별 채널·task identity로 묶여야 한다. | Must | 동일 idempotency key 재시도 → category/channel 중복 0; GitHub/calendar/webhook/workflow 부수 효과 0. | Iseol project setup | 창업자 결정 2026-12-11 | discord | 계획 | v0.3 | Codex |
+| REQ-MRO-016 | 공모전·기획자 | 기획서 파일 입력 | 첨부 파일은 허용 형식·크기 검사를 통과한 텍스트만 입력 자료로 쓰고 경로/명령/권한으로 실행하면 안 된다. | Must | 악성 archive path, unsupported/oversized file, prompt-injection string → file write/tool permission change 0; source provenance retained. | — | 창업자 결정 2026-12-11 | discord | 계획 | v0.3 | Codex |
+| REQ-MRO-017 | 개발자 | GitHub 이슈·PR·보안 검수 | 프로젝트는 allowlisted repository의 이슈·PR·CI·보안검사 근거를 활용하고, 쓰기 동작은 현재 version/digest를 오너가 확인해야 한다. | Must | stale/altered confirmation, repo mismatch, insufficient scope → GitHub write 0; finding auto-close/merge 0. | Iseol GitHub/project-task/review workflows | 창업자 결정 2026-12-11 | discord | 계획 | v0.3 | Codex |
+| REQ-MRO-018 | 개발자 | 개발 후 검수와 개선 | 승인된 개발 결과는 보안 검수·상호 코드리뷰·트러블슈팅/리팩터 작업으로 이어지되 merge/deploy/submit은 별도 승인이어야 한다. | Must | synthetic development result → review findings and follow-up tasks; approval absent → merge/deploy/submit 0. | — | 창업자 결정 2026-12-11 | discord, backend | 계획 | v0.3 | Codex |
 
 ---
 
@@ -446,7 +452,7 @@
 | P5 통합 출시 검증 | E2E | OPS-009, OPS-016, OPS-017, OPS-019, OPS-020, NFR-003, NFR-013 |
 | X 출입구 | 웹훅→ICS→MCP→Action→Figma·VS Code·브라우저 | NOTI-020, NOTI-021, NOTI-023~025, EXT-016~028, TEAM-004~008, TEAM-011~014, TEAM-017, TEAM-018, DEV-002, DEV-003, DEV-004, JEB-025 |
 | F 추가 기능 | ARCH §4.4 | FEAT-001~014, JEB-028~033, EXT-009~012, AI-020, DEV-018, DEV-019, CO-005, CO-008, CO-010~013 |
-| MRO 모바일 원격 운영 | 휴대폰 공통 명령·outbound relay·두 봇 | MRO-001~012 |
+| MRO 모바일 원격 운영 | 휴대폰 공통 명령·outbound relay·두 봇 | MRO-001~018 |
 | 전 단계 공통 | 기존 유지·상시 규칙 | CO-001, CO-015, CO-019, DEV-013, SEC-019, SEC-020 |
 | 범위 밖 | — | AI-021 (Won't-now) |
 
@@ -469,7 +475,7 @@ ID 앞의 `REQ-`는 표에서 생략했다. 범위 표기 `003~015`는 그 사�
 | SEC | 20 | 20 |
 | OPS | 21 | 19 |
 | NFR | 14 | 5 |
-| MRO | 12 | 12 |
+| MRO | 18 | 18 |
 | **합계** | **310** | **202** |
 
 (중요도 분포: Must 202 · Should 68 · Could 39 · Won't-now 1. OPP는 번호 033~039, 044~049를 비워 두었다.)

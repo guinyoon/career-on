@@ -47,7 +47,63 @@ test("creating config without any token does not throw", () => {
   assert.equal(empty.mobileOpsWorkerId, "");
   assert.equal(empty.mobileOpsWorkerToken, "");
   assert.equal(empty.modelOwnerDiscordIds, "");
+  assert.equal(empty.codexExecutionEnabled, false);
+  assert.equal(empty.codexWorkspaces, "");
+  assert.equal(empty.codexModelWorkspace, "");
+  assert.equal(empty.codexCliJs, "");
+  assert.equal(empty.codexJobsDatabase, "data/codex-jobs.sqlite");
+  assert.equal(empty.projectWorkflowEnabled, false);
+  assert.equal(empty.projectWorkflowDatabase, "data/project-workflows.sqlite");
+  assert.equal(empty.projectGitHubReviewEnabled, false);
+  assert.equal(empty.projectGitHubWritesEnabled, false);
+  assert.equal(empty.projectGitHubRepositories, "");
+  assert.equal(empty.projectGitHubCacheDatabase, "data/project-github-cache.sqlite");
   assert.equal(empty.guinyoonDiscordClientId, "");
+});
+
+test("project GitHub review is opt-in and keeps its read-only credential separate", () => {
+  const disabled = createConfig({}, noStoredToken);
+  assert.equal(disabled.githubReadOnlyToken, "");
+  assert.equal(disabled.projectGitHubReviewEnabled, false);
+  const configured = createConfig({
+    GITHUB_READONLY_TOKEN: "read-only-test-token",
+    PROJECT_GITHUB_REVIEW_ENABLED: "true",
+    PROJECT_GITHUB_WRITES_ENABLED: "true",
+    PROJECT_GITHUB_REPOSITORIES: "guinyoon/career-on,guinyoon/iseol-bot",
+    PROJECT_GITHUB_CACHE_DATABASE: "data/test-project-github.sqlite",
+  }, noStoredToken);
+  assert.equal(configured.githubReadOnlyToken, "read-only-test-token");
+  assert.equal(configured.projectGitHubReviewEnabled, true);
+  assert.equal(configured.projectGitHubWritesEnabled, true);
+  assert.equal(configured.projectGitHubRepositories, "guinyoon/career-on,guinyoon/iseol-bot");
+  assert.equal(configured.projectGitHubCacheDatabase, "data/test-project-github.sqlite");
+  assert.equal(createConfig({ PROJECT_GITHUB_REVIEW_ENABLED: "TRUE" }, noStoredToken).projectGitHubReviewEnabled, false);
+  assert.equal(createConfig({ PROJECT_GITHUB_WRITES_ENABLED: "TRUE" }, noStoredToken).projectGitHubWritesEnabled, false);
+});
+
+test("local Codex execution is opt-in and takes its workspace mapping from trusted host config", () => {
+  const configured = createConfig({
+    CODEX_EXECUTION_ENABLED: "true",
+    CODEX_WORKSPACES: '{"career-on":"C:/workspace/career-on"}',
+    CODEX_MODEL_WORKSPACE: "career-on",
+    CODEX_CLI_JS: "C:/tools/codex.js",
+    CODEX_JOBS_DATABASE: "data/test-codex.sqlite",
+  }, noStoredToken);
+  assert.equal(configured.codexExecutionEnabled, true);
+  assert.equal(configured.codexWorkspaces, '{"career-on":"C:/workspace/career-on"}');
+  assert.equal(configured.codexModelWorkspace, "career-on");
+  assert.equal(configured.codexCliJs, "C:/tools/codex.js");
+  assert.equal(configured.codexJobsDatabase, "data/test-codex.sqlite");
+  assert.equal(createConfig({ CODEX_EXECUTION_ENABLED: "TRUE" }, noStoredToken).codexExecutionEnabled, false);
+});
+
+test("project workflow automation is opt-in and uses a trusted host database path", () => {
+  const disabled = createConfig({}, noStoredToken);
+  assert.equal(disabled.projectWorkflowEnabled, false);
+  const enabled = createConfig({ PROJECT_WORKFLOW_ENABLED: "true", PROJECT_WORKFLOW_DATABASE: "/var/lib/guinyoon/workflows.sqlite" }, noStoredToken);
+  assert.equal(enabled.projectWorkflowEnabled, true);
+  assert.equal(enabled.projectWorkflowDatabase, "/var/lib/guinyoon/workflows.sqlite");
+  assert.equal(createConfig({ PROJECT_WORKFLOW_ENABLED: "TRUE" }, noStoredToken).projectWorkflowEnabled, false);
 });
 
 test("model owner IDs and second Discord application ID are optional configuration only", () => {

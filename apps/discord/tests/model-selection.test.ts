@@ -69,6 +69,57 @@ test("each bot keeps a separate default GPT account reference", async () => {
   assert.deepEqual(calls, ["iseol-gpt", "guinyoon-gpt"]);
 });
 
+test("GPT connection is checked dynamically per bot and the selected role account is passed through", async () => {
+  const calls: string[] = [];
+  let iseolConnected = false;
+  const router = new InHouseModelRequestRouter({
+    botAccounts: {
+      iseol: { accountRef: "iseol-profile", modelId: "gpt-default" },
+      guinyoon: { accountRef: "guinyoon-profile", modelId: "gpt-default" },
+    },
+    gptConnected: ({ bot }) => bot === "iseol" ? iseolConnected : true,
+    gpt: async ({ accountRef }) => { calls.push(accountRef); return "ok"; },
+  });
+
+  assert.equal((await router.catalog({ bot: "iseol", userId: "owner" })).routes[0]?.status, "not_connected");
+  assert.equal((await router.catalog({ bot: "guinyoon", userId: "owner" })).routes[0]?.status, "available");
+  await assert.rejects(router.submit({
+    bot: "iseol", userId: "owner", requestId: "i1", content: "hello",
+    selection: { provider: "guinyoon-gpt", modelId: "gpt-default" },
+  }), (error: unknown) => error instanceof ModelRouteUnavailableError && error.reason === "provider_not_connected");
+
+  iseolConnected = true;
+  await router.submit({
+    bot: "iseol", userId: "owner", requestId: "i2", content: "hello",
+    selection: { provider: "guinyoon-gpt", modelId: "gpt-default" },
+  });
+  assert.deepEqual(calls, ["iseol-profile"]);
+});
+
+test("custom listed models are resolved and executed through the same bot-specific account", async () => {
+  const catalogRequests: string[] = [];
+  const execution: string[] = [];
+  const router = new InHouseModelRequestRouter({
+    botAccounts: {
+      iseol: { accountRef: "iseol-profile", modelId: "gpt-default" },
+      guinyoon: { accountRef: "guinyoon-profile", modelId: "gpt-default" },
+    },
+    gptConnected: true,
+    gpt: async () => "default",
+    listCustomModels: async ({ bot }) => { catalogRequests.push(bot); return ["gpt-model-x"]; },
+    custom: async ({ bot, modelId }) => { execution.push(`${bot}:${modelId}`); return "custom"; },
+  });
+
+  const catalog = await router.catalog({ bot: "iseol", userId: "owner" });
+  assert.equal(catalog.routes.find((route) => route.provider === "custom")?.status, "available");
+  await router.submit({
+    bot: "iseol", userId: "owner", requestId: "i3", content: "hello",
+    selection: { provider: "custom", modelId: "gpt-model-x" },
+  });
+  assert.deepEqual(catalogRequests, ["iseol", "iseol"]);
+  assert.deepEqual(execution, ["iseol:gpt-model-x"]);
+});
+
 test("GPT remains the declared default but is shown unavailable until the in-house adapter is connected", async () => {
   const router = new InHouseModelRequestRouter({
     botAccounts: { iseol: { accountRef: "iseol-account", modelId: "gpt-default" } },

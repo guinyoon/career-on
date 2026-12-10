@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { DualBotDebate, DualBotDebateRunner, InMemoryDebateStore, SQLiteDebateStore } from "../src/services/dual-bot-debate.js";
+import { DualBotDebateOwnerController } from "../src/services/dual-bot-debate-owner-controller.js";
 
 function fixture() {
   let next = 0;
@@ -164,4 +165,20 @@ test("서로 다른 에이전트 계정이 반박·수정·검토를 순차 수�
     iseol: makeAgent("iseol", "iseol-bot-1", "shared-account", []),
     guinyoon: makeAgent("guinyoon", "guinyoon-bot-1", "shared-account", []),
   }), /two_distinct_debate_agents_required/);
+});
+
+test("오너가 현재 차례의 수동 GPT 응답만 제출하고 오래된 이벤트는 거부한다", () => {
+  const { service, store, session } = fixture();
+  const controller = new DualBotDebateOwnerController(service, store, { iseol: "iseol-bot-1", guinyoon: "guinyoon-bot-1" }, ["owner-1"]);
+  const first = controller.recordManualTurn("owner-1", session.id, session.pendingEventId, {
+    kind: "proposal", body: "이설의 기록 근거 제안입니다.", evidence: ["공개 기록"], messageId: "manual-response-1",
+  });
+  assert.equal(first.session.turns[0]?.actor, "iseol");
+  assert.equal(first.session.nextActor, "guinyoon");
+  assert.throws(() => controller.recordManualTurn("owner-1", session.id, session.pendingEventId, {
+    kind: "challenge", body: "오래된 응답", evidence: [], messageId: "manual-response-stale",
+  }), /stale_debate_turn/);
+  assert.throws(() => controller.recordManualTurn("intruder", session.id, first.session.pendingEventId, {
+    kind: "challenge", body: "오너가 아닌 응답", evidence: [], messageId: "manual-response-intruder",
+  }), /owner_only/);
 });

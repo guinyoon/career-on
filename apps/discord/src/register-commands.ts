@@ -3,6 +3,8 @@ import { codexCommand } from "./commands/codex.js";
 import { contestCommandV2 } from "./commands/contest-v2.js";
 import { debateCommand } from "./commands/debate.js";
 import { githubCommand } from "./commands/github.js";
+import { gptCommand } from "./commands/gpt.js";
+import { guinyoonStatusCommand } from "./commands/guinyoon-status.js";
 import { modelCommand } from "./commands/model.js";
 import { config } from "./config.js";
 import { projectCommand } from "./commands/project.js";
@@ -18,6 +20,7 @@ const standardCommands = [
   scrumCommand.toJSON(),
   recruitCommand.toJSON(),
   remoteCommand.toJSON(),
+  gptCommand.toJSON(),
   modelCommand.toJSON(),
   codexCommand.toJSON(),
 ];
@@ -28,6 +31,7 @@ const registrations = buildDualBotCommandRegistrationPlan({
     guinyoon: { token: config.guinyoonDiscordToken, applicationId: config.guinyoonDiscordClientId },
   } : {}),
   standardCommands,
+  guinyoonCommands: [guinyoonStatusCommand.toJSON(), gptCommand.toJSON(), codexCommand.toJSON()],
   debateCommand: debateCommand.toJSON(),
 });
 

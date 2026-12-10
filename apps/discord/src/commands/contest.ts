@@ -6,6 +6,7 @@ import {
   SlashCommandBuilder,
   TextChannel,
 } from "discord.js";
+import { createHash, randomUUID } from "node:crypto";
 import {
   contestAudienceFilterLabel,
   contestInfoEmbed,
@@ -26,6 +27,9 @@ import {
   updateContestVote,
   type ContestVote,
 } from "../services/contest-votes.js";
+import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
+import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
+import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 
 export const contestCommand = new SlashCommandBuilder()
   .setName("contest")
@@ -57,6 +61,7 @@ export const contestCommand = new SlashCommandBuilder()
     .setDescription("내가 투표한 공모전 목록을 확인합니다."));
 
 const processingVotes = new Set<string>();
+const processingPlans = new Set<string>();
 
 function voterMentions(voterIds: string[]): string {
   if (voterIds.length === 0) return "아직 투표한 사람이 없습니다.";
@@ -326,8 +331,8 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
 
     if (vote.finalized) {
       await interaction.message.edit({
-        embeds: [contestVoteEmbed(vote, vote.voterIds.length, majority, true)],
-        components: contestVoteComponents(vote.id, contestLink, true),
+        embeds: [contestVoteEmbed(vote, vote.voterIds.length, majority, true, vote.planningStatus)],
+        components: contestVoteComponents(vote.id, contestLink, true, vote.planningStatus),
       });
       await interaction.followUp({ content: "이미 참여가 확정된 공모전입니다.", ephemeral: true });
       return;
@@ -359,8 +364,8 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
     if (!updated) throw new Error("투표 상태를 저장하지 못했습니다.");
 
     await interaction.message.edit({
-      embeds: [contestVoteEmbed(updated, voterIds.length, majority, reachedMajority)],
-      components: contestVoteComponents(updated.id, updated.homepage || updated.url, reachedMajority),
+      embeds: [contestVoteEmbed(updated, voterIds.length, majority, reachedMajority, updated.planningStatus)],
+      components: contestVoteComponents(updated.id, updated.homepage || updated.url, reachedMajority, updated.planningStatus),
     });
 
     const voteMessageUrl = `https://discord.com/channels/${updated.guildId}/${updated.channelId}/${updated.messageId}`;
@@ -389,5 +394,95 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
     await interaction.followUp({ content: `❌ 투표 처리에 실패했습니다.\n\`${message}\``, ephemeral: true }).catch(() => undefined);
   } finally {
     processingVotes.delete(voteId);
+  }
+}
+
+export async function handleContestPlanButton(
+  interaction: ButtonInteraction,
+  deps?: { workflow: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean } },
+): Promise<void> {
+  if (!interaction.customId.startsWith("contest_plan:")) return;
+  const voteId = interaction.customId.slice("contest_plan:".length);
+  if (!voteId) return;
+  if (processingPlans.has(voteId)) {
+    await interaction.reply({ content: "이미 기획 요청을 처리 중입니다. 잠시 뒤 준비 공간을 확인해 주세요.", ephemeral: true });
+    return;
+  }
+
+  processingPlans.add(voteId);
+  await interaction.deferUpdate();
+  try {
+    const vote = await findContestVote(voteId);
+    if (!vote || !interaction.guild || interaction.guildId !== vote.guildId
+      || (interaction.message.id !== vote.messageId && interaction.message.id !== vote.deadlineReminderMessageId)) {
+      await interaction.followUp({ content: "이 공고 카드의 기획 정보를 찾을 수 없습니다.", ephemeral: true });
+      return;
+    }
+    if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id) && !deps?.workflow?.isOwner(interaction.user.id)) {
+      await interaction.followUp({ content: "이 채널에서 공모전 기획을 시작할 수 있는 대상이 아닙니다.", ephemeral: true });
+      return;
+    }
+    const source = await interaction.guild.channels.fetch(vote.channelId).catch(() => null);
+    if (!(source instanceof TextChannel)) {
+      await interaction.followUp({ content: "공고 채널을 찾지 못해 기획을 시작하지 못했습니다.", ephemeral: true });
+      return;
+    }
+
+    if (!deps?.workflow?.enabled) {
+      await interaction.followUp({ content: "통합 프로젝트 workflow가 비활성 상태라 기획을 시작하지 않았습니다. 이전 단일 GPT 초안 경로는 사용하지 않습니다.", ephemeral: true });
+      return;
+    }
+    if (!deps.workflow.isOwner(interaction.user.id)) {
+      await interaction.followUp({ content: "기획 workflow는 등록된 창업자 계정만 시작할 수 있습니다.", ephemeral: true });
+      return;
+    }
+    const content = JSON.stringify({
+      title: vote.title, official_notice: vote.url, application_page: vote.homepage,
+      field: vote.field, eligibility: vote.target, host: vote.host, sponsor: vote.sponsor,
+      period: vote.period, deadline: vote.deadlineDate, status: vote.status,
+      total_prize: vote.totalPrize, first_prize: vote.firstPrize, attachments: vote.attachments,
+    }, null, 2);
+    const sha256 = createHash("sha256").update(content).digest("hex");
+    let workflow = deps.workflow.store.create({
+      id: randomUUID(), idempotencyKey: `contest:${vote.guildId}:${vote.id}`,
+      ownerId: interaction.user.id, guildId: vote.guildId, title: vote.title,
+      source: { kind: "contest", ref: vote.homepage || vote.url, filename: `contest-${vote.id}.json`, sha256 },
+    });
+    workflow = deps.workflow.store.attachSourceContext(workflow.id, interaction.user.id, workflow.version, {
+      filename: `contest-${vote.id}.json`, text: content, sha256,
+    });
+    const space = await provisionProjectWorkflowSpace({
+      store: deps.workflow.store,
+      port: new DiscordGuildProjectWorkflowPort(interaction.guild, source),
+      workflowId: workflow.id,
+      guildId: vote.guildId,
+      actorId: interaction.user.id,
+    });
+    workflow = space.workflow;
+    const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
+    if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
+    let card = workflow.controlMessageId ? await overview.messages.fetch(workflow.controlMessageId).catch(() => null) : null;
+    if (!card) {
+      card = await overview.send({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+      workflow = deps.workflow.store.setControlMessage(workflow.id, interaction.user.id, workflow.version, card.id);
+    }
+    await card.edit(projectWorkflowCard(workflow));
+    await interaction.followUp({
+      content: `✅ **${vote.title}** 프로젝트 작업공간을 열고 조사·이설/구인윤 검토를 시작했습니다.\n📁 ${space.categoryName}\n<#${space.channels.overview}>`,
+      ephemeral: false,
+      allowedMentions: { parse: [] },
+    });
+    return;
+  } catch (error) {
+    console.error(`공모전 workflow 시작 실패 (${voteId})`, error instanceof Error ? error.name : "unknown");
+    const code = error instanceof Error && /^[a-z0-9_:-]{1,90}$/iu.test(error.message) ? error.message : "project_workflow_start_failed";
+    await interaction.followUp({ content: `통합 기획 workflow를 시작하지 못했습니다. \`${code}\``, ephemeral: true }).catch(() => undefined);
+    const vote = await findContestVote(voteId).catch(() => null);
+    if (vote) await interaction.message.edit({
+      embeds: [contestVoteEmbed(vote, vote.voterIds.length, vote.majority ?? 1, vote.finalized, vote.planningStatus)],
+      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus),
+    }).catch(() => undefined);
+  } finally {
+    processingPlans.delete(voteId);
   }
 }

@@ -31,6 +31,11 @@ export type ContestVote = {
   voterIds: string[];
   finalized: boolean;
   prepCategoryId?: string;
+  prepIdeaChannelId?: string;
+  planningStatus?: "in_progress" | "complete" | "failed";
+  planningStartedAt?: string;
+  planningStartedBy?: string;
+  planningMessageId?: string;
   createdAt: string;
 };
 

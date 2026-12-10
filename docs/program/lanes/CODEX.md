@@ -123,6 +123,58 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-11 · BOT-01/BOT-02 role GPT 라우팅 회귀 보강 · 작업 worktree
+
+- `apps/discord/src/index.ts`가 `/gpt`, 프로젝트 workflow, dual-bot debate에서 같은 `ChatGPTPlanClient`를 사용한다. `/gpt plan`·`/gpt research`는 Discord application ID로 profile을 고르며 unknown app은 거부한다. 이설 contest button은 Iseol profile로 고정했다. debate 기본/선택 모델 호출은 봇별 `iseol`·`guinyoon` OAuth profile로 분리했고 연결은 매 요청 확인한다. 기본 모델 slug를 양쪽 공유할 수 있게 해 accountRef만 분리 유지한다. debate purpose는 web search/tool을 붙이지 않고 untrusted 문맥과 JSON turn contract를 적용한다.
+- RED 재현: 기존 `tests/project-workflow-planning.test.ts`가 최근 worker binding gate 이후 category/control card 없이 workflow를 claim하려 해 `idle`로 실패. 테스트 fixture에 실제 Discord project binding을 넣고 회귀 통과.
+- 앱 작업폴더 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-BOT-01-model-adapter\apps\discord`: model/debate focused 6/6; planning+router focused 16/16; GPT command focused 2/2; `npm test` 종료 0, 490/490; `npm run typecheck` 종료 0; `npm run build` 종료 0.
+- 루트 `node scripts/check-feature-list.mjs` 종료 0 (125 items); `git diff --check` 종료 0. feature-list notes와 PROGRESS를 동기화. 가짜 adapter만 사용; OpenAI/Discord/Codex 네트워크 호출·login·command registration·배포 없음. 두 프로필의 실제 로그인과 live Discord 검증은 미완료라 BOT-01/BOT-02 `in_progress`.
+- 다음: 자동 workflow/GitHub 안전 게이트 전체 교차 검토 후 로컬 checkpoint commit. 변경은 현재 worktree에만 있으며 push는 하지 않는다.
+
+### 2026-12-11 · BOT-01 공모전 기획 시작 버튼 · 로컬 후보
+
+- [확인] 구인윤·이설 공모전 신규 카드와 기존 카드의 과반수 투표 CTA를 **기획 시작**으로 바꿨다. 기존 카드는 다음 성공한 feed sync에서 `contest_vote:` 버튼을 찾아 마이그레이션한다. 버튼 클릭은 참여 대상만 처리하고 공고 URL·수집된 자격·마감·첨부를 GPT 기획 요청에 넣는다. 기획-v4.1의 G0 공식 공고·접수 양식 확인부터 초안을 만들고 공모전별 `아이디어` 채널에 기록한다. 외부 제출·연락은 하지 않는다. 처리 상태·중복 클릭 차단·실패 재시도·15분 후 stale 실행 재개를 포함한다.
+- [확인] 사용자가 제공한 `기획-v4.1.zip`의 master 47,804자·lite 1,938자 및 수집 v1.2 master/lite를 읽기 전용 확인했다. Ubuntu에서 기존 기획 ZIP 판독기가 Windows PowerShell 전용임을 발견해 Node 표준 ZIP 판독으로 교체했다. 압축 해제·ZIP 수정은 없다.
+- [검증] `apps/discord`에서 build 종료0, typecheck 종료0, npm test 444/444. 첫 전체 테스트 실행은 기존 `ux-scrum.test.ts` Windows temp 정리 EBUSY로 실패했고 재실행 444/444 통과. 실제 제공 기획 ZIP master/lite 로드 확인, 수집 ZIP v1.2 로드 확인, `git diff --check` 및 feature-list 검사는 문서 반영 후 재실행 대기.
+- [확인] 승인된 호스트·포트로 읽기 전용 SSH/PM2 조회: 구인윤 24136 online, restart 0, uptime 약 3h; 이설 24160 online, restart 1, uptime 약 2h. 이는 프로세스 supervisor 상태이며 Discord gateway·계정별 GPT 응답까지 검증한 것은 아니다. 실제 GPT 호출·Discord 버튼 클릭·토큰 출력은 하지 않았다.
+- [미완/창업자 대기] 봇은 상대 봇의 slash command를 직접 호출할 수 없다. 봇간 호출은 mention/message bridge 또는 backend event가 필요하다. 현재 로컬 후보는 미push·미배포라 실제 Discord 카드/기능에는 미반영이다. 실 GPT 연결·이설 서버의 기획 ZIP/Profile 배치·새 버튼 클릭·두 봇 교차 응답은 미검증. 운영 배포·재시작은 별도 승인 뒤 진행한다. BOT-01은 `in_progress` 유지.
+
+### 2026-12-10 · BOT-01/02 OAuth 연결 실패 진단 코드 · 작업 브랜치
+
+- `/gpt connect` 실패 때 OAuth 단계별 안전 코드만 ephemeral 응답과 콘솔에 표시한다. OAuth provider 원문 응답·토큰·인증 코드는 노출하지 않고, ID token 검증·암호 저장 오류도 분리한다.
+- `apps/discord` typecheck/build 통과. GUINYOON runtime 재시작 및 1개 서버 online 확인. 실제 로그인 재시도는 창업자 Discord 조작 대기.
+
+### 2026-12-10 · BOT-01/02 GPT 연결 브라우저 fallback · 작업 브랜치
+
+- `/gpt connect` 오류 원인은 OAuth URL이 Discord 버튼의 512자 한도를 넘어 interaction 응답 갱신이 실패한 것이었다. 버튼 대신 ephemeral 메시지 content에 같은 PC용 주소를 표시하고 자동 브라우저 열기 실패도 인증 대기를 유지한다. 주소에 ID token을 넣지 않으며 callback subject 검증을 유지한다.
+- `apps/discord` `npm run typecheck`, `npm run build` 통과. GUINYOON runtime을 재시작해 1개 서버 연결 및 Codex allowlist 1개 상태를 확인했다. 로그인 동의·GPT 응답·Codex 작업은 실행하지 않았다.
+
+### 2026-12-10 · BOT-01/02 standalone GPT 기획·조사 연결 · 작업 브랜치
+
+- 신규 GUINYOON runtime에 `/gpt connect|status|models|plan|research`와 `/codex request|status|cancel`을 연결했다. GPT 연결은 OpenAI Sign in with ChatGPT 로컬 OAuth를 쓰며 ChatGPT access/refresh/ID token을 Windows CurrentUser DPAPI로 `%LOCALAPPDATA%\GUINYOON`에 암호화한다. refresh 응답 ID token은 원래 subject와 검증한다. `/gpt plan`은 기획, `/gpt research`는 web search 조사이며 명령 호출 시에만 inference한다. Codex는 기존 Codex CLI 로그인 세션을 쓰며 별도 개발 작업으로 실행한다.
+- 현재 무시되는 로컬 `apps/discord/.env`에는 `CODEX_EXECUTION_ENABLED=true`와 이 작업 worktree 한 개만 allowlist로 설정했다. 구현/테스트는 지정 worktree sandbox 안에서만 할 수 있다. 서비스 기동 시 allowlist 1개, GUINYOON 봇 1개 서버 online을 확인했으며 실제 Codex job은 제출하지 않았다.
+- `apps/discord`에서 `npm run typecheck`, `npm run build`, `git diff --check` 통과. `npm audit`는 기존 Google API 전이 dependency의 moderate 5건(glob/minimatch 계열)을 보고했고 추가한 `jose@6.3.1`, `@primno/dpapi@2.0.1`은 보고에 포함되지 않았다. 자동 audit fix는 하지 않았다. 자동 테스트는 실행하지 않았다.
+- Discord `/gpt` 명령 등록 성공, GUINYOON bot은 1개 서버에서 online. ChatGPT 계정 로그인/동의, inference 요청, Codex 실행은 하지 않았다. Iseol 기존 runtime은 이 adapter에 미연결이며 BOT-01은 `in_progress` 유지.
+
+### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 브랜치
+
+- `/codex` host에서 owner allowlist, SQLite job service, 순차 worker 및 사용자 로그인된 Codex CLI를 연결했다. CLI 경로는 host config allowlist의 named workspace만 허용하고, review는 read-only, implement/test는 workspace-write sandbox와 network disabled config로 제한한다. CLI session은 ephemeral이며 command는 commit/push/deploy/external contact를 금지한다. 결과 요약은 owner의 `/codex status`에서 읽는다.
+- 작업은 `CODEX_EXECUTION_ENABLED=true`가 명시됐을 때만 활성이다. 환경변수로 owner ID와 절대 workspace 경로 JSON을 설정해야 한다. `CODEX_MODEL_WORKSPACE`를 allowlist ID로 지정하면 `/model Codex`도 같은 local CLI로 read-only 응답을 한다. 기본 GPT 경로와 Discord 두 번째 bot 토론은 변경하지 않았다.
+- focused Codex/config tests 32/32 및 `apps/discord` 전체 `npm test` 432/432, `npm run typecheck`, `npm run build` 통과. feature-list 123항목 검사·`git diff --check`도 통과했다. `codex login status`는 ChatGPT 로그인됨을 확인했지만 모델 호출·Discord login·slash REST registration은 하지 않았다.
+- 실사용을 위해 사용자가 local `.env` 설정·봇 재시작 후 명시 `/codex request`를 내야 한다. `BOT-02`는 GPT provider 연결과 두 명령의 실제 Discord 검수가 남아 `in_progress`다.
+
+### 2026-12-10 · BOT-01 Discord 수동 GPT 버튼·응답 제출 · 작업 브랜치
+
+- `/debate`에 이설/구인윤 역할별 GPT prompt 버튼과 오너 전용 JSON modal 제출을 추가했다. 각 차례는 분리된 accountRef/model 표식, 현재 세션 pending event와 expected kind에 결속한다. 응답은 SQLite debate state에 기록하고 그 역할의 Discord client publication outbox를 통해 발행한다.
+- discord.js 공식 buttons/modals 패턴을 따르고 owner authorization을 클릭·제출 양쪽에서 검사한다. synthetic manual-flow tests 2개와 controller turn tests 8개 통과, 앱 전체 424 tests 및 typecheck 통과. 실제 Discord·GPT·Codex 호출과 토큰 사용은 없었다.
+- GPT 기능은 ChatGPT Plus 수동 복사/붙여넣기다. accountRef는 안내 표식이라 실제 계정 세션을 자동 선택하지 않으며, 봇의 자동 모델 대화는 GPT provider 연결 전까지 불가하다. Codex 개발 실행은 별도 명령/adapter 작업으로 남고 BOT-01은 `in_progress`.
+
+### 2026-12-10 · BOT-01 role GPT adapter + default-off host wiring · 작업 브랜치
+
+- Added role-specific `DebateAgent` routing over `ModelRequestRouter`, stable event request IDs, and strict JSON turn validation. `index.ts` now creates a second Discord client only behind exact `DUAL_BOT_DEBATE_ENABLED=true`, verifies both app identities before starting listeners, and cleans up the secondary client after partial startup failure.
+- Focused adapter/host tests passed 4/4 each; `apps/discord` `npm test` passed 423/423, typecheck and build passed. Root `npm run verify` exited 0: 1185 core tests, 1172 pass / 0 fail / 13 skip; MCP 26/26, CLI 35/35, browser extension 34/34. Feature-list check and `git diff --check` passed.
+- Tests used synthetic clients only. No Discord login/command registration, GPT provider call, Codex CLI, token, or runtime activation occurred. The in-house GPT callback remains disconnected, so BOT-01 stays `in_progress` and live discussion is not ready.
+
 ### 2026-12-10 · BOT-01 두 앱 명령 등록 계획 · `824d6a7`
 
 - `DUAL_BOT_DEBATE_COMMANDS_ENABLED` 기본 비활성. 활성 계획은 이설·구인윤의 서로 다른 token과 application ID를 모두 검증한 다음 이설의 기존 명령+`/debate`, 구인윤의 `/debate`만 생성한다. `register-commands.ts`에서 이 plan을 사용하도록 했다. 실제 REST 등록은 호출하지 않았다.
