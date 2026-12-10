@@ -30,6 +30,12 @@
 - [검증] `apps/discord`의 `npm run typecheck` 통과, workflow·Discord 공간·버튼·파일 입력 집중 테스트 21/21 통과, `git diff --check` 통과.
 - [다음] 입력을 Discord `/project` UX와 기존 공모전 `기획 시작` 버튼에 잇고, 요청된 GPT 두 계정 연구·상호 토론과 Codex 개발 job을 workflow stage handler에 연결한다. 실제 호출은 하지 않는다.
 
+### 2026-12-11 · BOT-03 dual-account research and planning stages
+
+- [구현] injectable workflow handler를 추가했다. 구인윤 GPT 계정이 출처·첨부 기반 조사를 하고, 이설↔구인윤이 4회 정해진 왕복(반박→계획 제안→레드팀→최종안)으로 기획을 다듬는다. 호출 수는 제한되며, 결과가 계획 승인 단계에 도착하면 자동 worker는 멈춘다. GPT 요청은 owner stop/timeout AbortSignal을 전달한다. 개발/보안/코드 리뷰는 host가 주입한 Codex 실행기로만 처리한다.
+- [검증] `apps/discord` typecheck 통과. GPT를 모의 응답으로 대체한 workflow 통합 검증과 upload/store/engine 테스트 16/16 통과. 실제 GPT나 Codex 호출은 하지 않았다.
+- [다음] 이 handler를 오너 전용 `/project` 기획 첨부와 공모전 버튼에 연결하고, 등록되지 않은 명령의 REST 등록은 하지 않는다. Codex JobService 및 GitHub 읽기 전용 검토/오너 write 승인 게이트를 이어 붙인다.
+
 ### 2026-12-10 · BOT-02 local Codex 실행기 연결 · 작업 worktree
 
 - [구현] `/codex request`를 명시 활성화 가능한 local Codex CLI worker에 연결했다. 서버가 허용한 절대 workspace 경로에서만 동작하고, review는 read-only, implement/test는 workspace-write sandbox, 사용자 Codex CLI 인증을 쓰며 ephemeral/non-interactive 실행으로 한다. 오너 ID allowlist, SQLite 원장, 단일 순차 queue, `/codex status` 완료 요약을 연결했다. `/model Codex`는 `CODEX_MODEL_WORKSPACE`가 허용된 경우 같은 로그인으로 read-only 요청을 처리한다. 기본 비활성이다.

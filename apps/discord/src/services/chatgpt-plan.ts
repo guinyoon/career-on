@@ -60,11 +60,11 @@ export class ChatGPTPlanClient {
     try { await this.signIn(name, onAuthorizationReady); } finally { this.signInPending = false; }
   }
 
-  async listModels(name: ChatGPTProfileName): Promise<Model[]> {
+  async listModels(name: ChatGPTProfileName, signal?: AbortSignal): Promise<Model[]> {
     const profile = await this.freshProfile(name);
     const response = await fetch(`${RESOURCE}/models`, {
       headers: { authorization: `Bearer ${profile.accessToken}` },
-      signal: AbortSignal.timeout(30_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw await responseError(response, "models");
     const body = await response.json() as { models?: unknown };
@@ -82,12 +82,13 @@ export class ChatGPTPlanClient {
     purpose: "plan" | "research";
     text: string;
     model?: string;
+    signal?: AbortSignal;
   }): Promise<{ model: Model; text: string }> {
     // Read the relevant founder-supplied baseline before making any model or inference request.
     const instructions = input.purpose === "plan"
       ? buildPlanningInstructions("plan", await this.getPlanningBrief())
       : buildCollectionInstructions(await this.getCollectionBrief());
-    const models = await this.listModels(input.name);
+    const models = await this.listModels(input.name, input.signal);
     if (!models.length) throw new ChatGPTPlanError("no_models_available");
     const model = input.model ? models.find((candidate) => candidate.slug === input.model) : models[0];
     if (!model) throw new ChatGPTPlanError("model_not_available");
@@ -103,7 +104,7 @@ export class ChatGPTPlanClient {
         store: false,
         stream: true,
       }),
-      signal: AbortSignal.timeout(90_000),
+      signal: input.signal ? AbortSignal.any([input.signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
     });
     if (!response.ok) throw await responseError(response, "response");
     if (!response.body) throw new ChatGPTPlanError("response_stream_missing");
