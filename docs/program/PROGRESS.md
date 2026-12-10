@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 공모전 버튼의 단일 GPT fallback 제거
+
+- [수정] 공모전 `기획 시작`은 durable project workflow가 켜지고 창업자 권한이 확인될 때만 프로젝트 공간을 만든다. 설정이 빠지거나 비활성인 서버에서 예전 단일 GPT 초안 경로로 우회하지 않는다.
+- [검증] `apps/discord`에서 `npm run typecheck`, `npm run build` 통과. 외부 AI/Discord 호출 없음.
+
 ### 2026-12-11 · BOT-03 오너 중지 시 GitHub 조사 요청 취소
 
 - [구현] 프로젝트 조사 중 GitHub 스냅샷 GET에 workflow `AbortSignal`을 전달한다. 오너가 자동 진행을 중단하면 Octokit 요청도 취소하고, 취소를 일반적인 권한/네트워크 오류로 바꿔 GPT 조사를 계속하지 않는다.

@@ -27,8 +27,6 @@ import {
   updateContestVote,
   type ContestVote,
 } from "../services/contest-votes.js";
-import { ChatGPTPlanClient, ChatGPTPlanError } from "../services/chatgpt-plan.js";
-import { executeContestPlanning } from "../services/contest-planning.js";
 import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
@@ -424,120 +422,61 @@ export async function handleContestPlanButton(
       await interaction.followUp({ content: "이 채널에서 공모전 기획을 시작할 수 있는 대상이 아닙니다.", ephemeral: true });
       return;
     }
-    if (vote.planningStatus === "in_progress") {
-      await interaction.followUp({ content: "이미 기획을 진행 중입니다. 준비 공간을 확인해 주세요.", ephemeral: true });
-      return;
-    }
-    if (vote.planningStatus === "complete") {
-      await interaction.followUp({ content: "이미 기획 초안이 기록되어 있습니다. 준비 공간을 확인해 주세요.", ephemeral: true });
-      return;
-    }
-
     const source = await interaction.guild.channels.fetch(vote.channelId).catch(() => null);
     if (!(source instanceof TextChannel)) {
       await interaction.followUp({ content: "공고 채널을 찾지 못해 기획을 시작하지 못했습니다.", ephemeral: true });
       return;
     }
 
-    if (deps?.workflow && !deps.workflow.enabled) {
-      await interaction.followUp({ content: "프로젝트 자동화가 켜져 있지만 오너 ID 또는 worker 설정이 없어 시작을 차단했습니다.", ephemeral: true });
+    if (!deps?.workflow?.enabled) {
+      await interaction.followUp({ content: "통합 프로젝트 workflow가 비활성 상태라 기획을 시작하지 않았습니다. 이전 단일 GPT 초안 경로는 사용하지 않습니다.", ephemeral: true });
       return;
     }
-    if (deps?.workflow && !deps.workflow.isOwner(interaction.user.id)) {
+    if (!deps.workflow.isOwner(interaction.user.id)) {
       await interaction.followUp({ content: "기획 workflow는 등록된 창업자 계정만 시작할 수 있습니다.", ephemeral: true });
       return;
     }
-    if (deps?.workflow?.enabled) {
-      const content = JSON.stringify({
-        title: vote.title, official_notice: vote.url, application_page: vote.homepage,
-        field: vote.field, eligibility: vote.target, host: vote.host, sponsor: vote.sponsor,
-        period: vote.period, deadline: vote.deadlineDate, status: vote.status,
-        total_prize: vote.totalPrize, first_prize: vote.firstPrize, attachments: vote.attachments,
-      }, null, 2);
-      const sha256 = createHash("sha256").update(content).digest("hex");
-      let workflow = deps.workflow.store.create({
-        id: randomUUID(), idempotencyKey: `contest:${vote.guildId}:${vote.id}`,
-        ownerId: interaction.user.id, guildId: vote.guildId, title: vote.title,
-        source: { kind: "contest", ref: vote.homepage || vote.url, filename: `contest-${vote.id}.json`, sha256 },
-      });
-      workflow = deps.workflow.store.attachSourceContext(workflow.id, interaction.user.id, workflow.version, {
-        filename: `contest-${vote.id}.json`, text: content, sha256,
-      });
-      const space = await provisionProjectWorkflowSpace({
-        store: deps.workflow.store,
-        port: new DiscordGuildProjectWorkflowPort(interaction.guild, source),
-        workflowId: workflow.id,
-        guildId: vote.guildId,
-        actorId: interaction.user.id,
-      });
-      workflow = space.workflow;
-      const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
-      if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
-      let card = workflow.controlMessageId ? await overview.messages.fetch(workflow.controlMessageId).catch(() => null) : null;
-      if (!card) {
-        card = await overview.send({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
-        workflow = deps.workflow.store.setControlMessage(workflow.id, interaction.user.id, workflow.version, card.id);
-      }
-      await card.edit(projectWorkflowCard(workflow));
-      await interaction.followUp({
-        content: `✅ **${vote.title}** 프로젝트 작업공간을 열고 조사·이설/구인윤 검토를 시작했습니다.\n📁 ${space.categoryName}\n<#${space.channels.overview}>`,
-        ephemeral: false,
-        allowedMentions: { parse: [] },
-      });
-      return;
-    }
-
-    const outcome = await executeContestPlanning(vote, {
+    const content = JSON.stringify({
+      title: vote.title, official_notice: vote.url, application_page: vote.homepage,
+      field: vote.field, eligibility: vote.target, host: vote.host, sponsor: vote.sponsor,
+      period: vote.period, deadline: vote.deadlineDate, status: vote.status,
+      total_prize: vote.totalPrize, first_prize: vote.firstPrize, attachments: vote.attachments,
+    }, null, 2);
+    const sha256 = createHash("sha256").update(content).digest("hex");
+    let workflow = deps.workflow.store.create({
+      id: randomUUID(), idempotencyKey: `contest:${vote.guildId}:${vote.id}`,
+      ownerId: interaction.user.id, guildId: vote.guildId, title: vote.title,
+      source: { kind: "contest", ref: vote.homepage || vote.url, filename: `contest-${vote.id}.json`, sha256 },
+    });
+    workflow = deps.workflow.store.attachSourceContext(workflow.id, interaction.user.id, workflow.version, {
+      filename: `contest-${vote.id}.json`, text: content, sha256,
+    });
+    const space = await provisionProjectWorkflowSpace({
+      store: deps.workflow.store,
+      port: new DiscordGuildProjectWorkflowPort(interaction.guild, source),
+      workflowId: workflow.id,
+      guildId: vote.guildId,
       actorId: interaction.user.id,
-      save: async (updates) => {
-        const updated = await updateContestVote(vote.id, updates);
-        if (!updated) throw new Error("contest_record_update_failed");
-      },
-      ensureRoom: async () => {
-        if (vote.prepCategoryId && vote.prepIdeaChannelId) {
-          const idea = await interaction.guild!.channels.fetch(vote.prepIdeaChannelId).catch(() => null);
-          if (idea instanceof TextChannel) return { categoryId: vote.prepCategoryId, ideaChannelId: idea.id };
-        }
-        if (vote.prepCategoryId) {
-          const channels = await interaction.guild!.channels.fetch().catch(() => null);
-          const idea = channels?.find((channel) => channel != null && channel.parentId === vote.prepCategoryId && channel.name.includes("아이디어"));
-          if (idea instanceof TextChannel) return { categoryId: vote.prepCategoryId, ideaChannelId: idea.id };
-        }
-        const room = await createPrepRoom(source, vote);
-        return { categoryId: room.categoryId, ideaChannelId: room.ideaChannelId };
-      },
-      generate: async (prompt) => {
-        // This button belongs to the existing Iseol application, so use Iseol's separate GPT profile.
-        const result = await new ChatGPTPlanClient().request({ name: "iseol", purpose: "plan", text: prompt });
-        return { modelName: result.model.display_name, text: result.text };
-      },
-      publish: async (room, text) => {
-        const idea = await interaction.guild!.channels.fetch(room.ideaChannelId).catch(() => null);
-        if (!(idea instanceof TextChannel)) throw new Error("contest_idea_channel_unavailable");
-        const chunks = splitContestPlanningText(text);
-        const first = await idea.send({ content: chunks[0], allowedMentions: { parse: [] } });
-        for (const chunk of chunks.slice(1, 8)) await idea.send({ content: chunk, allowedMentions: { parse: [] } });
-        if (chunks.length > 8) await idea.send({ content: "응답이 길어 일부만 기록했습니다. 기획 범위를 나눠 이어서 요청해 주세요.", allowedMentions: { parse: [] } });
-        return first.id;
-      },
     });
-
-    const finalVote = await findContestVote(vote.id);
-    if (outcome.status === "complete") {
-      await interaction.followUp({
-        content: `✅ **${vote.title}** 기획 초안을 준비 공간에 기록했습니다.${finalVote?.prepIdeaChannelId ? `\n<#${finalVote.prepIdeaChannelId}>` : ""}`,
-        ephemeral: false,
-        allowedMentions: { parse: [] },
-      });
+    workflow = space.workflow;
+    const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
+    if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
+    let card = workflow.controlMessageId ? await overview.messages.fetch(workflow.controlMessageId).catch(() => null) : null;
+    if (!card) {
+      card = await overview.send({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+      workflow = deps.workflow.store.setControlMessage(workflow.id, interaction.user.id, workflow.version, card.id);
     }
-    const updated = finalVote;
-    if (updated) await interaction.message.edit({
-      embeds: [contestVoteEmbed(updated, updated.voterIds.length, updated.majority ?? 1, updated.finalized, updated.planningStatus)],
-      components: contestVoteComponents(updated.id, updated.homepage || updated.url, updated.finalized, updated.planningStatus),
+    await card.edit(projectWorkflowCard(workflow));
+    await interaction.followUp({
+      content: `✅ **${vote.title}** 프로젝트 작업공간을 열고 조사·이설/구인윤 검토를 시작했습니다.\n📁 ${space.categoryName}\n<#${space.channels.overview}>`,
+      ephemeral: false,
+      allowedMentions: { parse: [] },
     });
+    return;
   } catch (error) {
-    console.error(`공모전 기획 처리 실패 (${voteId})`, error instanceof ChatGPTPlanError ? error.code : error instanceof Error ? error.name : "unknown");
-    await interaction.followUp({ content: contestPlanningErrorMessage(error), ephemeral: true }).catch(() => undefined);
+    console.error(`공모전 workflow 시작 실패 (${voteId})`, error instanceof Error ? error.name : "unknown");
+    const code = error instanceof Error && /^[a-z0-9_:-]{1,90}$/iu.test(error.message) ? error.message : "project_workflow_start_failed";
+    await interaction.followUp({ content: `통합 기획 workflow를 시작하지 못했습니다. \`${code}\``, ephemeral: true }).catch(() => undefined);
     const vote = await findContestVote(voteId).catch(() => null);
     if (vote) await interaction.message.edit({
       embeds: [contestVoteEmbed(vote, vote.voterIds.length, vote.majority ?? 1, vote.finalized, vote.planningStatus)],
@@ -546,26 +485,4 @@ export async function handleContestPlanButton(
   } finally {
     processingPlans.delete(voteId);
   }
-}
-
-function splitContestPlanningText(value: string, max = 1800): string[] {
-  const safe = value.replace(/@/gu, "@\u200b");
-  const chunks: string[] = [];
-  let rest = safe;
-  while (rest.length > max && chunks.length < 8) {
-    let boundary = rest.lastIndexOf("\n", max);
-    if (boundary < max * 0.6) boundary = max;
-    chunks.push(rest.slice(0, boundary));
-    rest = rest.slice(boundary).trimStart();
-  }
-  if (rest) chunks.push(rest.slice(0, max));
-  return chunks;
-}
-
-function contestPlanningErrorMessage(error: unknown): string {
-  const code = error instanceof ChatGPTPlanError ? error.code : "";
-  if (code === "signin_required") return "기획 요청을 보내지 못했습니다. 이설 서버에 별도 연결된 GPT 계정이 필요합니다. `/gpt connect profile:이설`로 연결해 주세요.";
-  if (code === "response_http_429" || code === "usage_limit_exceeded") return "GPT 사용 한도에 도달했습니다. 잠시 뒤 다시 시도해 주세요.";
-  if (code === "planning_brief_not_found" || code === "planning_brief_invalid") return "서버에서 기획-v4.1 기준 파일을 읽지 못했습니다. 서버의 ZIP 경로를 확인해 주세요.";
-  return "공모전 기획 초안을 만들지 못했습니다. GPT 연결과 서버의 기획-v4.1 파일을 확인한 뒤 다시 시도해 주세요.";
 }
