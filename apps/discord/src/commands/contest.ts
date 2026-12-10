@@ -27,7 +27,6 @@ import {
   updateContestVote,
   type ContestVote,
 } from "../services/contest-votes.js";
-import { defaultProfile } from "./gpt.js";
 import { ChatGPTPlanClient, ChatGPTPlanError } from "../services/chatgpt-plan.js";
 import { executeContestPlanning } from "../services/contest-planning.js";
 import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
@@ -508,7 +507,8 @@ export async function handleContestPlanButton(
         return { categoryId: room.categoryId, ideaChannelId: room.ideaChannelId };
       },
       generate: async (prompt) => {
-        const result = await new ChatGPTPlanClient().request({ name: defaultProfile, purpose: "plan", text: prompt });
+        // This button belongs to the existing Iseol application, so use Iseol's separate GPT profile.
+        const result = await new ChatGPTPlanClient().request({ name: "iseol", purpose: "plan", text: prompt });
         return { modelName: result.model.display_name, text: result.text };
       },
       publish: async (room, text) => {

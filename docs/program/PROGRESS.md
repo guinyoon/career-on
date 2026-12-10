@@ -6,8 +6,8 @@
 ### 2026-12-11 · BOT-01/BOT-02 실제 역할 계정 모델 라우팅 · 작업 worktree
 
 - [원인] dual-bot debate가 기존 role adapter를 거쳐도 `index.ts`의 GPT callback이 항상 `in_house_gpt_program_adapter_not_connected`를 던졌고, 고정 `gptConnected` boolean은 프로세스 시작 뒤 OAuth 연결을 반영하지 못했다. 추가로 각 프로필에 존재한다는 보장이 없는 `gpt-iseol`/`gpt-guinyoon` 슬러그를 강제해 기본 역할도 정상 모델 선택이 불가능했다.
-- [구현] 같은 ChatGPT client를 `/gpt`, 프로젝트 워크플로, debate router가 공유한다. 역할별 `iseol`/`guinyoon` 프로필 연결 상태를 요청마다 확인하고, 기본 GPT와 허용 목록 모델을 각각 해당 프로필의 실제 모델 목록/Responses 경로에 연결했다. Debate purpose는 계획 ZIP을 요구하지 않고 웹 검색 도구를 붙이지 않으며, 자료·이전 발언을 불신 입력으로 취급하고 JSON turn 출력만 지시한다. 두 역할은 모델 ID를 공유할 수 있지만 Discord identity와 GPT account reference는 계속 달라야 한다.
-- [검증] `apps/discord`에서 라우팅·debate focused 6/6, 전체 테스트 488/488, `npm run typecheck`, `npm run build` 통과. 회귀 실행에서 발견된 workflow planning fixture의 Discord category/control-card binding 누락을 테스트 준비 단계에 반영했다. 가짜 adapter만 사용했으며 ChatGPT 네트워크 요청·추론·Discord 로그인/등록·Codex 실행은 하지 않았다.
+- [구현] 같은 ChatGPT client를 `/gpt`, 프로젝트 workflow, debate router가 공유한다. 역할별 `iseol`/`guinyoon` 프로필 연결 상태를 요청마다 확인하고, 기본 GPT와 허용 목록 모델을 각각 해당 프로필의 실제 모델 목록/Responses 경로에 연결했다. `/gpt plan`·`/gpt research`도 Discord application ID에 맞춰 프로필을 선택하고 모르는 앱은 거부한다. 이설 공모전 버튼은 이설 프로필을 사용한다. Debate purpose는 계획 ZIP을 요구하지 않고 웹 검색 도구를 붙이지 않으며, 자료·이전 발언을 불신 입력으로 취급하고 JSON turn 출력만 지시한다. 두 역할은 모델 ID를 공유할 수 있지만 Discord identity와 GPT account reference는 계속 달라야 한다.
+- [검증] `apps/discord`에서 라우팅·debate focused 6/6, GPT command focused 2/2, 전체 테스트 490/490, `npm run typecheck`, `npm run build` 통과. 회귀 실행에서 발견된 workflow planning fixture의 Discord category/control-card binding 누락을 테스트 준비 단계에 반영했다. 가짜 adapter만 사용했으며 ChatGPT 네트워크 요청·추론·Discord 로그인/등록·Codex 실행은 하지 않았다.
 - [경계/다음] 사용자가 각각 `/gpt connect`로 두 프로필을 연결하고 `/debate` 런타임을 명시 활성화하기 전에는 실토론이 동작하지 않는다. BOT-01/BOT-02는 Discord 양 앱 명령 등록·실기기/실계정 검수와 Codex-개발 흐름의 실제 안전 검수 때문에 `in_progress` 유지. 자동 워크플로·GitHub 경로의 경계 점검과 전체 변경 review를 이어서 한다.
 
 ### 2026-12-11 · BOT-03/BOT-04 kickoff · local worktree `career-on-BOT-01-model-adapter`

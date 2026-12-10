@@ -125,9 +125,9 @@
 
 ### 2026-12-11 · BOT-01/BOT-02 role GPT 라우팅 회귀 보강 · 작업 worktree
 
-- `apps/discord/src/index.ts`가 `/gpt`, 프로젝트 workflow, dual-bot debate에서 같은 `ChatGPTPlanClient`를 사용한다. debate 기본/선택 모델 호출은 봇별 `iseol`·`guinyoon` OAuth profile로 분리했고 연결은 매 요청 확인한다. 기본 모델 slug를 양쪽 공유할 수 있게 해 accountRef만 분리 유지한다. debate purpose는 web search/tool을 붙이지 않고 untrusted 문맥과 JSON turn contract를 적용한다.
+- `apps/discord/src/index.ts`가 `/gpt`, 프로젝트 workflow, dual-bot debate에서 같은 `ChatGPTPlanClient`를 사용한다. `/gpt plan`·`/gpt research`는 Discord application ID로 profile을 고르며 unknown app은 거부한다. 이설 contest button은 Iseol profile로 고정했다. debate 기본/선택 모델 호출은 봇별 `iseol`·`guinyoon` OAuth profile로 분리했고 연결은 매 요청 확인한다. 기본 모델 slug를 양쪽 공유할 수 있게 해 accountRef만 분리 유지한다. debate purpose는 web search/tool을 붙이지 않고 untrusted 문맥과 JSON turn contract를 적용한다.
 - RED 재현: 기존 `tests/project-workflow-planning.test.ts`가 최근 worker binding gate 이후 category/control card 없이 workflow를 claim하려 해 `idle`로 실패. 테스트 fixture에 실제 Discord project binding을 넣고 회귀 통과.
-- 앱 작업폴더 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-BOT-01-model-adapter\apps\discord`: `node --import tsx --test --test-name-pattern="GPT connection is checked dynamically|custom listed models are resolved|each debate role|invalid model output|model request errors|roles may share" tests/model-selection.test.ts tests/dual-bot-debate-model-adapter.test.ts` 6/6; planning+router focused 16/16; `npm test` 종료 0, 488/488; `npm run typecheck` 종료 0; `npm run build` 종료 0.
+- 앱 작업폴더 `C:\Users\user\Documents\GUINYOON\.worktrees\career-on-BOT-01-model-adapter\apps\discord`: model/debate focused 6/6; planning+router focused 16/16; GPT command focused 2/2; `npm test` 종료 0, 490/490; `npm run typecheck` 종료 0; `npm run build` 종료 0.
 - 루트 `node scripts/check-feature-list.mjs` 종료 0 (125 items); `git diff --check` 종료 0. feature-list notes와 PROGRESS를 동기화. 가짜 adapter만 사용; OpenAI/Discord/Codex 네트워크 호출·login·command registration·배포 없음. 두 프로필의 실제 로그인과 live Discord 검증은 미완료라 BOT-01/BOT-02 `in_progress`.
 - 다음: 자동 workflow/GitHub 안전 게이트 전체 교차 검토 후 로컬 checkpoint commit. 변경은 현재 worktree에만 있으며 push는 하지 않는다.
 

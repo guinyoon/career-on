@@ -90,7 +90,10 @@ const client = new Client({
 const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const chatgptClient = new ChatGPTPlanClient();
-const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds);
+const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
+const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
+  interaction.applicationId === config.discordClientId ? chatgptProfiles.iseol
+    : config.guinyoonDiscordClientId && interaction.applicationId === config.guinyoonDiscordClientId ? chatgptProfiles.guinyoon : undefined);
 let codexWorkspaceRoots: Record<string, string> | undefined;
 if (config.codexExecutionEnabled) {
   try { codexWorkspaceRoots = parseCodexWorkspaceAllowlist(config.codexWorkspaces); }
@@ -116,7 +119,6 @@ const debateModelRoutes = {
   iseol: { accountRef: "iseol-gpt-default", modelId: "gpt-default" },
   guinyoon: { accountRef: "guinyoon-gpt-default", modelId: "gpt-default" },
 };
-const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 // These profiles are independently stored by the existing ChatGPT OAuth client. Availability
 // is checked per request so a connection made after this process starts takes effect immediately.
 const modelRouter = new InHouseModelRequestRouter({

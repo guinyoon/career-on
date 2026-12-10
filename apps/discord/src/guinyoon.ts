@@ -13,7 +13,7 @@ if (!token) throw new Error("GUINYOON_DISCORD_TOKEN is required");
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 const ownerIds = new Set((process.env.GUINYOON_OWNER_DISCORD_IDS?.trim() || process.env.MODEL_OWNER_DISCORD_IDS?.trim() || "")
   .split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
-const gptAdapter = new GPTDiscordAdapter(new ChatGPTPlanClient(), ownerIds);
+const gptAdapter = new GPTDiscordAdapter(new ChatGPTPlanClient(), ownerIds, () => "guinyoon");
 function createCodexAdapter(): CodexDiscordAdapter {
   if (process.env.CODEX_EXECUTION_ENABLED?.trim() !== "true") return new CodexDiscordAdapter();
   let store: SQLiteCodexJobStore | undefined;

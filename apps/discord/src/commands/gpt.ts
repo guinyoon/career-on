@@ -3,6 +3,7 @@ import { ChatGPTPlanClient, ChatGPTPlanError, type ChatGPTProfileName } from "..
 
 const profiles = ["guinyoon", "iseol"] as const;
 export const defaultProfile: ChatGPTProfileName = process.env.CHATGPT_PLAN_PROFILE?.trim().toLowerCase() === "iseol" ? "iseol" : "guinyoon";
+export type GPTProfileResolver = (interaction: ChatInputCommandInteraction) => ChatGPTProfileName | undefined;
 
 export const gptCommand = new SlashCommandBuilder()
   .setName("gpt")
@@ -23,7 +24,11 @@ export const gptCommand = new SlashCommandBuilder()
     .addStringOption((option) => option.setName("model").setDescription("사용할 연결 모델 ID (선택)").setRequired(false).setMaxLength(120)));
 
 export class GPTDiscordAdapter {
-  constructor(private readonly client: ChatGPTPlanClient, private readonly allowedOwnerIds: ReadonlySet<string>) {}
+  constructor(
+    private readonly client: Pick<ChatGPTPlanClient, "isConnected" | "connect" | "listModels" | "request">,
+    private readonly allowedOwnerIds: ReadonlySet<string>,
+    private readonly resolveProfile: GPTProfileResolver = () => defaultProfile,
+  ) {}
 
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
     if (interaction.commandName !== "gpt") return;
@@ -70,12 +75,17 @@ export class GPTDiscordAdapter {
       return;
     }
     if (subcommand === "plan" || subcommand === "research") {
+      const profile = this.resolveProfile(interaction);
+      if (!profile) {
+        await interaction.reply({ content: "이 Discord 앱에는 연결된 GPT 역할이 없습니다.", ephemeral: true });
+        return;
+      }
       const purpose = subcommand;
       const request = interaction.options.getString("request", true).trim();
       const model = interaction.options.getString("model")?.trim() || undefined;
       await interaction.deferReply({ ephemeral: false });
       try {
-        const result = await this.client.request({ name: defaultProfile, purpose, text: request, ...(model ? { model } : {}) });
+        const result = await this.client.request({ name: profile, purpose, text: request, ...(model ? { model } : {}) });
         const chunks = splitDiscordText(`**${purpose === "plan" ? "기획" : "자료조사"} · ${result.model.display_name}**\n\n${result.text}`);
         await interaction.editReply(chunks[0]!);
         for (const chunk of chunks.slice(1, 8)) await interaction.followUp({ content: chunk, ephemeral: false });
