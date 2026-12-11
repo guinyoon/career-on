@@ -3,7 +3,7 @@
 ### 2026-12-11 · BOT-03 공고 메일 카드와 `/목록` 로컬 구현
 
 - [구현] Gmail 공고 제목 `[커리온] [D-n] 이름 | 마감 YYYY-MM-DD`와 기존 `[공고 접수]`를 함께 받도록 하고, 라벨 본문에서 주최기관·기간·마감·자격·시상·주제·제출·추천 이유·공식 URL을 파싱해 기존 Discord 상세 카드/`기획 시작`에 연결했다. `/목록` 슬래시 명령은 저장된 미마감 공고를 정확한 마감 시각 기준으로 정렬해 한 줄씩 표시한다. Codex CLI는 `gpt-6-luna`, reasoning `medium`으로 고정했다.
-- [검증] `apps/discord` 폴더에서 `npm run typecheck` 종료 0, `npm run build` 종료 0, `git diff --check` 종료 0. 테스트는 실행하지 않았다.
+- [검증] `apps/discord` 폴더에서 `npm run typecheck` 종료 0, `npm run build` 종료 0, `git diff --check` 종료 0. PR #50 CI run 48699348755 통과. 로컬 테스트는 실행하지 않았다.
 - [미완/경계] 실제 Gmail OAuth·허용 발신자 설정이 없어 Gmail 수신은 계속 비활성이고, 실메일/Discord 게시 및 `/목록`의 앱 명령 등록은 미검증이다. 운영 서버·Discord REST 호출은 하지 않았다.
 
 ### 2026-12-11 · BOT-03 Gmail 공고 접수 구현 · 로컬 후보
