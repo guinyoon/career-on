@@ -10,6 +10,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const DETAIL_CONCURRENCY = 6;
 
 export type ContestSource = "위비티" | "씽굿" | "콘테스트코리아" | "올콘" | "링커리어" | "대티즌" | "스펙토리";
+export type ContestOrigin = ContestSource | "이메일";
 
 export type ContestAttachment = {
   name: string;
@@ -19,7 +20,7 @@ export type ContestAttachment = {
 export type Contest = {
   title: string;
   url: string;
-  sources: ContestSource[];
+  sources: ContestOrigin[];
   field: string;
   target?: string;
   host?: string;

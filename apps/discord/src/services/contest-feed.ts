@@ -709,8 +709,8 @@ export async function createContestFeed(guild: Guild): Promise<ContestFeedState>
 
     await channel.send({
       embeds: [new EmbedBuilder()
-        .setTitle("🏆 IT 공모전 자동 수집")
-        .setDescription("이설이가 공모전 공고를 수집하고 중복을 확인해 이 채널에 올립니다.\n\n공고 카드의 **기획 시작**을 누르면 공식 공고·접수 양식 확인부터 기획 초안 작성까지 시작합니다. 결과는 공모전별 준비 공간에 기록되며 실제 제출은 하지 않습니다. `/contest filter`로 참가대상 기준을 설정할 수 있습니다.")],
+        .setTitle("🏆 공모전 접수")
+        .setDescription("창업자가 `hello.guinyoon@gmail.com`으로 보낸 공고를 접수하고 공식 주소 중복을 확인해 이 채널에 올립니다.\n\n공고 카드의 **기획 시작**을 누르면 공식 공고·접수 양식 확인부터 기획 초안 작성까지 시작합니다. 결과는 공모전별 준비 공간에 기록되며 실제 제출은 하지 않습니다. `/contest filter`로 참가대상 기준을 설정할 수 있습니다.")],
     });
 
     return state;
@@ -763,6 +763,44 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
     voterIds: [],
     finalized: false,
   });
+}
+
+function canonicalNoticeUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid)$/iu.test(key)) url.searchParams.delete(key);
+    }
+    return url.toString();
+  } catch { return raw.trim(); }
+}
+
+/** Publishes a founder-submitted email notice through the existing contest channel and vote record. */
+export async function publishManualContestIntake(
+  client: Client,
+  contest: Contest,
+): Promise<{ published: number; duplicate: number }> {
+  let published = 0;
+  let duplicate = 0;
+  for (const guild of client.guilds.cache.values()) {
+    const state = await findContestFeed(guild.id);
+    if (!state) continue;
+    const channel = await guild.channels.fetch(state.channelId).catch(() => null);
+    if (!(channel instanceof TextChannel)) continue;
+    const existing = await listContestVotesForChannel(guild.id, channel.id);
+    if (existing.some((vote) => canonicalNoticeUrl(vote.url) === canonicalNoticeUrl(contest.url))) {
+      duplicate += 1;
+      continue;
+    }
+    const eligibleHumans = await getEligibleHumans(channel);
+    await publishContest(channel, contest, [...eligibleHumans.keys()]);
+    const key = canonicalNoticeUrl(contest.url);
+    await saveContestFeed({ ...state, postedKeys: [...new Set([...state.postedKeys, key])] });
+    published += 1;
+  }
+  if (published === 0 && duplicate === 0) throw new Error("contest_feed_not_configured");
+  return { published, duplicate };
 }
 
 async function ensureDeadlineSnapshot(vote: ContestVote): Promise<ContestVote> {
@@ -942,7 +980,10 @@ async function syncContestFeedDetailed(
     const keys = keysOf(contest);
     const key = keys[0] ?? contestKey(contest);
 
-    if (!keys.some((candidate) => posted.has(candidate))) {
+    // The persisted vote store is the durable idempotency check. Feed state can lag after a
+    // partial write/restart, so never post a candidate that already has a database record.
+    const recordedKey = keys.find((candidate) => votesByContest.has(candidate));
+    if (!keys.some((candidate) => posted.has(candidate)) && !recordedKey) {
       if (!matchesContestAudience(contest, audienceFilter)) continue;
 
       const vote = await publishContest(fetched, contest, eligibleVoterIds);
@@ -957,7 +998,10 @@ async function syncContestFeedDetailed(
       continue;
     }
 
-    const voteKey = keys.find((candidate) => votesByContest.has(candidate)) ?? key;
+    // Repair a stale feed-state snapshot from the persisted record before the next sync.
+    for (const candidate of keys) posted.add(candidate);
+
+    const voteKey = recordedKey ?? keys.find((candidate) => votesByContest.has(candidate)) ?? key;
     const contestVotes = votesByContest.get(voteKey) ?? [];
     const alreadyReminded = keys.some((candidate) => reminded.has(candidate));
     const refreshedVotes: ContestVote[] = [];
@@ -999,7 +1043,11 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
   }
 }
 
-export function startContestFeedPolling(client: Client): void {
+export function startContestFeedPolling(client: Client, enabled = process.env.CONTEST_AUTO_COLLECTOR_ENABLED?.trim() === "true"): void {
+  if (!enabled) {
+    console.log("Automatic contest portal collection disabled · founder-submitted intake only");
+    return;
+  }
   void syncAllContestFeeds(client);
   setInterval(() => void syncAllContestFeeds(client), CONTEST_POLL_INTERVAL_MS);
   console.log("IT 공모전 자동 수집 시작: 1시간 간격");

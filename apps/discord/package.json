@@ -21,6 +21,7 @@
     "doctor": "tsx src/setup/doctor-cli.ts",
     "doctor:prod": "node dist/setup/doctor-cli.js",
     "google:auth": "tsx scripts/google-calendar-auth.ts",
+    "gmail:contest:auth": "node --use-system-ca dist/scripts/gmail-contest-auth.js",
     "github:webhooks": "tsx scripts/register-automation-webhooks.ts",
     "github:deliveries": "tsx src/services/github-webhook-cli.ts",
     "github:deliveries:prod": "node --use-system-ca dist/services/github-webhook-cli.js",

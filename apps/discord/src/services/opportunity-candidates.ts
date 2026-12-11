@@ -39,7 +39,7 @@ export function buildOpportunityCandidateBatch(
     const [source] = listing.sources;
     const listingUrl = httpsLink(listing.url, true);
     const title = listing.title.trim();
-    if (listing.sources.length !== 1 || !source || !listingUrl || !title) continue;
+    if (listing.sources.length !== 1 || !source || source === "이메일" || !listingUrl || !title) continue;
 
     const listingId = createHash("sha256").update(JSON.stringify([source, listingUrl])).digest("hex");
     if (candidates.has(listingId)) continue;

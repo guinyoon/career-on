@@ -123,6 +123,12 @@
 
 형식: `### 날짜 · 작업 ID · 커밋` 제목 아래에 한 일, 검증 수치, 남은 일을 적는다.
 
+### 2026-12-11 · BOT-03 수동 Gmail 공고 접수 · 로컬 후보
+
+- [구현] `hello.guinyoon@gmail.com` 수신용 Gmail read-only polling, 허용 발신자 필터, 계정 프로필 일치 검사, 이메일 ID 해시 중복 방지, 공식 HTTPS URL 기준 기존 이설 공고 카드/목록 게시 경로를 추가했다. 원문 메일·첨부는 저장하지 않고 모델에도 보내지 않는다. 자동 포털 collector는 opt-in 환경변수로 바꿨다. OAuth 토큰은 `CHATGPT_PLAN_STORAGE_KEY`에서 HKDF로 파생한 전용 키로 암호화한다. OAuth loopback callback은 `127.0.0.1:53682`에만 바인딩하는 one-time CLI를 추가했다.
+- [검증] `apps/discord` 디렉터리 경로를 확인한 뒤 `npm run typecheck`, `npm run build` 통과. `git diff --check` 통과. 자동 테스트는 실행하지 않았다.
+- [미완/창업자 대기] 실제 Gmail credentials/`gmail.readonly` OAuth 동의와 허용 발신자, Iseol server deploy/restart는 하지 않았다. 두 서버 `.env` key 목록에서 Gmail OAuth credentials를 확인하지 못했다. Gmail scope는 Google restricted scope이므로 승인 전 앱 모드/검수 요구를 확인해야 한다. 이메일 계정 프로필·발신자 제한·실 Discord 게시·OAuth token 동작은 미검증. `BOT-03`은 `in_progress` 유지.
+
 ### 2026-12-11 · BOT-01/BOT-02 role GPT 라우팅 회귀 보강 · 작업 worktree
 
 - `apps/discord/src/index.ts`가 `/gpt`, 프로젝트 workflow, dual-bot debate에서 같은 `ChatGPTPlanClient`를 사용한다. `/gpt plan`·`/gpt research`는 Discord application ID로 profile을 고르며 unknown app은 거부한다. 이설 contest button은 Iseol profile로 고정했다. debate 기본/선택 모델 호출은 봇별 `iseol`·`guinyoon` OAuth profile로 분리했고 연결은 매 요청 확인한다. 기본 모델 slug를 양쪽 공유할 수 있게 해 accountRef만 분리 유지한다. debate purpose는 web search/tool을 붙이지 않고 untrusted 문맥과 JSON turn contract를 적용한다.

@@ -1,5 +1,10 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 Gmail 공고 접수 구현 · 로컬 후보
+
+- 구인윤 수신함 `hello.guinyoon@gmail.com`에서 `[공고 접수]` 메일만 읽는 Gmail read-only poller와 허용 발신자/받은 계정 일치 검사, HTTPS 공식 URL 중복 방지, 기존 이설 공고 카드/목록 연계를 추가했다. 원문/첨부 저장·AI 전달은 하지 않는다. 자동 포털 수집은 기본 비활성으로 바꿨다.
+- `apps/discord`에서 경로 확인 후 typecheck/build 통과. 실제 OAuth 동의, 발신자 설정, 서버 배포/재시작, 실메일/Discord 게시 검증은 미완료다. Gmail restricted-scope OAuth 모드와 검수 요구 확인이 남았다. BOT-03은 `in_progress`.
+
 ### 2026-12-11 · BOT-02 Codex 누적 사용 토큰 조회
 
 - [구현] `/codex usage`가 현재 오너의 최근 완료 작업 최대 500건 중 Codex CLI가 제공한 구조화 input/output, cached input, reasoning output token 수를 합산한다. CLI metadata가 없는 작업은 보고 건수에서 제외한다.
