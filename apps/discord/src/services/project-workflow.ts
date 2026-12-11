@@ -180,6 +180,20 @@ export class SQLiteProjectWorkflowStore {
     });
   }
 
+  resetDiscordProject(id: string, ownerId: string, expectedVersion: number, categoryId: string, channels: Record<string, string>, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (!workflow.categoryId || !["paused", "failed"].includes(workflow.status)
+        || !["research", "debate", "development", "security_review", "code_review", "troubleshooting"].includes(workflow.stage)) {
+        throw new Error("workflow_reset_rebind_not_allowed");
+      }
+      const next = { ...workflow, categoryId, channels: validateChannelMap(channels), controlMessageId: undefined,
+        version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
   setControlMessage(id: string, ownerId: string, expectedVersion: number, messageId: string, now = Date.now()): ProjectWorkflow {
     return this.exclusive(() => {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);

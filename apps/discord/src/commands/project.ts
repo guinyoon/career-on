@@ -464,7 +464,7 @@ export async function handleWorkflowResetButton(
     const port = new DiscordGuildProjectWorkflowPort(interaction.guild);
     await port.deleteWorkflowSpace({ workflowId: workflow.id, categoryId: workflow.categoryId, categoryName });
     const space = await provisionProjectWorkflowSpace({ store: deps.store, port, workflowId: workflow.id,
-      guildId: workflow.guildId, actorId: interaction.user.id });
+      guildId: workflow.guildId, actorId: interaction.user.id, resetExistingBinding: true });
     const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
     if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
     const message = await overview.send({ ...projectWorkflowCard(space.workflow), allowedMentions: { parse: [] } });
