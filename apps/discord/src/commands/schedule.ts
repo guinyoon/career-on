@@ -17,7 +17,7 @@ export const scheduleCommand = new SlashCommandBuilder()
   .setDMPermission(false)
   .addStringOption((option) => option
     .setName("event")
-    .setNameLocalizations({ ko: "행사" })
+    .setNameLocalizations({ ko: "행사이름" })
     .setDescription("행사 이름을 입력하면 신청 상태와 마감 일정을 찾습니다.")
     .setMaxLength(160));
 

@@ -19,9 +19,8 @@ export async function ensureSharedScheduleChannel(guild: Guild, preferredCategor
   const channels = await guild.channels.fetch();
   const current = [...channels.values()].find((channel) => channel?.type === ChannelType.GuildText
     && channel.topic === SHARED_SCHEDULE_CHANNEL_MARKER);
-  const category = preferredCategoryId
-    ? channels.get(preferredCategoryId)
-    : [...channels.values()].find((channel) => channel?.type === ChannelType.GuildCategory && channel.name === "🏆 공모전");
+  const category = (preferredCategoryId ? channels.get(preferredCategoryId) : undefined)
+    ?? [...channels.values()].find((channel) => channel?.type === ChannelType.GuildCategory && channel.name === "🏆 공모전");
   let categoryId = category?.type === ChannelType.GuildCategory ? category.id : undefined;
   let categoryPosition = category?.type === ChannelType.GuildCategory ? category.position : 0;
   if (!categoryId) {

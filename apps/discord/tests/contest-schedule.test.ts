@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { scheduleCommand } from "../src/commands/schedule.js";
 import { findScheduleEntries, formatScheduleEntry, scheduleCalendarEmbed, scheduleMonthControls, seoulMonthKey } from "../src/services/contest-schedule-discord.js";
 import { SQLiteContestScheduleStore } from "../src/services/contest-schedule-store.js";
 
@@ -42,4 +43,10 @@ test("event lookup and the calendar show registered applications with month navi
 
 test("calendar month is calculated in Seoul time", () => {
   assert.equal(seoulMonthKey(new Date("2026-12-31T15:30:00.000Z")), "2027-01");
+});
+
+test("localized schedule command provides an optional Korean event-name field", () => {
+  const command = scheduleCommand.toJSON();
+  assert.equal(command.name_localizations?.ko, "일정");
+  assert.equal(command.options?.[0]?.name_localizations?.ko, "행사이름");
 });
