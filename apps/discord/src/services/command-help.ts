@@ -1,5 +1,6 @@
 import { EmbedBuilder } from "discord.js";
 import { contestCommandV2 } from "../commands/contest-v2.js";
+import { contestListCommand } from "../commands/contest-list.js";
 import { codexCommand } from "../commands/codex.js";
 import { githubCommand } from "../commands/github.js";
 import { modelCommand } from "../commands/model.js";
@@ -25,6 +26,7 @@ type HelpCommand = {
 const commands: HelpCommand[] = [
   projectCommand,
   contestCommandV2,
+  contestListCommand,
   githubCommand,
   scrumCommand,
   remoteCommand,

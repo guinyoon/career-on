@@ -6,10 +6,9 @@ import {
   PermissionFlagsBits,
 } from "discord.js";
 import { handleContestCommandV2 } from "./commands/contest-v2.js";
+import { handleContestListCommand } from "./commands/contest-list.js";
 import { handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
 import { findContestFeed } from "./services/contest-feed.js";
-import { listContestVotesForChannel } from "./services/contest-votes.js";
-import { formatContestList } from "./services/contest-list.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { GPTDiscordAdapter } from "./commands/gpt.js";
@@ -368,40 +367,6 @@ client.on(Events.MessageCreate, async (message) => {
     return;
   }
 
-  if (content === "!목록") {
-    try {
-      const feed = await findContestFeed(message.guild.id);
-      if (!feed) {
-        await message.reply({ content: "공모전 수집 공간이 아직 없어요. 먼저 `/contest setup`을 실행해 주세요.", allowedMentions: { parse: [] } });
-        return;
-      }
-      const votes = await listContestVotesForChannel(message.guild.id, feed.channelId);
-      const lines = formatContestList(votes);
-      if (lines.length === 0) {
-        await message.reply({ content: "마감 전인 저장된 공모전이 없어요.", allowedMentions: { parse: [] } });
-        return;
-      }
-
-      const chunks: string[] = [];
-      let chunk = "**공모전 목록 · 마감 임박 순**\n";
-      for (const line of lines) {
-        if (chunk.length + line.length + 1 > 1_850) {
-          chunks.push(chunk);
-          chunk = "";
-        }
-        chunk += `${chunk ? "\n" : ""}${line}`;
-      }
-      if (chunk) chunks.push(chunk);
-      await message.reply({ content: chunks[0]!, allowedMentions: { parse: [] } });
-      for (const next of chunks.slice(1)) {
-        await message.channel.send({ content: next, allowedMentions: { parse: [] } });
-      }
-    } catch {
-      await message.reply({ content: "저장된 공모전 목록을 읽지 못했어요. 잠시 후 다시 시도해 주세요.", allowedMentions: { parse: [] } });
-    }
-    return;
-  }
-
   if (content !== "!명령어") return;
 
   await message.reply({
@@ -420,6 +385,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
+      if (interaction.commandName === "목록") await handleContestListCommand(interaction);
       if (interaction.commandName === "project") await handleProjectCommand(interaction, {
         workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
         githubReview: projectGitHubReviewService && projectGitHubFindingStore ? { service: projectGitHubReviewService, findings: projectGitHubFindingStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,

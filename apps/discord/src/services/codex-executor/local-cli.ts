@@ -9,6 +9,8 @@ const WORKSPACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/u;
 const MAX_STDOUT_BYTES = 2_000_000;
 const MAX_STDERR_BYTES = 256_000;
 const MAX_SUMMARY_CHARS = 24_000;
+const CODEX_MODEL = "gpt-6-luna";
+const CODEX_REASONING_EFFORT = "medium";
 
 export interface CodexCliRunInput {
   cwd: string;
@@ -139,7 +141,10 @@ export const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPa
   if (!existsSync(cliJs)) { reject(new Error("codex_cli_not_found_set_CODEX_CLI_JS")); return; }
   if (signal.aborted) { reject(new Error("codex_execution_cancelled")); return; }
   const child = spawn(process.execPath, [
-    cliJs, "exec", "--json", "--ephemeral", "--ignore-user-config", "--sandbox", sandbox,
+    cliJs, "exec", "--json", "--ephemeral", "--ignore-user-config",
+    "--model", CODEX_MODEL,
+    "--config", `model_reasoning_effort="${CODEX_REASONING_EFFORT}"`,
+    "--sandbox", sandbox,
     "--config", 'approval_policy="never"', "--config", "sandbox_workspace_write.network_access=false", "--cd", cwd, "-",
   ], { cwd, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
