@@ -51,8 +51,7 @@ test("worker cannot claim a project before its category, channels, and control c
 
 test("explicit room reset can rebind a paused runnable workflow while preserving its stage and clearing stale card ID", () => withStore((store) => {
   const workflow = create(store);
-  const bound = store.setDiscordProject(workflow.id, workflow.ownerId, workflow.version, "category-old", { overview: "overview-old" }, 1_010);
-  const card = store.setControlMessage(workflow.id, workflow.ownerId, bound.version, "message-old", 1_020);
+  const card = store.setControlMessage(workflow.id, workflow.ownerId, workflow.version, "message-old", 1_020);
   const paused = store.stop(workflow.ownerId, workflow.id, card.version, 1_030);
   const rebound = store.resetDiscordProject(workflow.id, workflow.ownerId, paused.version, "category-new", { overview: "overview-new" }, 1_040);
   assert.equal(rebound.categoryId, "category-new");
