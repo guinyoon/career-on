@@ -32,6 +32,7 @@ ROLE_TASK_WORKER_ROLE=iseol
 ROLE_TASK_WORKER_ID=iseol-server
 ROLE_TASK_WORKER_TOKEN=<same-value-as-ROLE_TASK_ISEOL_TOKEN>
 ROLE_TASK_COORDINATOR_URL=https://<owner-configured-tls-host>
+ROLE_TASK_CODEX_WORKSPACE_ID=career-on
 
 ROLE_TASK_DEBATE_ENABLED=true
 PROJECT_WORKFLOW_ENABLED=true
@@ -66,12 +67,15 @@ CHATGPT_PLAN_STORAGE_KEY=<different-32-byte-base64url-key-for-this-server>
 CHATGPT_PLAN_SSH_TUNNEL_COMMAND=ssh -N -L 1455:127.0.0.1:1455 -p 24136 ubuntu@ssh.gsmsv.site
 
 CODEX_EXECUTION_ENABLED=true
+CODEX_WORKFLOW_ENABLED=true
 CODEX_WORKSPACES={"career-on":"/srv/career-on"}
 CODEX_MODEL_WORKSPACE=career-on
 CODEX_JOBS_DATABASE=data/codex-jobs.sqlite
 ```
 
-`/srv/career-on`은 이설 서버 경로가 아니라 구인윤 서버에서 실제 checkout한 별도 작업 경로여야 한다. Codex CLI가 로그인되어 있고 allowlist 경로가 존재하는지 확인한 후 실행 플래그를 켠다. 이설 서버의 `CODEX_EXECUTION_ENABLED`는 비워 두거나 `false`로 둔다.
+`/srv/career-on`은 이설 서버 경로가 아니라 구인윤 서버에서 실제 checkout한 별도 작업 경로여야 한다. Codex CLI가 로그인되어 있고 allowlist 경로가 존재하는지 확인한 후 개발/검수 실행 플래그를 켠다. `CODEX_WORKFLOW_ENABLED=true`는 공모전 조사·기획 역할 호출을 구인윤 Codex CLI로 처리한다. 이 작업은 빈 임시 폴더에서 읽기 전용으로 실행하며 조사 목적에만 Codex live web search를 요청한다. `CODEX_EXECUTION_ENABLED`와 달리 workflow planning은 코드 workspace를 읽거나 수정하지 않는다. 이설 coordinator에는 `ROLE_TASK_CODEX_WORKSPACE_ID`가 workflow의 개발 handoff에 사용된다. 이설 서버의 `CODEX_EXECUTION_ENABLED`는 비워 두거나 `false`로 둔다.
+
+이번 변경 이후 공모전 workflow의 조사, 이설/구인윤 관점 토론, 기획 초안, 최종 검수는 모두 같은 구인윤 Codex CLI 계정과 `gpt-6-luna` 모델에서 실행된다. 두 관점은 별도 AI 계정이 아니라 프롬프트 역할 구분이다. `/gpt` 명령 자체는 기존대로 사용할 수 있지만 공모전 workflow는 GPT로 fallback하지 않는다. 구인윤 서버에서 Codex CLI가 없거나 로그인되지 않았으면 명시적 작업 실패로 남으며 자동 GPT 대체는 하지 않는다.
 
 ## 연결 확인 순서
 

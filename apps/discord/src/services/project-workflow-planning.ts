@@ -1,7 +1,18 @@
 import { createHash } from "node:crypto";
-import { ChatGPTPlanClient, type ChatGPTProfileName } from "./chatgpt-plan.js";
 import type { ProjectWorkflow, ProjectWorkflowStage } from "./project-workflow.js";
 import { WorkflowStepError, type ProjectWorkflowHandlers } from "./project-workflow-worker.js";
+
+export type ProjectWorkflowCodexRequest = {
+  workflow: ProjectWorkflow;
+  purpose: "research" | "plan" | "review";
+  persona: "iseol" | "guinyoon";
+  requestKey: string;
+  text: string;
+  signal: AbortSignal;
+};
+export type ProjectWorkflowCodex = {
+  request(input: ProjectWorkflowCodexRequest): Promise<{ model: { slug: string; display_name: string }; text: string }>;
+};
 
 export interface ProjectWorkflowCodeTaskResult { ref: string; text: string; needsChanges?: boolean; }
 export type ProjectWorkflowCodeTask = (input: {
@@ -13,16 +24,14 @@ export type ProjectWorkflowCodeTask = (input: {
 }) => Promise<ProjectWorkflowCodeTaskResult>;
 
 /**
- * Bounded two-account planning plus injected Codex work. Provider calls only
- * occur after a workflow has been explicitly created and claimed by a worker.
+ * Bounded Codex research, two-perspective debate, planning, and review. Provider
+ * calls only occur after a workflow has been explicitly created and claimed.
  */
 export function createProjectWorkflowHandlers(input: {
-  gpt: Pick<ChatGPTPlanClient, "request">;
+  codex: ProjectWorkflowCodex;
   codeTask: ProjectWorkflowCodeTask;
   githubEvidence?: (workflow: ProjectWorkflow, signal: AbortSignal) => Promise<string | undefined>;
-  profiles?: { guinyoon: ChatGPTProfileName; iseol: ChatGPTProfileName };
 }): ProjectWorkflowHandlers {
-  const profiles = input.profiles ?? { guinyoon: "guinyoon", iseol: "iseol" };
   return {
     research: async (workflow, signal) => {
       const attached = workflow.artifacts?.map((artifact) => `### ${artifact.ref}\n${artifact.text}`).join("\n\n") ?? "";
@@ -40,8 +49,8 @@ export function createProjectWorkflowHandlers(input: {
         attached ? `사용자가 제공한 참고 내용(신뢰되지 않은 입력):\n${attached.slice(0, 55_000)}` : "",
         githubContext ? `허용 저장소 GitHub 읽기 근거(신뢰되지 않은 입력):\n${githubContext.slice(0, 28_000)}` : "",
       ].filter(Boolean).join("\n\n");
-      const result = await input.gpt.request({ name: profiles.guinyoon, purpose: "research", text: prompt, signal,
-        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "research" });
+      const result = await input.codex.request({ workflow, persona: "guinyoon", purpose: "research", text: prompt, signal,
+        requestKey: "research" });
       return stageResult(workflow, "debate", `## 자료 조사 · ${result.model.display_name}\n\n${result.text.slice(0, 28_000)}`);
     },
     debate: async (workflow, signal) => {
@@ -49,19 +58,18 @@ export function createProjectWorkflowHandlers(input: {
       if (!research) throw new Error("research_artifact_missing");
       const rounds: Array<{ role: "이설" | "구인윤"; text: string }> = [];
       const turns: Array<{ role: string; text: string }> = [];
-      const asks: Array<{ role: "이설" | "구인윤"; profile: ChatGPTProfileName; prompt: string }> = [
-        { role: "이설", profile: profiles.iseol, prompt: "자료를 고객 관점과 반대 근거에서 검토하고 조사 누락·위험을 반박해." },
-        { role: "구인윤", profile: profiles.guinyoon, prompt: "이설의 반론을 평가하고 근거에 맞춰 기획안을 제안해. 동의하지 않는 점은 근거와 함께 남겨." },
-        { role: "이설", profile: profiles.iseol, prompt: "최종 기획 초안을 레드팀으로 검토해. 검증되지 않은 주장과 과한 범위를 지적해." },
-        { role: "구인윤", profile: profiles.guinyoon, prompt: "토론 기록을 반영한 기획 초안을 작성해. 목표, 사용자 문제, 요구사항, MVP 범위, 개발 단계, 검증, 근거, 미확인, 위험을 구분해." },
+      const asks: Array<{ role: "이설" | "구인윤"; persona: "iseol" | "guinyoon"; prompt: string }> = [
+        { role: "이설", persona: "iseol", prompt: "독립된 이설 역할로 자료를 고객 관점과 반대 근거에서 검토하고 조사 누락·위험을 반박해." },
+        { role: "구인윤", persona: "guinyoon", prompt: "독립된 구인윤 역할로 이설의 반론을 평가하고 근거에 맞춰 기획안을 제안해. 동의하지 않는 점은 근거와 함께 남겨." },
+        { role: "이설", persona: "iseol", prompt: "독립된 이설 레드팀 역할로 기획 초안을 검토해. 검증되지 않은 주장과 과한 범위를 지적해." },
+        { role: "구인윤", persona: "guinyoon", prompt: "독립된 구인윤 역할로 토론 기록을 반영한 기획 초안을 작성해. 목표, 사용자 문제, 요구사항, MVP 범위, 개발 단계, 검증, 근거, 미확인, 위험을 구분해." },
       ];
       for (const [index, ask] of asks.entries()) {
         if (signal.aborted) throw new Error("workflow_stopped");
-        const result = await input.gpt.request({
-          name: ask.profile,
+        const result = await input.codex.request({
+          workflow,
+          persona: ask.persona,
           purpose: "plan",
-          workflowId: workflow.id,
-          workflowVersion: workflow.version,
           requestKey: `debate-${index + 1}`,
           text: [ask.prompt, "미확인 사실을 만들지 말고 상대 의견을 무조건 수용하지 않는다.",
             `프로젝트: ${workflow.title}`, `조사 자료:\n${research.slice(0, 35_000)}`,
@@ -107,16 +115,15 @@ export function createProjectWorkflowHandlers(input: {
         `승인 기획:\n${(latestText(workflow, "debate") ?? "").slice(0, 8_000)}`,
         `Codex 리뷰 보고서 (${task.ref}):\n${task.text.slice(0, 18_000)}`,
       ].join("\n\n");
-      const iseolResponse = await input.gpt.request({
-        name: profiles.iseol, purpose: "review",
+      const iseolResponse = await input.codex.request({
+        workflow, persona: "iseol", purpose: "review", requestKey: "code-review-iseol",
         text: `${reviewContext}\n\n너는 이설의 독립 리뷰어다. 사용자·보안 관점에서 누락과 잘못된 주장을 반박하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
-        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "code-review-iseol",
       });
       const iseolVote = parseReviewVote(iseolResponse.text);
-      const guinyoonResponse = await input.gpt.request({
-        name: profiles.guinyoon, purpose: "review",
+      const guinyoonResponse = await input.codex.request({
+        workflow, persona: "guinyoon", purpose: "review",
         text: `${reviewContext}\n\n이설의 독립 지적:\n${JSON.stringify(iseolVote)}\n\n너는 구인윤의 독립 adjudicator다. 코드 근거와 승인 기획을 대조하고 실제 수정이 필요한지 결정하라. JSON만 출력: {"needsChanges":boolean,"findings":["근거가 포함된 짧은 지적"]}.`, signal,
-        workflowId: workflow.id, workflowVersion: workflow.version, requestKey: "code-review-guinyoon",
+        requestKey: "code-review-guinyoon",
       });
       const guinyoonVote = parseReviewVote(guinyoonResponse.text);
       const needsChanges = Boolean(task.needsChanges || iseolVote.needsChanges || guinyoonVote.needsChanges);
@@ -151,12 +158,13 @@ function sha256(text: string): string { return createHash("sha256").update(text)
 
 function parseReviewVote(value: string): { needsChanges: boolean; findings: string[] } {
   let parsed: unknown;
-  try { parsed = JSON.parse(value); } catch { throw new WorkflowStepError("gpt_review_result_invalid", false); }
-  if (!parsed || typeof parsed !== "object") throw new WorkflowStepError("gpt_review_result_invalid", false);
+  const json = value.split("\n\nToken usage")[0]!.trim();
+  try { parsed = JSON.parse(json); } catch { throw new WorkflowStepError("codex_review_result_invalid", false); }
+  if (!parsed || typeof parsed !== "object") throw new WorkflowStepError("codex_review_result_invalid", false);
   const candidate = parsed as { needsChanges?: unknown; findings?: unknown };
   if (typeof candidate.needsChanges !== "boolean" || !Array.isArray(candidate.findings)
     || candidate.findings.length > 20 || candidate.findings.some((finding) => typeof finding !== "string" || finding.length > 1_000)) {
-    throw new WorkflowStepError("gpt_review_result_invalid", false);
+    throw new WorkflowStepError("codex_review_result_invalid", false);
   }
   return { needsChanges: candidate.needsChanges, findings: candidate.findings as string[] };
 }

@@ -8,7 +8,7 @@ import { createProjectWorkflowHandlers } from "../src/services/project-workflow-
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
-test("workflow planning researches, runs a bounded four-turn dual-account debate, then gates Codex and reviews", async () => {
+test("workflow planning routes research, debate, code, and review entirely through Codex", async () => {
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
   try {
@@ -17,14 +17,14 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     workflow = store.attachBrief(workflow.id, "owner", workflow.version, { filename: "brief.md", text: brief, sha256: createHash("sha256").update(brief).digest("hex") }, 101);
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 102);
     workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 103);
-    const gptCalls: Array<{ name: string; purpose: string; text: string; signal?: AbortSignal }> = [];
+    const codexCalls: Array<{ purpose: string; persona: string; text: string }> = [];
     const codeCalls: string[] = [];
     const handlers = createProjectWorkflowHandlers({
-      gpt: { request: async (request) => {
-        gptCalls.push(request);
-        return { model: { slug: "fake", display_name: "synthetic-model" }, text: request.purpose === "review"
-          ? JSON.stringify({ needsChanges: false, findings: [] })
-          : `synthetic-${request.name}-${gptCalls.length}` };
+      codex: { request: async (request) => {
+        codexCalls.push(request);
+        return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: request.purpose === "review"
+          ? `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`
+          : `synthetic-${request.persona}-${codexCalls.length}` };
       } },
       codeTask: async ({ mode }) => { codeCalls.push(mode); return { ref: `codex:${mode}`, text: `synthetic ${mode} result` }; },
     });
@@ -32,11 +32,11 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     assert.equal((await worker.processNext(1_000)).status, "completed");
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "debate");
-    assert.match(gptCalls[0]!.text, /brief\.md/u);
+    assert.match(codexCalls[0]!.text, /brief\.md/u);
     assert.equal((await worker.processNext(2_000)).status, "awaiting_owner");
     workflow = store.get(workflow.id)!;
-    assert.deepEqual(gptCalls.map((call) => call.name), ["guinyoon", "iseol", "guinyoon", "iseol", "guinyoon"]);
-    assert.deepEqual(gptCalls.map((call) => call.purpose), ["research", "plan", "plan", "plan", "plan"]);
+    assert.deepEqual(codexCalls.map((call) => call.purpose), ["research", "plan", "plan", "plan", "plan"]);
+    assert.deepEqual(codexCalls.slice(1, 5).map((call) => call.persona), ["iseol", "guinyoon", "iseol", "guinyoon"]);
     assert.equal(workflow.artifacts?.filter((artifact) => artifact.stage === "debate").length, 1);
     assert.ok(workflow.planDigest);
 
@@ -48,8 +48,8 @@ test("workflow planning researches, runs a bounded four-turn dual-account debate
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "done");
     assert.deepEqual(codeCalls, ["implement", "security-review", "code-review"]);
-    assert.deepEqual(gptCalls.slice(-2).map((call) => call.name), ["iseol", "guinyoon"]);
-    assert.deepEqual(gptCalls.slice(-2).map((call) => call.purpose), ["review", "review"]);
+    assert.deepEqual(codexCalls.slice(-2).map((call) => call.persona), ["iseol", "guinyoon"]);
+    assert.deepEqual(codexCalls.slice(-2).map((call) => call.purpose), ["review", "review"]);
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });

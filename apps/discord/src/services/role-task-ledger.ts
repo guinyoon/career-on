@@ -6,8 +6,18 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 export const roleTaskRoleSchema = z.enum(["iseol", "guinyoon"]);
-export const roleTaskKindSchema = z.enum(["gpt.research", "gpt.debate", "gpt.plan", "gpt.review", "codex.development", "codex.review", "discord.publish"]);
+export const roleTaskKindSchema = z.enum(["gpt.research", "gpt.debate", "gpt.plan", "gpt.review", "codex.workflow", "codex.development", "codex.review", "discord.publish"]);
 const approvalSchema = z.object({ planDigest: z.string().regex(/^[a-f0-9]{64}$/u), ownerId: z.string().min(1).max(120), approvedAt: z.number().int().positive(), workflowVersion: z.number().int().positive() }).strict();
+export const codexWorkflowPayloadSchema = z.object({
+  ownerId: z.string().min(1).max(120),
+  stage: z.enum(["research", "debate", "code_review"]),
+  purpose: z.enum(["research", "plan", "review"]),
+  persona: z.enum(["iseol", "guinyoon"]),
+  prompt: z.string().trim().min(1).max(250_000),
+}).strict().superRefine((payload, ctx) => {
+  const expectedStage = payload.purpose === "research" ? "research" : payload.purpose === "plan" ? "debate" : "code_review";
+  if (payload.stage !== expectedStage) ctx.addIssue({ code: "custom", path: ["stage"], message: "codex_workflow_stage_purpose_mismatch" });
+});
 export const roleTaskInputSchema = z.object({
   id: z.string().min(8).max(120).default(() => randomUUID()),
   role: roleTaskRoleSchema,
@@ -23,7 +33,21 @@ export const roleTaskInputSchema = z.object({
   if (task.kind.startsWith("codex.") && task.role !== "guinyoon") {
     ctx.addIssue({ code: "custom", path: ["role"], message: "codex_tasks_require_guinyoon_role" });
   }
-  if (task.kind.startsWith("codex.") && (!task.approval || task.approval.workflowVersion !== task.workflowVersion)) {
+  if (task.kind === "codex.workflow") {
+    const payload = codexWorkflowPayloadSchema.safeParse(task.payload);
+    if (!payload.success) ctx.addIssue({ code: "custom", path: ["payload"], message: payload.error.issues[0]?.message ?? "invalid_codex_workflow_payload" });
+    else if (payload.data.ownerId !== task.approval?.ownerId && task.approval) {
+      ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_workflow_approval_owner_mismatch" });
+    }
+    if (payload.success && payload.data.purpose === "review"
+      && (!task.approval || task.approval.workflowVersion !== task.workflowVersion
+        || task.approval.ownerId !== payload.data.ownerId)) {
+      ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_review_requires_approved_plan" });
+    }
+    if (payload.success && payload.data.purpose !== "review" && task.approval) {
+      ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_planning_must_not_claim_plan_approval" });
+    }
+  } else if (task.kind.startsWith("codex.") && (!task.approval || task.approval.workflowVersion !== task.workflowVersion)) {
     ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_tasks_require_version_bound_owner_approval" });
   }
   if (Buffer.byteLength(JSON.stringify(task.payload), "utf8") > MAX_PAYLOAD_BYTES) {

@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 공모전 전 단계를 Codex로 전환 · 로컬 후보
+
+- [수정] 공모전 프로젝트 workflow의 조사, 이설/구인윤 관점 토론, 기획 초안, 최종 역할 검수도 이제 구인윤 서버의 Codex worker로 간다. 조사에만 Codex live web search를 요청하며, 기획은 임시 빈 디렉터리와 read-only sandbox에서 실행한다. 같은 Codex 계정/model이 역할별 관점을 맡으며 별도 GPT 계정인 것처럼 표시하지 않는다. 기존 `/gpt` 명령은 유지한다.
+- [안전] durable task에 workflow ID/version/owner/purpose/persona를 묶고, 최종 코드 검수는 승인된 기획에 결합한다. 승인 전 개발 handoff는 기존 gate를 유지한다. Codex CLI 미설치·로그인 실패 시 명확히 실패하며 GPT fallback을 하지 않는다. 리뷰 JSON은 CLI token usage footer를 제외한 뒤 검증한다.
+- [검증] 프로젝트 workflow Codex 전용 회귀 및 임시 디렉터리·read-only·조사만 웹검색·owner/승인 거부 테스트를 추가했다. `apps/discord`에서 npm test 496/496, typecheck, build 통과. 루트 `node scripts/check-feature-list.mjs`와 `git diff --check`도 통과했다.
+- [미완] 구인윤 학교 서버의 이전 read-only 점검에서 Codex CLI가 없었다. 서버 설치·로그인, `CODEX_WORKFLOW_ENABLED=true`, 재시작/배포, 실제 Codex/Discord 실행은 하지 않았다. 서버 설정 및 live 검수가 남아 BOT-03은 `in_progress` 유지.
+
 ### 2026-12-11 · BOT-03 공고 메일 카드와 `/목록` 로컬 구현
 
 - [구현] Gmail 공고 제목 `[커리온] [D-n] 이름 | 마감 YYYY-MM-DD`와 기존 `[공고 접수]`를 함께 받도록 하고, 라벨 본문에서 주최기관·기간·마감·자격·시상·주제·제출·추천 이유·공식 URL을 파싱해 기존 Discord 상세 카드/`기획 시작`에 연결했다. `/목록` 슬래시 명령은 저장된 미마감 공고를 정확한 마감 시각 기준으로 정렬해 한 줄씩 표시한다. Codex CLI는 `gpt-6-luna`, reasoning `medium`으로 고정했다.

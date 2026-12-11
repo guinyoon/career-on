@@ -9,6 +9,7 @@ import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
 import { startRoleTaskWorkerIfEnabled, type RoleTaskWorkerHandle } from "./services/role-task-runtime.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
+import { createCodexWorkflowHandler } from "./services/codex-workflow-handler.js";
 import type { RoleTaskHandler, RoleTaskWorkerTask } from "./services/role-task-worker.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -30,6 +31,9 @@ const remoteDebate = remoteDebateEnabled && process.env.ROLE_TASK_WORKER_ENABLED
     process.env.ROLE_TASK_WORKER_ID?.trim() ?? "", process.env.ROLE_TASK_COORDINATOR_URL?.trim() ?? "")
   : undefined;
 let roleCodexHandler: RoleTaskHandler | undefined;
+const codexWorkflowHandler = process.env.CODEX_WORKFLOW_ENABLED?.trim() === "true"
+  ? createCodexWorkflowHandler({ ownerIds, cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined })
+  : undefined;
 let codexWorkspaceCount = 0;
 let getTaskRelayStatus: RoleTaskWorkerHandle["getStatus"] = () => ({ enabled: false });
 const codexTaskSchema = z.object({ workspaceId: z.string().min(1).max(120), mode: z.enum(["implement", "troubleshoot", "security-review", "code-review"]),
@@ -78,7 +82,7 @@ function createCodexAdapter(): CodexDiscordAdapter {
       if (!summary) throw new Error("codex_result_missing");
       if (mode !== "code-review") return { ref: `codex-job:${job.id}`, text: summary };
       let review: unknown;
-      try { review = JSON.parse(summary); } catch { throw new Error("codex_review_result_invalid"); }
+      try { review = JSON.parse(summary.split("\n\nToken usage")[0]!.trim()); } catch { throw new Error("codex_review_result_invalid"); }
       if (!review || typeof review !== "object" || typeof (review as { needsChanges?: unknown }).needsChanges !== "boolean") throw new Error("codex_review_result_invalid");
       return { ref: `codex-job:${job.id}`, text: summary, needsChanges: (review as { needsChanges: boolean }).needsChanges };
     };
@@ -119,6 +123,7 @@ const codexAdapter = createCodexAdapter();
 client.once(Events.ClientReady, (readyClient) => {
   const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "guinyoon", handlers: {
   ...createRoleTaskGptHandlers(chatgptClient, "guinyoon"),
+  ...(codexWorkflowHandler ? { "codex.workflow": codexWorkflowHandler } : {}),
   ...(roleCodexHandler ? { "codex.development": roleCodexHandler, "codex.review": roleCodexHandler } : {}),
   "discord.publish": createRoleTaskDiscordPublisher(client),
   }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
