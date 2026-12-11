@@ -121,6 +121,12 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-11 · BOT-03 공모전 workflow 전 단계 Codex · 후보 `feat/contest-workflow-codex`
+
+- [구현] 공모전의 자료조사, 이설/구인윤 관점 토론, 기획 초안, 최종 역할 검수, 개발 handoff를 Guinyoon Codex worker로 라우팅한다. 조사에서만 `web_search="live"`를 요청하고 나머지 planning/review는 입력된 근거로 처리한다. 역할 구분은 같은 `gpt-6-luna` Codex 로그인에 적용하는 관점 프롬프트이며 서로 다른 계정의 독립 모델인 것처럼 주장하지 않는다. `/gpt` 직접 명령은 그대로 둔다.
+- [안전] Planning 요청은 owner/workflow/version/purpose/persona로 묶인 durable `codex.workflow` 작업이다. Guinyoon worker는 오너 ID를 확인하고 빈 임시 폴더, read-only sandbox, 파일 정리로 실행한다. 최종 코드 리뷰는 plan approval을 요구하며 승인 게이트·외부 쓰기 금지·실패 시 GPT fallback 없음은 유지한다. CLI token usage 꼬리 문구는 리뷰 JSON 파싱 전에 제외한다.
+- [검증 경계] 합성 Codex runner로 route, 권한 거부, 임시폴더 정리, read-only, 조사 단계 웹검색 설정을 검사한다. 실제 Codex 호출·서버 환경 수정·배포/재시작·Discord live 실행은 하지 않는다. 이전 읽기 전용 서버 점검에서 Guinyoon의 Codex CLI는 미설치였으므로 설치·로그인과 `CODEX_WORKFLOW_ENABLED=true` 설정 및 live 확인이 남고 BOT-03은 `in_progress`다.
+
 ### 2026-12-11 · BOT-03 이메일 공고 상세 카드와 `/목록` · 후보 브랜치
 
 - [구현] 창업자가 보내는 `[커리온] [D-n] 공고명 | 마감 YYYY-MM-DD` 메일과 기존 `[공고 접수]` 제목을 지원한다. 라벨 본문에서 주최기관, 접수 기간, 정확한 마감, 자격, 개인·팀 조건, 시상, 주제, 제출 방법/물, 추천 이유, 공식 URL을 파싱해 기존 공고 카드와 `기획 시작` 버튼에 기록한다. `/목록` 슬래시 명령은 남은 공고를 마감시각 오름차순으로 한 줄씩 표시한다. Codex CLI 모델은 `gpt-6-luna`, `medium`으로 고정했다.

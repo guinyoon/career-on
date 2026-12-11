@@ -19,6 +19,8 @@ export interface CodexCliRunInput {
   cliJsPath?: string;
   signal: AbortSignal;
   onProgress: (event: string) => void;
+  webSearch?: boolean;
+  timeoutMs?: number;
 }
 
 export type CodexCliRunner = (input: CodexCliRunInput) => Promise<string>;
@@ -136,17 +138,19 @@ function defaultCodexCliJsPath(): string {
   return join(homedir(), ".npm-global", "lib", "node_modules", "@openai", "codex", "bin", "codex.js");
 }
 
-export const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, signal, onProgress }) => new Promise((resolveResult, reject) => {
+export const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPath, signal, onProgress, webSearch = false, timeoutMs = 15 * 60_000 }) => new Promise((resolveResult, reject) => {
   const cliJs = cliJsPath ? resolve(cliJsPath) : defaultCodexCliJsPath();
   if (!existsSync(cliJs)) { reject(new Error("codex_cli_not_found_set_CODEX_CLI_JS")); return; }
   if (signal.aborted) { reject(new Error("codex_execution_cancelled")); return; }
-  const child = spawn(process.execPath, [
+  const args = [
     cliJs, "exec", "--json", "--ephemeral", "--ignore-user-config",
     "--model", CODEX_MODEL,
     "--config", `model_reasoning_effort="${CODEX_REASONING_EFFORT}"`,
+    ...(webSearch ? ["--config", 'web_search="live"'] : []),
     "--sandbox", sandbox,
-    "--config", 'approval_policy="never"', "--config", "sandbox_workspace_write.network_access=false", "--cd", cwd, "-",
-  ], { cwd, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    "--config", 'approval_policy="never"', "--config", "sandbox_workspace_write.network_access=false", "--skip-git-repo-check", "--cd", cwd, "-",
+  ];
+  const child = spawn(process.execPath, args, { cwd, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   let stdoutBytes = 0;
   let stderrBytes = 0;
@@ -154,7 +158,7 @@ export const runLocalCodexCli: CodexCliRunner = ({ cwd, prompt, sandbox, cliJsPa
   let lastUsage: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number } | undefined;
   let finished = false;
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; child.kill(); }, 15 * 60_000);
+  const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
   const finish = (error?: Error, result?: string) => {
     if (finished) return;
     finished = true;

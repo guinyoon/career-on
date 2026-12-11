@@ -88,8 +88,8 @@ import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQL
 import { buildProjectGitHubResearchContext, SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
 import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
-import { RoleTaskChatGPTRouter } from "./services/role-task-chatgpt-router.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
+import { RoleTaskCodexWorkflowRouter } from "./services/role-task-codex-workflow-router.js";
 import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
 import { RoleTaskDebateApplication } from "./services/role-task-debate-application.js";
 
@@ -275,7 +275,9 @@ if (roleTaskCoordinator) {
 }
 const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   ? new ProjectWorkflowWorker(projectWorkflowStore, createProjectWorkflowHandlers({
-    gpt: roleTaskCoordinator ? new RoleTaskChatGPTRouter(roleTaskCoordinator.ledger) : chatgptClient,
+    codex: roleTaskCoordinator
+      ? new RoleTaskCodexWorkflowRouter(roleTaskCoordinator.ledger)
+      : { request: async () => { throw new WorkflowStepError("codex_workflow_relay_disabled", false); } },
     githubEvidence: projectGitHubReviewService && projectGitHubFindingStore ? async (workflow, signal) => {
       const repository = projectGitHubReviewService.getBoundRepository({ workflowId: workflow.id, guildId: workflow.guildId, ownerId: workflow.ownerId });
       if (!repository) return undefined;
