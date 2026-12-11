@@ -121,11 +121,12 @@
 
 ## 8. 진행 기록 (최신이 위)
 
-### 2026-12-11 · BOT-03 공모전 workflow 전 단계 Codex · 후보 `feat/contest-workflow-codex`
+### 2026-12-11 · BOT-03 별도 Codex 계정별 workflow 라우팅 · 후보 `feat/BOT-03-codex-persona-accounts`
 
-- [구현] 공모전의 자료조사, 이설/구인윤 관점 토론, 기획 초안, 최종 역할 검수, 개발 handoff를 Guinyoon Codex worker로 라우팅한다. 조사에서만 `web_search="live"`를 요청하고 나머지 planning/review는 입력된 근거로 처리한다. 역할 구분은 같은 `gpt-6-luna` Codex 로그인에 적용하는 관점 프롬프트이며 서로 다른 계정의 독립 모델인 것처럼 주장하지 않는다. `/gpt` 직접 명령은 그대로 둔다.
-- [안전] Planning 요청은 owner/workflow/version/purpose/persona로 묶인 durable `codex.workflow` 작업이다. Guinyoon worker는 오너 ID를 확인하고 빈 임시 폴더, read-only sandbox, 파일 정리로 실행한다. 최종 코드 리뷰는 plan approval을 요구하며 승인 게이트·외부 쓰기 금지·실패 시 GPT fallback 없음은 유지한다. CLI token usage 꼬리 문구는 리뷰 JSON 파싱 전에 제외한다.
-- [검증 경계] 합성 Codex runner로 route, 권한 거부, 임시폴더 정리, read-only, 조사 단계 웹검색 설정을 검사한다. 실제 Codex 호출·서버 환경 수정·배포/재시작·Discord live 실행은 하지 않는다. 이전 읽기 전용 서버 점검에서 Guinyoon의 Codex CLI는 미설치였으므로 설치·로그인과 `CODEX_WORKFLOW_ENABLED=true` 설정 및 live 확인이 남고 BOT-03은 `in_progress`다.
+- [구현] 공모전 workflow의 조사·기획·역할 검수는 persona와 같은 role worker로 라우팅한다. 이설 관점은 이설 서버의 독립 로그인, 구인윤 관점과 개발 handoff는 구인윤 서버 로그인에 결속한다. 양쪽 Codex CLI는 `gpt-6-luna`와 `medium`으로 고정한다. 조사에서만 `web_search="live"`를 요청하며 planning/review는 입력된 근거를 쓴다. `/gpt` 직접 명령은 그대로 둔다.
+- [안전] 이설 worker는 `CODEX_WORKFLOW_ENABLED=true`일 때만 자체 Codex planning handler를 등록하며, 이설 서버의 `CODEX_EXECUTION_ENABLED`는 꺼 둔다. 코드 구현은 계속 구인윤 worker에 보내고, plan approval·read-only planning·외부 쓰기 금지·실패 시 GPT fallback 없음은 유지한다.
+- [검증] 새 분리 worktree에서 앱 경로를 확인한 뒤 `npm ci --ignore-scripts`, `npm run typecheck`, `npm run build`를 실행해 모두 종료0. install 경고: 5 moderate advisory (자동 수정 안 함). 테스트는 실행하지 않았다.
+- [경계/다음] 구인윤 CLI `codex login status`는 ChatGPT 로그인으로 확인했다. 실제 모델 호출 0. 이설 독립 계정 로그인, 두 서버 새 릴리스 적용·설정·재시작, Discord 실사용과 코드 독립 리뷰가 남아 BOT-03은 `in_progress`다.
 
 ### 2026-12-11 · BOT-03 이메일 공고 상세 카드와 `/목록` · 후보 브랜치
 

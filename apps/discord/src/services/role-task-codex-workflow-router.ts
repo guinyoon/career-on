@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { RoleTaskError, SQLiteRoleTaskLedger } from "./role-task-ledger.js";
 import type { ProjectWorkflow } from "./project-workflow.js";
 
-/** Sends only project workflow research/planning/review work to the Guinyoon Codex worker. */
+/** Sends each project workflow perspective to that bot role's independently authenticated Codex worker. */
 export class RoleTaskCodexWorkflowRouter {
   constructor(private readonly ledger: SQLiteRoleTaskLedger, private readonly now: () => number = Date.now,
     private readonly pollMs = 350, private readonly ttlMs = 14 * 60_000) {}
@@ -17,13 +17,14 @@ export class RoleTaskCodexWorkflowRouter {
     if (!/^[A-Za-z0-9._:-]{1,120}$/u.test(input.requestKey)) throw new RoleTaskError("invalid_workflow_request_key");
     const idempotencyKey = createHash("sha256").update([workflow.id, workflow.version, input.requestKey, input.purpose, input.persona].join("\0")).digest("hex");
     const now = this.now();
-    const task = this.ledger.enqueue({ role: "guinyoon", kind: "codex.workflow", workflowId: workflow.id,
+    const workerRole = input.persona;
+    const task = this.ledger.enqueue({ role: workerRole, kind: "codex.workflow", workflowId: workflow.id,
       workflowVersion: workflow.version, idempotencyKey,
       payload: { ownerId: workflow.ownerId, stage, purpose: input.purpose, persona: input.persona, prompt: input.text.slice(0, 250_000) },
       ...(input.purpose === "review" ? { approval: { planDigest: workflow.approvedPlanDigest!, ownerId: workflow.ownerId,
         approvedAt: workflow.approvedPlanAt ?? workflow.updatedAt, workflowVersion: workflow.version } } : {}),
       expiresAt: now + this.ttlMs, now });
-    const cancel = () => { try { this.ledger.cancel(task.id, "guinyoon", workflow.version, this.now()); } catch { /* terminal work stays fenced */ } };
+    const cancel = () => { try { this.ledger.cancel(task.id, workerRole, workflow.version, this.now()); } catch { /* terminal work stays fenced */ } };
     input.signal.addEventListener("abort", cancel, { once: true });
     try {
       while (this.now() < task.expiresAt) {

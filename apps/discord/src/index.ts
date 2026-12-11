@@ -90,6 +90,7 @@ import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
 import { RoleTaskCodexWorkflowRouter } from "./services/role-task-codex-workflow-router.js";
+import { createCodexWorkflowHandler } from "./services/codex-workflow-handler.js";
 import { createRoleTaskDiscordPublisher } from "./services/role-task-discord-publisher.js";
 import { RoleTaskDebateApplication } from "./services/role-task-debate-application.js";
 
@@ -105,6 +106,9 @@ const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
 const contestScheduleStore = new SQLiteContestScheduleStore();
 const chatgptClient = new ChatGPTPlanClient();
+const iseolCodexWorkflowHandler = process.env.CODEX_WORKFLOW_ENABLED?.trim() === "true"
+  ? createCodexWorkflowHandler({ ownerIds: modelOwnerIds, role: "iseol", cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined })
+  : undefined;
 const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
 const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
   ? new RoleTaskDebateApplication({ client, botUserIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
@@ -303,6 +307,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }
   const roleTaskWorker = startRoleTaskWorkerIfEnabled({ role: "iseol", handlers: {
     ...createRoleTaskGptHandlers(chatgptClient, "iseol"),
+    ...(iseolCodexWorkflowHandler ? { "codex.workflow": iseolCodexWorkflowHandler } : {}),
     "discord.publish": createRoleTaskDiscordPublisher(client),
   }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
   if (projectWorkflowWorker) {
