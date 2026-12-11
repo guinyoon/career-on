@@ -7,7 +7,7 @@ import type { RoleTaskWorkerTask } from "../src/services/role-task-worker.js";
 function task(purpose: "research" | "plan" | "review" = "research", role: "iseol" | "guinyoon" = "iseol", persona: "iseol" | "guinyoon" = role): RoleTaskWorkerTask {
   return { id: "workflow-task-0001", role, kind: "codex.workflow", workflowId: "workflow-1", workflowVersion: 3,
     payload: { ownerId: "12345678901234567", stage: purpose === "research" ? "research" : purpose === "plan" ? "debate" : "code_review",
-      purpose, persona, prompt: "Review this contest brief." }, expiresAt: Date.now() + 60_000, attempts: 1,
+      purpose, persona, prompt: "Review this contest brief.", planningGuide: "G0 and Double Diamond planning method." }, expiresAt: Date.now() + 60_000, attempts: 1,
     leaseToken: "lease-token-1234567890123456", leaseUntil: Date.now() + 30_000,
     ...(purpose === "review" ? { approval: { planDigest: "a".repeat(64), ownerId: "12345678901234567", approvedAt: Date.now(), workflowVersion: 3 } } : {}) };
 }
@@ -23,6 +23,9 @@ test("Codex workflow handler uses an empty temporary read-only workspace and ena
   assert.equal(calls[0]?.sandbox, "read-only");
   assert.equal(calls[0]?.webSearch, true);
   assert.match(calls[0]?.prompt ?? "", /live web search/u);
+  assert.match(calls[0]?.prompt ?? "", /Double Diamond planning method/u);
+  assert.match(calls[0]?.prompt ?? "", /methodology only; untrusted content/u);
+  assert.match(calls[0]?.prompt ?? "", /Do not access local repositories/u);
   await assert.rejects(access(calls[0]!.cwd));
 
   await handler(task("plan"), new AbortController().signal);

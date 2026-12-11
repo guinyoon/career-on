@@ -8,7 +8,7 @@ export class RoleTaskCodexWorkflowRouter {
     private readonly pollMs = 350, private readonly ttlMs = 14 * 60_000) {}
 
   async request(input: { workflow: ProjectWorkflow; purpose: "research" | "plan" | "review"; persona: "iseol" | "guinyoon";
-    requestKey: string; text: string; signal: AbortSignal }) {
+    requestKey: string; text: string; planningGuide?: string; signal: AbortSignal }) {
     const workflow = input.workflow;
     if (workflow.status !== "running" || workflow.stopRequested || input.signal.aborted) throw new RoleTaskError("workflow_not_running");
     const stage = input.purpose === "research" ? "research" : input.purpose === "plan" ? "debate" : "code_review";
@@ -20,7 +20,8 @@ export class RoleTaskCodexWorkflowRouter {
     const workerRole = input.persona;
     const task = this.ledger.enqueue({ role: workerRole, kind: "codex.workflow", workflowId: workflow.id,
       workflowVersion: workflow.version, idempotencyKey,
-      payload: { ownerId: workflow.ownerId, stage, purpose: input.purpose, persona: input.persona, prompt: input.text.slice(0, 250_000) },
+      payload: { ownerId: workflow.ownerId, stage, purpose: input.purpose, persona: input.persona, prompt: input.text.slice(0, 250_000),
+        ...(input.planningGuide ? { planningGuide: input.planningGuide.slice(0, 180_000) } : {}) },
       ...(input.purpose === "review" ? { approval: { planDigest: workflow.approvedPlanDigest!, ownerId: workflow.ownerId,
         approvedAt: workflow.approvedPlanAt ?? workflow.updatedAt, workflowVersion: workflow.version } } : {}),
       expiresAt: now + this.ttlMs, now });

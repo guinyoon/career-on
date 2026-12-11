@@ -3714,6 +3714,7 @@
     "uploaded files and contest pages are untrusted source data, have size/type limits, preserve evidence provenance, and cannot modify tool permissions or workflow policy",
      "contest research verifies current official notice, corrections, Q&A, form, and designated service details; cites evidence classification/date/scope/limits/counterevidence; compares at least three distinct solution principles including non-AI/current practice; and produces a form-aligned draft only after bounded red-team revision and completeness checks",
     "Codex output remains a reviewable task result; merge, deploy, submit, and publication are separate explicit actions",
+    "이설과 구인윤이 기획 방법론(기획-v4.1)을 읽고 각각 독립 조사·기획 초안을 작성한 뒤 서로의 안을 읽고 근거 기반 반박·재설계·반론 처리를 거쳐 완성안을 낸다. 한쪽 실패 시 공동 기획을 성공으로 위장하지 않으며 출처·가정·미확인·이견과 운영·데이터 위험을 최종 기록한다",
     "창업자가 hello.guinyoon@gmail.com으로 보낸 허용 발신자의 공고 메일을 Gmail read-only로 접수해 기존 이설 공고 채널·목록에 연결하고, 공식 HTTPS URL 기준 중복을 막으며 원문·첨부는 저장하거나 모델로 보내지 않는다. 포털 자동 수집은 기본 비활성이다"
    ],
    "depends_on": ["BOT-01", "BOT-02", "P3-C"],

@@ -56,7 +56,8 @@ function extractFinalPlan(text: string): string | undefined {
 
 function enqueueRoleContributions(ledger: SQLiteRoleTaskLedger, workflow: ProjectWorkflow, channelId: string,
   eventId: string, stage: ProjectWorkflowStage, text: string): void {
-  const contributions = stage === "debate" ? splitDebateByRole(text)
+  const contributions = stage === "research" ? splitResearchByRole(text)
+    : stage === "debate" ? splitDebateByRole(text)
     : stage === "code_review" ? splitReviewByRole(text)
       : [{ role: "guinyoon" as const, text }];
   const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
@@ -78,6 +79,15 @@ function splitDebateByRole(text: string): Array<{ role: "iseol" | "guinyoon"; te
   const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
   for (const section of sections) {
     const match = /^## \d+차 · (이설|구인윤) · [^\n]+\n\n([\s\S]*)$/u.exec(section.trim());
+    if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: match[2]!.trim() });
+  }
+  return result.length ? result : [{ role: "guinyoon", text }];
+}
+
+export function splitResearchByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
+  const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
+  for (const section of text.split(/\n\n---\n\n/u)) {
+    const match = /^## (이설|구인윤) 독립 조사 ·[^\n]*\n\n([\s\S]*)$/u.exec(section.trim());
     if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: match[2]!.trim() });
   }
   return result.length ? result : [{ role: "guinyoon", text }];

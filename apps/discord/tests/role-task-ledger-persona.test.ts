@@ -9,7 +9,7 @@ function workflowTask(role: "iseol" | "guinyoon", persona: "iseol" | "guinyoon")
     workflowId: "workflow-0001",
     workflowVersion: 1,
     idempotencyKey: `${role}-workflow-0001`,
-    payload: { ownerId: "12345678901234567", stage: "research", purpose: "research", persona, prompt: "Research this brief." },
+    payload: { ownerId: "12345678901234567", stage: "research", purpose: "research", persona, prompt: "Research this brief.", planningGuide: "G0 planning method." },
     expiresAt: 20_000,
     now: 10_000,
   };
@@ -21,6 +21,7 @@ test("role task ledger queues Codex workflow for its matching persona role", () 
     const task = ledger.enqueue(workflowTask("iseol", "iseol"));
     assert.equal(task.role, "iseol");
     assert.equal(task.state, "queued");
+    assert.equal(task.payload.planningGuide, "G0 planning method.");
   } finally {
     ledger.close();
   }

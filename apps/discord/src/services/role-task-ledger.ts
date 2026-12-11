@@ -14,6 +14,7 @@ export const codexWorkflowPayloadSchema = z.object({
   purpose: z.enum(["research", "plan", "review"]),
   persona: z.enum(["iseol", "guinyoon"]),
   prompt: z.string().trim().min(1).max(250_000),
+  planningGuide: z.string().max(180_000).optional(),
 }).strict().superRefine((payload, ctx) => {
   const expectedStage = payload.purpose === "research" ? "research" : payload.purpose === "plan" ? "debate" : "code_review";
   if (payload.stage !== expectedStage) ctx.addIssue({ code: "custom", path: ["stage"], message: "codex_workflow_stage_purpose_mismatch" });
