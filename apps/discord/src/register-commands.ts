@@ -11,6 +11,7 @@ import { config } from "./config.js";
 import { projectCommand } from "./commands/project.js";
 import { remoteCommand } from "./commands/remote.js";
 import { scrumCommand } from "./commands/scrum.js";
+import { scheduleCommand } from "./commands/schedule.js";
 import { recruitCommand } from "./services/team-recruit-discord.js";
 import { buildDualBotCommandRegistrationPlan } from "./services/dual-bot-command-registration.js";
 
@@ -20,6 +21,7 @@ const standardCommands = [
   contestListCommand.toJSON(),
   githubCommand.toJSON(),
   scrumCommand.toJSON(),
+  scheduleCommand.toJSON(),
   recruitCommand.toJSON(),
   remoteCommand.toJSON(),
   gptCommand.toJSON(),

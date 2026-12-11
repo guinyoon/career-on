@@ -4,18 +4,11 @@ import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-work
 
 export const PROJECT_WORKFLOW_CHANNELS = {
   overview: "📌・프로젝트",
-  specification: "📄・기능명세서",
-  research: "🔎・조사",
-  ideas: "💡・아이디어",
+  specification: "📄・기획안",
+  research: "🔎・자료",
   discussion: "💬・토론",
-  scrum: "📋・스크럼",
-  frontend: "💻・frontend-log",
-  backend: "🛠・backend-log",
-  infra: "☁️・infra",
-  contracts: "🔍・contracts",
-  security: "🔐・security",
-  other: "🧱・other",
-  calendar: "📅・일정",
+  backend: "🛠・개발",
+  security: "🛡️・검수",
 } as const;
 
 export type ProjectWorkflowChannelKey = keyof typeof PROJECT_WORKFLOW_CHANNELS;
@@ -30,6 +23,7 @@ export interface ProjectWorkflowDiscordPort {
     existingId?: string;
     marker: string;
   }): Promise<string>;
+  pruneUnusedWorkflowChannels?(input: { workflowId: string; categoryId: string; keepChannelIds: ReadonlySet<string> }): Promise<number>;
 }
 
 /** Discord adapter that reuses only channels bearing this workflow's exact marker. */
@@ -83,9 +77,10 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
     const current = matches[0];
     if (current) {
       if (current.type !== ChannelType.GuildText || current.parentId !== input.categoryId
-        || current.name !== input.name || current.topic !== input.marker || current.guildId !== this.guild.id) {
+        || current.topic !== input.marker || current.guildId !== this.guild.id) {
         throw new Error("workflow_channel_binding_conflict");
       }
+      if (current.name !== input.name) await current.setName(input.name, `project workflow ${input.workflowId} channel ${input.key} rename`);
       return current.id;
     }
     const created = await this.guild.channels.create({
@@ -98,6 +93,21 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
     });
     this.channels.set(created.id, created);
     return created.id;
+  }
+
+  async pruneUnusedWorkflowChannels(input: { workflowId: string; categoryId: string; keepChannelIds: ReadonlySet<string> }): Promise<number> {
+    await this.loadChannels();
+    let deleted = 0;
+    for (const channel of this.channels.values()) {
+      if (channel.type !== ChannelType.GuildText || channel.parentId !== input.categoryId || input.keepChannelIds.has(channel.id)
+        || !channel.topic?.startsWith(`career-project-workflow:${input.workflowId}:`)) continue;
+      const messages = await channel.messages.fetch({ limit: 1 }).catch(() => null);
+      if (messages?.size !== 0) continue;
+      await channel.delete(`project workflow ${input.workflowId}: remove unused empty channel`);
+      this.channels.delete(channel.id);
+      deleted += 1;
+    }
+    return deleted;
   }
 
   private async loadChannels(): Promise<void> {
@@ -147,6 +157,8 @@ export async function provisionProjectWorkflowSpace(input: {
       marker: `career-project-workflow:${workflow.id}:${key}`,
     });
   }
+
+  await input.port.pruneUnusedWorkflowChannels?.({ workflowId: workflow.id, categoryId, keepChannelIds: new Set(Object.values(channels)) });
 
   const sameBinding = workflow.categoryId === categoryId
     && (Object.keys(channels) as ProjectWorkflowChannelKey[]).every((key) => workflow.channels?.[key] === channels[key]);

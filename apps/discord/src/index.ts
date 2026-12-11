@@ -4,10 +4,12 @@ import {
   Events,
   GatewayIntentBits,
   PermissionFlagsBits,
+  TextChannel,
 } from "discord.js";
 import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestListCommand } from "./commands/contest-list.js";
-import { handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
+import { ensureContestApplicationButtons, handleContestApplicationButton, handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
+import { handleScheduleCommand } from "./commands/schedule.js";
 import { findContestFeed } from "./services/contest-feed.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
@@ -74,6 +76,9 @@ import { createModelRoutedDebateAgents } from "./services/dual-bot-debate-model-
 import { startDualBotDebateHostIfEnabled } from "./services/dual-bot-debate-host.js";
 import { ChatGPTPlanClient } from "./services/chatgpt-plan.js";
 import { SQLiteProjectWorkflowStore } from "./services/project-workflow.js";
+import { SQLiteContestScheduleStore } from "./services/contest-schedule-store.js";
+import { ensureSharedScheduleChannel, handleScheduleMonthButton, refreshSharedSchedulePanel } from "./services/contest-schedule-discord.js";
+import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "./services/project-workflow-discord.js";
 import { ProjectWorkflowWorker, WorkflowStepError } from "./services/project-workflow-worker.js";
 import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./services/project-workflow-planning.js";
 import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
@@ -98,6 +103,7 @@ const client = new Client({
 });
 const mobileOps = createMobileOpsRuntime();
 const modelOwnerIds = new Set(config.modelOwnerDiscordIds.split(",").map((value) => value.trim()).filter((value) => /^\d{17,20}$/u.test(value)));
+const contestScheduleStore = new SQLiteContestScheduleStore();
 const chatgptClient = new ChatGPTPlanClient();
 const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
 const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
@@ -311,6 +317,38 @@ client.once(Events.ClientReady, async (readyClient) => {
   startJobFeedPolling(client);
   startGitHubCommitFeedPolling(client);
 
+  for (const guild of readyClient.guilds.cache.values()) {
+    try {
+      const feed = await findContestFeed(guild.id);
+      if (!feed) continue;
+      const channel = await ensureSharedScheduleChannel(guild, feed.categoryId);
+      await refreshSharedSchedulePanel(channel, contestScheduleStore);
+    } catch (error) {
+      console.warn(`공용 일정 준비 실패 (${guild.id})`, error instanceof Error ? error.name : "unknown");
+    }
+  }
+  if (projectWorkflowStore) {
+    for (const workflow of projectWorkflowStore.list().filter((item) => ["running", "paused", "awaiting_owner", "failed"].includes(item.status))) {
+      if (!workflow.categoryId || !workflow.channels?.overview || !modelOwnerIds.has(workflow.ownerId)) continue;
+      try {
+        const guild = readyClient.guilds.cache.get(workflow.guildId);
+        const source = guild ? await guild.channels.fetch(workflow.channels.overview).catch(() => null) : null;
+        if (!guild || !(source instanceof TextChannel)) continue;
+        await provisionProjectWorkflowSpace({ store: projectWorkflowStore,
+          port: new DiscordGuildProjectWorkflowPort(guild, source), workflowId: workflow.id,
+          guildId: workflow.guildId, actorId: workflow.ownerId });
+      } catch (error) {
+        console.warn("기존 프로젝트 채널 정리 실패", error instanceof Error ? error.name : "unknown");
+      }
+    }
+  }
+  try {
+    const updatedCards = await ensureContestApplicationButtons(client, contestScheduleStore, [...modelOwnerIds]);
+    if (updatedCards > 0) console.log(`공모전 지원 등록 버튼 보정: ${updatedCards}개`);
+  } catch (error) {
+    console.warn("공모전 지원 버튼 보정 실패", error instanceof Error ? error.name : "unknown");
+  }
+
   await ensureProjectDiscussionChannels(client);
   await ensureAllProjectExperiences(client);
   await ensureContestPrepAnnouncementChannels(client);
@@ -391,7 +429,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
         githubReview: projectGitHubReviewService && projectGitHubFindingStore ? { service: projectGitHubReviewService, findings: projectGitHubFindingStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
         githubDraft: projectGitHubIssueDraftService && projectGitHubDraftStore ? { service: projectGitHubIssueDraftService, store: projectGitHubDraftStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
       });
-      if (interaction.commandName === "contest") await handleContestCommandV2(interaction);
+      if (interaction.commandName === "contest") {
+        await handleContestCommandV2(interaction);
+        if (interaction.guild) {
+          const feed = await findContestFeed(interaction.guild.id);
+          if (feed) {
+            const channel = await ensureSharedScheduleChannel(interaction.guild, feed.categoryId);
+            await refreshSharedSchedulePanel(channel, contestScheduleStore);
+          }
+        }
+      }
+      if (interaction.commandName === "schedule" || interaction.commandName === "일정") await handleScheduleCommand(interaction, contestScheduleStore);
       if (interaction.commandName === "job") await handleJobCommand(interaction);
       if (interaction.commandName === "github") await handleGitHubCommand(interaction);
       if (interaction.commandName === "scrum") await handleScrumCommand(interaction);
@@ -415,6 +463,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (projectWorkflowStore) await handleProjectWorkflowButton(interaction, { store: projectWorkflowStore, worker: projectWorkflowWorker });
       else await interaction.reply({ content: "프로젝트 workflow가 비활성 상태입니다.", ephemeral: true });
       return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("schedule:month:")) {
+      if (await handleScheduleMonthButton(interaction, contestScheduleStore)) return;
     }
 
     if (interaction.isButton() && interaction.customId.startsWith("pga:")) {
@@ -532,7 +584,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("contest_plan:")) {
       await handleContestPlanButton(interaction, projectWorkflowStore ? {
         workflow: { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) },
+        schedule: contestScheduleStore,
+        ...(config.projectWorkflowRepository ? { github: { service: projectGitHubReviewService, repository: config.projectWorkflowRepository } } : {}),
       } : undefined);
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("contest_apply:")) {
+      await handleContestApplicationButton(interaction, { store: contestScheduleStore, isOwner: (userId) => modelOwnerIds.has(userId) });
       return;
     }
 
