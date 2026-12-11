@@ -160,6 +160,11 @@ export class SQLiteProjectWorkflowStore {
     return row ? JSON.parse(row.payload) as ProjectWorkflow : null;
   }
 
+  list(): ProjectWorkflow[] {
+    const rows = this.db.prepare("SELECT payload FROM project_workflows ORDER BY updated_at DESC LIMIT 500").all() as Array<{ payload: string }>;
+    return rows.map((row) => JSON.parse(row.payload) as ProjectWorkflow);
+  }
+
   getByIdempotencyKey(key: string): ProjectWorkflow | null {
     const row = this.db.prepare("SELECT payload FROM project_workflows WHERE idempotency_key = ?").get(key) as { payload: string } | undefined;
     return row ? JSON.parse(row.payload) as ProjectWorkflow : null;

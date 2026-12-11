@@ -10,7 +10,7 @@ const outputChannelByStage: Partial<Record<ProjectWorkflowStage, string>> = {
   development: "backend",
   troubleshooting: "backend",
   security_review: "security",
-  code_review: "contracts",
+  code_review: "security",
 };
 
 /** Best-effort Discord projection of the durable workflow ledger. */
@@ -29,6 +29,15 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
         else await publishOnce(channel, transition!.eventId, artifact!.text);
       }
     }
+    if (transition?.to === "plan_approval" && artifact?.stage === "debate") {
+      const specificationId = workflow.channels.specification;
+      const channel = specificationId ? await guild.channels.fetch(specificationId).catch(() => null) : null;
+      const finalPlan = extractFinalPlan(artifact.text);
+      if (channel?.type === ChannelType.GuildText && finalPlan) {
+        if (roleTasks) enqueueRoleContributions(roleTasks, workflow, specificationId!, `${transition.eventId}:plan`, "plan_approval", finalPlan);
+        else await publishOnce(channel, `${transition.eventId}:plan`, `## 최종 기획안 · 승인 대기\n\n${finalPlan}`);
+      }
+    }
     if (workflow.controlMessageId) {
       const overviewId = workflow.channels.overview;
       const channel = overviewId ? await guild.channels.fetch(overviewId).catch(() => null) : null;
@@ -38,6 +47,11 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
       }
     }
   };
+}
+
+function extractFinalPlan(text: string): string | undefined {
+  const match = /^## 4차 · 구인윤 · [^\n]+\n\n([\s\S]*)$/mu.exec(text);
+  return match?.[1]?.trim().slice(0, 30_000) || undefined;
 }
 
 function enqueueRoleContributions(ledger: SQLiteRoleTaskLedger, workflow: ProjectWorkflow, channelId: string,

@@ -2,6 +2,7 @@ import {
   ButtonInteraction,
   ChannelType,
   ChatInputCommandInteraction,
+  Client,
   EmbedBuilder,
   SlashCommandBuilder,
   TextChannel,
@@ -23,6 +24,7 @@ import {
 } from "../services/contest-feed.js";
 import {
   findContestVote,
+  listContestVotes,
   listContestVotesByUser,
   updateContestVote,
   type ContestVote,
@@ -30,6 +32,10 @@ import {
 import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
+import { resolveContestDeadline } from "../services/contest-time.js";
+import { SQLiteContestScheduleStore } from "../services/contest-schedule-store.js";
+import { ensureSharedScheduleChannel, refreshSharedSchedulePanel } from "../services/contest-schedule-discord.js";
+import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
 
 export const contestCommand = new SlashCommandBuilder()
   .setName("contest")
@@ -399,7 +405,11 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
 
 export async function handleContestPlanButton(
   interaction: ButtonInteraction,
-  deps?: { workflow: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean } },
+  deps?: {
+    workflow: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
+    schedule?: SQLiteContestScheduleStore;
+    github?: { service?: ProjectGitHubSnapshotService; repository: string };
+  },
 ): Promise<void> {
   if (!interaction.customId.startsWith("contest_plan:")) return;
   const voteId = interaction.customId.slice("contest_plan:".length);
@@ -459,6 +469,21 @@ export async function handleContestPlanButton(
       actorId: interaction.user.id,
     });
     workflow = space.workflow;
+    let githubLinkStatus = "";
+    if (deps.github?.repository) {
+      if (!deps.github.service) {
+        githubLinkStatus = "\n⚠️ GitHub 읽기 검수는 서버에서 꺼져 있어 저장소 자동 연결을 대기 중입니다.";
+      } else {
+      try {
+        deps.github.service.bindProject({ workflowId: workflow.id, guildId: workflow.guildId,
+          ownerId: workflow.ownerId, repository: deps.github.repository });
+        githubLinkStatus = `\n🔗 GitHub 저장소 연결: **${deps.github.repository}**`;
+      } catch (error) {
+        const code = error instanceof Error && /^[a-z0-9_:-]{1,80}$/iu.test(error.message) ? error.message : "github_binding_failed";
+        githubLinkStatus = `\n⚠️ GitHub 연결은 보류됐습니다. \`${code}\``;
+      }
+      }
+    }
     const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
     if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
     let card = workflow.controlMessageId ? await overview.messages.fetch(workflow.controlMessageId).catch(() => null) : null;
@@ -468,7 +493,7 @@ export async function handleContestPlanButton(
     }
     await card.edit(projectWorkflowCard(workflow));
     await interaction.followUp({
-      content: `✅ **${vote.title}** 프로젝트 작업공간을 열고 조사·이설/구인윤 검토를 시작했습니다.\n📁 ${space.categoryName}\n<#${space.channels.overview}>`,
+      content: `✅ **${vote.title}** 프로젝트 작업공간을 열고 조사·이설/구인윤 검토를 시작했습니다.\n📁 ${space.categoryName}\n<#${space.channels.overview}>${githubLinkStatus}`,
       ephemeral: false,
       allowedMentions: { parse: [] },
     });
@@ -480,9 +505,78 @@ export async function handleContestPlanButton(
     const vote = await findContestVote(voteId).catch(() => null);
     if (vote) await interaction.message.edit({
       embeds: [contestVoteEmbed(vote, vote.voterIds.length, vote.majority ?? 1, vote.finalized, vote.planningStatus)],
-      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus),
+      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus,
+        Boolean(deps?.schedule?.get(vote.guildId, vote.id, interaction.user.id))),
     }).catch(() => undefined);
   } finally {
     processingPlans.delete(voteId);
   }
+}
+
+/** Adds the new application button to still-open contest cards once; expired cards are left untouched. */
+export async function ensureContestApplicationButtons(
+  client: Client,
+  schedule: SQLiteContestScheduleStore,
+  ownerIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  let updated = 0;
+  for (const vote of await listContestVotes()) {
+    const deadline = resolveContestDeadline(vote).deadlineDate;
+    if (deadline && deadline < today) continue;
+    const channel = await client.channels.fetch(vote.channelId).catch(() => null);
+    if (!(channel instanceof TextChannel)) continue;
+    const message = await channel.messages.fetch(vote.messageId).catch(() => null);
+    const hasApplicationButton = message?.components.some((row) => "components" in row
+      && row.components.some((component) => "customId" in component && component.customId === `contest_apply:${vote.id}`));
+    if (!message || hasApplicationButton) continue;
+    await message.edit({ components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized,
+      vote.planningStatus, ownerIds.some((ownerId) => Boolean(schedule.get(vote.guildId, vote.id, ownerId)))) });
+    updated += 1;
+  }
+  return updated;
+}
+
+export async function handleContestApplicationButton(
+  interaction: ButtonInteraction,
+  deps: { store: SQLiteContestScheduleStore; isOwner: (userId: string) => boolean },
+): Promise<boolean> {
+  if (!interaction.customId.startsWith("contest_apply:")) return false;
+  const contestId = interaction.customId.slice("contest_apply:".length);
+  if (!contestId || !interaction.inGuild() || !interaction.guild) {
+    await interaction.reply({ content: "공모전 서버 안에서만 사용할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  if (!deps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "등록된 창업자만 개인 지원 일정을 추가할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  await interaction.deferReply({ ephemeral: true });
+  try {
+    const contest = await findContestVote(contestId);
+    if (!contest || contest.guildId !== interaction.guildId) throw new Error("contest_not_found");
+    const resolved = resolveContestDeadline(contest);
+    const dateFromTimestamp = contest.deadlineAt ? new Date(contest.deadlineAt) : undefined;
+    const deadlineDate = resolved.deadlineDate
+      ?? (dateFromTimestamp && !Number.isNaN(dateFromTimestamp.getTime())
+        ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(dateFromTimestamp)
+        : undefined);
+    const registered = deps.store.register({
+      guildId: contest.guildId, contestId: contest.id, ownerId: interaction.user.id,
+      title: contest.title, url: contest.homepage || contest.url, host: contest.host,
+      deadlineDate, deadlineAt: contest.deadlineAt,
+    });
+    const channel = await ensureSharedScheduleChannel(interaction.guild);
+    await refreshSharedSchedulePanel(channel, deps.store);
+    await interaction.message.edit({
+      embeds: [contestVoteEmbed(contest, contest.voterIds.length, contest.majority ?? 1, contest.finalized, contest.planningStatus)],
+      components: contestVoteComponents(contest.id, contest.homepage || contest.url, contest.finalized, contest.planningStatus, true),
+    }).catch(() => undefined);
+    await interaction.editReply(`✅ **${registered.title}** 지원 일정을 등록했습니다.\n${registered.deadlineDate ? `마감: **${registered.deadlineDate}**` : "마감 날짜는 확인이 필요합니다."}\n공용 <#${channel.id}> 달력에 반영했습니다.`);
+  } catch (error) {
+    const code = error instanceof Error && /^[a-z0-9_:-]{1,80}$/iu.test(error.message) ? error.message : "contest_schedule_failed";
+    await interaction.editReply(`지원 일정 등록에 실패했습니다. \`${code}\``);
+  }
+  return true;
 }

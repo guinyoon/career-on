@@ -612,7 +612,7 @@ function attachmentValue(attachments?: ContestAttachment[]): string {
 export function contestInfoEmbed(contest: ContestCardData): EmbedBuilder {
   const sources = contest.sources?.length ? contest.sources.join(" · ") : "출처 확인 필요";
   const title = `🏆 ${contest.title}`.slice(0, 256);
-  const description = "공식 공고 원문에서 자격과 제출 조건을 확인한 뒤 기획을 시작하세요.";
+  const description = "공식 공고 원문에서 자격과 제출 조건을 확인한 뒤 기획을 시작하세요. 지원을 마친 뒤 **지원 등록**을 누르면 공용 일정에 마감이 추가됩니다.";
   const fields = [
       { name: "공모 분야", value: safeValue(contest.field, "미확인"), inline: true },
       { name: "참가 자격", value: safeValue(contest.target), inline: true },
@@ -669,6 +669,7 @@ export function contestVoteComponents(
   contestUrl: string,
   _finalized: boolean,
   planningStatus?: "in_progress" | "complete" | "failed",
+  applicationRegistered = false,
 ) {
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -678,6 +679,12 @@ export function contestVoteComponents(
         .setEmoji(planningStatus === "complete" ? "📝" : "🚀")
         .setStyle(planningStatus === "complete" ? ButtonStyle.Success : ButtonStyle.Primary)
         .setDisabled(planningStatus === "complete" || planningStatus === "in_progress"),
+      new ButtonBuilder()
+        .setCustomId(`contest_apply:${voteId}`)
+        .setLabel(applicationRegistered ? "지원 일정 등록됨" : "지원 등록")
+        .setEmoji(applicationRegistered ? "📅" : "✅")
+        .setStyle(applicationRegistered ? ButtonStyle.Success : ButtonStyle.Secondary)
+        .setDisabled(applicationRegistered),
       new ButtonBuilder()
         .setLabel("공모전 보기")
         .setStyle(ButtonStyle.Link)

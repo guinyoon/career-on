@@ -105,6 +105,7 @@ export function createConfig(env: Env = process.env, options: ConfigOptions = {}
     codexCliJs: read(env, "CODEX_CLI_JS"),
     codexJobsDatabase: read(env, "CODEX_JOBS_DATABASE") || "data/codex-jobs.sqlite",
     projectGitHubRepositories: read(env, "PROJECT_GITHUB_REPOSITORIES"),
+    projectWorkflowRepository: read(env, "PROJECT_WORKFLOW_REPOSITORY"),
     projectGitHubCacheDatabase: read(env, "PROJECT_GITHUB_CACHE_DATABASE") || "data/project-github-cache.sqlite",
     projectGitHubReviewEnabled: read(env, "PROJECT_GITHUB_REVIEW_ENABLED") === "true",
     projectGitHubWritesEnabled: read(env, "PROJECT_GITHUB_WRITES_ENABLED") === "true",
