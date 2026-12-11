@@ -49,6 +49,19 @@ test("worker cannot claim a project before its category, channels, and control c
   assert.ok(store.claimNext("worker", 1_050, 10_000));
 }));
 
+test("explicit room reset can rebind a paused runnable workflow while preserving its stage and clearing stale card ID", () => withStore((store) => {
+  const workflow = create(store);
+  const card = store.setControlMessage(workflow.id, workflow.ownerId, workflow.version, "message-old", 1_020);
+  const paused = store.stop(workflow.ownerId, workflow.id, card.version, 1_030);
+  const rebound = store.resetDiscordProject(workflow.id, workflow.ownerId, paused.version, "category-new", { overview: "overview-new" }, 1_040);
+  assert.equal(rebound.categoryId, "category-new");
+  assert.deepEqual(rebound.channels, { overview: "overview-new" });
+  assert.equal(rebound.controlMessageId, undefined);
+  assert.equal(rebound.stage, paused.stage);
+  assert.equal(rebound.status, "paused");
+  assert.throws(() => store.resetDiscordProject(workflow.id, "other-owner", rebound.version, "category-third", { overview: "overview-third" }), /owner_only/u);
+}));
+
 test("only the owner can stop and a stop fences an outstanding worker claim", () => withStore((store) => {
   const workflow = create(store);
   const claim = store.claimNext("worker-a", 1_010, 60_000);

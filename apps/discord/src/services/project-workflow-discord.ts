@@ -65,11 +65,19 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
 
   async ensureCategory(input: { workflowId: string; name: string; existingId?: string }): Promise<string> {
     await this.loadChannels();
-    const current = input.existingId ? this.channels.get(input.existingId) : [...this.channels.values()].find((channel) =>
+    const byId = input.existingId ? this.channels.get(input.existingId) : undefined;
+    const current = byId ?? [...this.channels.values()].find((channel) =>
       channel.type === ChannelType.GuildCategory && channel.name === input.name);
     if (current) {
       if (current.type !== ChannelType.GuildCategory || current.name !== input.name || current.guildId !== this.guild.id) {
         throw new Error("workflow_category_binding_conflict");
+      }
+      if (input.existingId && !byId) {
+        const children = [...this.channels.values()].filter((channel) => channel.parentId === current.id);
+        if (children.some((channel) => channel.type !== ChannelType.GuildText
+          || !channel.topic?.startsWith(`career-project-workflow:${input.workflowId}:`))) {
+          throw new Error("workflow_space_contains_unmanaged_channel");
+        }
       }
       return current.id;
     }
@@ -92,9 +100,8 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
     marker: string;
   }): Promise<string> {
     await this.loadChannels();
-    const matches = input.existingId
-      ? [this.channels.get(input.existingId)].filter((channel): channel is GuildBasedChannel => channel !== undefined)
-      : [...this.channels.values()].filter((channel) => channel.parentId === input.categoryId && channel.name === input.name);
+    const byId = input.existingId ? this.channels.get(input.existingId) : undefined;
+    const matches = byId ? [byId] : [...this.channels.values()].filter((channel) => channel.parentId === input.categoryId && channel.name === input.name);
     if (matches.length > 1) throw new Error("workflow_channel_ambiguous");
     const current = matches[0];
     if (current) {
@@ -176,6 +183,7 @@ export async function provisionProjectWorkflowSpace(input: {
   workflowId: string;
   guildId: string;
   actorId: string;
+  resetExistingBinding?: boolean;
   now?: number;
 }): Promise<ProjectWorkflowSpace> {
   const workflow = input.store.get(input.workflowId);
@@ -206,14 +214,9 @@ export async function provisionProjectWorkflowSpace(input: {
 
   const sameBinding = workflow.categoryId === categoryId
     && (Object.keys(channels) as ProjectWorkflowChannelKey[]).every((key) => workflow.channels?.[key] === channels[key]);
-  const saved = sameBinding ? workflow : input.store.setDiscordProject(
-    workflow.id,
-    input.actorId,
-    workflow.version,
-    categoryId,
-    channels,
-    input.now,
-  );
+  const saved = sameBinding ? workflow : input.resetExistingBinding
+    ? input.store.resetDiscordProject(workflow.id, input.actorId, workflow.version, categoryId, channels, input.now)
+    : input.store.setDiscordProject(workflow.id, input.actorId, workflow.version, categoryId, channels, input.now);
   return { workflowId: workflow.id, categoryId, categoryName, channels, workflow: saved };
 }
 
