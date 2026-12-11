@@ -118,6 +118,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
   const profile = await gmail.users.getProfile({ userId: "me" });
   if ((profile.data.emailAddress ?? "").toLowerCase() !== INBOX) throw new Error("gmail_account_mismatch");
   const after = Math.floor(state.enabledAt / 1000);
+  const senderQuery = [...config.allowedSenders].map((sender) => `from:${sender}`).join(" ");
   const listedMessages: gmail_v1.Schema$Message[] = [];
   let pageToken: string | undefined;
   // Gmail list pages are newest-first. Keep a generous bound so a pathological
@@ -125,7 +126,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
   for (let page = 0; page < 100; page += 1) {
     const listed = await gmail.users.messages.list({
       userId: "me",
-      q: `to:${INBOX} subject:"${SUBJECT_PREFIX}" after:${after}`,
+      q: `to:${INBOX} subject:"${SUBJECT_PREFIX}" after:${after} {${senderQuery}}`,
       maxResults: MAX_MESSAGES,
       pageToken,
     });
