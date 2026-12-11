@@ -30,14 +30,19 @@ export const roleTaskInputSchema = z.object({
   expiresAt: z.number().int().positive(),
   now: z.number().int().positive(),
 }).strict().superRefine((task, ctx) => {
-  if (task.kind.startsWith("codex.") && task.role !== "guinyoon") {
+  if (task.kind.startsWith("codex.") && task.kind !== "codex.workflow" && task.role !== "guinyoon") {
     ctx.addIssue({ code: "custom", path: ["role"], message: "codex_tasks_require_guinyoon_role" });
   }
   if (task.kind === "codex.workflow") {
     const payload = codexWorkflowPayloadSchema.safeParse(task.payload);
     if (!payload.success) ctx.addIssue({ code: "custom", path: ["payload"], message: payload.error.issues[0]?.message ?? "invalid_codex_workflow_payload" });
-    else if (payload.data.ownerId !== task.approval?.ownerId && task.approval) {
-      ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_workflow_approval_owner_mismatch" });
+    else {
+      if (payload.data.persona !== task.role) {
+        ctx.addIssue({ code: "custom", path: ["role"], message: "codex_workflow_persona_role_mismatch" });
+      }
+      if (payload.data.ownerId !== task.approval?.ownerId && task.approval) {
+        ctx.addIssue({ code: "custom", path: ["approval"], message: "codex_workflow_approval_owner_mismatch" });
+      }
     }
     if (payload.success && payload.data.purpose === "review"
       && (!task.approval || task.approval.workflowVersion !== task.workflowVersion

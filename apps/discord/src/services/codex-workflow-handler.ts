@@ -11,7 +11,9 @@ export function createCodexWorkflowHandler(options: { ownerIds: ReadonlySet<stri
   return async (task: RoleTaskWorkerTask, signal: AbortSignal) => {
     if (task.kind !== "codex.workflow" || task.role !== workerRole) throw new Error("codex_workflow_task_kind_mismatch");
     const payload = codexWorkflowPayloadSchema.safeParse(task.payload);
-    if (!payload.success || !options.ownerIds.has(payload.data?.ownerId ?? "")) throw new Error("codex_workflow_owner_not_authorized");
+    if (!payload.success) throw new Error("codex_workflow_owner_not_authorized");
+    if (payload.data.persona !== workerRole) throw new Error("codex_workflow_persona_role_mismatch");
+    if (!options.ownerIds.has(payload.data.ownerId)) throw new Error("codex_workflow_owner_not_authorized");
     if (payload.data.purpose === "review" && (!task.approval || task.approval.ownerId !== payload.data.ownerId
       || task.approval.workflowVersion !== task.workflowVersion)) throw new Error("codex_workflow_review_approval_required");
     if (signal.aborted) throw new Error("worker_cancelled");
