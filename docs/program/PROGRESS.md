@@ -1,5 +1,11 @@
 # 진행 기록
 
+### 2026-12-12 · BOT-03 기획 자료조사·완성도 게이트 · 로컬 후보
+
+- [구현] 자료조사를 `기획.md v4.1` G0~G1/STEP 1~5 기준으로 구체화했다. 공고·최신 정정·Q&A·접수 양식과 공식 서비스 상세를 먼저 대조하고, 사용자 문제와 공식 문제 진술을 분리하며, 출처 URL·날짜·범위·한계·반대 근거와 FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 구분, 후보 3개와 비AI/현행 대안을 요구한다. 네 번의 이설↔구인윤 역할 교환은 서비스 적합성·근거 감사 → 대안 비교 → 레드팀 반박 → 양식 맞춤 최종 기획으로 강화했다.
+- [검증] 최종 기획에 문제-근거, 대안 비교, 사용 시나리오, 검증 계획, 미확인/가정, 3개 URL이 없으면 한 번만 구인윤 보완 요청을 하고, 공모전이면 공식 서비스 번호·도시·평가기준·접수 양식·두 출처 도메인도 요구한다. 보완 후에도 부족하면 `planning_artifact_incomplete`로 승인 대기에 보내지 않는다. `apps/discord`에서 집중 테스트 2/2, `npm run typecheck` 종료0, `git diff --check` 통과. 2026-12-12 공식 공모요강·가이드 페이지와 공개 서비스 데이터 스크립트를 읽기 전용 확인했다.
+- [경계] 서버 반영·Discord 기획 시작 실행·실제 모델 호출은 하지 않았다. 현재 운영 릴리스는 이 코드 변경을 포함하지 않으며 BOT-03은 `in_progress` 유지.
+
 ### 2026-12-11 · BOT-03 persona Codex queue role validation · 작업 브랜치
 
 - [재현] 독립 검토에서 `role-task-codex-workflow-router`가 이설 persona 작업을 `iseol`로 enqueue하지만 `role-task-ledger`가 `codex.*` 전체에 `guinyoon`만 허용해 큐에서 실패하는 것을 찾았다. 추가한 회귀 테스트가 수정 전 `codex_tasks_require_guinyoon_role`로 실패하는 것을 확인했다.

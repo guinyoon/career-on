@@ -121,6 +121,13 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-12 · BOT-03 기획 자료조사·완성도 게이트 · 로컬 후보
+
+- [구현] `project-workflow-planning.ts` 조사 프롬프트를 `기획.md v4.1` G0~G1/STEP 1~5에 맞췄다. 공고·최신 정정·Q&A·양식·공식 서비스 상세를 우선 확인하고, 주장별 분류·출처 URL·날짜·범위·한계·반대 근거, 사용자 문제, 기존 대안/유사 사례, 후보 3개 및 비AI 대안을 요구한다. 이설의 독립 근거 감사 → 구인윤 대안 비교 → 이설 레드팀 → 구인윤 양식 맞춤 최종안 순서는 유지했다.
+- [완성도] 최종안에 핵심 항목과 실제 URL 3개가 없으면 단 한 번 보완하고, 공모전은 서비스 번호·도시·평가기준·양식 매핑과 2개 도메인을 추가로 확인한다. 재시도 후에도 불완전하면 `planning_artifact_incomplete`로 승인 대기 진입을 막는다.
+- [검증] Discord 앱 폴더에서 `node --import tsx --test --test-name-pattern="workflow planning routes|planning artifact completeness" tests/project-workflow-planning.test.ts` 2/2, `npm run typecheck` 종료0, `git diff --check` 통과. 공식 공모요강·가이드·공개 서비스 JS 데이터 read-only 확인. 모델 호출·실 Discord·서버 배포는 없음.
+- [다음/경계] 로컬 변경만 있다. BOT-03은 운영 릴리스/실제 UI·계정 검수가 남아 `in_progress`. owner 승인 전 push·release·재시작하지 않는다.
+
 ### 2026-12-11 · BOT-03 persona Codex queue role validation · 작업 브랜치
 
 - [재현] 독립 검토에서 `role-task-codex-workflow-router`는 이설 persona를 `iseol`로 enqueue하지만 `role-task-ledger`가 모든 `codex.*`를 `guinyoon` 전용으로 검증해 큐 등록이 실패했다. 회귀 테스트는 수정 전에 해당 `codex_tasks_require_guinyoon_role` 오류로 실패했다.
