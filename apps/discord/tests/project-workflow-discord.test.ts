@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { provisionProjectWorkflowSpace, type ProjectWorkflowDiscordPort } from "../src/services/project-workflow-discord.js";
+import { ChannelType } from "discord.js";
+import { provisionProjectWorkflowSpace, validateWorkflowSpaceForReset, type ProjectWorkflowDiscordPort } from "../src/services/project-workflow-discord.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 
 function withStore(run: (store: SQLiteProjectWorkflowStore) => void | Promise<void>): Promise<void> {
@@ -75,3 +76,14 @@ test("partial Discord provisioning resumes missing channels without duplicating 
   assert.equal(second.categoryId, first.categoryId);
   assert.notEqual(second.channels[deletedKey], saved.channels?.[deletedKey]);
 }));
+
+test("workflow room reset preflights ownership and refuses any unmanaged child before deletion", () => {
+  const category = { id: "category-1", type: ChannelType.GuildCategory, guildId: "guild", name: "📁 안전한 공공서비스 · a1b2c3" };
+  const managed = { id: "text-1", type: ChannelType.GuildText, parentId: category.id, topic: "career-project-workflow:workflow-a1b2c3:overview" };
+  assert.deepEqual(validateWorkflowSpaceForReset({ workflowId: "workflow-a1b2c3", guildId: "guild", categoryId: category.id,
+    category, expectedCategoryName: category.name, children: [managed] }), [managed]);
+  assert.throws(() => validateWorkflowSpaceForReset({ workflowId: "workflow-a1b2c3", guildId: "guild", categoryId: category.id,
+    category, expectedCategoryName: category.name, children: [managed, { ...managed, id: "foreign", topic: null }] }), /workflow_space_contains_unmanaged_channel/u);
+  assert.throws(() => validateWorkflowSpaceForReset({ workflowId: "workflow-a1b2c3", guildId: "other-guild", categoryId: category.id,
+    category, expectedCategoryName: category.name, children: [managed] }), /workflow_category_binding_conflict/u);
+});

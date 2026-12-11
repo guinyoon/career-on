@@ -17,7 +17,7 @@ import { GPTDiscordAdapter } from "./commands/gpt.js";
 import { ModelDiscordAdapter } from "./commands/model.js";
 import { CodexDiscordAdapter } from "./commands/codex.js";
 import { config } from "./config.js";
-import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton, handleProjectGitHubDraftButton } from "./commands/project.js";
+import { handleProjectAutocomplete, handleProjectCommand, handleProjectDeleteButton, handleProjectGitHubDraftButton, handleWorkflowResetButton } from "./commands/project.js";
 import { handleScrumAutocomplete, handleScrumCommand } from "./commands/scrum.js";
 import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
@@ -432,7 +432,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.commandName === "gpt") await gptAdapter.handle(interaction);
       if (interaction.commandName === "목록") await handleContestListCommand(interaction);
       if (interaction.commandName === "project") await handleProjectCommand(interaction, {
-        workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
+        workflow: projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId), worker: projectWorkflowWorker } : undefined,
         githubReview: projectGitHubReviewService && projectGitHubFindingStore ? { service: projectGitHubReviewService, findings: projectGitHubFindingStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
         githubDraft: projectGitHubIssueDraftService && projectGitHubDraftStore ? { service: projectGitHubIssueDraftService, store: projectGitHubDraftStore, enabled: Boolean(projectWorkflowStore), isOwner: (userId) => modelOwnerIds.has(userId) } : undefined,
       });
@@ -469,6 +469,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("pwf:")) {
       if (projectWorkflowStore) await handleProjectWorkflowButton(interaction, { store: projectWorkflowStore, worker: projectWorkflowWorker });
       else await interaction.reply({ content: "프로젝트 workflow가 비활성 상태입니다.", ephemeral: true });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("pwr:")) {
+      await handleWorkflowResetButton(interaction, projectWorkflowStore ? { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId), worker: projectWorkflowWorker } : undefined);
       return;
     }
 
