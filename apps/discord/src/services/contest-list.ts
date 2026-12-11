@@ -3,6 +3,7 @@ import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
 
 type ContestListEntry = {
   title: string;
+  url: string;
   deadline?: string;
   deadlineAt?: string;
   sortAt?: number;
@@ -21,6 +22,7 @@ export function formatContestList(votes: readonly ContestVote[], now = new Date(
     const dateEnd = deadline ? Date.parse(`${deadline}T23:59:59+09:00`) : undefined;
     return {
       title: vote.title.trim(),
+      url: vote.url,
       ...(deadline ? { deadline, remainingDays: daysBetween(today, deadline) } : {}),
       ...(deadlineAt ? { deadlineAt } : {}),
       ...(exactTime !== undefined ? { sortAt: exactTime } : dateEnd !== undefined ? { sortAt: dateEnd } : {}),
@@ -35,7 +37,7 @@ export function formatContestList(votes: readonly ContestVote[], now = new Date(
 
   const seen = new Set<string>();
   return entries.flatMap((entry) => {
-    const key = normalizeTitle(entry.title);
+    const key = normalizeUrl(entry.url);
     if (!key || seen.has(key)) return [];
     seen.add(key);
     const title = entry.title.replace(/@/gu, "@\u200b");
@@ -67,9 +69,15 @@ function daysBetween(from: string, to: string): number {
   return Math.round((parse(to) - parse(from)) / 86_400_000);
 }
 
-function normalizeTitle(value: string): string {
-  return value.normalize("NFKC").toLowerCase()
-    .replace(/제\s*\d+\s*회/gu, "")
-    .replace(/[\[\](){}<>「」『』【】'"“”‘’·•,:.!?~_\-–—/\\|]/gu, "")
-    .replace(/\s+/gu, "").trim();
+function normalizeUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_[a-z]+|fbclid|gclid)$/iu.test(key)) url.searchParams.delete(key);
+    }
+    return url.href;
+  } catch {
+    return value.trim();
+  }
 }
