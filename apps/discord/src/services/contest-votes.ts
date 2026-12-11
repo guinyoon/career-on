@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../storage/atomic-file.js";
-import type { ContestAttachment, ContestSource } from "./contests.js";
+import type { ContestAttachment, ContestOrigin } from "./contests.js";
 
 export type ContestVote = {
   id: string;
@@ -12,7 +12,7 @@ export type ContestVote = {
   deadlineReminderMessageId?: string;
   title: string;
   url: string;
-  sources?: ContestSource[];
+  sources?: ContestOrigin[];
   field?: string;
   target?: string;
   host?: string;

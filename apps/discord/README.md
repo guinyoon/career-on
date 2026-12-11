@@ -398,6 +398,30 @@ https://iseol.example.com/google/oauth/callback
 docker compose up -d --build
 ```
 
+---
+
+## Gmail 공고 접수
+
+창업자가 수집한 공고를 `hello.guinyoon@gmail.com`으로 보내면 이설 서버가 기존 공모전 채널·중복 확인·기획 시작 카드를 사용합니다. 자동 포털 크롤러는 `CONTEST_AUTO_COLLECTOR_ENABLED=true`일 때만 동작합니다.
+
+### 서버 관리자 설정
+
+`CONTEST_GMAIL_CLIENT_ID`, `CONTEST_GMAIL_CLIENT_SECRET`, `CHATGPT_PLAN_STORAGE_KEY`를 서버의 보호된 `.env`에 둡니다. Gmail credentials는 Calendar 설정과 분리합니다. Google API에서는 Gmail API를 켜고 OAuth Client를 준비합니다. Callback은 아래 loopback 주소를 씁니다. 서버의 공용 포트를 열지 않습니다.
+
+```env
+CONTEST_GMAIL_INTAKE_ENABLED=false
+CONTEST_GMAIL_ALLOWED_SENDERS=창업자가_메일을_보내는_주소@example.com
+CONTEST_GMAIL_CLIENT_ID=...
+CONTEST_GMAIL_CLIENT_SECRET=...
+CONTEST_GMAIL_REDIRECT_URI=http://127.0.0.1:53682/oauth2/callback
+```
+
+Gmail은 `gmail.readonly` scope만 요청합니다. 이 scope 자체는 계정의 전체 메일을 읽을 권한이지만, 앱은 허용 발신자가 보낸 `[공고 접수]` 메일만 조회하고 본문에서 HTTPS 공고 URL을 추출해 기존 공고 카드로 기록합니다. 메일 본문·첨부는 저장하거나 모델로 전달하지 않습니다. 제목은 `[공고 접수] 공고명 | 마감 YYYY-MM-DD` 형식이며 본문에 공식 HTTPS URL이 필요합니다.
+
+OAuth callback은 Iseol 서버의 `127.0.0.1:53682`에만 바인딩됩니다. 로컬 PC에서 SSH port forward를 열고, 서버에서 프로젝트 폴더를 확인한 다음 `npm run gmail:contest:auth`를 실행합니다. 출력된 승인 URL을 같은 PC 브라우저에서 열고 `hello.guinyoon@gmail.com`으로 직접 로그인·동의합니다. refresh token은 `CHATGPT_PLAN_STORAGE_KEY`에서 용도 분리 키를 파생해 `data/gmail-contest-oauth.enc`에 암호화 저장하고 로그에 출력하지 않습니다.
+
+Gmail 읽기 scope는 Google의 restricted scope입니다. Google OAuth 앱의 사용 모드와 검수·보안 요구를 확인한 뒤에만 서버에서 수신을 켭니다. 승인이 끝나고 허용 발신 주소를 설정한 다음에만 `CONTEST_GMAIL_INTAKE_ENABLED=true`로 바꿉니다. 실제 이메일을 읽거나 Discord에 게시하기 전, 사용자가 Google 동의 화면에서 범위를 확인해야 합니다.
+
 ### Discord에서 사용자 1회 연결
 
 ```text

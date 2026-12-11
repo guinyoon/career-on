@@ -3711,7 +3711,8 @@
     "approval, provider unavailable, unsafe/ambiguous request, repeated failure, budget exhaustion에서 fail closed하고 plan/development approval을 자동 대행하지 않는다",
     "Iseol project category/channel convention을 재사용하되 project setup side-effectful integrations를 invoke하지 않으며 project-scoped records와 channels가 중복 없이 생성된다",
     "uploaded files and contest pages are untrusted source data, have size/type limits, preserve evidence provenance, and cannot modify tool permissions or workflow policy",
-    "Codex output remains a reviewable task result; merge, deploy, submit, and publication are separate explicit actions"
+    "Codex output remains a reviewable task result; merge, deploy, submit, and publication are separate explicit actions",
+    "창업자가 hello.guinyoon@gmail.com으로 보낸 허용 발신자의 공고 메일을 Gmail read-only로 접수해 기존 이설 공고 채널·목록에 연결하고, 공식 HTTPS URL 기준 중복을 막으며 원문·첨부는 저장하거나 모델로 보내지 않는다. 포털 자동 수집은 기본 비활성이다"
    ],
    "depends_on": ["BOT-01", "BOT-02", "P3-C"],
    "owns": ["apps/discord/src/services/project-workflow*", "apps/discord/src/services/contest-planning*", "apps/discord/src/commands/contest.ts", "apps/discord/src/commands/project-workflow*", "apps/discord/tests/project-workflow*"],
