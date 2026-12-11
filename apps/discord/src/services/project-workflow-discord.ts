@@ -13,6 +13,27 @@ export const PROJECT_WORKFLOW_CHANNELS = {
 
 export type ProjectWorkflowChannelKey = keyof typeof PROJECT_WORKFLOW_CHANNELS;
 
+export function validateWorkflowSpaceForReset(input: {
+  workflowId: string;
+  guildId: string;
+  categoryId: string;
+  category: { id: string; type: number; guildId: string; name: string } | null;
+  expectedCategoryName: string;
+  children: Array<{ id: string; type: number; parentId: string | null; topic: string | null }>;
+}): Array<{ id: string; type: number; parentId: string | null; topic: string | null }> {
+  if (!input.category) return [];
+  if (input.category.id !== input.categoryId || input.category.type !== ChannelType.GuildCategory
+    || input.category.guildId !== input.guildId || input.category.name !== input.expectedCategoryName) {
+    throw new Error("workflow_category_binding_conflict");
+  }
+  const children = input.children.filter((channel) => channel.parentId === input.categoryId);
+  if (children.some((channel) => channel.type !== ChannelType.GuildText
+    || !channel.topic?.startsWith(`career-project-workflow:${input.workflowId}:`))) {
+    throw new Error("workflow_space_contains_unmanaged_channel");
+  }
+  return children;
+}
+
 export interface ProjectWorkflowDiscordPort {
   ensureCategory(input: { workflowId: string; name: string; existingId?: string }): Promise<string>;
   ensureTextChannel(input: {
@@ -24,6 +45,7 @@ export interface ProjectWorkflowDiscordPort {
     marker: string;
   }): Promise<string>;
   pruneUnusedWorkflowChannels?(input: { workflowId: string; categoryId: string; keepChannelIds: ReadonlySet<string> }): Promise<number>;
+  deleteWorkflowSpace(input: { workflowId: string; categoryId: string; categoryName: string }): Promise<number>;
 }
 
 /** Discord adapter that reuses only channels bearing this workflow's exact marker. */
@@ -108,6 +130,28 @@ export class DiscordGuildProjectWorkflowPort implements ProjectWorkflowDiscordPo
       deleted += 1;
     }
     return deleted;
+  }
+
+  async deleteWorkflowSpace(input: { workflowId: string; categoryId: string; categoryName: string }): Promise<number> {
+    await this.loadChannels();
+    const category = this.channels.get(input.categoryId);
+    if (!category) return 0;
+    const children = validateWorkflowSpaceForReset({ workflowId: input.workflowId, guildId: this.guild.id,
+      categoryId: input.categoryId,
+      category: category ? { id: category.id, type: category.type, guildId: category.guildId, name: category.name } : null,
+      expectedCategoryName: input.categoryName,
+      children: [...this.channels.values()].map((channel) => ({ id: channel.id, type: channel.type,
+        parentId: channel.parentId, topic: "topic" in channel ? channel.topic ?? null : null })) });
+    // Preflight the entire category before deleting anything so unmanaged history is never consumed.
+    for (const child of children) {
+      const channel = this.channels.get(child.id);
+      if (!channel) throw new Error("workflow_channel_binding_conflict");
+      await channel.delete(`project workflow ${input.workflowId}: owner-requested room reset`);
+      this.channels.delete(channel.id);
+    }
+    await category.delete(`project workflow ${input.workflowId}: owner-requested room reset`);
+    this.channels.delete(category.id);
+    return children.length + 1;
   }
 
   private async loadChannels(): Promise<void> {

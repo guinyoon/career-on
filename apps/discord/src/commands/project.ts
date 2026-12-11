@@ -23,7 +23,7 @@ import { resolveProjectFromChannel, type ProjectContextDeps } from "../ux/projec
 import { readPlanningBriefAttachment } from "../services/project-brief-intake.js";
 import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
-import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
+import { DiscordGuildProjectWorkflowPort, projectWorkflowCategoryName, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
 import {
   issueDraftApprovalCard,
@@ -53,6 +53,10 @@ export const projectCommand = new SlashCommandBuilder()
         .setRequired(false)
         .setAutocomplete(true)),
   )
+  .addSubcommand((subcommand) => subcommand
+    .setName("workflow-reset")
+    .setDescription("공모전 workflow 방을 비우고 다시 만들어 이어 실행합니다.")
+    .addStringOption((option) => option.setName("workflow").setDescription("초기화할 workflow ID").setRequired(true).setMaxLength(64)))
   .addSubcommand((subcommand) => subcommand
     .setName("brief")
     .setDescription("기획서를 프로젝트에 넣고 GPT 조사·상호 검토를 시작합니다.")
@@ -265,7 +269,7 @@ export function projectDeleteConfirmPanel(project: StoredProject) {
 
 export type ProjectCommandDeps = {
   context?: ProjectContextDeps;
-  workflow?: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
+  workflow?: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean; worker?: import("../services/project-workflow-worker.js").ProjectWorkflowWorker };
   githubReview?: { service: ProjectGitHubSnapshotService; findings: SQLiteProjectGitHubFindingStore; enabled: boolean; isOwner: (userId: string) => boolean };
   githubDraft?: { service: ProjectGitHubIssueDraftService; store: SQLiteProjectGitHubIssueDraftStore; enabled: boolean; isOwner: (userId: string) => boolean };
 };
@@ -371,6 +375,10 @@ export async function handleProjectCommand(
     await handleProjectWriteDraft(interaction, deps, "create_pr");
     return;
   }
+  if (subcommand === "workflow-reset") {
+    await handleWorkflowResetRequest(interaction, deps.workflow);
+    return;
+  }
   if (subcommand === "create") {
     await showProjectCreateNameModal(interaction);
     return;
@@ -382,6 +390,93 @@ export async function handleProjectCommand(
   if (subcommand === "delete") {
     await handleDeleteProject(interaction, deps);
   }
+}
+
+const workflowResetButtonId = (action: "confirm" | "cancel", workflowId: string, version: number): string =>
+  `pwr:v1:${workflowId}:${version}:${action}`;
+
+async function handleWorkflowResetRequest(
+  interaction: ChatInputCommandInteraction,
+  deps: ProjectCommandDeps["workflow"],
+): Promise<void> {
+  if (!deps?.enabled || !deps.worker) {
+    await interaction.reply({ content: "프로젝트 workflow 실행기가 비활성 상태입니다.", ephemeral: true });
+    return;
+  }
+  if (!deps.isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "등록된 창업자만 workflow 방을 초기화할 수 있습니다.", ephemeral: true });
+    return;
+  }
+  const workflow = deps.store.get(interaction.options.getString("workflow", true));
+  if (!workflow || workflow.ownerId !== interaction.user.id || workflow.guildId !== interaction.guildId) {
+    await interaction.reply({ content: "이 서버와 창업자 계정에 연결된 workflow를 찾을 수 없습니다.", ephemeral: true });
+    return;
+  }
+  if (!workflow.categoryId || !["paused", "failed"].includes(workflow.status)
+    || !["research", "debate", "development", "security_review", "code_review", "troubleshooting"].includes(workflow.stage)) {
+    await interaction.reply({ content: "방 초기화는 저장된 단계에서 이어갈 수 있는 paused/failed workflow에만 허용됩니다.", ephemeral: true });
+    return;
+  }
+  const confirm = new ButtonBuilder().setCustomId(workflowResetButtonId("confirm", workflow.id, workflow.version))
+    .setLabel("이 방 삭제 후 재생성").setStyle(ButtonStyle.Danger);
+  const cancel = new ButtonBuilder().setCustomId(workflowResetButtonId("cancel", workflow.id, workflow.version))
+    .setLabel("취소").setStyle(ButtonStyle.Secondary);
+  await interaction.reply({
+    content: `⚠️ **${workflow.title}**의 Discord 카테고리와 안의 ${Object.keys(workflow.channels ?? {}).length || "모든"} workflow 채널 및 메시지 기록을 삭제하고 새 방으로 재생성합니다. 원장과 조사 증거는 보존합니다. 재생성 후 **${workflow.stage}** 단계에서 Codex 자동 작업을 재개합니다. 이 삭제는 되돌릴 수 없습니다.`,
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(confirm, cancel)],
+    ephemeral: true,
+  });
+}
+
+export async function handleWorkflowResetButton(
+  interaction: ButtonInteraction,
+  deps: ProjectCommandDeps["workflow"],
+): Promise<boolean> {
+  const match = /^pwr:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(confirm|cancel)$/u.exec(interaction.customId);
+  if (!match) return false;
+  const [, workflowId, versionText, action] = match;
+  if (!workflowId || !versionText || !interaction.guild || !interaction.inGuild()) {
+    await interaction.reply({ content: "서버에서만 사용할 수 있습니다.", ephemeral: true });
+    return true;
+  }
+  if (action === "cancel") {
+    await interaction.update({ content: "workflow 방 초기화를 취소했습니다.", components: [] });
+    return true;
+  }
+  if (!deps?.enabled || !deps.worker || !deps.isOwner(interaction.user.id)
+    || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+    await interaction.reply({ content: "등록된 창업자와 채널 관리 권한이 필요합니다.", ephemeral: true });
+    return true;
+  }
+  const version = Number(versionText);
+  const workflow = deps.store.get(workflowId);
+  if (!workflow || workflow.ownerId !== interaction.user.id || workflow.guildId !== interaction.guild.id
+    || workflow.version !== version || !workflow.categoryId || !["paused", "failed"].includes(workflow.status)
+    || !["research", "debate", "development", "security_review", "code_review", "troubleshooting"].includes(workflow.stage)) {
+    await interaction.update({ content: "대상이 바뀌었거나 재개할 수 없습니다. 최신 workflow 상태를 확인하세요.", components: [] });
+    return true;
+  }
+  await interaction.deferUpdate();
+  try {
+    const categoryName = projectWorkflowCategoryName(workflow.title, workflow.id);
+    const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe();
+    if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) throw new Error("bot_missing_manage_channels");
+    const port = new DiscordGuildProjectWorkflowPort(interaction.guild);
+    await port.deleteWorkflowSpace({ workflowId: workflow.id, categoryId: workflow.categoryId, categoryName });
+    const space = await provisionProjectWorkflowSpace({ store: deps.store, port, workflowId: workflow.id,
+      guildId: workflow.guildId, actorId: interaction.user.id });
+    const overview = await interaction.guild.channels.fetch(space.channels.overview).catch(() => null);
+    if (!(overview instanceof TextChannel)) throw new Error("workflow_overview_channel_unavailable");
+    const message = await overview.send({ ...projectWorkflowCard(space.workflow), allowedMentions: { parse: [] } });
+    const withCard = deps.store.setControlMessage(space.workflow.id, interaction.user.id, space.workflow.version, message.id);
+    await message.edit(projectWorkflowCard(withCard));
+    const resumed = deps.store.resume(interaction.user.id, withCard.id, withCard.version);
+    await interaction.editReply({ content: `✅ **${workflow.title}** 방을 삭제하고 새로 만들었습니다. 원장·조사 증거는 보존했고 **${resumed.stage}** 단계부터 Codex workflow를 재개했습니다. 진행 결과: <#${space.channels.overview}>`, components: [] });
+  } catch (error) {
+    const code = error instanceof Error && /^[a-z0-9_:-]{1,90}$/iu.test(error.message) ? error.message : "workflow_reset_failed";
+    await interaction.editReply({ content: `❌ workflow 방을 안전하게 초기화하지 못했습니다. \`${code}\``, components: [] });
+  }
+  return true;
 }
 
 async function handleProjectWriteDraft(interaction: ChatInputCommandInteraction, deps: ProjectCommandDeps, action: "create_issue" | "create_pr"): Promise<void> {
