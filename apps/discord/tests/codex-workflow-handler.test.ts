@@ -4,17 +4,17 @@ import { access } from "node:fs/promises";
 import { createCodexWorkflowHandler } from "../src/services/codex-workflow-handler.js";
 import type { RoleTaskWorkerTask } from "../src/services/role-task-worker.js";
 
-function task(purpose: "research" | "plan" | "review" = "research"): RoleTaskWorkerTask {
-  return { id: "workflow-task-0001", role: "guinyoon", kind: "codex.workflow", workflowId: "workflow-1", workflowVersion: 3,
+function task(purpose: "research" | "plan" | "review" = "research", role: "iseol" | "guinyoon" = "iseol", persona: "iseol" | "guinyoon" = role): RoleTaskWorkerTask {
+  return { id: "workflow-task-0001", role, kind: "codex.workflow", workflowId: "workflow-1", workflowVersion: 3,
     payload: { ownerId: "12345678901234567", stage: purpose === "research" ? "research" : purpose === "plan" ? "debate" : "code_review",
-      purpose, persona: "iseol", prompt: "Review this contest brief." }, expiresAt: Date.now() + 60_000, attempts: 1,
+      purpose, persona, prompt: "Review this contest brief." }, expiresAt: Date.now() + 60_000, attempts: 1,
     leaseToken: "lease-token-1234567890123456", leaseUntil: Date.now() + 30_000,
     ...(purpose === "review" ? { approval: { planDigest: "a".repeat(64), ownerId: "12345678901234567", approvedAt: Date.now(), workflowVersion: 3 } } : {}) };
 }
 
 test("Codex workflow handler uses an empty temporary read-only workspace and enables live search only for research", async () => {
   const calls: Array<{ cwd: string; prompt: string; sandbox: string; webSearch?: boolean }> = [];
-  const handler = createCodexWorkflowHandler({ ownerIds: new Set(["12345678901234567"]), runCodex: async (input) => {
+  const handler = createCodexWorkflowHandler({ ownerIds: new Set(["12345678901234567"]), role: "iseol", runCodex: async (input) => {
     calls.push({ cwd: input.cwd, prompt: input.prompt, sandbox: input.sandbox, webSearch: input.webSearch });
     return "researched result";
   } });
@@ -32,12 +32,19 @@ test("Codex workflow handler uses an empty temporary read-only workspace and ena
 
 test("Codex workflow handler rejects unauthorized owners and unapproved code reviews before execution", async () => {
   let calls = 0;
-  const handler = createCodexWorkflowHandler({ ownerIds: new Set(["12345678901234567"]), runCodex: async () => { calls++; return "unexpected"; } });
+  const handler = createCodexWorkflowHandler({ ownerIds: new Set(["12345678901234567"]), role: "iseol", runCodex: async () => { calls++; return "unexpected"; } });
   const unauthorized = task();
   unauthorized.payload.ownerId = "76543210987654321";
   await assert.rejects(handler(unauthorized, new AbortController().signal), /codex_workflow_owner_not_authorized/u);
   const review = task("review");
   delete review.approval;
   await assert.rejects(handler(review, new AbortController().signal), /codex_workflow_review_approval_required/u);
+  assert.equal(calls, 0);
+});
+
+test("Codex workflow handler rejects a task whose persona differs from the assigned worker role", async () => {
+  let calls = 0;
+  const handler = createCodexWorkflowHandler({ ownerIds: new Set(["12345678901234567"]), role: "guinyoon", runCodex: async () => { calls++; return "unexpected"; } });
+  await assert.rejects(handler(task("research", "guinyoon", "iseol"), new AbortController().signal), /codex_workflow_persona_role_mismatch/u);
   assert.equal(calls, 0);
 });

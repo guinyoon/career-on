@@ -32,7 +32,7 @@ const remoteDebate = remoteDebateEnabled && process.env.ROLE_TASK_WORKER_ENABLED
   : undefined;
 let roleCodexHandler: RoleTaskHandler | undefined;
 const codexWorkflowHandler = process.env.CODEX_WORKFLOW_ENABLED?.trim() === "true"
-  ? createCodexWorkflowHandler({ ownerIds, cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined })
+  ? createCodexWorkflowHandler({ ownerIds, role: "guinyoon", cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined })
   : undefined;
 let codexWorkspaceCount = 0;
 let getTaskRelayStatus: RoleTaskWorkerHandle["getStatus"] = () => ({ enabled: false });

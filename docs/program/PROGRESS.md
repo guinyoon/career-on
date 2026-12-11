@@ -1,5 +1,13 @@
 # 진행 기록
 
+### 2026-12-11 · BOT-03 persona Codex queue role validation · 작업 브랜치
+
+- [재현] 독립 검토에서 `role-task-codex-workflow-router`가 이설 persona 작업을 `iseol`로 enqueue하지만 `role-task-ledger`가 `codex.*` 전체에 `guinyoon`만 허용해 큐에서 실패하는 것을 찾았다. 추가한 회귀 테스트가 수정 전 `codex_tasks_require_guinyoon_role`로 실패하는 것을 확인했다.
+- [수정] `codex.workflow`는 payload persona와 task role이 같을 때 두 역할을 허용하고, persona 불일치는 ledger와 개별 worker handler 양쪽에서 거부한다. `codex.development` 등 실행·검수 작업은 계속 구인윤 전용이다.
+- [검증] `apps/discord` 폴더에서 `npm test` 500/500, `npm run typecheck`, `npm run build` 종료 0. 루트 `node scripts/check-feature-list.mjs`와 `git diff --check` 통과. 변경 전체 독립 재검토 통과.
+- [서버 상태] 이설(24160)과 구인윤(24136) Codex CLI가 모두 ChatGPT 로그인 상태를 보고했다. 현재 PM2는 이설 `iseol-bot-release-e5f8556`, 구인윤 `guinyoon-bot-release-b8cca06`에서 온라인이며 두 실행본에 새 역할 라우터 파일은 없다.
+- [미완/경계] BOT-03 PR #53은 CI 통과했지만 아직 open이고 새 수정분 CI가 필요하다. 서버 새 릴리스·runtime flag·재시작·slash 등록·실 Discord 흐름 및 실제 모델 호출은 하지 않았다. BOT-03은 `in_progress` 유지.
+
 ### 2026-12-11 · BOT-03 공모전 전 단계를 Codex로 전환 · 로컬 후보
 
 - [수정] 공모전 프로젝트 workflow의 조사, 이설/구인윤 관점 토론, 기획 초안, 최종 역할 검수도 이제 구인윤 서버의 Codex worker로 간다. 조사에만 Codex live web search를 요청하며, 기획은 임시 빈 디렉터리와 read-only sandbox에서 실행한다. 같은 Codex 계정/model이 역할별 관점을 맡으며 별도 GPT 계정인 것처럼 표시하지 않는다. 기존 `/gpt` 명령은 유지한다.
