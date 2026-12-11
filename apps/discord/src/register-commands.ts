@@ -1,6 +1,7 @@
 import { REST, Routes } from "discord.js";
 import { codexCommand } from "./commands/codex.js";
 import { contestCommandV2 } from "./commands/contest-v2.js";
+import { contestListCommand } from "./commands/contest-list.js";
 import { debateCommand } from "./commands/debate.js";
 import { githubCommand } from "./commands/github.js";
 import { gptCommand } from "./commands/gpt.js";
@@ -16,6 +17,7 @@ import { buildDualBotCommandRegistrationPlan } from "./services/dual-bot-command
 const standardCommands = [
   projectCommand.toJSON(),
   contestCommandV2.toJSON(),
+  contestListCommand.toJSON(),
   githubCommand.toJSON(),
   scrumCommand.toJSON(),
   recruitCommand.toJSON(),

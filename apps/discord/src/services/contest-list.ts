@@ -3,7 +3,10 @@ import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
 
 type ContestListEntry = {
   title: string;
+  url: string;
   deadline?: string;
+  deadlineAt?: string;
+  sortAt?: number;
   remainingDays?: number;
 };
 
@@ -12,29 +15,44 @@ export function formatContestList(votes: readonly ContestVote[], now = new Date(
   const entries: ContestListEntry[] = votes.map((vote) => {
     const resolved = resolveContestDeadline(vote);
     const deadline = isDateKey(resolved.deadlineDate) ? resolved.deadlineDate : undefined;
+    const deadlineAt = typeof vote.deadlineAt === "string" && Number.isFinite(Date.parse(vote.deadlineAt))
+      ? vote.deadlineAt
+      : undefined;
+    const exactTime = deadlineAt ? Date.parse(deadlineAt) : undefined;
+    const dateEnd = deadline ? Date.parse(`${deadline}T23:59:59+09:00`) : undefined;
     return {
       title: vote.title.trim(),
+      url: vote.url,
       ...(deadline ? { deadline, remainingDays: daysBetween(today, deadline) } : {}),
+      ...(deadlineAt ? { deadlineAt } : {}),
+      ...(exactTime !== undefined ? { sortAt: exactTime } : dateEnd !== undefined ? { sortAt: dateEnd } : {}),
     };
   }).filter((entry) => entry.title.length > 0)
-    .filter((entry) => entry.remainingDays === undefined || entry.remainingDays >= 0)
+    .filter((entry) => entry.sortAt !== undefined ? entry.sortAt >= now.getTime() : entry.remainingDays === undefined || entry.remainingDays >= 0)
     .sort((left, right) => {
-      if (left.remainingDays === undefined) return right.remainingDays === undefined ? left.title.localeCompare(right.title, "ko") : 1;
-      if (right.remainingDays === undefined) return -1;
-      return left.remainingDays - right.remainingDays || left.title.localeCompare(right.title, "ko");
+      if (left.sortAt === undefined) return right.sortAt === undefined ? left.title.localeCompare(right.title, "ko") : 1;
+      if (right.sortAt === undefined) return -1;
+      return left.sortAt - right.sortAt || left.title.localeCompare(right.title, "ko");
     });
 
   const seen = new Set<string>();
   return entries.flatMap((entry) => {
-    const key = normalizeTitle(entry.title);
+    const key = normalizeUrl(entry.url);
     if (!key || seen.has(key)) return [];
     seen.add(key);
     const title = entry.title.replace(/@/gu, "@\u200b");
     if (!entry.deadline || entry.remainingDays === undefined) return [`• ${title} — 마감일 확인 필요`];
     const date = entry.deadline.replace(/-/gu, ".");
+    const time = entry.deadlineAt ? ` ${formatKstTime(Date.parse(entry.deadlineAt))} KST` : "";
     const remaining = entry.remainingDays === 0 ? "D-day" : `D-${entry.remainingDays}`;
-    return [`• ${title} — ${date} (${remaining})`];
+    return [`• ${title} — ${date}${time} (${remaining})`];
   });
+}
+
+function formatKstTime(timestamp: number): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(timestamp);
 }
 
 function isDateKey(value?: string): value is string {
@@ -51,9 +69,15 @@ function daysBetween(from: string, to: string): number {
   return Math.round((parse(to) - parse(from)) / 86_400_000);
 }
 
-function normalizeTitle(value: string): string {
-  return value.normalize("NFKC").toLowerCase()
-    .replace(/제\s*\d+\s*회/gu, "")
-    .replace(/[\[\](){}<>「」『』【】'"“”‘’·•,:.!?~_\-–—/\\|]/gu, "")
-    .replace(/\s+/gu, "").trim();
+function normalizeUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_[a-z]+|fbclid|gclid)$/iu.test(key)) url.searchParams.delete(key);
+    }
+    return url.href;
+  } catch {
+    return value.trim();
+  }
 }

@@ -217,11 +217,16 @@ export type ContestCardData = {
   host?: string;
   sponsor?: string;
   period?: string;
+  deadlineAt?: string;
   initialDeadlineDays?: number;
   deadlineDate?: string;
   deadlineLastRenderedDate?: string;
   totalPrize?: string;
   firstPrize?: string;
+  topic?: string;
+  participationConditions?: string;
+  submissionDetails?: string;
+  recommendationReason?: string;
   homepage?: string;
   attachments?: ContestAttachment[];
   status?: string;
@@ -448,6 +453,10 @@ function createDeadlineSnapshot(period?: string, baseDate = new Date()): Deadlin
 }
 
 function getDeadlineDaysLeft(contest: ContestCardData, now = new Date()): number | null {
+  if (contest.deadlineAt) {
+    const exactDeadline = Date.parse(contest.deadlineAt);
+    if (Number.isFinite(exactDeadline) && exactDeadline < now.getTime()) return -1;
+  }
   if (contest.deadlineDate) {
     return daysBetweenDateKeys(seoulDateKey(now), contest.deadlineDate);
   }
@@ -569,6 +578,20 @@ function safeValue(value?: string, fallback = "정보없음"): string {
   return text.slice(0, 1024);
 }
 
+function formatExactDeadline(value?: string): string {
+  if (!value) return "정확한 시각 미확인";
+  const timestampMs = Date.parse(value);
+  if (!Number.isFinite(timestampMs)) return safeValue(value);
+  const timestamp = Math.floor(timestampMs / 1000);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(timestampMs);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(timestampMs);
+  return `${date} ${time} KST · <t:${timestamp}:F> (<t:${timestamp}:R>)`;
+}
+
 function homepageValue(contest: ContestCardData): string {
   const url = contest.homepage || contest.url;
   return `[바로가기](${url})`;
@@ -588,28 +611,40 @@ function attachmentValue(attachments?: ContestAttachment[]): string {
 
 export function contestInfoEmbed(contest: ContestCardData): EmbedBuilder {
   const sources = contest.sources?.length ? contest.sources.join(" · ") : "출처 확인 필요";
-  const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${contest.title}`)
-    .setURL(contest.homepage || contest.url)
-    .setDescription("확정된 공모전의 상세 정보입니다.")
-    .addFields(
-      { name: "분야", value: safeValue(contest.field, "웹/모바일/IT"), inline: true },
-      { name: "응모대상", value: safeValue(contest.target), inline: true },
-      { name: "주최/주관", value: safeValue(contest.host), inline: false },
-      { name: "후원/협찬", value: safeValue(contest.sponsor, "없음"), inline: false },
-      { name: "접수기간", value: safeValue(formatContestPeriod(contest)), inline: false },
-      { name: "총 상금", value: safeValue(contest.totalPrize), inline: true },
-      { name: "1등 상금", value: safeValue(contest.firstPrize), inline: true },
-      { name: "홈페이지", value: homepageValue(contest), inline: false },
+  const title = `🏆 ${contest.title}`.slice(0, 256);
+  const description = "공식 공고 원문에서 자격과 제출 조건을 확인한 뒤 기획을 시작하세요.";
+  const fields = [
+      { name: "공모 분야", value: safeValue(contest.field, "미확인"), inline: true },
+      { name: "참가 자격", value: safeValue(contest.target), inline: true },
+      { name: "주최기관", value: safeValue(contest.host), inline: false },
+      { name: "접수 기간", value: safeValue(formatContestPeriod(contest)), inline: false },
+      { name: "마감 날짜 및 정확한 시각", value: safeValue(formatExactDeadline(contest.deadlineAt)), inline: false },
+      { name: "시상 및 상금", value: safeValue(contest.totalPrize), inline: true },
+      ...(contest.firstPrize ? [{ name: "1등 상금", value: safeValue(contest.firstPrize), inline: true }] : []),
+      ...(contest.topic ? [{ name: "공모 주제", value: safeValue(contest.topic), inline: false }] : []),
+      ...(contest.participationConditions ? [{ name: "개인·팀 참가 조건", value: safeValue(contest.participationConditions), inline: false }] : []),
+      ...(contest.submissionDetails ? [{ name: "제출 방법 및 제출물", value: safeValue(contest.submissionDetails), inline: false }] : []),
+      ...(contest.recommendationReason ? [{ name: "추천 이유", value: safeValue(contest.recommendationReason), inline: false }] : []),
+      { name: "공식 공고 링크", value: homepageValue(contest), inline: false },
       { name: "첨부파일", value: attachmentValue(contest.attachments), inline: false },
       { name: "출처", value: sources.slice(0, 1024), inline: false },
-    );
-
-  if (contest.status?.trim()) {
-    embed.addFields({ name: "상태", value: contest.status.trim().slice(0, 1024), inline: true });
+      ...(contest.sponsor ? [{ name: "후원/협찬", value: safeValue(contest.sponsor), inline: false }] : []),
+      ...(contest.status?.trim() ? [{ name: "상태", value: safeValue(contest.status), inline: true }] : []),
+    ];
+  let remaining = 5_800 - title.length - description.length;
+  const boundedFields = [] as typeof fields;
+  for (const field of fields) {
+    if (remaining <= field.name.length + 1) break;
+    const value = field.value.slice(0, Math.min(1_024, remaining - field.name.length));
+    boundedFields.push({ ...field, value });
+    remaining -= field.name.length + value.length;
   }
 
-  return embed;
+  return new EmbedBuilder()
+    .setTitle(title)
+    .setURL(contest.homepage || contest.url)
+    .setDescription(description)
+    .addFields(boundedFields);
 }
 
 export function contestVoteEmbed(
@@ -724,7 +759,9 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
   const voteId = createContestVoteId();
   const majority = majorityOf(eligibleVoterIds.length);
   const contestLink = contest.homepage || contest.url;
-  const deadlineSnapshot = createDeadlineSnapshot(contest.period);
+  const deadlineSnapshot = contest.deadlineDate
+    ? { deadlineDate: contest.deadlineDate, initialDeadlineDays: daysBetweenDateKeys(seoulDateKey(), contest.deadlineDate) ?? undefined }
+    : createDeadlineSnapshot(contest.period);
   const renderedDate = seoulDateKey();
   const contestWithDeadline: ContestCardData = {
     ...contest,
@@ -735,6 +772,7 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
   const message = await channel.send({
     embeds: [contestVoteEmbed(contestWithDeadline, 0, majority, false)],
     components: contestVoteComponents(voteId, contestLink, false),
+    allowedMentions: { parse: [] },
   });
 
   return saveContestVote({
@@ -750,11 +788,16 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
     host: contest.host,
     sponsor: contest.sponsor,
     period: contest.period,
+    deadlineAt: contest.deadlineAt,
     initialDeadlineDays: deadlineSnapshot.initialDeadlineDays,
     deadlineDate: deadlineSnapshot.deadlineDate,
     deadlineLastRenderedDate: renderedDate,
     totalPrize: contest.totalPrize,
     firstPrize: contest.firstPrize,
+    topic: contest.topic,
+    participationConditions: contest.participationConditions,
+    submissionDetails: contest.submissionDetails,
+    recommendationReason: contest.recommendationReason,
     homepage: contest.homepage,
     attachments: contest.attachments,
     status: contest.status,

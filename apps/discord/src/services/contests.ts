@@ -26,8 +26,14 @@ export type Contest = {
   host?: string;
   sponsor?: string;
   period?: string;
+  deadlineDate?: string;
+  deadlineAt?: string;
   totalPrize?: string;
   firstPrize?: string;
+  topic?: string;
+  participationConditions?: string;
+  submissionDetails?: string;
+  recommendationReason?: string;
   homepage?: string;
   attachments: ContestAttachment[];
   status?: string;

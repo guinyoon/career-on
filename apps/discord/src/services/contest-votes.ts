@@ -18,11 +18,16 @@ export type ContestVote = {
   host?: string;
   sponsor?: string;
   period?: string;
+  deadlineAt?: string;
   initialDeadlineDays?: number;
   deadlineDate?: string;
   deadlineLastRenderedDate?: string;
   totalPrize?: string;
   firstPrize?: string;
+  topic?: string;
+  participationConditions?: string;
+  submissionDetails?: string;
+  recommendationReason?: string;
   homepage?: string;
   attachments?: ContestAttachment[];
   status?: string;

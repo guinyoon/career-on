@@ -9,7 +9,7 @@ import type { Contest } from "./contests.js";
 import { writeJsonAtomic } from "../storage/atomic-file.js";
 
 const INBOX = "hello.guinyoon@gmail.com";
-const SUBJECT_PREFIX = "[공고 접수]";
+const SUBJECT_PREFIXES = ["[커리온]", "[공고 접수]"] as const;
 const POLL_MS = 60_000;
 const MAX_MESSAGES = 50;
 const MAX_BODY_BYTES = 512_000;
@@ -17,6 +17,23 @@ const STATE_FILE = "data/gmail-contest-intake.json";
 
 type IntakeState = { enabledAt: number; processed: string[] };
 type GmailIntakeConfig = { clientId: string; clientSecret: string; allowedSenders: Set<string> };
+type ParsedContestEmail = Partial<Pick<Contest,
+  "host" | "period" | "deadlineDate" | "deadlineAt" | "target" | "totalPrize" | "topic"
+  | "participationConditions" | "submissionDetails" | "recommendationReason"
+>> & { officialUrl?: string };
+
+const EMAIL_FIELD_LABELS: ReadonlyMap<string, keyof ParsedContestEmail> = new Map([
+  ["주최기관", "host"], ["주최기관명", "host"], ["주최주관", "host"],
+  ["접수기간", "period"], ["모집기간", "period"],
+  ["마감날짜및정확한시각", "deadlineAt"], ["마감일시", "deadlineAt"], ["마감날짜", "deadlineAt"], ["마감시각", "deadlineAt"], ["마감일", "deadlineAt"],
+  ["참가자격", "target"], ["참가대상", "target"], ["응모대상", "target"], ["지원자격", "target"],
+  ["개인팀참가조건", "participationConditions"], ["개인또는팀참가조건", "participationConditions"], ["개인팀조건", "participationConditions"], ["참가조건", "participationConditions"],
+  ["시상및상금", "totalPrize"], ["시상상금", "totalPrize"], ["총상금", "totalPrize"], ["상금", "totalPrize"],
+  ["공모주제", "topic"], ["주제", "topic"],
+  ["제출방법및제출물", "submissionDetails"], ["제출방법", "submissionDetails"], ["제출물", "submissionDetails"],
+  ["추천이유", "recommendationReason"],
+  ["공식공고링크", "officialUrl"], ["공식링크", "officialUrl"], ["공고링크", "officialUrl"],
+]);
 
 function configuration(env: NodeJS.ProcessEnv): GmailIntakeConfig | null {
   if (env.CONTEST_GMAIL_INTAKE_ENABLED?.trim() !== "true") return null;
@@ -51,26 +68,97 @@ function senderAddress(from: string): string {
   return (angle ?? from).trim().toLowerCase();
 }
 
+function normalizeEmailFieldLabel(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/[\s·/]/gu, "");
+}
+
+function parseEmailFields(body: string): ParsedContestEmail {
+  const values = new Map<keyof ParsedContestEmail, string[]>();
+  let activeField: keyof ParsedContestEmail | undefined;
+  for (const rawLine of body.split(/\r?\n/u)) {
+    const line = rawLine.trim().replace(/^[-*•]\s*/u, "");
+    if (!line) continue;
+    const match = line.match(/^\*\*([^*]{1,80})\*\*\s*[:：]\s*(.*)$/u)
+      ?? line.match(/^([^:：]{1,80})\s*[:：]\s*(.*)$/u);
+    const field = match ? EMAIL_FIELD_LABELS.get(normalizeEmailFieldLabel(match[1] ?? "")) : undefined;
+    if (match && field) {
+      activeField = field;
+      const current = values.get(field) ?? [];
+      if (match[2]?.trim()) current.push(match[2].trim());
+      values.set(field, current);
+      continue;
+    }
+    if (activeField) values.get(activeField)?.push(line);
+  }
+
+  const parsed: ParsedContestEmail = {};
+  for (const [field, parts] of values) {
+    const value = parts.join("\n").trim().slice(0, 2_000);
+    if (value) Object.assign(parsed, { [field]: value });
+  }
+  return parsed;
+}
+
+function parseKstDeadline(raw?: string): Pick<Contest, "deadlineDate" | "deadlineAt"> {
+  if (!raw) return {};
+  const dateMatch = raw.match(/(?<!\d)(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/u);
+  if (!dateMatch) return {};
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const checked = new Date(Date.UTC(year, month - 1, day));
+  if (checked.getUTCFullYear() !== year || checked.getUTCMonth() !== month - 1 || checked.getUTCDate() !== day) return {};
+  const deadlineDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const meridiem = raw.match(/오전|오후/u)?.[0];
+  const timeMatch = raw.match(/(?<!\d)(\d{1,2})\s*[:시]\s*(\d{1,2})?\s*분?/u);
+  if (!timeMatch) return { deadlineDate };
+  let hour = Number(timeMatch[1]);
+  const minute = Number(timeMatch[2] ?? 0);
+  if (hour > 23 || minute > 59) return { deadlineDate };
+  if (meridiem === "오후" && hour < 12) hour += 12;
+  if (meridiem === "오전" && hour === 12) hour = 0;
+  const deadlineAt = `${deadlineDate}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+09:00`;
+  return { deadlineDate, deadlineAt };
+}
+
+function titleFromSubject(subject: string): string | undefined {
+  const prefix = SUBJECT_PREFIXES.find((candidate) => subject.startsWith(candidate));
+  if (!prefix) return undefined;
+  const title = subject.slice(prefix.length)
+    .replace(/^\s*[:|—-]\s*/u, "")
+    .replace(/^\s*\[D-(?:\d+|DAY)\]\s*/iu, "")
+    .replace(/\s*\|\s*마감\s*\d{4}[-./]\d{1,2}[-./]\d{1,2}\s*$/u, "")
+    .replace(/[\r\n\t]+/gu, " ").replace(/\s+/gu, " ").trim();
+  return title ? title.replace(/@/gu, "@\u200b").slice(0, 180) : undefined;
+}
+
 function contestFromMessage(message: gmail_v1.Schema$Message): Contest | null {
   const subject = header(message, "subject");
-  if (!subject.startsWith(SUBJECT_PREFIX)) return null;
-  const title = subject.slice(SUBJECT_PREFIX.length).replace(/^\s*[:|—-]\s*/u, "")
-    .replace(/\s*\|\s*마감\s*\d{4}-\d{2}-\d{2}\s*$/u, "")
-    .replace(/[\r\n\t]+/gu, " ").replace(/\s+/gu, " ").replace(/@/gu, "@\u200b").trim().slice(0, 180);
+  const title = titleFromSubject(subject);
   const body = plainTextBody(message.payload);
-  const candidates = body.match(/https:\/\/[^\s<>"'\])}]+/giu) ?? [];
+  const fields = parseEmailFields(body);
+  const candidates = [fields.officialUrl ?? "", ...(body.match(/https:\/\/[^\s<>"'\])}]+/giu) ?? [])];
   const url = candidates.map((value) => value.replace(/[),.;!?]+$/u, ""))
     .find((value) => isPublicHttpsUrl(value));
   if (!title || !url) return null;
+  const subjectDeadline = subject.match(/마감\s*[:：]?\s*(20\d{2}[-./]\d{1,2}[-./]\d{1,2})/u)?.[1];
+  const parsedDeadline = parseKstDeadline(fields.deadlineAt);
+  const deadline = parsedDeadline.deadlineDate ? parsedDeadline : parseKstDeadline(subjectDeadline);
   return {
     title,
     url,
     homepage: url,
     sources: ["이메일"],
-    field: "미확인",
-    target: "미확인",
-    host: "미확인",
-    period: "마감일 미확인",
+    field: "공모전",
+    topic: fields.topic,
+    host: fields.host ?? "미확인",
+    target: fields.target ?? "미확인",
+    period: fields.period ?? "접수 기간 미확인",
+    ...deadline,
+    totalPrize: fields.totalPrize,
+    participationConditions: fields.participationConditions,
+    submissionDetails: fields.submissionDetails,
+    recommendationReason: fields.recommendationReason,
     attachments: [],
     status: "이메일 접수 · 공식 공고 확인 전",
     detailStatus: "unavailable",
@@ -126,7 +214,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
   for (let page = 0; page < 100; page += 1) {
     const listed = await gmail.users.messages.list({
       userId: "me",
-      q: `to:${INBOX} subject:"${SUBJECT_PREFIX}" after:${after} {${senderQuery}}`,
+      q: `to:${INBOX} after:${after} {${senderQuery}} {subject:커리온 subject:"공고 접수"}`,
       maxResults: MAX_MESSAGES,
       pageToken,
     });
