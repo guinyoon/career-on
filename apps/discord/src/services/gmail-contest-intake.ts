@@ -120,7 +120,9 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
   const after = Math.floor(state.enabledAt / 1000);
   const listedMessages: gmail_v1.Schema$Message[] = [];
   let pageToken: string | undefined;
-  for (let page = 0; page < 10; page += 1) {
+  // Gmail list pages are newest-first. Keep a generous bound so a pathological
+  // backlog cannot monopolize the bot process; surface the bound explicitly.
+  for (let page = 0; page < 100; page += 1) {
     const listed = await gmail.users.messages.list({
       userId: "me",
       q: `to:${INBOX} subject:"${SUBJECT_PREFIX}" after:${after}`,
@@ -130,6 +132,9 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
     listedMessages.push(...(listed.data.messages ?? []));
     pageToken = listed.data.nextPageToken ?? undefined;
     if (!pageToken) break;
+  }
+  if (pageToken) {
+    console.error("Gmail contest intake backlog exceeds 5000 messages · older matching messages remain pending");
   }
   const processed = new Set(state.processed);
   const messages = [...listedMessages].reverse();

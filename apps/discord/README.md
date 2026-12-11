@@ -416,7 +416,9 @@ CONTEST_GMAIL_CLIENT_SECRET=...
 CONTEST_GMAIL_REDIRECT_URI=http://127.0.0.1:53682/oauth2/callback
 ```
 
-Gmail은 `gmail.readonly` scope만 요청합니다. 이 scope 자체는 계정의 전체 메일을 읽을 권한이지만, 앱은 허용 발신자가 보낸 `[공고 접수]` 메일만 조회하고 본문에서 HTTPS 공고 URL을 추출해 기존 공고 카드로 기록합니다. 메일 본문·첨부는 저장하거나 모델로 전달하지 않습니다. 제목은 `[공고 접수] 공고명 | 마감 YYYY-MM-DD` 형식이며 본문에 공식 HTTPS URL이 필요합니다.
+Gmail은 `gmail.readonly` scope만 요청합니다. 이 scope 자체는 계정의 전체 메일을 읽을 권한입니다. 앱은 먼저 수신 주소·제목 조건에 맞는 최대 5,000개 메시지의 메타데이터와 본문을 가져온 뒤 허용 발신자를 확인합니다. 허용된 메일에서 HTTPS URL만 추출해 기존 공고 카드로 기록합니다. 본문·첨부 원본은 저장하거나 모델로 전달하지 않습니다. 5,000개를 넘는 미처리 메일이 있으면 로그에 backlog 경고를 남깁니다. 제목은 `[공고 접수] 공고명 | 마감 YYYY-MM-DD` 형식이며 본문에 공식 HTTPS URL이 필요합니다.
+
+Discord 게시와 로컬 공고 원장 기록은 한 트랜잭션이 아닙니다. 게시 직후 프로세스가 종료되면 다음 재시도에서 같은 URL 카드가 다시 게시될 수 있습니다. 정상 재시도는 공고 URL과 Gmail 메시지 ID로 중복을 억제합니다.
 
 OAuth callback은 Iseol 서버의 `127.0.0.1:53682`에만 바인딩됩니다. 로컬 PC에서 SSH port forward를 열고, 서버에서 프로젝트 폴더를 확인한 다음 `npm run gmail:contest:auth`를 실행합니다. 출력된 승인 URL을 같은 PC 브라우저에서 열고 `hello.guinyoon@gmail.com`으로 직접 로그인·동의합니다. refresh token은 `CHATGPT_PLAN_STORAGE_KEY`에서 용도 분리 키를 파생해 `data/gmail-contest-oauth.enc`에 암호화 저장하고 로그에 출력하지 않습니다.
 
