@@ -12,11 +12,13 @@ test("workflow planning routes research, debate, code, and review entirely throu
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
   try {
-    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "contest", ref: "contest-1" }, now: 100 });
+    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
     workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
     const codexCalls: Array<{ purpose: string; persona: string; requestKey: string; text: string; planningGuide?: string }> = [];
     const codeCalls: string[] = [];
+    let authorCitationRepairRequested = false;
+    let peerCitationRepairRequested = false;
     const completePlan = (role: string) => [
       `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
       "도입 희망 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 적용 도시 세종.",
@@ -39,7 +41,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
       { name: "구체성", weight: 25, description: "기획의 충실도와 구현 세부" },
       { name: "발전 가능성", weight: 30, description: "향후 확장과 지속 가능성" },
     ];
-    const officialRubric = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/score", criteria: rubric })}\nEND_OFFICIAL_RUBRIC_JSON`;
+    const officialRubric = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria: rubric })}\nEND_OFFICIAL_RUBRIC_JSON`;
     const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
     const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
     const handlers = createProjectWorkflowHandlers({
@@ -48,12 +50,24 @@ test("workflow planning routes research, debate, code, and review entirely throu
         codexCalls.push(request);
         let text = "";
         if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
+        else if (request.requestKey.includes("-citation-repair") && request.requestKey.includes("-review-0-iseol")) { peerCitationRepairRequested = true; text = peerOutput(80); }
+        else if (request.requestKey.includes("-citation-repair")) { authorCitationRepairRequested = true; text = authorOutput(request.persona, 88); }
+        else if (request.requestKey.includes("-review-0-iseol") && !peerCitationRepairRequested) {
+          const invalid = JSON.parse(peerOutput(80)) as { criteria: Array<{ evidence: string }> };
+          invalid.criteria[0]!.evidence = "출처 확인 https://unrelated.example/evidence";
+          text = JSON.stringify(invalid);
+        }
         else if (request.requestKey.includes("-review-0-")) text = peerOutput(80);
         else if (request.requestKey.includes("-review-1-")) text = peerOutput(82);
         else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
         else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
         else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
         else if (request.purpose === "research") text = `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사 · Codex\n\nFACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${officialRubric}`;
+        else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
+          const invalid = JSON.parse(authorOutput(request.persona, 88)) as { criteria: Array<{ evidence: string }> };
+          invalid.criteria[3]!.evidence = "첨부 지침의 근거 https://unrelated.example/attachment.pdf";
+          text = JSON.stringify(invalid);
+        }
         else if (request.requestKey.includes("-draft-")) text = authorOutput(request.persona, 88);
         else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
         else text = authorOutput(request.persona, 94);
@@ -70,17 +84,21 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(planningResult.status, "awaiting_owner", `${planningResult.status}:${store.get(workflow.id)?.lastErrorCode}`);
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && call.purpose === "research").length, 10);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair") && call.purpose === "research").length, 10);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-") && call.purpose === "plan").length, 8);
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
-    assert.deepEqual(codexCalls.slice(2, 6).map((call) => call.persona), ["iseol", "guinyoon", "iseol", "guinyoon"]);
+    assert.deepEqual(codexCalls.filter((call) => call.requestKey.includes("-draft-") && !call.requestKey.includes("-citation-repair")).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("동등하다")));
     assert.ok(codexCalls.slice(0, 2).every((call) => call.planningGuide?.includes("G0")));
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN")));
     const draftCalls = codexCalls.filter((call) => call.requestKey.includes("-draft-"));
-    assert.equal(draftCalls.length, 2);
+    assert.equal(draftCalls.length, 3);
+    assert.equal(authorCitationRepairRequested, true);
+    assert.equal(peerCitationRepairRequested, true);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 2);
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 8);
@@ -126,6 +144,55 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
   assert.deepEqual(planningArtifactGaps(complete, true), []);
 });
 
+test("planning fails closed when citation repair still has no research-backed public source", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-citation-fail-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-citation-fail", idempotencyKey: "contest:citation-fail", ownerId: "owner", guildId: "guild", title: "공모전", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const criteria = [
+      { name: "문제 해결 가능성", weight: 50, description: "문제와 근거" },
+      { name: "구체성", weight: 50, description: "구현과 검증" },
+    ];
+    const block = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria });
+    const research = "## 이설 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n" + block
+      + "\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n" + block + "\nEND_OFFICIAL_RUBRIC_JSON";
+    assert.equal(resolvePlanningRubric(research, true, "https://smartcity-ai.kr/notice").verified, true);
+    const invalidMarkdown = ("미확인 근거와 계획 내용입니다. ".repeat(20)) + "\nhttps://example.invalid/source";
+    const invalidOutput = JSON.stringify({ planMarkdown: invalidMarkdown, criteria: criteria.map((item) => ({
+      ...item, score: 95, evidence: "근거 확인 https://example.invalid/source",
+    })) });
+    const calls: string[] = [];
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# planning guide",
+      codex: { request: async (request) => {
+        calls.push(request.requestKey);
+        return { model: { slug: "gpt-6-luna", display_name: "test" },
+          text: request.purpose === "research"
+            ? (request.persona === "iseol" ? "## 이설 독립 조사\n" + research.split("\n\n---\n\n")[0] : "## 구인윤 독립 조사\n" + research.split("\n\n---\n\n")[1])
+            : invalidOutput };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    const result = await worker.processNext(2_000);
+    assert.equal(result.status, "paused");
+    workflow = store.get(workflow.id)!;
+    assert.equal(workflow.status, "paused");
+    assert.equal(workflow.stage, "debate");
+    assert.equal(workflow.lastErrorCode, "planning_draft_failed:planning_rubric_source_missing");
+    assert.equal(workflow.planDigest, undefined);
+    assert.equal(workflow.planningQuality, undefined);
+    assert.equal(workflow.artifacts?.some((artifact) => artifact.stage === "debate"), false);
+    assert.equal(calls.filter((key) => key.includes("-citation-repair")).length, 2);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("research output is published under each independently authenticated bot role", () => {
   const contributions = splitResearchByRole([
     "## 이설 독립 조사 · Codex gpt-6-luna\n\n사용자 여정 자료와 가설",
@@ -144,22 +211,45 @@ test("author and peer scores preserve the official contest weights and link scor
     { name: "구체성", weight: 25, description: "기획 충실성과 구체성" },
     { name: "발전 가능성", weight: 30, description: "향후 발전 가능성" },
   ];
-  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://example.test/score", criteria });
+  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria });
   const research = `## 이설 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON`;
-  const rubric = resolvePlanningRubric(research, true);
+  const rubric = resolvePlanningRubric(research, true, "https://smartcity-ai.kr/notice");
   assert.equal(rubric.verified, true);
   assert.equal(rubric.criteria.reduce((sum, item) => sum + item.weight, 0), 100);
-  const scored = criteria.map((item) => ({ ...item, score: 90, evidence: `원문 근거와 대응 ${item.name} https://example.test/evidence` }));
-  const planMarkdown = `완결 계획서\nhttps://example.test/evidence\n`.repeat(10);
-  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria);
+  const scored = criteria.map((item) => ({ ...item, score: 90, evidence: `원문 근거와 대응 ${item.name} https://smartcity-ai.kr/evidence` }));
+  const planMarkdown = `완결 계획서\nhttps://smartcity-ai.kr/evidence\n`.repeat(10);
+  const researchWithEvidence = research.replaceAll("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
+  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, researchWithEvidence);
   assert.equal(author.criteria.length, 4);
-  const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown);
+  const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown, researchWithEvidence);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
   const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria), /planning_rubric_source_missing/u);
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
+  const iseolOnlyResearch = research.replace("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, iseolOnlyResearch), /planning_rubric_source_missing/u);
+  const external = scored.map((item) => ({ ...item, evidence: "출처 표기 https://research.example.org/source" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.example.org/source", criteria: external }), rubric.criteria, researchWithEvidence + "\nhttps://research.example.org/source"), /planning_rubric_source_missing/u);
+  const privateSource = scored.map((item) => ({ ...item, evidence: "외부 확인 https://127.0.0.1/private" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://127.0.0.1/private", criteria: privateSource }), rubric.criteria, researchWithEvidence + "\nhttps://127.0.0.1/private"), /planning_rubric_source_missing/u);
+  for (const unsafeUrl of ["https://foo..com/source", "https://.foo.com/source", "https://foo_bar.com/source",
+    "https://smartcity-ai.kr/reference?credential=hidden", "https://smartcity-ai.kr/#access_token=hidden",
+    "https://smartcity-ai.kr/reference?apiKey=hidden", "https://smartcity-ai.kr/reference?sessionId=hidden",
+    "https://smartcity-ai.kr/reference?x=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature",
+    "https://smartcity-ai.kr/#x=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature",
+    "https://smartcity-ai.kr/reference?x=ghp_123456789012345678901234567890123456",
+    "https://smartcity-ai.kr/#x=ghp_123456789012345678901234567890123456",
+    "https://smartcity-ai.kr/0123456789abcdef0123456789abcdef01234567"]) {
+    const unsafe = scored.map((item) => ({ ...item, evidence: "공개 링크 " + unsafeUrl }));
+    assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\n" + unsafeUrl, criteria: unsafe }),
+      rubric.criteria, researchWithEvidence + "\n" + unsafeUrl), /planning_rubric_source_missing/u, unsafeUrl);
+  }
   assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: scored.map((item) => ({ ...item, weight: 100 })), feedback: ["반례"], blockingIssues: [] }), rubric.criteria, planMarkdown), /planning_rubric_invalid|planning_score_rubric_mismatch/u);
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: "짧음", criteria: scored }), rubric.criteria), /planning_author_result_invalid/u);
-  assert.equal(resolvePlanningRubric("official criteria not found", true).verified, false);
+  assert.equal(resolvePlanningRubric(research, true).verified, false);
+  assert.equal(resolvePlanningRubric(research, true, "https://another-public-domain.kr/notice").verified, false);
+  assert.equal(resolvePlanningRubric(research, true, "https://smartcity-ai.kr/untrusted-page").verified, false);
+  const unsafeRubric = research.replaceAll("https://smartcity-ai.kr/notice", "https://foo..com/notice");
+  assert.equal(resolvePlanningRubric(unsafeRubric, true, "https://foo..com/notice").verified, false);
 });
 
 test("both final plans are extracted separately for role-owned specification channel posts", () => {

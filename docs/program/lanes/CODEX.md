@@ -121,6 +121,14 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-12 · BOT-03 출처 연결 보정 재시도 · 로컬 후보
+
+- [확인] Discord에서 새로 시작한 `0a4c67c1-6727-42b2-a9d5-905aba922756` 워크플로가 조사 뒤 기획 초안 단계에서 `planning_rubric_source_missing`으로 안전 정지했다. 읽기 전용 role-task 조회 결과 구인윤 기준 한 평가 항목의 evidence URL은 공식 PDF의 `smartcity-ai.kr` 호스트였고, 기획서 출처 목록에는 같은 PDF의 `smartcity.go.kr` 주소만 있어 동일 URL로 입증되지 않았다. 기존 검증은 올바르게 통과를 막았다.
+- [구현] 작성 초안/수정안과 상대평가에서 이 검증 오류만 발생하면 1회 별도 idempotency key로 자동 보정한다. 작성자는 실제 본문 출처와 평가 근거를 일치시키고, 평가자는 대상 문서에 실제 있는 URL만 인용한다. 없는 출처를 만들지 않고 보정 후에도 검증 실패면 기존 fail-closed 동작으로 멈춘다.
+- [보안 보강] 독립 검토에서 문서와 채점 JSON에 임의로 같은 URL을 넣으면 통과할 수 있다는 문제를 확인했다. 이제 각 rubric 근거 URL은 문서와 이설·구인윤 각각의 조사 section에 있어야 한다. 공모전 공식 rubric 출처는 창업자 제공 source URL과 canonical URL까지 일치해야 하며 두 독립 조사에서 기준·배점도 일치해야 공식 기준으로 처리한다. URL은 HTTPS, 문법상 공용 DNS 호스트여야 하고 예약/로컬 호스트, IP literal, credential·민감 query/fragment, 비밀 형태 path segment를 거부한다. URL 존재·상호 일치는 서버가 페이지의 실제 HTTP 상태나 내용을 조회해 검증했다는 뜻은 아니다.
+- [검증] `apps/discord`에서 `node --import tsx --test tests/project-workflow-planning.test.ts` 6/6, `npm test` 510/510, `npm run typecheck` 종료0, `npm run build` 종료0, `npm audit --audit-level=moderate` 취약점 0. feature-list 125개 일치. 회귀 테스트는 수정 보정 성공, 한 역할에만 있는 URL, 잘못된/예약·비공개 URL, 공식 source 불일치, 보정 후 승인 산출물 부재를 확인한다. Studio·원본·백업은 건드리지 않았다.
+- [다음/경계] PR #57의 이전 CI는 현재 코드보다 앞선 커밋을 확인했다. 새 커밋을 push한 뒤 독립 검토와 CI를 다시 받고, 통과한 뒤에만 두 봇 서버 반영과 workflow 재개를 한다. 제출·게시·개발 승인은 수행하지 않는다. BOT-03은 `in_progress`.
+
 ### 2026-12-12 · BOT-03 두 기획안 점수 게이트·추가 작성 · 로컬 후보 `93eab9f`
 
 - [구현] 한 번의 기획 workflow에서 이설·구인윤이 각자 상대 초안을 보지 않고 전체 조사자료로 독립 기획서를 병렬 작성한다. 이후 서로 상대 안을 rubric으로 평가하고 저자가 반론에 답해 최대 3회 수정한 뒤 두 별도 문서를 `기획안` 채널에 각 역할 계정으로 게시한다. 작성·평가·수정 기록은 조사/토론 산출물에 남긴다.
