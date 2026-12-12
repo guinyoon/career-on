@@ -81,7 +81,7 @@ import { ensureSharedScheduleChannel, handleScheduleMonthButton, refreshSharedSc
 import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "./services/project-workflow-discord.js";
 import { ProjectWorkflowWorker, WorkflowStepError } from "./services/project-workflow-worker.js";
 import { createProjectWorkflowHandlers, type ProjectWorkflowCodeTask } from "./services/project-workflow-planning.js";
-import { createProjectWorkflowDiscordPublisher } from "./services/project-workflow-discord-publisher.js";
+import { createProjectWorkflowDiscordPublisher, syncProjectWorkflowControlCard } from "./services/project-workflow-discord-publisher.js";
 import { handleProjectWorkflowButton } from "./services/project-workflow-discord-controls.js";
 import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProjectGitHubSnapshotStore } from "./services/project-github-review.js";
 import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
@@ -345,6 +345,15 @@ client.once(Events.ClientReady, async (readyClient) => {
         await provisionProjectWorkflowSpace({ store: projectWorkflowStore,
           port: new DiscordGuildProjectWorkflowPort(guild, source), workflowId: workflow.id,
           guildId: workflow.guildId, actorId: workflow.ownerId });
+        const current = projectWorkflowStore.get(workflow.id);
+        if (current && (current.status === "paused" || current.status === "failed") && current.channels?.overview) {
+          const overview = await guild.channels.fetch(current.channels.overview).catch(() => null);
+          if (overview instanceof TextChannel) {
+            await syncProjectWorkflowControlCard({ store: projectWorkflowStore, workflowId: current.id, actorId: current.ownerId,
+              fetchMessage: async (id) => overview.messages.fetch(id).catch(() => null),
+              sendMessage: async (payload) => overview.send(payload as Parameters<TextChannel["send"]>[0]) });
+          }
+        }
       } catch (error) {
         console.warn("기존 프로젝트 채널 정리 실패", error instanceof Error ? error.name : "unknown");
       }

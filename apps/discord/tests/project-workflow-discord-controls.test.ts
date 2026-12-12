@@ -10,11 +10,12 @@ import {
   projectWorkflowButtonId,
   projectWorkflowCard,
 } from "../src/services/project-workflow-discord-controls.js";
+import { syncProjectWorkflowControlCard } from "../src/services/project-workflow-discord-publisher.js";
 
-function withStore(run: (store: SQLiteProjectWorkflowStore) => void): void {
+async function withStore(run: (store: SQLiteProjectWorkflowStore) => void | Promise<void>): Promise<void> {
   const directory = mkdtempSync(join(tmpdir(), "workflow-buttons-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
-  try { run(store); } finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+  try { await run(store); } finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 }
 
 function create(store: SQLiteProjectWorkflowStore) {
@@ -80,6 +81,56 @@ test("workflow button actions are owner, guild, and version bound; stop fences t
   assert.equal(stopped.autoMode, false);
   assert.deepEqual(cancelled, [workflow.id]);
   assert.throws(() => applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
+}));
+
+test("paused contest workflow exposes a version-bound research refresh that preserves prior evidence", () => withStore((store) => {
+  let workflow = create(store);
+  const researchText = "## 이설 독립 조사\nhttps://example.org/a\n\n---\n\n## 구인윤 독립 조사\nhttps://example.org/a";
+  const researchClaim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  assert.equal(store.completeStep(workflow.id, researchClaim.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "research-1", outputRef: "research-1", outputText: researchText, now: workflow.updatedAt + 2,
+  }), true);
+  workflow = store.get(workflow.id)!;
+  const staleCardId = projectWorkflowButtonId(workflow, "stop");
+  const debateClaim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  assert.equal(store.failStep(workflow.id, debateClaim.claimToken, workflow.version, "planning_rubric_source_missing", false, workflow.updatedAt + 2), "paused");
+  workflow = store.get(workflow.id)!;
+
+  const recoveryCard = projectWorkflowCard(workflow);
+  assert.deepEqual(recoveryCard.components[0]?.components.map((button) => button.data.label), ["이어하기", "조사부터 다시"]);
+  assert.throws(() => applyProjectWorkflowButton({ store, customId: staleCardId, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
+  const refreshed = applyProjectWorkflowButton({ store,
+    customId: projectWorkflowButtonId(workflow, "refresh-research"), actorId: "owner", guildId: "guild", now: workflow.updatedAt + 1 });
+  assert.equal(refreshed.stage, "research");
+  assert.equal(refreshed.status, "running");
+  assert.equal(refreshed.artifacts?.[0]?.text, researchText);
+}));
+
+test("recovery card sync edits the existing overview message and adds no replacement messages", async () => withStore(async (store) => {
+  let workflow = create(store);
+  const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "research-1", outputRef: "research-1", outputText: "old evidence", now: workflow.updatedAt + 2,
+  });
+  workflow = store.get(workflow.id)!;
+  const failedClaim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  store.failStep(workflow.id, failedClaim.claimToken, workflow.version, "planning_rubric_source_missing", false, workflow.updatedAt + 2);
+
+  let editCount = 0;
+  let sendCount = 0;
+  let editedPayload: unknown;
+  const channel = {
+    messages: { fetch: async (id: string) => id === workflow.controlMessageId ? { id, edit: async (payload: unknown) => { editCount += 1; editedPayload = payload; } } : null },
+    send: async (_payload: unknown) => { sendCount += 1; return { id: "new-card", edit: async (payload: unknown) => { editedPayload = payload; } }; },
+  };
+  const synced = await syncProjectWorkflowControlCard({ store, workflowId: workflow.id, actorId: workflow.ownerId,
+    fetchMessage: (id) => channel.messages.fetch(id), sendMessage: (payload) => channel.send(payload) });
+  assert.equal(synced.status, "paused");
+  assert.equal(synced.version, store.get(workflow.id)?.version);
+  assert.equal(editCount, 1);
+  assert.equal(sendCount, 0);
+  assert.ok(editedPayload);
+  assert.equal(synced.controlMessageId, workflow.controlMessageId);
 }));
 
 test("plan approval and development start require separate versioned buttons", () => withStore((store) => {
