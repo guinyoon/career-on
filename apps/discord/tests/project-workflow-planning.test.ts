@@ -121,18 +121,15 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const draftCalls = codexCalls.filter((call) => call.requestKey.includes("-draft-"));
     assert.equal(draftCalls.length, 3);
     assert.equal(authorCitationRepairRequested, true);
-    assert.equal(peerCitationRepairRequested, true);
-    const peerCitationRepair = codexCalls.find((call) => call.requestKey.includes("-review-0-iseol-citation-repair"));
-    assert.ok(peerCitationRepair);
-    const allowedSourceList = peerCitationRepair.text.split("[자동 출처 보정]")[1]?.split("문서에 근거가 없으면")[0] ?? "";
-    assert.match(allowedSourceList, /https:\/\/smartcity-ai\.kr\/notice/u);
-    assert.doesNotMatch(allowedSourceList, /https:\/\/smartcity-ai\.kr\/score/u);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 2);
+    assert.equal(peerCitationRepairRequested, false, "a peer may cite a public source it actually researched even if the draft omitted it");
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 1,
+      "author evidence must still be tied to its draft while peer reviews can cite researched public sources");
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
     const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
     const authorCitationRepairCall = citationRepairCalls.find((call) => !call.requestKey.includes("-review-"));
     assert.ok(authorCitationRepairCall?.text.includes("최소 한쪽") && authorCitationRepairCall.text.includes("https://smartcity-ai.kr/notice"));
-    assert.ok(peerCitationRepair.text.includes("평가 대상 기획서에 실제로 적힌 URL만"));
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
+      .every((call) => call.text.includes("필요하면 공식 원문과 사실 근거를 다시 확인한다")));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
@@ -369,6 +366,14 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.org/source", criteria: external }), rubric.criteria, researchWithEvidence, true).criteria.length, 4);
   assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: external, feedback: ["새로 확인한 자료"], blockingIssues: [] }), rubric.criteria,
     planMarkdown + "\nhttps://research.org/source", researchWithEvidence, true).criteria.length, 4);
+  const peerOnlyExternal = scored.map((item) => ({ ...item, evidence: "상대 검토 중 새로 확인한 공개 근거 https://public-source.kr/report" }));
+  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: peerOnlyExternal, feedback: ["새 근거"], blockingIssues: [] }),
+    rubric.criteria, planMarkdown, researchWithEvidence), /planning_rubric_source_missing/u);
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: peerOnlyExternal, feedback: ["새 근거"], blockingIssues: [] }),
+    rubric.criteria, planMarkdown, researchWithEvidence, false, true).criteria.length, 4);
+  const unsafePeerSource = peerOnlyExternal.map((item) => ({ ...item, evidence: "내부 URL https://127.0.0.1/private" }));
+  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: unsafePeerSource, feedback: ["불가"], blockingIssues: [] }),
+    rubric.criteria, planMarkdown, researchWithEvidence, false, true), /planning_rubric_source_missing/u);
   const privateSource = scored.map((item) => ({ ...item, evidence: "외부 확인 https://127.0.0.1/private" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://127.0.0.1/private", criteria: privateSource }), rubric.criteria, researchWithEvidence + "\nhttps://127.0.0.1/private"), /planning_rubric_source_missing/u);
   for (const unsafeUrl of ["https://foo..com/source", "https://.foo.com/source", "https://foo_bar.com/source",
