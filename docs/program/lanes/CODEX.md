@@ -860,3 +860,11 @@
 - [근거 자료] NSF Proposal Processing and Review (https://www.nsf.gov/policies/pappg/23-1/ch-3-proposal-processing-review), NSF Proposal Preparation (https://www.nsf.gov/policies/pappg/24-1/ch-2-proposal-preparation), SBIR proposal evaluation (https://www.sbir.gov/tutorials/preparing-proposal/tutorial-1), KOENV 2026 public-data contest scoring rubric (https://www.kosenv.or.kr/upload/event/20250424_21831924.pdf#page=7), KNOC 2026 contest guidelines (https://m.knoc.co.kr/servlet/Download?bid=DATA5&callback=%2Fsub05%2Fsub05_5_5.jsp&fno=D45C688E67C8B81E0A9528E9DDB516CA&num=456779EC0D895C5A0F317EB0CF856D51&ses=USERSESSION#page=7), Seoul public contest rubric (https://modu.go.kr/front/epilogue/epilogueBbsViewPage.do?bbs_id=8d630a7ac26f49a2a31036c4e3c8c99d). 공식 대회마다 기준과 가중치가 다르므로 고정 5×20은 폐기했다.
 - [안전 정지] 3회 수정 한도는 없다. 통과할 때까지 이어가되 오너 stop, 기존 15분 worker timeout, provider 오류, 확인할 수 없는 공식 하드 게이트에서는 멈춘다. 점수는 AI 모의점수이며 실제 심사 결과 보장이 아니다.
 - [상태] 코드는 로컬 브랜치 변경만이다. 실서버 릴리스·실제 Codex 호출·Discord 채널 게시/UI 수용 검수는 아직 하지 않았다. 최신 코드를 실환경에서 한 번 실행해 두 봇의 별도 기획안과 근거·평가표를 확인해야 BOT-03의 AI-call/external-effect 게이트를 닫을 수 있다. BOT-03=in_progress 유지.
+
+### 2026-12-12 · BOT-03 배포·재시작 검증 · 화면 테스트 대기
+
+- [배포] 창업자가 승인한 `b42d9d7`을 두 서버의 실행 체크아웃으로 fast-forward했다. 구인윤 `24136` (`guinyoon-bot-release-f07adf2`), 이설 `24160` (`iseol-bot-release-8177c63`). 양쪽 모두 해당 `apps/discord` 폴더에서 `npm ci`와 `npm run build` 통과, PM2 재시작 후 online 확인. 체크아웃의 미추적 `apps/discord/data`와 서버 `.env`는 보존했다.
+- [런타임] 두 서버 Codex CLI 로그인 상태를 비밀값 없이 확인했다. 계획 handler는 `gpt-6-luna`/`medium`을 코드에서 고정한다. 이설 coordinator loopback health 200, 구인윤 외부 role-task unauthenticated probe 401 및 설정 worker credential의 빈 claim 200 확인. 재시작 전 로그에 있던 구인윤 claim 502는 재시작 뒤 10초간 증가하지 않았다.
+- [기획 기준] `기획-v4.1.zip`은 두 서버에서 같은 SHA-256(`4891765f…c2a23cf6`)임을 확인했다. 이설 기존 경로는 그대로 두고, 파일이 없던 구인윤 서버에는 `/home/ubuntu/Downloads/기획-v4.1.zip`으로 복사했다.
+- [기존 작업 보존] 지정 공모전의 기존 workflow 1건은 `awaiting_owner`/`plan_approval`, 구버전 version 10이며 새 `planningQuality` 기록이 없다. 이력·채널·결과를 삭제하거나 초기화하지 않는다. 새 코드의 계획 생성·상호검토는 기존 계획안 카드의 `더 작성하기`로 이어서 확인한다.
+- [미완] Discord 창이 최소화되어 CUA가 접근하지 못했다. 실제 Codex 호출과 이설·구인윤 계획안 게시, 내용·근거·평가 결과 검수는 아직 수행하지 않았다. BOT-03은 `in_progress` 유지.
