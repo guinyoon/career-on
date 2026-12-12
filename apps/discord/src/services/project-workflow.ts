@@ -417,6 +417,24 @@ export class SQLiteProjectWorkflowStore {
     });
   }
 
+  restartResearch(ownerId: string, id: string, expectedVersion: number, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if ((workflow.status !== "paused" && workflow.status !== "failed") || workflow.stage !== "debate"
+        || workflow.source.kind !== "contest" || !workflow.artifacts?.some((artifact) => artifact.stage === "research")) {
+        throw new Error("workflow_research_restart_not_allowed");
+      }
+      const next: ProjectWorkflow = { ...workflow, stage: "research", status: "running", autoMode: true,
+        stopRequested: false, attempts: 0, planningRun: workflow.planningRun + 1,
+        planningQuality: undefined, planVersion: undefined, planDigest: undefined,
+        approvedPlanVersion: undefined, approvedPlanDigest: undefined, approvedPlanAt: undefined,
+        lastErrorCode: undefined, retryAt: undefined, lease: undefined,
+        version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
   approvePlan(ownerId: string, id: string, expectedVersion: number, planVersion: string, planDigest: string, now = Date.now()): ProjectWorkflow {
     return this.exclusive(() => {
       if (!/^[a-f0-9]{64}$/u.test(planDigest)) throw new Error("invalid_plan_digest");

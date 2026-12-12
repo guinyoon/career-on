@@ -8,7 +8,7 @@ import {
 import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
 import type { ProjectWorkflowWorker } from "./project-workflow-worker.js";
 
-const ACTIONS = ["stop", "resume", "approve-plan", "start-development", "more-plans"] as const;
+const ACTIONS = ["stop", "resume", "refresh-research", "approve-plan", "start-development", "more-plans"] as const;
 export type ProjectWorkflowButtonAction = typeof ACTIONS[number];
 
 export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: ProjectWorkflowButtonAction): string {
@@ -16,7 +16,7 @@ export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: Proje
 }
 
 export function parseProjectWorkflowButtonId(value: string): { workflowId: string; version: number; action: ProjectWorkflowButtonAction } | null {
-  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development|more-plans)$/u.exec(value);
+  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|refresh-research|approve-plan|start-development|more-plans)$/u.exec(value);
   if (!match) return null;
   const [, workflowId, version, action] = match;
   if (!workflowId || !version || !action) return null;
@@ -59,6 +59,10 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "stop")).setLabel("자동 진행 중지").setStyle(ButtonStyle.Danger));
   } else if (["paused", "failed"].includes(workflow.status) && !["plan_approval", "development_approval"].includes(workflow.stage)) {
     buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "resume")).setLabel("이어하기").setStyle(ButtonStyle.Secondary));
+    if (workflow.stage === "debate" && workflow.source.kind === "contest"
+      && workflow.artifacts?.some((artifact) => artifact.stage === "research")) {
+      buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "refresh-research")).setLabel("조사부터 다시").setStyle(ButtonStyle.Primary));
+    }
   }
   return { embeds: [embed], components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [] };
 }
@@ -86,6 +90,7 @@ export function applyProjectWorkflowButton(input: {
       return stopped;
     }
     case "resume": return input.store.resume(input.actorId, workflow.id, parsed.version, now);
+    case "refresh-research": return input.store.restartResearch(input.actorId, workflow.id, parsed.version, now);
     case "approve-plan":
       if (!workflow.planVersion || !workflow.planDigest) throw new Error("plan_digest_missing");
       return input.store.approvePlan(input.actorId, workflow.id, parsed.version, workflow.planVersion, workflow.planDigest, now);

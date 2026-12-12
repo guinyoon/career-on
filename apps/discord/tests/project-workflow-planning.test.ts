@@ -62,7 +62,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
         else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
         else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
-        else if (request.purpose === "research") text = `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사 · Codex\n\nFACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${officialRubric}`;
+        else if (request.purpose === "research") text = `FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${"긴 조사 내용으로 응답 길이 제한을 넘긴다. ".repeat(3_000)}\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
           const invalid = JSON.parse(authorOutput(request.persona, 88)) as { criteria: Array<{ evidence: string }> };
           invalid.criteria[3]!.evidence = "첨부 지침의 근거 https://unrelated.example/attachment.pdf";
@@ -80,6 +80,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "debate");
     assert.match(codexCalls[0]!.text, /공식 공고/u);
+    assert.ok(codexCalls[0]!.text.indexOf("OFFICIAL_RUBRIC_JSON") < codexCalls[0]!.text.indexOf("다음에 공고·양식 검증"));
+    const researchArtifact = workflow.artifacts?.find((artifact) => artifact.stage === "research")?.text ?? "";
+    assert.equal(resolvePlanningRubric(researchArtifact, true, workflow.source.ref).verified, true);
+    assert.ok(researchArtifact.length <= 52_100);
     const planningResult = await worker.processNext(2_000);
     assert.equal(planningResult.status, "awaiting_owner", `${planningResult.status}:${store.get(workflow.id)?.lastErrorCode}`);
     workflow = store.get(workflow.id)!;
@@ -97,6 +101,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(peerCitationRepairRequested, true);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
+    const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
+    assert.ok(citationRepairCalls.every((call) => call.text.includes("공통") && call.text.includes("https://smartcity-ai.kr/notice")),
+      citationRepairCalls.map((call) => call.text.slice(-900)).join("\n---\n"));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);

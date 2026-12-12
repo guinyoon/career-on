@@ -44,10 +44,37 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
       const channel = overviewId ? await guild.channels.fetch(overviewId).catch(() => null) : null;
       if (channel?.type === ChannelType.GuildText) {
         const message = await channel.messages.fetch(workflow.controlMessageId).catch(() => null);
-        if (message) await message.edit(projectWorkflowCard(workflow)).catch(() => undefined);
+        if (message) {
+          try { await message.edit({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } }); }
+          catch (error) { console.warn("Project workflow card update failed", error instanceof Error ? error.name : "unknown"); }
+        }
       }
     }
   };
+}
+
+export async function syncProjectWorkflowControlCard(input: {
+  store: SQLiteProjectWorkflowStore;
+  workflowId: string;
+  actorId: string;
+  fetchMessage: (id: string) => Promise<{ id: string; edit(payload: unknown): Promise<unknown> } | null>;
+  sendMessage: (payload: unknown) => Promise<{ id: string; edit(payload: unknown): Promise<unknown> }>;
+}): Promise<ProjectWorkflow> {
+  let workflow = input.store.get(input.workflowId);
+  if (!workflow) throw new Error("workflow_not_found");
+  if (workflow.ownerId !== input.actorId) throw new Error("owner_only");
+  if (workflow.status !== "paused" && workflow.status !== "failed") throw new Error("workflow_not_recoverable");
+  if (!workflow.channels?.overview) throw new Error("workflow_overview_unavailable");
+
+  let message = workflow.controlMessageId ? await input.fetchMessage(workflow.controlMessageId).catch(() => null) : null;
+  if (message) {
+    await message.edit({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+    return workflow;
+  }
+  message = await input.sendMessage({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+  workflow = input.store.setControlMessage(workflow.id, input.actorId, workflow.version, message.id);
+  await message.edit({ ...projectWorkflowCard(workflow), allowedMentions: { parse: [] } });
+  return workflow;
 }
 
 function extractFinalPlans(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
