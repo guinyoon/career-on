@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps } from "../src/services/project-workflow-planning.js";
+import { createProjectWorkflowHandlers, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
@@ -13,11 +12,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
   try {
-    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "brief:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "brief", ref: "discord:file" }, now: 100 });
-    const brief = "사용자 문제와 기능 범위";
-    workflow = store.attachBrief(workflow.id, "owner", workflow.version, { filename: "brief.md", text: brief, sha256: createHash("sha256").update(brief).digest("hex") }, 101);
-    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 102);
-    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 103);
+    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "contest", ref: "contest-1" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
     const codexCalls: Array<{ purpose: string; persona: string; requestKey: string; text: string; planningGuide?: string }> = [];
     const codeCalls: string[] = [];
     const completePlan = (role: string) => [
@@ -36,20 +33,29 @@ test("workflow planning routes research, debate, code, and review entirely throu
       "미확인: 세종 내 기존 사업 중복. 가정: 참여자 동의와 안전한 검토 절차를 확보한다.",
       "출처: https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
     ].join("\n");
-    const rubric = ["problem_evidence", "need_fit", "originality", "feasibility_operations", "validation_risk"];
-    const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map((name) => ({ name, weight: 20, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
-    const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map((name) => ({ name, weight: 20, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
+    const rubric = [
+      { name: "문제 해결 가능성", weight: 20, description: "현안 해결 기여도" },
+      { name: "독창성", weight: 25, description: "기존과 차별되는 아이디어" },
+      { name: "구체성", weight: 25, description: "기획의 충실도와 구현 세부" },
+      { name: "발전 가능성", weight: 30, description: "향후 확장과 지속 가능성" },
+    ];
+    const officialRubric = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/score", criteria: rubric })}\nEND_OFFICIAL_RUBRIC_JSON`;
+    const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
+    const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
     const handlers = createProjectWorkflowHandlers({
       planningGuide: async () => "# 기획-v4.1 test guide\nG0, Double Diamond, STEP 1~8",
       codex: { request: async (request) => {
         codexCalls.push(request);
         let text = "";
         if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
-        else if (request.purpose === "research") text = `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사 · Codex\n\nFACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice`;
+        else if (request.requestKey.includes("-review-0-")) text = peerOutput(80);
+        else if (request.requestKey.includes("-review-1-")) text = peerOutput(82);
+        else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
+        else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
+        else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
+        else if (request.purpose === "research") text = `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사 · Codex\n\nFACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-")) text = authorOutput(request.persona, 88);
-        else if (request.requestKey.includes("-review-0-")) text = peerOutput(86);
         else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
-        else if (request.requestKey.includes("-review-1-")) text = peerOutput(93);
         else text = authorOutput(request.persona, 94);
         return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text };
       } },
@@ -59,10 +65,13 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal((await worker.processNext(1_000)).status, "completed");
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "debate");
-    assert.match(codexCalls[0]!.text, /brief\.md/u);
-    assert.equal((await worker.processNext(2_000)).status, "awaiting_owner");
+    assert.match(codexCalls[0]!.text, /공식 공고/u);
+    const planningResult = await worker.processNext(2_000);
+    assert.equal(planningResult.status, "awaiting_owner", `${planningResult.status}:${store.get(workflow.id)?.lastErrorCode}`);
     workflow = store.get(workflow.id)!;
-    assert.deepEqual(codexCalls.map((call) => call.purpose), ["research", "research", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan"]);
+    assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && call.purpose === "research").length, 10);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-") && call.purpose === "plan").length, 8);
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.deepEqual(codexCalls.slice(2, 6).map((call) => call.persona), ["iseol", "guinyoon", "iseol", "guinyoon"]);
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("동등하다")));
@@ -74,12 +83,17 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 8);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-4-")).length, 2);
     assert.ok(codexCalls.filter((call) => call.purpose !== "review" && call.requestKey.includes("-plan-")).every((call) => call.planningGuide?.includes("G0")));
     assert.equal(workflow.artifacts?.filter((artifact) => artifact.stage === "debate").length, 1);
     assert.ok(workflow.planDigest);
     assert.equal(workflow.planningQuality?.passed, true);
+    assert.equal(workflow.planningQuality?.revisionRounds, 4);
+    assert.equal(workflow.planningQuality?.rubricKind, "official");
+    assert.equal(workflow.planningQuality?.rubricVerified, true);
     assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
-    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 통과"));
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 모의 94/100 · 상대 모의 93/100 · 통과"));
     assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
@@ -123,18 +137,29 @@ test("research output is published under each independently authenticated bot ro
   ]);
 });
 
-test("author and peer scores use the same fixed, evidence-bearing five-part rubric", () => {
-  const names = ["problem_evidence", "need_fit", "originality", "feasibility_operations", "validation_risk"];
-  const criteria = names.map((name) => ({ name, weight: 20, score: 90, evidence: `원문 근거와 대응 ${name} https://example.test/evidence` }));
+test("author and peer scores preserve the official contest weights and link scores to document citations", () => {
+  const criteria = [
+    { name: "문제 해결 가능성", weight: 20, description: "현안 해결 기여도" },
+    { name: "독창성", weight: 25, description: "독창성 및 차별성" },
+    { name: "구체성", weight: 25, description: "기획 충실성과 구체성" },
+    { name: "발전 가능성", weight: 30, description: "향후 발전 가능성" },
+  ];
+  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://example.test/score", criteria });
+  const research = `## 이설 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON`;
+  const rubric = resolvePlanningRubric(research, true);
+  assert.equal(rubric.verified, true);
+  assert.equal(rubric.criteria.reduce((sum, item) => sum + item.weight, 0), 100);
+  const scored = criteria.map((item) => ({ ...item, score: 90, evidence: `원문 근거와 대응 ${item.name} https://example.test/evidence` }));
   const planMarkdown = `완결 계획서\nhttps://example.test/evidence\n`.repeat(10);
-  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria }));
-  assert.equal(author.criteria.length, 5);
-  const peer = parsePeerPlanReview(JSON.stringify({ criteria, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), author.criteria, planMarkdown);
+  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria);
+  assert.equal(author.criteria.length, 4);
+  const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
-  const unsupported = criteria.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported })), /planning_rubric_source_missing/u);
-  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: criteria.map((item) => ({ ...item, weight: 100 })), feedback: ["반례"], blockingIssues: [] }), author.criteria, planMarkdown), /planning_rubric_invalid|planning_score_rubric_mismatch/u);
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: "짧음", criteria })), /planning_author_result_invalid/u);
+  const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria), /planning_rubric_source_missing/u);
+  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: scored.map((item) => ({ ...item, weight: 100 })), feedback: ["반례"], blockingIssues: [] }), rubric.criteria, planMarkdown), /planning_rubric_invalid|planning_score_rubric_mismatch/u);
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: "짧음", criteria: scored }), rubric.criteria), /planning_author_result_invalid/u);
+  assert.equal(resolvePlanningRubric("official criteria not found", true).verified, false);
 });
 
 test("both final plans are extracted separately for role-owned specification channel posts", () => {

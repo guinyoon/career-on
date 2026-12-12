@@ -852,3 +852,11 @@
 - 미커밋 worktree: F19-F20(16개), X-5(1개). 미통합 커밋: F-4 `8652ac1`, 구인윤 PM 문서 `docs/D27-portfolio-studio`(D27·D28), 제브리스 PM 문서 `docs/D28-single-lane`.
 - Studio는 아직 Git 저장소가 아니다 (PS-M0에서 시작).
 - 실행 중인 다른 Codex 세션이 있으면 창업자가 먼저 멈춘다. 이 레인만 남긴다.
+
+### 2026-12-12 · BOT-03 공모 기획 품질·반복 개선 재개
+
+- [요구 반영] 창업자 요청에 따라 3회 고정 제한을 제거했다. 공모전은 이설/구인윤의 독립 조사 결과가 공식 심사표의 항목·배점·HTTPS 원문을 서로 일치 확인해야만 공식 배점으로 평가한다. 점수는 서버에서 배점 합으로 정규화하고, 자격·제출·권리·안전은 별도 하드 게이트로 둔다. 심사표 교차 확인 실패는 내부 보조기준/미검증으로 남고 통과할 수 없다.
+- [방법] 기획-v4.1 G0–G4·Double Diamond·근거 분류·대안 3개/비AI 비교·불확실성·KPI·운영/권리 검증을 반영한다. 10.2.1의 독립 평가/저자 점수 비노출, 미해결 핵심 지적의 반복 문구 금지 및 핵심 원리 변경·새 근거 비교, 11.2의 검색 정체 시 UNKNOWN/HOLD 원칙을 반영한다. 외부 근거는 공식 주최/접수처 원문과 독립 자료를 우선하고 실제로 확인하지 않은 인터뷰/실험을 만들어내지 않는다.
+- [근거 자료] NSF Proposal Processing and Review (https://www.nsf.gov/policies/pappg/23-1/ch-3-proposal-processing-review), NSF Proposal Preparation (https://www.nsf.gov/policies/pappg/24-1/ch-2-proposal-preparation), SBIR proposal evaluation (https://www.sbir.gov/tutorials/preparing-proposal/tutorial-1), KOENV 2026 public-data contest scoring rubric (https://www.kosenv.or.kr/upload/event/20250424_21831924.pdf#page=7), KNOC 2026 contest guidelines (https://m.knoc.co.kr/servlet/Download?bid=DATA5&callback=%2Fsub05%2Fsub05_5_5.jsp&fno=D45C688E67C8B81E0A9528E9DDB516CA&num=456779EC0D895C5A0F317EB0CF856D51&ses=USERSESSION#page=7), Seoul public contest rubric (https://modu.go.kr/front/epilogue/epilogueBbsViewPage.do?bbs_id=8d630a7ac26f49a2a31036c4e3c8c99d). 공식 대회마다 기준과 가중치가 다르므로 고정 5×20은 폐기했다.
+- [안전 정지] 3회 수정 한도는 없다. 통과할 때까지 이어가되 오너 stop, 기존 15분 worker timeout, provider 오류, 확인할 수 없는 공식 하드 게이트에서는 멈춘다. 점수는 AI 모의점수이며 실제 심사 결과 보장이 아니다.
+- [상태] 코드는 로컬 브랜치 변경만이다. 실서버 릴리스·실제 Codex 호출·Discord 채널 게시/UI 수용 검수는 아직 하지 않았다. 최신 코드를 실환경에서 한 번 실행해 두 봇의 별도 기획안과 근거·평가표를 확인해야 BOT-03의 AI-call/external-effect 게이트를 닫을 수 있다. BOT-03=in_progress 유지.

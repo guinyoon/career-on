@@ -20,7 +20,9 @@ const sourceSchema = z.object({
 
 export const projectWorkflowPlanningQualitySchema = z.object({
   targetScore: z.literal(90),
-  revisionRounds: z.number().int().min(0).max(3),
+  revisionRounds: z.number().int().min(0),
+  rubricKind: z.enum(["official", "internal"]),
+  rubricVerified: z.boolean(),
   passed: z.boolean(),
   candidates: z.array(z.object({
     role: z.enum(["iseol", "guinyoon"]), selfScore: z.number().int().min(0).max(100),
@@ -32,7 +34,7 @@ export const projectWorkflowPlanningQualitySchema = z.object({
   }
   const scoresPass = quality.candidates.every((item) => item.selfScore >= quality.targetScore
     && item.peerScore >= quality.targetScore && item.blockingIssues === 0);
-  if (quality.passed !== scoresPass) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
+  if (quality.passed !== (scoresPass && quality.rubricVerified)) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
 });
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 
@@ -361,7 +363,7 @@ export class SQLiteProjectWorkflowStore {
   }
 
   failStep(id: string, claimToken: string, expectedVersion: number, errorCode: string, retryable: boolean, now = Date.now()): "retry" | "paused" | "stale" {
-    const safeCode = z.string().regex(/^[a-z0-9_-]{1,80}$/u).parse(errorCode);
+    const safeCode = z.string().regex(/^[a-z0-9_:-]{1,80}$/u).parse(errorCode);
     return this.exclusive(() => {
       const workflow = this.get(id);
       if (!workflow) throw new Error("workflow_not_found");

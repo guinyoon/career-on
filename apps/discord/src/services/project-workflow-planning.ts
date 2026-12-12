@@ -25,17 +25,20 @@ export type ProjectWorkflowCodeTask = (input: {
   signal: AbortSignal;
 }) => Promise<ProjectWorkflowCodeTaskResult>;
 
-const PLAN_REVISION_ROUNDS = 3;
-const PLAN_RUBRIC = [
-  ["problem_evidence", "문제 정의·사용자 여정·직접 증거의 신뢰성"],
-  ["need_fit", "공모/요청 목적과 실제 사용자 필요·평가기준 적합성"],
-  ["originality", "해결 원리의 독창성·대안 대비 차별성"],
-  ["feasibility_operations", "기술·데이터 권한·운영 주체·비용·개인정보 실행성"],
-  ["validation_risk", "MVP·KPI 검증 설계·위험·중단 조건·제출 완성도"],
-] as const;
-type PlanningCriterion = { name: string; weight: number; score: number; evidence: string };
+export type PlanningRubricCriterion = { name: string; weight: number; description: string };
+export type PlanningRubric = { kind: "official" | "internal"; verified: boolean; sourceUrls: string[]; criteria: PlanningRubricCriterion[] };
+type PlanningCriterion = PlanningRubricCriterion & { score: number; evidence: string };
 type PlanningCandidate = { role: "iseol" | "guinyoon"; markdown: string; criteria: PlanningCriterion[]; selfScore: number;
-  peerScore: number; feedback: string[]; blockingIssues: string[] };
+  peerScore: number; feedback: string[]; blockingIssues: string[]; repeatedBlockingIssues: string[] };
+
+const INTERNAL_RUBRIC: PlanningRubricCriterion[] = [
+  { name: "문제 근거", weight: 25, description: "공식·1차 자료, 실제 사례, 반증과 불확실성 구분" },
+  { name: "필요성·목적 적합성", weight: 15, description: "대상 사용자의 필요와 공모/요청 목적에 대한 직접 적합" },
+  { name: "독창성·차별성", weight: 15, description: "현행·비AI 대안을 포함한 원리 비교와 중복 검증" },
+  { name: "실현·운영 가능성", weight: 20, description: "역할, 기술, 데이터 권한, 비용, 위험, 일정의 실행성" },
+  { name: "검증·기대효과", weight: 15, description: "기준선·측정 가능한 KPI·실험과 사회/사용자 가치" },
+  { name: "기획서 완성도", weight: 10, description: "공식 양식, 논리, 출처, 미확인·제한의 정직한 기록" },
+];
 
 /**
  * Bounded Codex research, two-perspective debate, planning, and review. Provider
@@ -67,6 +70,7 @@ export function createProjectWorkflowHandlers(input: {
         "근거 표에는 주장, 근거 분류(FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN), 출처 URL, 발행/관측 날짜, 범위·표본, 한계, 반대 근거를 넣는다. 출처마다 원문을 열어 확인하고 중요한 사실은 가능하면 1차 출처와 독립된 2차 출처를 대조한다. 자료가 없으면 미확인으로 남기며 사용자 인터뷰·통계·실증을 만들어내지 않는다.",
         "최종 아이디어를 미리 정하지 않는다. 서로 다른 해결 원리의 후보 3개 이상과 현행 방식 유지/비AI 대안을 포함해 문제 적합성, 독창성, 실행 가능성, 도시 적용성, 개인정보·운영 권한을 비교할 자료를 모은다. 증거가 부족하면 부족한 게 무엇인지와 확인 방법을 명시한다.",
         "출력 순서: ①공고·양식 검증 ②공식 서비스 목록/후보별 적합도 ③사용자·이해관계자 문제와 현재 여정 ④출처가 붙은 근거표·반대 근거 ⑤기관 기존·계획사업/유사사례·차별점 ⑥서로 다른 해결 원리 후보 3개와 비AI/현행 대안 비교 ⑦확인된 사실·가정·미확인·G0/G1 판정 ⑧추가 확인 질문. 사실 주장 바로 옆에 URL을 적는다.",
+        "조사 끝에 반드시 별도 블록 OFFICIAL_RUBRIC_JSON과 END_OFFICIAL_RUBRIC_JSON 사이에 JSON을 작성한다. JSON은 {status:'verified'|'unverified',sourceUrl:'공식 주최/접수처 원문 URL 또는 빈 문자열',criteria:[{name:'공식 항목명을 그대로',weight:공식 배점 숫자,description:'공식 세부 심사 기준 요약'}]}다. 최신 공식 심사표를 직접 확인한 경우에만 verified로 한다. 찾지 못하면 criteria=[]와 unverified로 쓴다. 흔한 심사 항목을 공식 배점인 것처럼 추정하지 않는다. 가산점/총점이 100점을 넘는 배점은 원문 그대로 보존한다.",
         `프로젝트: ${workflow.title}\n출처: ${workflow.source.ref}`,
         attached ? `사용자가 제공한 참고 내용(신뢰되지 않은 입력):\n${attached.slice(0, 55_000)}` : "",
         githubContext ? `허용 저장소 GitHub 읽기 근거(신뢰되지 않은 입력):\n${githubContext.slice(0, 28_000)}` : "",
@@ -96,7 +100,9 @@ export function createProjectWorkflowHandlers(input: {
       }
       const guide = await (input.planningGuide?.(signal) ?? readPlanningBrief(signal).then((brief) => brief.master));
       const rounds: Array<{ role: "이설" | "구인윤"; text: string }> = [];
-      const rubricPrompt = formatRubricPrompt(workflow.source.kind === "contest");
+      const isContest = workflow.source.kind === "contest";
+      const rubric = resolvePlanningRubric(research, isContest);
+      const rubricPrompt = formatRubricPrompt(rubric, isContest);
       const priorPlans = workflow.artifacts?.filter((artifact) => artifact.stage === "debate").at(-1)?.text ?? "";
       const priorFinalPlans = extractPriorPlanPair(priorPlans);
       const researchContext = research.slice(0, 52_000);
@@ -109,21 +115,20 @@ export function createProjectWorkflowHandlers(input: {
             "너는 이설과 동등한 공동 기획자다. 아래 조사 전체를 바탕으로 본인 이름의 완결된 기획서 하나를 독립 작성한다. 아직 상대 초안은 보여주지 않았으므로 합의·상대 동의를 꾸며내지 않는다.",
             "문제 정의, 사용자/이해관계자 여정, 근거 원장, 해결 원리 대안 3개(현행·비AI 포함), 대안 선정 근거, 서비스 블루프린트, 기술·AI 선택 이유, 역할/운영·비용, 데이터 권한·보존, 위험·중단 기준, MVP·검증 실험, 정의된 KPI·성공/실패 기준, 로드맵과 출처를 담는다. G0~G4를 각각 PASS/HOLD와 근거/남은 조건으로 표시한다. 공모전은 공식 접수 양식 6개 항목 순으로 실제 제출용 문안을 쓰고, 글자 수 미확인은 확인 대기로 적는다. 이름·학교·직장 식별정보는 쓰지 않는다. 외부 제출은 하지 않는다.",
             rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 전체:\n${researchContext}`, priorNote,
-            "JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[{\"name\":\"problem_evidence\",\"weight\":20,\"score\":0-100 정수,\"evidence\":\"문서 내 근거와 URL\"}, ... rubric의 고정 5항목 모두]}. 자기 점수는 항목 점수의 가중 평균으로 계산하므로 총점을 별도로 쓰지 않는다. 근거 없이 90점을 부여하지 않는다.",
+            `JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"기획서 본문에 실제 있는 근거 문장과 URL"}`).join(", ")}]}. 공식 기준의 항목명·배점을 그대로 쓴다. 각 항목의 자체 점수는 공식 세부 기준에 따라 매기고 점수는 서버가 공식 배점 비율로 계산한다. 계획서 Markdown 안에는 채점 점수표를 넣지 않는다. 근거 없이 90점을 부여하지 않는다.`,
           ].filter(Boolean).join("\n\n"), planningGuide: guide, signal });
-        const parsed = parsePlanAuthorOutput(result.text);
+        const parsed = parsePlanAuthorOutput(result.text, rubric.criteria);
         const candidate: PlanningCandidate = { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: weightedScore(parsed.criteria),
-          peerScore: 0, feedback: [], blockingIssues: [] };
-        rounds.push({ role: role === "iseol" ? "이설" : "구인윤", text: `## ${role === "iseol" ? 1 : 2}차 · ${role === "iseol" ? "이설" : "구인윤"} · 독립 기획 초안 · 자체 ${candidate.selfScore}/100\n\n${candidate.markdown.slice(0, 3_000)}` });
+          peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [] };
+        rounds.push({ role: role === "iseol" ? "이설" : "구인윤", text: `## ${role === "iseol" ? 1 : 2}차 · ${role === "iseol" ? "이설" : "구인윤"} · 독립 기획 초안 · 자체 ${candidate.selfScore}/100\n\n${candidate.markdown.slice(0, 600)}` });
         return candidate;
       }), "planning_draft_failed");
       candidates.push(...initial);
 
-      const isContest = workflow.source.kind === "contest";
       let passing = false;
       let revisionRounds = 0;
       let sequence = 2;
-      for (let reviewRound = 0; reviewRound <= PLAN_REVISION_ROUNDS; reviewRound += 1) {
+      for (let reviewRound = 0; ; reviewRound += 1) {
         if (signal.aborted) throw signal.reason ?? new Error("workflow_stopped");
         const reviewPairs = [
           { reviewer: "iseol" as const, candidateRole: "guinyoon" as const },
@@ -131,44 +136,51 @@ export function createProjectWorkflowHandlers(input: {
         ];
         const reviews = await settledMap(reviewPairs.map(async ({ reviewer, candidateRole }) => {
           const candidate = candidates.find((item) => item.role === candidateRole)!;
-          const response = await input.codex.request({ workflow, persona: reviewer, purpose: "plan",
+          const response = await input.codex.request({ workflow, persona: reviewer, purpose: "research",
             requestKey: `plan-run-${workflow.planningRun}-review-${reviewRound}-${candidateRole}`,
             text: [
-              "너는 동등한 공동 기획자이자 독립 평가자다. 아래 상대 기획서를 rubric대로 냉정하게 평가하고, 기획자가 수정할 수 있는 구체적 근거 기반 반박을 쓴다. 상대의 자체 점수를 그대로 신뢰하거나 예의상 높게 주지 않는다.",
-              rubricPrompt, `평가 rubric 기준 자체점수: ${candidate.selfScore}/100`, `상대의 기획서:\n${candidate.markdown.slice(0, 18_000)}`,
+              "너는 동등한 공동 기획자이자 독립 평가자다. 필요하면 현재 웹에서 공식 심사표·사실 근거를 다시 확인하고 상대 기획서를 냉정하게 평가한다. 저자의 자체 점수는 공개하지 않는다. 공식 기준 항목·배점으로 채점하고 점수만큼이나 근거의 질을 본다. 반증이 해결되지 않았다면 점수를 올리지 않는다.",
+              rubricPrompt, `상대의 기획서:\n${candidate.markdown.slice(0, 18_000)}`,
               `독립 조사 근거:\n${researchContext.slice(0, 28_000)}`,
-              "JSON 객체만 반환: {\"criteria\":[고정 rubric 5항목의 name/weight/score/evidence],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 총점은 항목의 가중 평균으로 계산된다. 치명적인 근거 누락이나 허위 사실은 blockingIssues에 넣는다.",
+              `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
             ].join("\n\n"), planningGuide: guide, signal });
-          const review = parsePeerPlanReview(response.text, candidate.criteria, candidate.markdown);
+          const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown);
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
         }), "planning_peer_review_failed");
         for (const { reviewer, candidateRole, candidate, review, displayName } of reviews) {
+          const previousBlockers = new Set(candidate.blockingIssues.map(normalizeFinding));
+          candidate.repeatedBlockingIssues = review.blockingIssues.filter((issue) => previousBlockers.has(normalizeFinding(issue)));
           candidate.peerScore = weightedScore(review.criteria);
           candidate.feedback = review.feedback;
           candidate.blockingIssues = review.blockingIssues;
           sequence += 1;
           rounds.push({ role: reviewer === "iseol" ? "이설" : "구인윤",
-            text: `## ${sequence}차 · ${reviewer === "iseol" ? "이설" : "구인윤"} · ${candidateRole === "iseol" ? "이설" : "구인윤"} 안 상호 평가 · ${candidate.peerScore}/100 · ${displayName}\n\n${JSON.stringify(review).slice(0, 2_500)}` });
+            text: `## ${sequence}차 · ${reviewer === "iseol" ? "이설" : "구인윤"} · ${candidateRole === "iseol" ? "이설" : "구인윤"} 안 상호 평가 · ${candidate.peerScore}/100 · ${displayName}\n\n${JSON.stringify(review).slice(0, 900)}` });
         }
         const quality = candidates.map((candidate) => ({ candidate, gaps: planningArtifactGaps(candidate.markdown, isContest) }));
-        passing = quality.every(({ candidate, gaps }) => candidate.selfScore >= 90 && candidate.peerScore >= 90
+        const scoresAndEvidenceMet = quality.every(({ candidate, gaps }) => candidate.selfScore >= 90 && candidate.peerScore >= 90
           && candidate.blockingIssues.length === 0 && gaps.length === 0);
-        if (passing || reviewRound === PLAN_REVISION_ROUNDS) break;
+        passing = rubric.verified && scoresAndEvidenceMet;
+        if (scoresAndEvidenceMet) break;
 
-        const revisions = await settledMap(candidates.map(async (candidate) => {
+        const failing = quality.filter(({ candidate, gaps }) => candidate.selfScore < 90 || candidate.peerScore < 90
+          || candidate.blockingIssues.length > 0 || gaps.length > 0).map(({ candidate }) => candidate);
+        const revisions = await settledMap(failing.map(async (candidate) => {
           const peerRole = candidate.role === "iseol" ? "guinyoon" as const : "iseol" as const;
           const review = reviews.find((item) => item.candidateRole === candidate.role)!.review;
           const gaps = planningArtifactGaps(candidate.markdown, isContest);
-          const response = await input.codex.request({ workflow, persona: candidate.role, purpose: "plan",
+          const response = await input.codex.request({ workflow, persona: candidate.role,
             requestKey: `plan-run-${workflow.planningRun}-revise-${reviewRound + 1}-${candidate.role}`,
             text: [
-              "네가 작성한 기획서를 상대 봇의 구체적 반박에 답하면서 직접 수정하고, 이전보다 근거와 완성도를 높여라. 형식만 바꾸거나 점수만 올리지 않는다. 각 지적에 수용/부분수용/기각 및 근거를 기획서에 기록하고 남은 미해결 이견을 숨기지 않는다.",
-              `현재 자체 점수: ${candidate.selfScore}/100 · 상대 점수: ${candidate.peerScore}/100`,
+              "네가 작성한 기획서를 상대 봇의 구체적 반박에 답하면서 직접 수정하고, 이전보다 근거와 완성도를 높여라. 형식만 바꾸거나 점수만 올리지 않는다. 각 지적에 수용/부분수용/기각 및 근거를 기획서에 기록하고 남은 미해결 이견을 숨기지 않는다. 근거 없이 점수를 올리지 않는다.",
+              `현재 자체 모의점수: ${candidate.selfScore}/100 · 상대 모의점수: ${candidate.peerScore}/100`,
+              candidate.repeatedBlockingIssues.length ? `같은 차단 지적이 재검토에서도 남아 있다: ${JSON.stringify(candidate.repeatedBlockingIssues)}. 문구를 반복하지 말고 기획.md 10.2.1 원칙에 따라 핵심 원리를 바꾸는 대안 최대 2개를 내고 새 원문 근거를 검색해 비교하라. 필요한 경우 이 재작성 호출은 live web research를 사용한다.` : "",
               `문서 구조/근거 누락: ${gaps.join("; ") || "없음"}`, `상대 ${peerRole}의 평가: ${JSON.stringify(review)}`,
               `현재 기획서:\n${candidate.markdown.slice(0, 18_000)}`, `조사 근거:\n${researchContext.slice(0, 28_000)}`,
-              rubricPrompt, "JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[고정 rubric 5항목의 name/weight/score/evidence]}. 총점은 항목의 가중 평균으로 산출된다. 점수만 높이는 수정은 금지.",
-            ].join("\n\n"), planningGuide: guide, signal });
-          const parsed = parsePlanAuthorOutput(response.text, candidate.criteria);
+              rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
+            ].filter(Boolean).join("\n\n"), purpose: candidate.repeatedBlockingIssues.length ? "research" as const : "plan" as const,
+            planningGuide: guide, signal });
+          const parsed = parsePlanAuthorOutput(response.text, rubric.criteria);
           return { candidate, parsed, displayName: response.model.display_name };
         }), "planning_revision_failed");
         revisionRounds += 1;
@@ -178,21 +190,24 @@ export function createProjectWorkflowHandlers(input: {
           candidate.selfScore = weightedScore(parsed.criteria);
           sequence += 1;
           rounds.push({ role: candidate.role === "iseol" ? "이설" : "구인윤",
-            text: `## ${sequence}차 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · 반박 반영 재작성 · 자체 ${candidate.selfScore}/100 · ${displayName}\n\n${candidate.markdown.slice(0, 3_000)}` });
+            text: `## ${sequence}차 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · 반박 반영 재작성 · 자체 ${candidate.selfScore}/100 · ${displayName}\n\n${candidate.markdown.slice(0, 600)}` });
         }
       }
 
       const quality: ProjectWorkflowPlanningQuality = {
-        targetScore: 90, revisionRounds, passed: passing,
+        targetScore: 90, revisionRounds, rubricKind: rubric.kind, rubricVerified: rubric.verified, passed: passing,
         candidates: candidates.map((candidate) => ({ role: candidate.role, selfScore: candidate.selfScore,
           peerScore: candidate.peerScore, blockingIssues: Math.min(20, candidate.blockingIssues.length
             + planningArtifactGaps(candidate.markdown, isContest).length) })),
       };
       const finalPlans = candidates.map((candidate) => {
         const gaps = planningArtifactGaps(candidate.markdown, isContest);
-        const status = quality.passed ? "통과" : "추가 작성 필요";
-        const heading = `## ${quality.passed ? "완성" : "검토 중"} 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · 자체 ${candidate.selfScore}/100 · 상대 ${candidate.peerScore}/100 · ${status}`;
-        return `${heading}\n\n> 공통 기준 90점 · ${revisionRounds}회 수정 · 구조/근거 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 상대 지적: ${candidate.blockingIssues.length}\n\n${candidate.markdown}`;
+        const scoreAndEvidenceMet = candidate.selfScore >= 90 && candidate.peerScore >= 90
+          && candidate.blockingIssues.length === 0 && gaps.length === 0;
+        const status = quality.passed ? "통과" : scoreAndEvidenceMet ? "점수 충족 · 공식 기준 미확인/승인 대기" : "추가 작성 필요";
+        const rubricStatus = rubric.kind === "official" && rubric.verified ? `공식 심사표(${rubric.sourceUrls.join(", ")})` : "내부 보조기준 · 공식 심사표 미확인";
+        const heading = `## ${quality.passed ? "완성" : "검토 중"} 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · 자체 모의 ${candidate.selfScore}/100 · 상대 모의 ${candidate.peerScore}/100 · ${status}`;
+        return `${heading}\n\n> 기준: ${rubricStatus} · 목표 90 · ${revisionRounds}회 개선 · 구조/근거 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 blocking 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n${formatScoreTable(candidate.criteria)}\n\n${candidate.feedback.length ? `### 상대 피드백 및 미해결 이견\n${candidate.feedback.map((item) => `- ${item}`).join("\n")}` : ""}\n\n${candidate.markdown}`;
       });
       const text = `${rounds.map((round) => round.text).join("\n\n---\n\n")}\n\n## 기획안 채널 게시\n\n${finalPlans.join("\n\n---\n\n")}`;
       if (text.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
@@ -282,37 +297,74 @@ async function settledMap<T>(tasks: Array<Promise<T>>, errorCode: string): Promi
   return settled.map((item) => (item as PromiseFulfilledResult<T>).value);
 }
 
-function formatRubricPrompt(contest: boolean): string {
+export function resolvePlanningRubric(research: string, contest: boolean): PlanningRubric {
+  if (!contest) return { kind: "internal", verified: true, sourceUrls: [], criteria: INTERNAL_RUBRIC };
+  const sections = research.split(/\n\n---\n\n/u);
+  const found = sections.map((section) => {
+    const match = /OFFICIAL_RUBRIC_JSON\s*([\s\S]*?)\s*END_OFFICIAL_RUBRIC_JSON/u.exec(section);
+    if (!match?.[1]) return undefined;
+    try {
+      const value = parseJsonObject(match[1]) as Record<string, unknown>;
+      if (value.status !== "verified" || typeof value.sourceUrl !== "string" || !Array.isArray(value.criteria)) return undefined;
+      const source = new URL(value.sourceUrl);
+      const sourceIsCited = section.includes(source.href) || section.includes(source.href.replace(/\/$/u, ""));
+      if (source.protocol !== "https:" || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
+      const criteria = value.criteria.map((raw): PlanningRubricCriterion => {
+        if (!raw || typeof raw !== "object") throw new Error("invalid_rubric");
+        const criterion = raw as Record<string, unknown>;
+        if (typeof criterion.name !== "string" || criterion.name.trim().length < 2 || criterion.name.length > 180
+          || !Number.isInteger(criterion.weight) || (criterion.weight as number) < 1 || (criterion.weight as number) > 200
+          || typeof criterion.description !== "string" || criterion.description.trim().length < 4 || criterion.description.length > 1_000) throw new Error("invalid_rubric");
+        return { name: criterion.name.trim(), weight: criterion.weight as number, description: criterion.description.trim() };
+      });
+      if (new Set(criteria.map((item) => item.name)).size !== criteria.length) return undefined;
+      return { sourceUrl: source.href, criteria };
+    } catch { return undefined; }
+  }).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  if (found.length === 2 && sameOfficialRubric(found[0]!.criteria, found[1]!.criteria)) {
+    return { kind: "official", verified: true, sourceUrls: [...new Set(found.map((item) => item.sourceUrl))], criteria: found[0]!.criteria };
+  }
+  return { kind: "internal", verified: false, sourceUrls: [], criteria: INTERNAL_RUBRIC };
+}
+
+function sameOfficialRubric(left: PlanningRubricCriterion[], right: PlanningRubricCriterion[]): boolean {
+  return left.length === right.length && left.every((item, index) => item.name === right[index]?.name && item.weight === right[index]?.weight);
+}
+
+function formatRubricPrompt(rubric: PlanningRubric, contest: boolean): string {
+  const source = rubric.kind === "official" && rubric.verified
+    ? `공식 심사표 출처: ${rubric.sourceUrls.join(", ")}. 공식 원문 항목명·배점을 그대로 따른다.`
+    : "공식 심사표를 독립 조사에서 일치 확인하지 못했다. 아래 점수는 내부 보조 평가일 뿐 공식 심사 예상점수로 표현하지 않는다. 공식 점수로 PASS하지 않는다.";
   return [
-    "고정 자체/상대 평가 rubric: 100점 = 다섯 항목 각각 20% 가중치, 항목별 0~100점. criterion 이름은 다음 ID를 그대로 사용한다: "
-      + PLAN_RUBRIC.map(([id, label]) => `${id} (${label})`).join("; "),
-    "점수는 문서 안 근거 문장과 원문 URL에 연결한다. 사실이 미확인인 항목은 만점을 주지 않고 감점 근거를 적는다. 검증·사용자 조사·운영 승인을 실제 한 것처럼 점수화하지 않는다. 자체총점은 서버가 20%씩 가중 평균해 계산한다.",
+    rubric.kind === "official" ? "두 봇의 독립 조사에서 교차 확인된 공식 심사표. 공식 항목·점수 가중치는 임의 변경하거나 내부 항목과 섞지 않는다." : "내부 보조 평가 rubric. 공식 심사 기준이 확인되지 않아 아래를 공식 배점으로 주장하지 않는다.",
+    `평가 항목/공식 배점: ${rubric.criteria.map((item) => `${item.name} (${item.weight}점): ${item.description}`).join("; ")}. 항목별 점수는 0~100 비율로 입력하고 공식 배점 비율로 서버가 환산한다. 총점은 ${rubric.criteria.reduce((sum, item) => sum + item.weight, 0)}점 척도를 100으로 정규화한다.`,
+    source,
+    "점수 근거는 본문 문장과 같은 원문 URL로 연결한다. 사실 미확인 항목은 감점한다. 검증·사용자 조사·운영 승인을 실제 한 것처럼 점수화하지 않는다. 미해결 반증을 점수로 상쇄하지 않는다. 평가자는 저자의 기대 점수에 노출되지 않는다.",
     contest
-      ? "공식 공모 평가항목과 배점은 별도 표로 공식 출처 그대로 옮기고, 각 항목에 대한 예상 대응과 근거를 매핑한다. 공식 기준 표는 고정 자체평가 점수에 섞지 않는다. 공식 항목/배점을 확인하지 못하면 미확인으로 남긴다."
+      ? "공식 공모의 자격·제출·권리·마감은 점수와 별개인 하드 게이트로 검토한다. 공식 점수표는 기획안의 별도 표로 항목별 대응·공백을 매핑한다."
       : "사용자 요청/첨부 brief의 수용 기준과 한계를 별도 표로 매핑한다. 제공되지 않은 요구를 창작하지 않는다.",
   ].join("\n\n");
 }
 
-export function parsePlanAuthorOutput(raw: string, expectedCriteria?: PlanningCriterion[]): { planMarkdown: string; criteria: PlanningCriterion[] } {
+export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[]): { planMarkdown: string; criteria: PlanningCriterion[] } {
   const value = parseJsonObject(raw);
   if (!value || typeof value !== "object") throw new WorkflowStepError("planning_author_result_invalid", false);
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.planMarkdown !== "string" || candidate.planMarkdown.trim().length < 200 || candidate.planMarkdown.length > 18_000) {
     throw new WorkflowStepError("planning_author_result_invalid", false);
   }
-  const criteria = parseCriteria(candidate.criteria);
-  if (expectedCriteria) assertSameRubric(criteria, expectedCriteria);
+  const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertRubricEvidenceLinks(criteria, candidate.planMarkdown);
   return { planMarkdown: candidate.planMarkdown.trim(), criteria };
 }
 
-export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningCriterion[], planMarkdown: string): {
+export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string): {
   criteria: PlanningCriterion[]; feedback: string[]; blockingIssues: string[];
 } {
   const value = parseJsonObject(raw);
   if (!value || typeof value !== "object") throw new WorkflowStepError("planning_peer_review_invalid", false);
   const candidate = value as Record<string, unknown>;
-  const criteria = parseCriteria(candidate.criteria);
+  const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertSameRubric(criteria, expectedCriteria);
   assertRubricEvidenceLinks(criteria, planMarkdown);
   const feedback = boundedStringArray(candidate.feedback, 8, 1_500, 1);
@@ -331,8 +383,8 @@ function parseJsonObject(raw: string): unknown {
   }
 }
 
-function parseCriteria(value: unknown): PlanningCriterion[] {
-  if (!Array.isArray(value) || value.length !== PLAN_RUBRIC.length) throw new WorkflowStepError("planning_rubric_invalid", false);
+function parseCriteria(value: unknown, expected: PlanningRubricCriterion[]): PlanningCriterion[] {
+  if (!Array.isArray(value) || value.length !== expected.length) throw new WorkflowStepError("planning_rubric_invalid", false);
   const criteria = value.map((item): PlanningCriterion => {
     if (!item || typeof item !== "object") throw new WorkflowStepError("planning_rubric_invalid", false);
     const candidate = item as Record<string, unknown>;
@@ -340,21 +392,29 @@ function parseCriteria(value: unknown): PlanningCriterion[] {
       || typeof candidate.evidence !== "string" || candidate.evidence.trim().length < 8) {
       throw new WorkflowStepError("planning_rubric_invalid", false);
     }
-    return { name: candidate.name, weight: candidate.weight as number, score: candidate.score as number, evidence: candidate.evidence.trim() };
+    return { name: candidate.name, weight: candidate.weight as number, score: candidate.score as number, evidence: candidate.evidence.trim(),
+      description: typeof candidate.description === "string" ? candidate.description : "" };
   });
-  for (const [index, [name]] of PLAN_RUBRIC.entries()) {
-    if (criteria[index]?.name !== name || criteria[index]?.weight !== 20 || criteria[index]!.score < 0 || criteria[index]!.score > 100) {
+  for (const [index, rubricItem] of expected.entries()) {
+    if (criteria[index]?.name !== rubricItem.name || criteria[index]?.weight !== rubricItem.weight || criteria[index]!.score < 0 || criteria[index]!.score > 100) {
       throw new WorkflowStepError("planning_rubric_invalid", false);
     }
   }
-  if (new Set(criteria.map((item) => item.name)).size !== PLAN_RUBRIC.length) throw new WorkflowStepError("planning_rubric_invalid", false);
+  if (new Set(criteria.map((item) => item.name)).size !== expected.length) throw new WorkflowStepError("planning_rubric_invalid", false);
   return criteria;
 }
 
-function assertSameRubric(actual: PlanningCriterion[], expected: PlanningCriterion[]): void {
+function assertSameRubric(actual: PlanningCriterion[], expected: PlanningRubricCriterion[]): void {
   if (actual.length !== expected.length || actual.some((item, index) => item.name !== expected[index]?.name || item.weight !== expected[index]?.weight)) {
     throw new WorkflowStepError("planning_score_rubric_mismatch", false);
   }
+}
+
+function normalizeFinding(value: string): string { return value.trim().toLocaleLowerCase("ko-KR").replace(/[\\s\\p{P}]+/gu, ""); }
+
+function formatScoreTable(criteria: PlanningCriterion[]): string {
+  return ["### 항목별 모의 채점", "| 평가 항목 | 배점 | 모의 점수 | 근거 URL 및 반영 내용 |", "|---|---:|---:|---|"]
+    .concat(criteria.map((item) => `| ${item.name} | ${item.weight} | ${item.score}/100 | ${item.evidence.replace(/\\|/gu, "\\|")} |`)).join("\n");
 }
 
 function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string): void {
@@ -379,7 +439,9 @@ function boundedStringArray(value: unknown, maxItems: number, maxLength: number,
 }
 
 function weightedScore(criteria: PlanningCriterion[]): number {
-  return Math.round(criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100);
+  const totalWeight = criteria.reduce((sum, item) => sum + item.weight, 0);
+  if (totalWeight <= 0) throw new WorkflowStepError("planning_rubric_invalid", false);
+  return Math.round(criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / totalWeight);
 }
 
 /** Prevents a placeholder or uncited outline from being presented as an owner-ready plan. */

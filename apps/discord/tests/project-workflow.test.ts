@@ -29,7 +29,7 @@ function create(store: SQLiteProjectWorkflowStore, overrides: Partial<Parameters
   return workflow;
 }
 const planDigest = "a".repeat(64);
-const passingPlanningQuality = { targetScore: 90 as const, revisionRounds: 1, passed: true,
+const passingPlanningQuality = { targetScore: 90 as const, revisionRounds: 1, rubricKind: "official" as const, rubricVerified: true, passed: true,
   candidates: [{ role: "iseol" as const, selfScore: 95, peerScore: 94, blockingIssues: 0 },
     { role: "guinyoon" as const, selfScore: 93, peerScore: 95, blockingIssues: 0 }] };
 
@@ -132,6 +132,12 @@ test("safe steps advance once, failures consume a bounded retry budget, and exha
   assert.equal(workflow.status, "paused");
   assert.equal(workflow.autoMode, false);
   assert.equal(workflow.lastErrorCode, "temporary");
+}));
+
+test("worker failure codes preserve nested service error identifiers", () => withStore((store) => {
+  const workflow = create(store);
+  const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  assert.equal(store.failStep(workflow.id, claim.claimToken, workflow.version, "planning_peer_review_failed:planning_rubric_invalid", false, workflow.updatedAt + 2), "paused");
 }));
 
 test("completed event replay is idempotent and conflicting payload is rejected", () => withStore((store) => {

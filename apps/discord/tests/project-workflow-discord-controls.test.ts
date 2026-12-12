@@ -24,7 +24,7 @@ function create(store: SQLiteProjectWorkflowStore) {
 }
 
 function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
-  targetScore: 90, revisionRounds: 1, passed: true,
+  targetScore: 90, revisionRounds: 1, rubricKind: "official", rubricVerified: true, passed: true,
   candidates: [{ role: "iseol" as const, selfScore: 95, peerScore: 94, blockingIssues: 0 },
     { role: "guinyoon" as const, selfScore: 93, peerScore: 95, blockingIssues: 0 }],
 }) {
@@ -50,7 +50,7 @@ test("project workflow buttons encode and validate an exact version and supporte
 
 test("owner can request another planning pair from review, and approval stays hidden until both scores pass", () => withStore((store) => {
   let workflow = advanceToPlan(store, {
-    targetScore: 90, revisionRounds: 2, passed: false,
+    targetScore: 90, revisionRounds: 4, rubricKind: "official", rubricVerified: true, passed: false,
     candidates: [
       { role: "iseol", selfScore: 92, peerScore: 88, blockingIssues: 1 },
       { role: "guinyoon", selfScore: 89, peerScore: 91, blockingIssues: 0 },
