@@ -194,6 +194,44 @@ test("workflow planning routes research, debate, code, and review entirely throu
   }
 });
 
+test("planner repairs an invalid author schema and checkpoints both bot drafts", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-schema-repair-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-schema-repair", idempotencyKey: "brief:schema-repair", ownerId: "owner", guildId: "guild", title: "명함 교환 PWA", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const calls: string[] = [];
+    const rubric = resolvePlanningRubric("", false).criteria;
+    const planMarkdown = `사용자 문제, 카드 등록·검색·QR/vCard 교환, 개인정보의 브라우저 로컬 보관, 백업·복원, 오프라인 동작, 접근성 기준, 오류 복구와 검증 절차를 구체적으로 설명한다. ${"사용자 흐름과 실패 대안을 분리한다. ".repeat(8)} https://www.w3.org/TR/WCAG22/`;
+    const authorOutput = (role: string) => JSON.stringify({ planMarkdown: `${role} 독립 기획안\n${planMarkdown}`, criteria: rubric.map(({ name, weight }) => ({ name, weight, score: 92, evidence: `사용 흐름과 수용 기준 https://www.w3.org/TR/WCAG22/ (${name})` })) });
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# brief\n실제 명함 관리의 주요 작업, 개인정보, 접근성, 복원 테스트를 포함한다.",
+      codex: { request: async (request) => {
+        calls.push(request.requestKey);
+        if (request.purpose === "research") return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사\n브리프와 사용자 관점 ${"명함 저장·찾기·공유의 실패 조건. ".repeat(20)} https://www.w3.org/TR/WCAG22/` };
+        if (request.requestKey.endsWith("-draft-iseol")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: JSON.stringify({ planMarkdown: "짧음", criteria: [] }) };
+        if (request.requestKey.endsWith("-schema-repair")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: authorOutput("이설") };
+        if (request.requestKey.endsWith("-draft-guinyoon")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: authorOutput("구인윤") };
+        throw new Error(`unexpected_codex_request:${request.requestKey}`);
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    const result = await worker.processNext(2_000);
+    assert.equal(result.status, "completed");
+    const current = store.get(workflow.id)!;
+    assert.equal(current.stage, "debate");
+    assert.equal(current.planningSession?.phase, "review");
+    assert.deepEqual(current.planningSession?.candidates.map((candidate) => candidate.role), ["iseol", "guinyoon"]);
+    assert.ok(calls.some((key) => key === "plan-run-1-draft-iseol-schema-repair"));
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("planning artifact completeness rejects a placeholder and accepts a sourced contest plan", () => {
   assert.ok(planningArtifactGaps("후보 선정은 나중에 하고 자료가 필요하다.", true).length > 0);
   const complete = [

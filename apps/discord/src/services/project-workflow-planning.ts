@@ -478,11 +478,35 @@ async function requestPlanWithCitationRepair(
 ): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
   const allowNewResearchSources = request.purpose === "research" && request.requestKey.includes("-revise-");
   const first = await requestWithJsonSyntaxRepair(codex, request, await codex.request(request), "기획 초안");
-  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria, researchText, allowNewResearchSources), displayName: first.model.display_name }; }
+  let candidateText = first.text;
+  let displayName = first.model.display_name;
+  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName }; }
+  catch (error) {
+    if (error instanceof WorkflowStepError && error.code === "planning_author_result_invalid") {
+      const repairRequest = { ...request, requestKey: `${request.requestKey}-schema-repair`,
+        text: appendPlanSchemaRepairInstructions(request.text, first.text, expectedCriteria) };
+      const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 구조 보정");
+      candidateText = repaired.text;
+      displayName = repaired.model.display_name || displayName;
+    } else if (isInvalidRubric(error)) {
+      const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
+        text: appendRubricRepairInstructions(request.text, first.text, expectedCriteria, "기획 초안") };
+      const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 rubric 보정");
+      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources), displayName: repaired.model.display_name }; }
+      catch (repairError) {
+        if (!isMissingRubricCitation(repairError)) throw repairError;
+        return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText);
+      }
+    } else if (!isMissingRubricCitation(error)) {
+      throw error;
+    }
+  }
+
+  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName }; }
   catch (error) {
     if (isInvalidRubric(error)) {
       const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
-        text: appendRubricRepairInstructions(request.text, first.text, expectedCriteria, "기획 초안") };
+        text: appendRubricRepairInstructions(request.text, candidateText, expectedCriteria, "기획 초안") };
       const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 rubric 보정");
       try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources), displayName: repaired.model.display_name }; }
       catch (repairError) {
@@ -493,7 +517,22 @@ async function requestPlanWithCitationRepair(
     if (!isMissingRubricCitation(error)) throw error;
   }
 
-  return repairPlanCitations(codex, request, first.text, first.model.display_name, expectedCriteria, researchText);
+  return repairPlanCitations(codex, request, candidateText, displayName, expectedCriteria, researchText);
+}
+
+function appendPlanSchemaRepairInstructions(
+  requestText: string,
+  previousText: string,
+  expectedCriteria: PlanningRubricCriterion[],
+): string {
+  return [
+    requestText,
+    "[기획 JSON 구조 보정] 직전 응답은 필수 JSON 스키마를 충족하지 못했다. 직전 응답의 아이디어와 근거를 가능한 한 보존하되, 빠진 내용은 조사에 근거한 범위에서 완성한다.",
+    "Markdown 문안은 최소 200자, 최대 18,000자여야 한다. criteria는 반드시 아래 항목과 공식 weight를 각각 한 번씩 포함하고 score는 0~100 정수로 작성한다. evidence에는 Markdown 본문에 실제로 들어 있는 공개 출처 URL과 해당 근거를 적는다. 자체/상대 점수표를 본문에 포함하지 않는다.",
+    `필수 rubric: ${JSON.stringify(expectedCriteria.map(({ name, weight }) => ({ name, weight })))}`,
+    "JSON 객체 하나만 반환하고 Markdown code fence나 설명 문장을 덧붙이지 않는다. 형식: {\"planMarkdown\":\"완결된 기획서\",\"criteria\":[{\"name\":\"...\",\"weight\":0,\"score\":0,\"evidence\":\"...\"}]}",
+    `검증 실패한 기존 응답:\n${previousText.slice(0, 24_000)}`,
+  ].join("\n\n");
 }
 
 async function repairPlanCitations(
