@@ -61,7 +61,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-citation-repair")) { authorCitationRepairRequested = true; text = authorOutput(request.persona, 88); }
         else if (request.requestKey.includes("-review-0-iseol") && !peerCitationRepairRequested) {
           const invalid = JSON.parse(peerOutput(80)) as { criteria: Array<{ evidence: string }> };
-          invalid.criteria[0]!.evidence = "출처 확인 https://unrelated.example/evidence";
+          invalid.criteria[0]!.evidence = "조사에서만 확인한 링크 https://smartcity-ai.kr/score";
           text = JSON.stringify(invalid);
         }
         else if (request.requestKey.includes("-review-0-")) text = peerOutput(80);
@@ -120,11 +120,17 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(draftCalls.length, 3);
     assert.equal(authorCitationRepairRequested, true);
     assert.equal(peerCitationRepairRequested, true);
+    const peerCitationRepair = codexCalls.find((call) => call.requestKey.includes("-review-0-iseol-citation-repair"));
+    assert.ok(peerCitationRepair);
+    const allowedSourceList = peerCitationRepair.text.split("[자동 출처 보정]")[1]?.split("문서에 근거가 없으면")[0] ?? "";
+    assert.match(allowedSourceList, /https:\/\/smartcity-ai\.kr\/notice/u);
+    assert.doesNotMatch(allowedSourceList, /https:\/\/smartcity-ai\.kr\/score/u);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
     const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
-    assert.ok(citationRepairCalls.every((call) => call.text.includes("최소 한쪽") && call.text.includes("https://smartcity-ai.kr/notice")),
-      citationRepairCalls.map((call) => call.text.slice(-900)).join("\n---\n"));
+    const authorCitationRepairCall = citationRepairCalls.find((call) => !call.requestKey.includes("-review-"));
+    assert.ok(authorCitationRepairCall?.text.includes("최소 한쪽") && authorCitationRepairCall.text.includes("https://smartcity-ai.kr/notice"));
+    assert.ok(peerCitationRepair.text.includes("기획서와 독립 조사 양쪽에 실제로 있는 공통 URL"));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
