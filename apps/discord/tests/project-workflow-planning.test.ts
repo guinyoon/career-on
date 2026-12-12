@@ -144,6 +144,55 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
   assert.deepEqual(planningArtifactGaps(complete, true), []);
 });
 
+test("planning fails closed when citation repair still has no research-backed public source", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-citation-fail-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-citation-fail", idempotencyKey: "contest:citation-fail", ownerId: "owner", guildId: "guild", title: "공모전", source: { kind: "contest", ref: "contest-citation-fail" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const criteria = [
+      { name: "문제 해결 가능성", weight: 50, description: "문제와 근거" },
+      { name: "구체성", weight: 50, description: "구현과 검증" },
+    ];
+    const block = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/score", criteria });
+    const research = "## 이설 독립 조사\nhttps://smartcity-ai.kr/score\nOFFICIAL_RUBRIC_JSON\n" + block
+      + "\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nhttps://smartcity-ai.kr/score\nOFFICIAL_RUBRIC_JSON\n" + block + "\nEND_OFFICIAL_RUBRIC_JSON";
+    assert.equal(resolvePlanningRubric(research, true).verified, true);
+    const invalidMarkdown = ("미확인 근거와 계획 내용입니다. ".repeat(20)) + "\nhttps://example.invalid/source";
+    const invalidOutput = JSON.stringify({ planMarkdown: invalidMarkdown, criteria: criteria.map((item) => ({
+      ...item, score: 95, evidence: "근거 확인 https://example.invalid/source",
+    })) });
+    const calls: string[] = [];
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# planning guide",
+      codex: { request: async (request) => {
+        calls.push(request.requestKey);
+        return { model: { slug: "gpt-6-luna", display_name: "test" },
+          text: request.purpose === "research"
+            ? (request.persona === "iseol" ? "## 이설 독립 조사\n" + research.split("\n\n---\n\n")[0] : "## 구인윤 독립 조사\n" + research.split("\n\n---\n\n")[1])
+            : invalidOutput };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    const result = await worker.processNext(2_000);
+    assert.equal(result.status, "paused");
+    workflow = store.get(workflow.id)!;
+    assert.equal(workflow.status, "paused");
+    assert.equal(workflow.stage, "debate");
+    assert.equal(workflow.lastErrorCode, "planning_draft_failed:planning_rubric_source_missing");
+    assert.equal(workflow.planDigest, undefined);
+    assert.equal(workflow.planningQuality, undefined);
+    assert.equal(workflow.artifacts?.some((artifact) => artifact.stage === "debate"), false);
+    assert.equal(calls.filter((key) => key.includes("-citation-repair")).length, 2);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("research output is published under each independently authenticated bot role", () => {
   const contributions = splitResearchByRole([
     "## 이설 독립 조사 · Codex gpt-6-luna\n\n사용자 여정 자료와 가설",
@@ -162,19 +211,24 @@ test("author and peer scores preserve the official contest weights and link scor
     { name: "구체성", weight: 25, description: "기획 충실성과 구체성" },
     { name: "발전 가능성", weight: 30, description: "향후 발전 가능성" },
   ];
-  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://example.test/score", criteria });
+  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/score", criteria });
   const research = `## 이설 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON`;
   const rubric = resolvePlanningRubric(research, true);
   assert.equal(rubric.verified, true);
   assert.equal(rubric.criteria.reduce((sum, item) => sum + item.weight, 0), 100);
-  const scored = criteria.map((item) => ({ ...item, score: 90, evidence: `원문 근거와 대응 ${item.name} https://example.test/evidence` }));
-  const planMarkdown = `완결 계획서\nhttps://example.test/evidence\n`.repeat(10);
-  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria);
+  const scored = criteria.map((item) => ({ ...item, score: 90, evidence: `원문 근거와 대응 ${item.name} https://smartcity-ai.kr/evidence` }));
+  const planMarkdown = `완결 계획서\nhttps://smartcity-ai.kr/evidence\n`.repeat(10);
+  const researchWithEvidence = research + "\nhttps://smartcity-ai.kr/evidence";
+  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, researchWithEvidence);
   assert.equal(author.criteria.length, 4);
-  const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown);
+  const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown, researchWithEvidence);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
   const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria), /planning_rubric_source_missing/u);
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
+  const external = scored.map((item) => ({ ...item, evidence: "출처 표기 https://research.example.org/source" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.example.org/source", criteria: external }), rubric.criteria, researchWithEvidence + "\nhttps://research.example.org/source"), /planning_rubric_source_missing/u);
+  const privateSource = scored.map((item) => ({ ...item, evidence: "외부 확인 https://127.0.0.1/private" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://127.0.0.1/private", criteria: privateSource }), rubric.criteria, researchWithEvidence + "\nhttps://127.0.0.1/private"), /planning_rubric_source_missing/u);
   assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: scored.map((item) => ({ ...item, weight: 100 })), feedback: ["반례"], blockingIssues: [] }), rubric.criteria, planMarkdown), /planning_rubric_invalid|planning_score_rubric_mismatch/u);
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: "짧음", criteria: scored }), rubric.criteria), /planning_author_result_invalid/u);
   assert.equal(resolvePlanningRubric("official criteria not found", true).verified, false);

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import type { ProjectWorkflow, ProjectWorkflowPlanningQuality, ProjectWorkflowStage } from "./project-workflow.js";
 import { WorkflowStepError, type ProjectWorkflowHandlers } from "./project-workflow-worker.js";
 import { readPlanningBrief } from "./planning-brief.js";
@@ -117,7 +118,7 @@ export function createProjectWorkflowHandlers(input: {
             rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 전체:\n${researchContext}`, priorNote,
             `JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"기획서 본문에 실제 있는 근거 문장과 URL"}`).join(", ")}]}. 공식 기준의 항목명·배점을 그대로 쓴다. 각 항목의 자체 점수는 공식 세부 기준에 따라 매기고 점수는 서버가 공식 배점 비율로 계산한다. 계획서 Markdown 안에는 채점 점수표를 넣지 않는다. 근거 없이 90점을 부여하지 않는다.`,
           ].filter(Boolean).join("\n\n"), planningGuide: guide, signal };
-        const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria);
+        const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
         const candidate: PlanningCandidate = { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: weightedScore(parsed.criteria),
           peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [] };
         rounds.push({ role: role === "iseol" ? "이설" : "구인윤", text: `## ${role === "iseol" ? 1 : 2}차 · ${role === "iseol" ? "이설" : "구인윤"} · 독립 기획 초안 · 자체 ${candidate.selfScore}/100\n\n${candidate.markdown.slice(0, 600)}` });
@@ -144,7 +145,7 @@ export function createProjectWorkflowHandlers(input: {
               `독립 조사 근거:\n${researchContext.slice(0, 28_000)}`,
               `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
             ].join("\n\n"), planningGuide: guide, signal };
-          const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown);
+          const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext);
           const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown);
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
         }), "planning_peer_review_failed");
@@ -181,7 +182,7 @@ export function createProjectWorkflowHandlers(input: {
               rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
             ].filter(Boolean).join("\n\n"), purpose: candidate.repeatedBlockingIssues.length ? "research" as const : "plan" as const,
             planningGuide: guide, signal };
-          const { parsed, displayName } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria);
+          const { parsed, displayName } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
           return { candidate, parsed, displayName };
         }), "planning_revision_failed");
         revisionRounds += 1;
@@ -309,7 +310,7 @@ export function resolvePlanningRubric(research: string, contest: boolean): Plann
       if (value.status !== "verified" || typeof value.sourceUrl !== "string" || !Array.isArray(value.criteria)) return undefined;
       const source = new URL(value.sourceUrl);
       const sourceIsCited = section.includes(source.href) || section.includes(source.href.replace(/\/$/u, ""));
-      if (source.protocol !== "https:" || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
+      if (!isPublicHttpsSource(source) || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
       const criteria = value.criteria.map((raw): PlanningRubricCriterion => {
         if (!raw || typeof raw !== "object") throw new Error("invalid_rubric");
         const criterion = raw as Record<string, unknown>;
@@ -347,7 +348,7 @@ function formatRubricPrompt(rubric: PlanningRubric, contest: boolean): string {
   ].join("\n\n");
 }
 
-export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[]): { planMarkdown: string; criteria: PlanningCriterion[] } {
+export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[], researchText?: string): { planMarkdown: string; criteria: PlanningCriterion[] } {
   const value = parseJsonObject(raw);
   if (!value || typeof value !== "object") throw new WorkflowStepError("planning_author_result_invalid", false);
   const candidate = value as Record<string, unknown>;
@@ -355,11 +356,11 @@ export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRub
     throw new WorkflowStepError("planning_author_result_invalid", false);
   }
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, candidate.planMarkdown);
+  assertRubricEvidenceLinks(criteria, candidate.planMarkdown, researchText);
   return { planMarkdown: candidate.planMarkdown.trim(), criteria };
 }
 
-export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string): {
+export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText?: string): {
   criteria: PlanningCriterion[]; feedback: string[]; blockingIssues: string[];
 } {
   const value = parseJsonObject(raw);
@@ -367,7 +368,7 @@ export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubri
   const candidate = value as Record<string, unknown>;
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertSameRubric(criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, planMarkdown);
+  assertRubricEvidenceLinks(criteria, planMarkdown, researchText);
   const feedback = boundedStringArray(candidate.feedback, 8, 1_500, 1);
   const blockingIssues = boundedStringArray(candidate.blockingIssues, 20, 1_500);
   return { criteria, feedback, blockingIssues };
@@ -377,16 +378,17 @@ async function requestPlanWithCitationRepair(
   codex: ProjectWorkflowCodex,
   request: ProjectWorkflowCodexRequest,
   expectedCriteria: PlanningRubricCriterion[],
+  researchText: string,
 ): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
   const first = await codex.request(request);
-  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria), displayName: first.model.display_name }; }
+  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria, researchText), displayName: first.model.display_name }; }
   catch (error) {
     if (!isMissingRubricCitation(error)) throw error;
   }
 
   const repaired = await codex.request({ ...request, requestKey: `${request.requestKey}-citation-repair`,
     text: `${request.text}\n\n[자동 형식 보정] 직전 응답은 rubric 각 항목의 evidence URL이 planMarkdown 본문/출처 목록에 실제로 포함되지 않아 검증에 실패했다. 공식 rubric 항목명·배점, 사실 판단, 점수는 바꾸지 말고 전체 JSON을 다시 반환하라. 각 criteria.evidence에는 planMarkdown 안에 실제로 적은, 해당 판단을 직접 뒷받침하는 URL을 그대로 복사한다. planMarkdown의 참고자료에도 같은 URL을 추가한다. 원문에서 확인하지 못한 URL이나 근거는 만들지 말고, 근거를 찾지 못하면 점수를 낮추고 미확인으로 명시한다. 보정 후에도 출처 연결을 확인할 수 없으면 성공한 것처럼 꾸미지 말고 그 항목의 evidence에 "미확인: 본문에 연결할 원문 근거 없음"이라고 적는다.` });
-  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria), displayName: repaired.model.display_name };
+  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText), displayName: repaired.model.display_name };
 }
 
 async function requestPeerReviewWithCitationRepair(
@@ -394,16 +396,17 @@ async function requestPeerReviewWithCitationRepair(
   request: ProjectWorkflowCodexRequest,
   expectedCriteria: PlanningRubricCriterion[],
   planMarkdown: string,
+  researchText: string,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
   const first = await codex.request(request);
-  try { parsePeerPlanReview(first.text, expectedCriteria, planMarkdown); return first; }
+  try { parsePeerPlanReview(first.text, expectedCriteria, planMarkdown, researchText); return first; }
   catch (error) {
     if (!isMissingRubricCitation(error)) throw error;
   }
 
   const repaired = await codex.request({ ...request, requestKey: `${request.requestKey}-citation-repair`,
     text: `${request.text}\n\n[자동 형식 보정] 직전 평가의 evidence가 평가 대상 기획서에 실제로 있는 URL을 인용하지 않아 검증에 실패했다. 평가 대상 문서의 참고자료와 근거 문장을 다시 확인하고, 각 evidence에 문서에 그대로 존재하는 가장 직접적인 URL을 복사하라. 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 문서에 없는 근거가 있는 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` });
-  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown);
+  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText);
   return repaired;
 }
 
@@ -456,18 +459,31 @@ function formatScoreTable(criteria: PlanningCriterion[]): string {
     .concat(criteria.map((item) => `| ${item.name} | ${item.weight} | ${item.score}/100 | ${item.evidence.replace(/\\|/gu, "\\|")} |`)).join("\n");
 }
 
-function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string): void {
+function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string): void {
   const documentUrls = new Set(extractHttpUrls(markdown));
-  if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => documentUrls.has(url)))) {
+  const researchUrls = researchText === undefined ? undefined : new Set(extractHttpUrls(researchText));
+  if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => documentUrls.has(url)
+    && (researchUrls === undefined || researchUrls.has(url))))) {
     throw new WorkflowStepError("planning_rubric_source_missing", false);
   }
 }
 
 function extractHttpUrls(value: string): string[] {
   return (value.match(/https?:\/\/[^\s)\]>]+/giu) ?? []).flatMap((raw) => {
-    try { return [new URL(raw.replace(/[.,;]+$/u, "")).href]; }
+    try {
+      const url = new URL(raw.replace(/[.,;]+$/u, ""));
+      return isPublicHttpsSource(url) ? [url.href] : [];
+    }
     catch { return []; }
   });
+}
+
+function isPublicHttpsSource(url: URL): boolean {
+  const host = url.hostname.toLocaleLowerCase("en-US").replace(/^\[|\]$/gu, "");
+  return url.protocol === "https:" && !url.username && !url.password && host.includes(".") && isIP(host) === 0
+    && !/(?:^|\.)(?:localhost|local|internal|lan|test|example|invalid)(?:\.|$)/u.test(host)
+    && !/\.onion$/u.test(host)
+    && ![...url.searchParams.keys()].some((key) => /(?:token|secret|password|passwd|auth|session|signature|^sig$|^key$|^code$)/iu.test(key));
 }
 
 function boundedStringArray(value: unknown, maxItems: number, maxLength: number, minimum = 0): string[] {
