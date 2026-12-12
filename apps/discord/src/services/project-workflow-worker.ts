@@ -122,11 +122,11 @@ export class ProjectWorkflowWorker {
     }
   }
 
-  private fail(workflow: ProjectWorkflow, claimToken: string, errorCode: string, retryable: boolean, now: number): ProjectWorkflowRunResult {
+  private async fail(workflow: ProjectWorkflow, claimToken: string, errorCode: string, retryable: boolean, now: number): Promise<ProjectWorkflowRunResult> {
     const outcome = this.store.failStep(workflow.id, claimToken, workflow.version, errorCode, retryable, now);
     if (outcome === "stale") return { status: "stale", workflowId: workflow.id };
     const current = this.store.get(workflow.id);
-    if (current) void this.notify(current);
+    if (current) await this.notify(current);
     return outcome === "retry"
       ? { status: "retry", workflowId: workflow.id, errorCode }
       : { status: "paused", workflowId: workflow.id, errorCode };
