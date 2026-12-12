@@ -20,7 +20,12 @@ export class RoleTaskCodexWorkflowRouter {
     const stage = input.purpose === "research" ? "research" : workflow.stage;
     if (input.purpose === "review" && (!workflow.approvedPlanDigest || workflow.approvedPlanVersion === undefined)) throw new RoleTaskError("approved_plan_missing");
     if (!/^[A-Za-z0-9._:-]{1,120}$/u.test(input.requestKey)) throw new RoleTaskError("invalid_workflow_request_key");
-    const idempotencyKey = createHash("sha256").update([workflow.id, workflow.version, input.requestKey, input.purpose, input.persona].join("\0")).digest("hex");
+    // A reclaimed workflow step may have the same version after a coordinator restart,
+    // while its prompt or prior task result has changed. Bind the role task to the
+    // unique workflow claim so retries never collide with work from a prior claim.
+    const idempotencyKey = createHash("sha256").update([
+      workflow.id, workflow.version, workflow.lease?.claimToken ?? "unleased", input.requestKey, input.purpose, input.persona,
+    ].join("\0")).digest("hex");
     const now = this.now();
     const workerRole = input.persona;
     const task = this.ledger.enqueue({ role: workerRole, kind: "codex.workflow", workflowId: workflow.id,

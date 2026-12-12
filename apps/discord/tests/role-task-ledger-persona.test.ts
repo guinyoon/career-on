@@ -56,7 +56,8 @@ test("Codex research-purpose review requests can run during the debate stage", a
   try {
     const router = new RoleTaskCodexWorkflowRouter(ledger, () => 10_000, 1, 10_000);
     const workflow = { id: "workflow-0001", ownerId: "12345678901234567", status: "running", stopRequested: false,
-      stage: "debate", version: 1, updatedAt: 10_000 } as unknown as ProjectWorkflow;
+      stage: "debate", version: 1, updatedAt: 10_000,
+      lease: { workerId: "first-coordinator", claimToken: "claim-before-restart", expiresAt: 20_000 } } as unknown as ProjectWorkflow;
     const request = router.request({ workflow, purpose: "research", persona: "iseol", requestKey: "peer-review-0",
       text: "Evaluate the peer plan with web research.", signal: new AbortController().signal })
       .then((value) => ({ value }), (error: unknown) => ({ error }));
@@ -70,6 +71,23 @@ test("Codex research-purpose review requests can run during the debate stage", a
     const outcome = await request;
     assert.ok("value" in outcome, "debate-stage research task should return the reviewer response");
     if ("value" in outcome) assert.equal(outcome.value.text, "peer review complete");
+
+    // A coordinator restart can reclaim the same workflow version with a new
+    // prompt. The fresh claim must get a new task key instead of colliding with
+    // the prior request's payload in the durable role-task ledger.
+    const retry = router.request({ workflow: { ...workflow,
+      lease: { workerId: "restarted-coordinator", claimToken: "claim-after-restart", expiresAt: 20_000 } },
+      purpose: "research", persona: "iseol", requestKey: "peer-review-0",
+      text: "Updated review prompt after the coordinator restart.", signal: new AbortController().signal })
+      .then((value) => ({ value }), (error: unknown) => ({ error }));
+    const retryTask = ledger.claimNext("iseol", "restarted-worker", 10_002, 2_000);
+    assert.ok(retryTask, "a new workflow claim should enqueue a fresh task");
+    assert.equal(retryTask.payload.prompt, "Updated review prompt after the coordinator restart.");
+    ledger.settle({ id: retryTask.id, role: retryTask.role, workerId: "restarted-worker", leaseToken: retryTask.leaseToken,
+      state: "completed", now: 10_003, result: { model: "gpt-6-luna", text: "restarted review complete" } });
+    const retryOutcome = await retry;
+    assert.ok("value" in retryOutcome, "reclaimed workflow must not fail with idempotency_key_reused");
+    if ("value" in retryOutcome) assert.equal(retryOutcome.value.text, "restarted review complete");
   } finally {
     ledger.close();
   }
