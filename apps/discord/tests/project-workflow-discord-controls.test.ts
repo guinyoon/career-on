@@ -23,13 +23,17 @@ function create(store: SQLiteProjectWorkflowStore) {
   return store.setControlMessage(workflow.id, workflow.ownerId, workflow.version, "control-message-1", 102);
 }
 
-function advanceToPlan(store: SQLiteProjectWorkflowStore) {
+function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
+  targetScore: 90, revisionRounds: 1, passed: true,
+  candidates: [{ role: "iseol" as const, selfScore: 95, peerScore: 94, blockingIssues: 0 },
+    { role: "guinyoon" as const, selfScore: 93, peerScore: 95, blockingIssues: 0 }],
+}) {
   let workflow = create(store);
   for (const [stage, next, event] of [["research", "debate", "r"], ["debate", "plan_approval", "d"]] as const) {
     const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
     assert.equal(workflow.stage, stage);
     store.completeStep(workflow.id, claim.claimToken, workflow.version, {
-      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputDigest: "a".repeat(64) } : {}), now: workflow.updatedAt + 2,
+      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputText: "## 기획안 두 개\n이설 / 구인윤", planningQuality: quality } : {}), now: workflow.updatedAt + 2,
     });
     workflow = store.get(workflow.id)!;
   }
@@ -42,6 +46,28 @@ test("project workflow buttons encode and validate an exact version and supporte
   assert.deepEqual(parseProjectWorkflowButtonId(id), { workflowId: workflow.id, version: workflow.version, action: "stop" });
   assert.equal(parseProjectWorkflowButtonId("pwf:v1:bad:id:stop"), null);
   assert.deepEqual(projectWorkflowCard(workflow).components[0]?.components.map((button) => button.data.label), ["자동 진행 중지"]);
+}));
+
+test("owner can request another planning pair from review, and approval stays hidden until both scores pass", () => withStore((store) => {
+  let workflow = advanceToPlan(store, {
+    targetScore: 90, revisionRounds: 2, passed: false,
+    candidates: [
+      { role: "iseol", selfScore: 92, peerScore: 88, blockingIssues: 1 },
+      { role: "guinyoon", selfScore: 89, peerScore: 91, blockingIssues: 0 },
+    ],
+  });
+  const card = projectWorkflowCard(workflow);
+  assert.deepEqual(card.components[0]?.components.map((button) => button.data.label), ["더 작성하기"]);
+  assert.throws(() => applyProjectWorkflowButton({ store, customId: projectWorkflowButtonId(workflow, "approve-plan"), actorId: "owner", guildId: "guild", now: 300 }), /planning_quality_below_threshold/u);
+  const priorArtifacts = workflow.artifacts?.length ?? 0;
+  const id = projectWorkflowButtonId(workflow, "more-plans");
+  assert.deepEqual(parseProjectWorkflowButtonId(id), { workflowId: workflow.id, version: workflow.version, action: "more-plans" });
+  workflow = applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild", now: 301 });
+  assert.equal(workflow.stage, "debate");
+  assert.equal(workflow.status, "running");
+  assert.equal(workflow.planningRun, 2);
+  assert.equal(workflow.artifacts?.length, priorArtifacts);
+  assert.throws(() => applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild", now: 302 }), /stale_workflow_version/u);
 }));
 
 test("workflow button actions are owner, guild, and version bound; stop fences the worker", () => withStore((store) => {

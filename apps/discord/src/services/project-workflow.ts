@@ -18,6 +18,24 @@ const sourceSchema = z.object({
   sha256: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 }).strict();
 
+export const projectWorkflowPlanningQualitySchema = z.object({
+  targetScore: z.literal(90),
+  revisionRounds: z.number().int().min(0).max(3),
+  passed: z.boolean(),
+  candidates: z.array(z.object({
+    role: z.enum(["iseol", "guinyoon"]), selfScore: z.number().int().min(0).max(100),
+    peerScore: z.number().int().min(0).max(100), blockingIssues: z.number().int().min(0).max(20),
+  }).strict()).length(2),
+}).strict().superRefine((quality, ctx) => {
+  if (new Set(quality.candidates.map((item) => item.role)).size !== 2) {
+    ctx.addIssue({ code: "custom", path: ["candidates"], message: "planning_quality_requires_both_roles" });
+  }
+  const scoresPass = quality.candidates.every((item) => item.selfScore >= quality.targetScore
+    && item.peerScore >= quality.targetScore && item.blockingIssues === 0);
+  if (quality.passed !== scoresPass) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
+});
+export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
+
 export interface ProjectWorkflow {
   id: string;
   idempotencyKey: string;
@@ -36,6 +54,8 @@ export interface ProjectWorkflow {
   channels?: Record<string, string>;
   planVersion?: string;
   planDigest?: string;
+  planningRun: number;
+  planningQuality?: ProjectWorkflowPlanningQuality;
   approvedPlanVersion?: string;
   approvedPlanDigest?: string;
   approvedPlanAt?: number;
@@ -67,6 +87,7 @@ export interface ProjectWorkflowStepResult {
   outputDigest?: string;
   outputText?: string;
   planVersion?: string;
+  planningQuality?: ProjectWorkflowPlanningQuality;
   now?: number;
 }
 
@@ -144,6 +165,7 @@ export class SQLiteProjectWorkflowStore {
         stage: "research",
         version: 1,
         autoMode: true,
+        planningRun: 1,
         attempts: 0,
         stopRequested: false,
         transitions: [],
@@ -291,6 +313,7 @@ export class SQLiteProjectWorkflowStore {
       outputDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
       outputText: z.string().min(1).max(100_000).optional(),
       planVersion: z.string().trim().min(1).max(120).optional(),
+      planningQuality: projectWorkflowPlanningQualitySchema.optional(),
       now: z.number().int().nonnegative().default(Date.now()),
     }).strict().parse(result);
     return this.exclusive(() => {
@@ -309,6 +332,7 @@ export class SQLiteProjectWorkflowStore {
       if (workflow.status !== "running" || !workflow.autoMode || workflow.stopRequested) return false;
       if (workflow.version !== expectedVersion || workflow.lease?.claimToken !== claimToken) return false;
       if (!allowedTransitions[workflow.stage].has(parsed.nextStage)) throw new Error("workflow_transition_not_allowed");
+      if (parsed.nextStage === "plan_approval" && !parsed.planningQuality) throw new Error("planning_quality_missing");
       const transition = { eventId: parsed.eventId, from: workflow.stage, to: parsed.nextStage, outputRef: parsed.outputRef, digest };
       const awaitingOwner = parsed.nextStage === "plan_approval";
       const complete = parsed.nextStage === "done";
@@ -318,6 +342,7 @@ export class SQLiteProjectWorkflowStore {
         status: awaitingOwner ? "awaiting_owner" : complete ? "done" : "running",
         autoMode: awaitingOwner || complete ? false : workflow.autoMode,
         ...(parsed.nextStage === "plan_approval" ? { planVersion: parsed.planVersion ?? `plan-${workflow.version + 1}`, planDigest: digest } : {}),
+        ...(parsed.nextStage === "plan_approval" ? { planningQuality: parsed.planningQuality } : {}),
         attempts: 0,
         troubleshootingRounds: parsed.nextStage === "troubleshooting" ? (workflow.troubleshootingRounds ?? 0) + 1 : workflow.troubleshootingRounds ?? 0,
         lastErrorCode: undefined,
@@ -388,9 +413,24 @@ export class SQLiteProjectWorkflowStore {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
       if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("plan_not_awaiting_approval");
       if (workflow.planVersion !== planVersion || workflow.planDigest !== planDigest) throw new Error("plan_digest_mismatch");
+      if (!workflow.planningQuality?.passed) throw new Error("planning_quality_below_threshold");
       const next = { ...workflow, stage: "development_approval" as const, status: "awaiting_owner" as const,
         approvedPlanVersion: planVersion, approvedPlanDigest: planDigest, approvedPlanAt: now,
         autoMode: false, version: workflow.version + 1, updatedAt: now };
+      this.save(next);
+      return structuredClone(next);
+    });
+  }
+
+  startMorePlanning(ownerId: string, id: string, expectedVersion: number, now = Date.now()): ProjectWorkflow {
+    return this.exclusive(() => {
+      const workflow = this.requireCurrent(id, ownerId, expectedVersion);
+      if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("workflow_more_plans_not_available");
+      const next: ProjectWorkflow = { ...workflow, stage: "debate", status: "running", autoMode: true,
+        stopRequested: false, planningRun: (workflow.planningRun ?? 1) + 1, planningQuality: undefined,
+        planVersion: undefined, planDigest: undefined, approvedPlanVersion: undefined, approvedPlanDigest: undefined,
+        approvedPlanAt: undefined, attempts: 0, retryAt: undefined, lease: undefined,
+        version: workflow.version + 1, updatedAt: now };
       this.save(next);
       return structuredClone(next);
     });

@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, planningArtifactGaps } from "../src/services/project-workflow-planning.js";
-import { splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
+import { createProjectWorkflowHandlers, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps } from "../src/services/project-workflow-planning.js";
+import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
@@ -18,10 +18,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
     workflow = store.attachBrief(workflow.id, "owner", workflow.version, { filename: "brief.md", text: brief, sha256: createHash("sha256").update(brief).digest("hex") }, 101);
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 102);
     workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 103);
-    const codexCalls: Array<{ purpose: string; persona: string; requestKey: string; text: string }> = [];
+    const codexCalls: Array<{ purpose: string; persona: string; requestKey: string; text: string; planningGuide?: string }> = [];
     const codeCalls: string[] = [];
-    const completePlan = [
-      "최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.",
+    const completePlan = (role: string) => [
+      `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
       "도입 희망 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 적용 도시 세종.",
       "문제와 근거: 공식 공고의 돌봄 공백 진술은 공모 범위 FACT다. 지역별 실제 수요 크기는 미확인이다.",
       "대안 비교와 선정 이유: 현행 유지, 비AI 연락망, AI 위험신호 분류를 비교해 AI는 우선순위 보조에만 제한한다.",
@@ -32,19 +32,26 @@ test("workflow planning routes research, debate, code, and review entirely throu
       "기본정보, 도시 문제, AI 아이디어, 실현가능성, 기대효과, 참고자료와 AI 사용 표기 양식 각 항목을 작성한다. 글자수 제한은 접수 화면 재확인 대기다.",
       "G0 HOLD(접수 화면 글자수 확인 대기), G1 PASS(문제 근거), G2 HOLD(기존 사업 대조 추가), G3 HOLD(합성 자료 검증만 설계), G4 HOLD(오너 최종 확인 필요).",
       "운영 주체는 미확인 기관이며 실제 데이터 권한과 라이선스도 미확인이다. 위험과 중단 기준은 잘못된 경보의 사람 확인이다.",
-      "반론 처리: 이설의 개인정보 지적은 수용해 AI 자동판단 대신 사람 확인으로 수정한다. 해결되지 않은 이견은 기록한다.",
+      "반론 처리: 상대 봇의 개인정보 지적은 수용해 AI 자동판단 대신 사람 확인으로 수정한다. 해결되지 않은 이견은 기록한다.",
       "미확인: 세종 내 기존 사업 중복. 가정: 참여자 동의와 안전한 검토 절차를 확보한다.",
       "출처: https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
     ].join("\n");
+    const rubric = ["problem_evidence", "need_fit", "originality", "feasibility_operations", "validation_risk"];
+    const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map((name) => ({ name, weight: 20, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
+    const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map((name) => ({ name, weight: 20, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
     const handlers = createProjectWorkflowHandlers({
       planningGuide: async () => "# 기획-v4.1 test guide\nG0, Double Diamond, STEP 1~8",
       codex: { request: async (request) => {
         codexCalls.push(request);
-        return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: request.purpose === "review"
-          ? `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`
-          : request.requestKey === "debate-final-revision" ? completePlan
-            : request.requestKey === "debate-4" ? "후보를 나중에 고른다."
-              : `synthetic-${request.persona}-${codexCalls.length}` };
+        let text = "";
+        if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
+        else if (request.purpose === "research") text = `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사 · Codex\n\nFACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice`;
+        else if (request.requestKey.includes("-draft-")) text = authorOutput(request.persona, 88);
+        else if (request.requestKey.includes("-review-0-")) text = peerOutput(86);
+        else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
+        else if (request.requestKey.includes("-review-1-")) text = peerOutput(93);
+        else text = authorOutput(request.persona, 94);
+        return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text };
       } },
       codeTask: async ({ mode }) => { codeCalls.push(mode); return { ref: `codex:${mode}`, text: `synthetic ${mode} result` }; },
     });
@@ -55,26 +62,25 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.match(codexCalls[0]!.text, /brief\.md/u);
     assert.equal((await worker.processNext(2_000)).status, "awaiting_owner");
     workflow = store.get(workflow.id)!;
-    assert.deepEqual(codexCalls.map((call) => call.purpose), ["research", "research", "plan", "plan", "plan", "plan", "plan"]);
+    assert.deepEqual(codexCalls.map((call) => call.purpose), ["research", "research", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan"]);
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.deepEqual(codexCalls.slice(2, 6).map((call) => call.persona), ["iseol", "guinyoon", "iseol", "guinyoon"]);
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("동등하다")));
     assert.ok(codexCalls.slice(0, 2).every((call) => call.planningGuide?.includes("G0")));
-    assert.ok(codexCalls[2]!.text.includes("첫 번째 동등 기획자"));
-    assert.ok(codexCalls[3]!.text.includes("두 번째 동등 기획자"));
-    assert.ok(!codexCalls[2]!.text.includes("## 1차 · 이설"));
-    assert.ok(codexCalls[4]!.text.includes("양쪽 독립 초안"));
-    assert.ok(codexCalls[5]!.text.includes("이설의 교차검토·재설계"));
-    assert.ok(codexCalls[5]!.text.includes("반론별 수용/부분수용/기각"));
-    assert.ok(codexCalls[0]!.text.includes("FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN"));
-    assert.equal(codexCalls[2]?.requestKey, "debate-1");
-    assert.equal(codexCalls[3]?.requestKey, "debate-2");
-    assert.equal(codexCalls[4]?.requestKey, "debate-3");
-    assert.equal(codexCalls[5]?.requestKey, "debate-4");
-    assert.equal(codexCalls.at(-1)?.requestKey, "debate-final-revision");
-    assert.match(codexCalls.at(-1)!.text, /선택한 공식 서비스 번호·이름/u);
+    assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN")));
+    const draftCalls = codexCalls.filter((call) => call.requestKey.includes("-draft-"));
+    assert.equal(draftCalls.length, 2);
+    assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
+    assert.ok(codexCalls.filter((call) => call.purpose !== "review" && call.requestKey.includes("-plan-")).every((call) => call.planningGuide?.includes("G0")));
     assert.equal(workflow.artifacts?.filter((artifact) => artifact.stage === "debate").length, 1);
     assert.ok(workflow.planDigest);
+    assert.equal(workflow.planningQuality?.passed, true);
+    assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 통과"));
+    assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
     workflow = store.startDevelopment("owner", workflow.id, workflow.version, workflow.approvedPlanDigest!, 2_200);
@@ -115,4 +121,28 @@ test("research output is published under each independently authenticated bot ro
     { role: "iseol", text: "사용자 여정 자료와 가설" },
     { role: "guinyoon", text: "기관 운영 자료와 가설" },
   ]);
+});
+
+test("author and peer scores use the same fixed, evidence-bearing five-part rubric", () => {
+  const names = ["problem_evidence", "need_fit", "originality", "feasibility_operations", "validation_risk"];
+  const criteria = names.map((name) => ({ name, weight: 20, score: 90, evidence: `원문 근거와 대응 ${name} https://example.test/evidence` }));
+  const planMarkdown = `완결 계획서\nhttps://example.test/evidence\n`.repeat(10);
+  const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria }));
+  assert.equal(author.criteria.length, 5);
+  const peer = parsePeerPlanReview(JSON.stringify({ criteria, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), author.criteria, planMarkdown);
+  assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
+  const unsupported = criteria.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported })), /planning_rubric_source_missing/u);
+  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: criteria.map((item) => ({ ...item, weight: 100 })), feedback: ["반례"], blockingIssues: [] }), author.criteria, planMarkdown), /planning_rubric_invalid|planning_score_rubric_mismatch/u);
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: "짧음", criteria })), /planning_author_result_invalid/u);
+});
+
+test("both final plans are extracted separately for role-owned specification channel posts", () => {
+  const contributions = splitPlanApprovalByRole([
+    "## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 통과\n\n이설의 완결 문서",
+    "## 완성 기획안 · 구인윤 · 자체 92/100 · 상대 94/100 · 통과\n\n구인윤의 완결 문서",
+  ].join("\n\n---\n\n"));
+  assert.deepEqual(contributions.map((item) => item.role), ["iseol", "guinyoon"]);
+  assert.match(contributions[0]!.text, /이설의 완결 문서/u);
+  assert.match(contributions[1]!.text, /구인윤의 완결 문서/u);
 });

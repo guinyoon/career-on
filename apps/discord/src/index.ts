@@ -295,6 +295,7 @@ const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
     },
   }), {
     workerId: `discord-${process.pid}`,
+    stepTimeoutMs: 15 * 60_000,
     onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore, roleTaskCoordinator?.ledger),
   })
   : undefined;

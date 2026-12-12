@@ -32,10 +32,11 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
     if (transition?.to === "plan_approval" && artifact?.stage === "debate") {
       const specificationId = workflow.channels.specification;
       const channel = specificationId ? await guild.channels.fetch(specificationId).catch(() => null) : null;
-      const finalPlan = extractFinalPlan(artifact.text);
-      if (channel?.type === ChannelType.GuildText && finalPlan) {
-        if (roleTasks) enqueueRoleContributions(roleTasks, workflow, specificationId!, `${transition.eventId}:plan`, "plan_approval", finalPlan);
-        else await publishOnce(channel, `${transition.eventId}:plan`, `## 최종 기획안 · 승인 대기\n\n${finalPlan}`);
+      const finalPlans = extractFinalPlans(artifact.text);
+      if (channel?.type === ChannelType.GuildText && finalPlans.length) {
+        if (roleTasks) {
+          for (const plan of finalPlans) enqueueRoleContributions(roleTasks, workflow, specificationId!, `${transition.eventId}:plan:${plan.role}`, "plan_approval", plan.text);
+        } else await publishOnce(channel, `${transition.eventId}:plan`, finalPlans.map((plan) => plan.text).join("\n\n---\n\n"));
       }
     }
     if (workflow.controlMessageId) {
@@ -49,15 +50,18 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
   };
 }
 
-function extractFinalPlan(text: string): string | undefined {
-  const match = /^## 4차 · 구인윤 · [^\n]+\n\n([\s\S]*)$/mu.exec(text);
-  return match?.[1]?.trim().slice(0, 30_000) || undefined;
+function extractFinalPlans(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
+  const marker = "## 기획안 채널 게시\n\n";
+  const index = text.lastIndexOf(marker);
+  if (index < 0) return [];
+  return splitPlanApprovalByRole(text.slice(index + marker.length));
 }
 
 function enqueueRoleContributions(ledger: SQLiteRoleTaskLedger, workflow: ProjectWorkflow, channelId: string,
   eventId: string, stage: ProjectWorkflowStage, text: string): void {
   const contributions = stage === "research" ? splitResearchByRole(text)
     : stage === "debate" ? splitDebateByRole(text)
+      : stage === "plan_approval" ? splitPlanApprovalByRole(text)
     : stage === "code_review" ? splitReviewByRole(text)
       : [{ role: "guinyoon" as const, text }];
   const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
@@ -91,6 +95,15 @@ export function splitResearchByRole(text: string): Array<{ role: "iseol" | "guin
     if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: match[2]!.trim() });
   }
   return result.length ? result : [{ role: "guinyoon", text }];
+}
+
+export function splitPlanApprovalByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
+  const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
+  for (const section of text.split(/\n\n---\n\n/u)) {
+    const match = /^## (?:완성|검토 중) 기획안 · (이설|구인윤) ·[^\n]*\n\n([\s\S]*)$/u.exec(section.trim());
+    if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: section.trim() });
+  }
+  return result;
 }
 
 function splitReviewByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {

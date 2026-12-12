@@ -8,7 +8,7 @@ import {
 import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
 import type { ProjectWorkflowWorker } from "./project-workflow-worker.js";
 
-const ACTIONS = ["stop", "resume", "approve-plan", "start-development"] as const;
+const ACTIONS = ["stop", "resume", "approve-plan", "start-development", "more-plans"] as const;
 export type ProjectWorkflowButtonAction = typeof ACTIONS[number];
 
 export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: ProjectWorkflowButtonAction): string {
@@ -16,7 +16,7 @@ export function projectWorkflowButtonId(workflow: ProjectWorkflow, action: Proje
 }
 
 export function parseProjectWorkflowButtonId(value: string): { workflowId: string; version: number; action: ProjectWorkflowButtonAction } | null {
-  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development)$/u.exec(value);
+  const match = /^pwf:v1:([A-Za-z0-9_-]{1,64}):([1-9]\d{0,8}):(stop|resume|approve-plan|start-development|more-plans)$/u.exec(value);
   if (!match) return null;
   const [, workflowId, version, action] = match;
   if (!workflowId || !version || !action) return null;
@@ -40,11 +40,17 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     `**작업 ID:** \`${workflow.id}\` · 버전 ${workflow.version}`,
     latestArtifact ? `\n**최근 기록 (${latestArtifact.stage})**\n${latestArtifact.text.slice(0, 2_500)}` : "",
     workflow.lastErrorCode ? `\n**오류 코드:** \`${workflow.lastErrorCode}\`` : "",
+    workflow.planningQuality ? `\n**기획 점수 (목표 90):** ${workflow.planningQuality.candidates.map((item) =>
+      `${item.role === "iseol" ? "이설" : "구인윤"} 자체 ${item.selfScore} · 상대 ${item.peerScore}${item.blockingIssues ? ` · 지적 ${item.blockingIssues}` : ""}`
+    ).join(" / ")} · ${workflow.planningQuality.passed ? "두 안 모두 통과" : "추가 작성 필요"}` : "",
   ].filter(Boolean).join("\n");
   const embed = new EmbedBuilder().setTitle(`🗂️ ${workflow.title}`).setDescription(description).setFooter({ text: "오너 전용 제어 · 버튼은 현재 작업 버전에만 유효" });
   const buttons: ButtonBuilder[] = [];
   if (workflow.stage === "plan_approval" && workflow.status === "awaiting_owner") {
-    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "approve-plan")).setLabel("기획 승인").setStyle(ButtonStyle.Primary));
+    if (workflow.planningQuality?.passed) {
+      buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "approve-plan")).setLabel("기획 승인").setStyle(ButtonStyle.Primary));
+    }
+    buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "more-plans")).setLabel("더 작성하기").setStyle(ButtonStyle.Secondary));
   }
   if (workflow.stage === "development_approval" && workflow.status === "awaiting_owner") {
     buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "start-development")).setLabel("개발 시작").setStyle(ButtonStyle.Success));
@@ -83,6 +89,7 @@ export function applyProjectWorkflowButton(input: {
     case "approve-plan":
       if (!workflow.planVersion || !workflow.planDigest) throw new Error("plan_digest_missing");
       return input.store.approvePlan(input.actorId, workflow.id, parsed.version, workflow.planVersion, workflow.planDigest, now);
+    case "more-plans": return input.store.startMorePlanning(input.actorId, workflow.id, parsed.version, now);
     case "start-development":
       if (!workflow.approvedPlanDigest) throw new Error("approved_plan_digest_missing");
       return input.store.startDevelopment(input.actorId, workflow.id, parsed.version, workflow.approvedPlanDigest, now);
