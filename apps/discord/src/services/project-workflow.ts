@@ -38,6 +38,23 @@ export const projectWorkflowPlanningQualitySchema = z.object({
 });
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 
+const planningCriterionSchema = z.object({ name: z.string().min(1).max(180), weight: z.number().int().min(1).max(200),
+  description: z.string().max(1_000), score: z.number().int().min(0).max(100), evidence: z.string().min(1).max(4_000) }).strict();
+const planningRubricSchema = z.object({ kind: z.enum(["official", "internal"]), verified: z.boolean(),
+  sourceUrls: z.array(z.string().url().max(2_048)).max(12), criteria: z.array(planningCriterionSchema.omit({ score: true, evidence: true })).min(2).max(12) }).strict();
+const planningCandidateSchema = z.object({ role: z.enum(["iseol", "guinyoon"]), markdown: z.string().min(200).max(18_000),
+  criteria: z.array(planningCriterionSchema).min(2).max(12), selfScore: z.number().int().min(0).max(100), peerScore: z.number().int().min(0).max(100),
+  feedback: z.array(z.string().max(1_500)).max(8), blockingIssues: z.array(z.string().max(1_500)).max(20),
+  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20) }).strict();
+export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise"]), rubric: planningRubricSchema,
+  candidates: z.array(planningCandidateSchema).length(2), revisionRounds: z.number().int().min(0).max(10_000), reviewRound: z.number().int().min(0).max(10_000),
+  history: z.array(z.string().max(700)).max(40) }).strict().superRefine((session, ctx) => {
+    if (new Set(session.candidates.map((candidate) => candidate.role)).size !== 2) {
+      ctx.addIssue({ code: "custom", path: ["candidates"], message: "planning_session_requires_both_roles" });
+    }
+  });
+export type ProjectWorkflowPlanningSession = z.infer<typeof projectWorkflowPlanningSessionSchema>;
+
 /** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */
 export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null): string {
   if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !prior.planningQuality) {
@@ -66,6 +83,7 @@ export interface ProjectWorkflow {
   planDigest?: string;
   planningRun: number;
   planningQuality?: ProjectWorkflowPlanningQuality;
+  planningSession?: ProjectWorkflowPlanningSession;
   approvedPlanVersion?: string;
   approvedPlanDigest?: string;
   approvedPlanAt?: number;
@@ -98,6 +116,7 @@ export interface ProjectWorkflowStepResult {
   outputText?: string;
   planVersion?: string;
   planningQuality?: ProjectWorkflowPlanningQuality;
+  planningSession?: ProjectWorkflowPlanningSession | null;
   now?: number;
 }
 
@@ -111,7 +130,7 @@ const runnableStages = new Set<ProjectWorkflowStage>([
 ]);
 const allowedTransitions: Record<ProjectWorkflowStage, ReadonlySet<ProjectWorkflowStage>> = {
   research: new Set(["debate"]),
-  debate: new Set(["plan_approval"]),
+  debate: new Set(["debate", "plan_approval"]),
   plan_approval: new Set(),
   development_approval: new Set(),
   development: new Set(["security_review"]),
@@ -324,6 +343,7 @@ export class SQLiteProjectWorkflowStore {
       outputText: z.string().min(1).max(100_000).optional(),
       planVersion: z.string().trim().min(1).max(120).optional(),
       planningQuality: projectWorkflowPlanningQualitySchema.optional(),
+      planningSession: projectWorkflowPlanningSessionSchema.nullable().optional(),
       now: z.number().int().nonnegative().default(Date.now()),
     }).strict().parse(result);
     return this.exclusive(() => {
@@ -353,6 +373,8 @@ export class SQLiteProjectWorkflowStore {
         autoMode: awaitingOwner || complete ? false : workflow.autoMode,
         ...(parsed.nextStage === "plan_approval" ? { planVersion: parsed.planVersion ?? `plan-${workflow.version + 1}`, planDigest: digest } : {}),
         ...(parsed.nextStage === "plan_approval" ? { planningQuality: parsed.planningQuality } : {}),
+        ...(parsed.nextStage === "plan_approval" ? { planningSession: undefined } : parsed.planningSession !== undefined
+          ? { planningSession: parsed.planningSession ?? undefined } : {}),
         attempts: 0,
         troubleshootingRounds: parsed.nextStage === "troubleshooting" ? (workflow.troubleshootingRounds ?? 0) + 1 : workflow.troubleshootingRounds ?? 0,
         lastErrorCode: undefined,
@@ -426,7 +448,7 @@ export class SQLiteProjectWorkflowStore {
       }
       const next: ProjectWorkflow = { ...workflow, stage: "research", status: "running", autoMode: true,
         stopRequested: false, attempts: 0, planningRun: workflow.planningRun + 1,
-        planningQuality: undefined, planVersion: undefined, planDigest: undefined,
+        planningQuality: undefined, planningSession: undefined, planVersion: undefined, planDigest: undefined,
         approvedPlanVersion: undefined, approvedPlanDigest: undefined, approvedPlanAt: undefined,
         lastErrorCode: undefined, retryAt: undefined, lease: undefined,
         version: workflow.version + 1, updatedAt: now };
@@ -455,7 +477,7 @@ export class SQLiteProjectWorkflowStore {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
       if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("workflow_more_plans_not_available");
       const next: ProjectWorkflow = { ...workflow, stage: "debate", status: "running", autoMode: true,
-        stopRequested: false, planningRun: (workflow.planningRun ?? 1) + 1, planningQuality: undefined,
+        stopRequested: false, planningRun: (workflow.planningRun ?? 1) + 1, planningQuality: undefined, planningSession: undefined,
         planVersion: undefined, planDigest: undefined, approvedPlanVersion: undefined, approvedPlanDigest: undefined,
         approvedPlanAt: undefined, attempts: 0, retryAt: undefined, lease: undefined,
         version: workflow.version + 1, updatedAt: now };
