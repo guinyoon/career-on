@@ -132,7 +132,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
     const authorCitationRepairCall = citationRepairCalls.find((call) => !call.requestKey.includes("-review-"));
     assert.ok(authorCitationRepairCall?.text.includes("최소 한쪽") && authorCitationRepairCall.text.includes("https://smartcity-ai.kr/notice"));
-    assert.ok(peerCitationRepair.text.includes("기획서와 독립 조사 양쪽에 실제로 있는 공통 URL"));
+    assert.ok(peerCitationRepair.text.includes("평가 대상 기획서에 실제로 적힌 URL만"));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
@@ -357,8 +357,11 @@ test("author and peer scores preserve the official contest weights and link scor
   const iseolOnlyResearch = research.replace("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
   assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, iseolOnlyResearch).criteria.length, 4);
   assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["근거를 검토함"], blockingIssues: [] }), rubric.criteria, planMarkdown, iseolOnlyResearch).criteria.length, 4);
-  const external = scored.map((item) => ({ ...item, evidence: "출처 표기 https://research.example.org/source" }));
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.example.org/source", criteria: external }), rubric.criteria, researchWithEvidence + "\nhttps://research.example.org/source"), /planning_rubric_source_missing/u);
+  const external = scored.map((item) => ({ ...item, evidence: "출처 표기 https://research.org/source" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.org/source", criteria: external }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
+  assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.org/source", criteria: external }), rubric.criteria, researchWithEvidence, true).criteria.length, 4);
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: external, feedback: ["새로 확인한 자료"], blockingIssues: [] }), rubric.criteria,
+    planMarkdown + "\nhttps://research.org/source", researchWithEvidence, true).criteria.length, 4);
   const privateSource = scored.map((item) => ({ ...item, evidence: "외부 확인 https://127.0.0.1/private" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://127.0.0.1/private", criteria: privateSource }), rubric.criteria, researchWithEvidence + "\nhttps://127.0.0.1/private"), /planning_rubric_source_missing/u);
   for (const unsafeUrl of ["https://foo..com/source", "https://.foo.com/source", "https://foo_bar.com/source",

@@ -436,7 +436,7 @@ function formatRubricPrompt(rubric: PlanningRubric, contest: boolean): string {
   ].join("\n\n");
 }
 
-export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[], researchText?: string): { planMarkdown: string; criteria: PlanningCriterion[] } {
+export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[], researchText?: string, allowNewResearchSources = false): { planMarkdown: string; criteria: PlanningCriterion[] } {
   const value = parseJsonObject(raw);
   if (!value || typeof value !== "object") throw new WorkflowStepError("planning_author_result_invalid", false);
   const candidate = value as Record<string, unknown>;
@@ -444,11 +444,11 @@ export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRub
     throw new WorkflowStepError("planning_author_result_invalid", false);
   }
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, candidate.planMarkdown, researchText);
+  assertRubricEvidenceLinks(criteria, candidate.planMarkdown, researchText, allowNewResearchSources);
   return { planMarkdown: candidate.planMarkdown.trim(), criteria };
 }
 
-export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText?: string): {
+export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText?: string, allowPlanSourcesNotInResearch = false): {
   criteria: PlanningCriterion[]; feedback: string[]; blockingIssues: string[];
 } {
   const value = parseJsonObject(raw);
@@ -456,7 +456,7 @@ export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubri
   const candidate = value as Record<string, unknown>;
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertSameRubric(criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, planMarkdown, researchText);
+  assertRubricEvidenceLinks(criteria, planMarkdown, researchText, allowPlanSourcesNotInResearch);
   const feedback = boundedStringArray(candidate.feedback, 8, 1_500, 1);
   const blockingIssues = boundedStringArray(candidate.blockingIssues, 20, 1_500);
   return { criteria, feedback, blockingIssues };
@@ -468,14 +468,15 @@ async function requestPlanWithCitationRepair(
   expectedCriteria: PlanningRubricCriterion[],
   researchText: string,
 ): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
+  const allowNewResearchSources = request.purpose === "research" && request.requestKey.includes("-revise-");
   const first = await requestWithJsonSyntaxRepair(codex, request, await codex.request(request), "기획 초안");
-  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria, researchText), displayName: first.model.display_name }; }
+  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria, researchText, allowNewResearchSources), displayName: first.model.display_name }; }
   catch (error) {
     if (isInvalidRubric(error)) {
       const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
         text: appendRubricRepairInstructions(request.text, first.text, expectedCriteria, "기획 초안") };
       const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 rubric 보정");
-      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText), displayName: repaired.model.display_name }; }
+      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources), displayName: repaired.model.display_name }; }
       catch (repairError) {
         if (!isMissingRubricCitation(repairError)) throw repairError;
         return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText);
@@ -498,7 +499,7 @@ async function repairPlanCitations(
   const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair`,
     text: `${request.text}\n\n[검증 실패한 기존 응답]\n${previousText}\n\n[자동 출처 보정] 직전 응답은 rubric 각 항목의 evidence URL이 기획서와 독립 조사 기록에서 확인되지 않아 검증에 실패했다. ${sourceConstraint} 공식 rubric 항목명·배점, 사실 판단, 점수는 바꾸지 말고 전체 JSON을 다시 반환하라. 각 criteria.evidence에는 기획서 안에 실제로 적은 URL과 근거 문장을 그대로 인용한다. 기획서의 참고자료에도 같은 URL을 추가한다. 원문에서 확인하지 못한 URL이나 근거는 만들지 말고, 근거를 찾지 못하면 점수를 낮추고 미확인으로 명시한다. 보정 후에도 출처 연결을 확인할 수 없으면 성공한 것처럼 꾸미지 말고 그 항목의 evidence에 "미확인: 본문에 연결할 원문 근거 없음"이라고 적는다.` };
   const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 출처 보정");
-  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText), displayName: repaired.model.display_name || displayName };
+  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, request.purpose === "research" && request.requestKey.includes("-revise-")), displayName: repaired.model.display_name || displayName };
 }
 
 async function requestPeerReviewWithCitationRepair(
@@ -509,13 +510,14 @@ async function requestPeerReviewWithCitationRepair(
   researchText: string,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
   const first = await requestWithJsonSyntaxRepair(codex, request, await codex.request(request), "상대 기획안 평가");
-  try { parsePeerPlanReview(first.text, expectedCriteria, planMarkdown, researchText); return first; }
+  const allowPlanSourcesNotInResearch = request.purpose === "research";
+  try { parsePeerPlanReview(first.text, expectedCriteria, planMarkdown, researchText, allowPlanSourcesNotInResearch); return first; }
   catch (error) {
     if (isInvalidRubric(error)) {
       const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
         text: appendRubricRepairInstructions(request.text, first.text, expectedCriteria, "상대 기획안 평가") };
       const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "상대 기획안 rubric 보정");
-      try { parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText); return repaired; }
+      try { parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText, allowPlanSourcesNotInResearch); return repaired; }
       catch (repairError) {
         if (!isMissingRubricCitation(repairError)) throw repairError;
         return repairPeerReviewCitations(codex, request, repaired.text, expectedCriteria, planMarkdown, researchText);
@@ -531,15 +533,14 @@ async function repairPeerReviewCitations(
   codex: ProjectWorkflowCodex, request: ProjectWorkflowCodexRequest, previousText: string,
   expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText: string,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
-  const researchedSources = new Set(researchedResearchUrls(researchText));
-  const sharedSources = extractHttpUrls(planMarkdown).filter((url) => researchedSources.has(url));
-  const sourceConstraint = sharedSources.length
-    ? `기획서와 독립 조사 양쪽에 실제로 있는 공통 URL만 criteria.evidence에 인용한다. 기획서에 적혀 있어도 독립 조사에 없는 링크, 조사에 있어도 기획서에 없는 링크는 사용할 수 없다. 허용된 공통 URL: ${sharedSources.join(" ")}.`
-    : "기획서와 독립 조사에서 대조되는 공통 공개 URL이 없다. 링크를 만들지 말고 근거 부족을 feedback 및 blockingIssues에 남기며, 해당 기준 점수를 낮춘다.";
+  const documentSources = extractHttpUrls(planMarkdown);
+  const sourceConstraint = documentSources.length
+    ? `각 criteria.evidence에는 평가 대상 기획서에 실제로 적힌 URL만 인용한다. 링크를 새로 만들지 않는다. 허용 URL: ${documentSources.join(" ")}. 원문을 다시 열어 claim을 확인하고, 제안서에 출처가 빠졌다면 그 누락 자체를 근거로 낮게 평가한다.`
+    : "평가 대상 기획서에 확인 가능한 공개 URL이 없다. 링크를 만들지 말고 근거 부족을 feedback 및 blockingIssues에 남기며, 해당 기준 점수를 낮춘다.";
   const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair`,
-    text: `${request.text}\n\n[검증 실패한 기존 평가]\n${previousText}\n\n[자동 출처 보정] 직전 평가의 evidence가 평가 대상 기획서와 독립 조사 기록에서 확인되는 URL을 인용하지 않아 검증에 실패했다. 평가 대상 문서의 참고자료와 근거 문장을 다시 확인하고, 각 evidence에 문서에 그대로 존재하는 가장 직접적인 URL을 복사하라. ${sourceConstraint} 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 문서에 없는 근거가 있는 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` };
+    text: `${request.text}\n\n[검증 실패한 기존 평가]\n${previousText}\n\n[자동 출처 보정] 직전 평가의 evidence가 평가 대상 기획서에 실제 존재하는 URL을 인용하지 않아 검증에 실패했다. ${sourceConstraint} 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 문서에 없는 근거가 있는 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` };
   const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "상대 기획안 출처 보정");
-  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText);
+  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText, request.purpose === "research");
   return repaired;
 }
 
@@ -628,11 +629,11 @@ function formatScoreTable(criteria: PlanningCriterion[]): string {
     .concat(criteria.map((item) => `| ${item.name} | ${item.weight} | ${item.score}/100 | ${item.evidence.replace(/\\|/gu, "\\|")} |`)).join("\n");
 }
 
-function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string): void {
+function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string, allowPlanSourcesNotInResearch = false): void {
   const documentUrls = new Set(extractHttpUrls(markdown));
   const researchRoleUrls = researchText === undefined ? undefined : extractRoleResearchUrls(researchText);
   if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => documentUrls.has(url)
-    && (researchRoleUrls === undefined || researchRoleUrls.iseol.has(url) || researchRoleUrls.guinyoon.has(url))))) {
+    && (allowPlanSourcesNotInResearch || researchRoleUrls === undefined || researchRoleUrls.iseol.has(url) || researchRoleUrls.guinyoon.has(url))))) {
     throw new WorkflowStepError("planning_rubric_source_missing", false);
   }
 }
