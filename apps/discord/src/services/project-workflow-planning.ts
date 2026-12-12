@@ -546,10 +546,23 @@ async function repairPlanCitations(
     : researchedSources.length
       ? `다음은 두 독립 조사 중 최소 한쪽에서 실제 확인한 URL이다. 해당 주장을 뒷받침하는 링크만 사용하고, 각 criteria.evidence URL은 기획서 본문과 이 목록에 모두 그대로 존재해야 한다: ${researchedSources.join(" ")}.`
       : "두 독립 조사에서 확인된 공개 URL이 없다. URL을 만들지 말고 근거 부족을 기록한다.";
-  const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair`,
-    text: `${request.text}\n\n[검증 실패한 기존 응답]\n${previousText}\n\n[자동 출처 보정] 직전 응답은 rubric 각 항목의 evidence URL이 기획서와 독립 조사 기록에서 확인되지 않아 검증에 실패했다. ${sourceConstraint} 공식 rubric 항목명·배점, 사실 판단, 점수는 바꾸지 말고 전체 JSON을 다시 반환하라. 각 criteria.evidence에는 기획서 안에 실제로 적은 URL과 근거 문장을 그대로 인용한다. 기획서의 참고자료에도 같은 URL을 추가한다. 원문에서 확인하지 못한 URL이나 근거는 만들지 말고, 근거를 찾지 못하면 점수를 낮추고 미확인으로 명시한다. 보정 후에도 출처 연결을 확인할 수 없으면 성공한 것처럼 꾸미지 말고 그 항목의 evidence에 "미확인: 본문에 연결할 원문 근거 없음"이라고 적는다.` };
-  const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 출처 보정");
-  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, request.purpose === "research" && request.requestKey.includes("-revise-")), displayName: repaired.model.display_name || displayName };
+  let candidateText = previousText;
+  let candidateDisplayName = displayName;
+  let lastCitationError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair-${attempt}`,
+      text: `${request.text}\n\n[검증 실패한 기존 응답]\n${candidateText}\n\n[자동 출처 보정 ${attempt}/3] 직전 응답은 rubric 각 항목의 evidence URL이 기획서와 독립 조사 기록에서 확인되지 않아 검증에 실패했다. ${sourceConstraint} 공식 rubric 항목명·배점, 사실 판단, 점수는 바꾸지 말고 전체 JSON을 다시 반환하라. 각 criteria.evidence에는 기획서 안에 실제로 적은 URL과 근거 문장을 그대로 인용한다. 기획서의 참고자료에도 같은 URL을 추가한다. 원문에서 확인하지 못한 URL이나 근거는 만들지 말고, 근거를 찾지 못하면 점수를 낮추고 미확인으로 명시한다. 보정 후에도 출처 연결을 확인할 수 없으면 성공한 것처럼 꾸미지 말고 그 항목의 evidence에 "미확인: 본문에 연결할 원문 근거 없음"이라고 적는다.` };
+    const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 출처 보정");
+    candidateText = repaired.text;
+    candidateDisplayName = repaired.model.display_name || candidateDisplayName;
+    try {
+      return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName: candidateDisplayName };
+    } catch (error) {
+      if (!isMissingRubricCitation(error)) throw error;
+      lastCitationError = error;
+    }
+  }
+  throw lastCitationError ?? new WorkflowStepError("planning_rubric_source_missing", false);
 }
 
 async function requestPeerReviewWithCitationRepair(

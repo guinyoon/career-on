@@ -310,7 +310,55 @@ test("planning fails closed when citation repair still has no research-backed pu
     assert.equal(workflow.planDigest, undefined);
     assert.equal(workflow.planningQuality, undefined);
     assert.equal(workflow.artifacts?.some((artifact) => artifact.stage === "debate"), false);
-    assert.equal(calls.filter((key) => key.includes("-citation-repair")).length, 2);
+    assert.equal(calls.filter((key) => key.includes("-citation-repair")).length, 6,
+      "each author gets three independently keyed citation-repair attempts before the step fails closed");
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("planning retries a malformed citation response and checkpoints both authors when the retry is valid", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-citation-retry-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-citation-retry", idempotencyKey: "contest:citation-retry", ownerId: "owner", guildId: "guild", title: "공모전", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const criteria = [
+      { name: "창의성·독창성", weight: 30, description: "새롭고 독창적인 제안인지" },
+      { name: "시민 체감도·필요성", weight: 30, description: "시민이 느끼는 필요성과 개선 정도" },
+      { name: "실현가능성", weight: 20, description: "실행과 운영이 가능한지" },
+      { name: "국가시범도시 적용성", weight: 20, description: "국가시범도시에 적용 가능한지" },
+    ];
+    const rubric = `\`\`\`json\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria })}\n\`\`\``;
+    const research = `## 이설 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n${rubric}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n${rubric}\nEND_OFFICIAL_RUBRIC_JSON`;
+    const invalidMarkdown = ("출처 연결을 보정해야 하는 제안서 초안입니다. ".repeat(12)) + "\nhttps://example.invalid/source";
+    const invalidOutput = JSON.stringify({ planMarkdown: invalidMarkdown, criteria: criteria.map((item) => ({ ...item, score: 40, evidence: "근거 확인 https://example.invalid/source" })) });
+    const validMarkdown = ("공식 자료에 근거한 오프라인 검증 제안서입니다. ".repeat(12)) + "\n참고자료: https://smartcity-ai.kr/notice";
+    const validOutput = JSON.stringify({ planMarkdown: validMarkdown, criteria: criteria.map((item) => ({ ...item, score: 70, evidence: "공식 공고 심사 기준 https://smartcity-ai.kr/notice" })) });
+    const calls: string[] = [];
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# planning guide",
+      codex: { request: async (request) => {
+        calls.push(request.requestKey);
+        const text = request.purpose === "research"
+          ? (request.persona === "iseol" ? "## 이설 독립 조사\n" + research.split("\n\n---\n\n")[0] : "## 구인윤 독립 조사\n" + research.split("\n\n---\n\n")[1])
+          : request.requestKey.endsWith("-citation-repair-2") ? validOutput : invalidOutput;
+        return { model: { slug: "gpt-6-luna", display_name: "test" }, text };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    assert.equal((await worker.processNext(2_000)).status, "completed");
+    workflow = store.get(workflow.id)!;
+    assert.equal(workflow.status, "running");
+    assert.equal(workflow.stage, "debate");
+    assert.equal(workflow.planningSession?.phase, "review");
+    assert.equal(workflow.planningSession?.candidates.length, 2);
+    assert.equal(calls.filter((key) => key.endsWith("-citation-repair-1")).length, 2);
+    assert.equal(calls.filter((key) => key.endsWith("-citation-repair-2")).length, 2);
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });
