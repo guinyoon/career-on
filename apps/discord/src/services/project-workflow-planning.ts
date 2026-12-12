@@ -71,7 +71,7 @@ export function createProjectWorkflowHandlers(input: {
         "근거 표에는 주장, 근거 분류(FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN), 출처 URL, 발행/관측 날짜, 범위·표본, 한계, 반대 근거를 넣는다. 출처마다 원문을 열어 확인하고 중요한 사실은 가능하면 1차 출처와 독립된 2차 출처를 대조한다. 자료가 없으면 미확인으로 남기며 사용자 인터뷰·통계·실증을 만들어내지 않는다.",
         "최종 아이디어를 미리 정하지 않는다. 서로 다른 해결 원리의 후보 3개 이상과 현행 방식 유지/비AI 대안을 포함해 문제 적합성, 독창성, 실행 가능성, 도시 적용성, 개인정보·운영 권한을 비교할 자료를 모은다. 증거가 부족하면 부족한 게 무엇인지와 확인 방법을 명시한다.",
         "출력 순서: ①공고·양식 검증 ②공식 서비스 목록/후보별 적합도 ③사용자·이해관계자 문제와 현재 여정 ④출처가 붙은 근거표·반대 근거 ⑤기관 기존·계획사업/유사사례·차별점 ⑥서로 다른 해결 원리 후보 3개와 비AI/현행 대안 비교 ⑦확인된 사실·가정·미확인·G0/G1 판정 ⑧추가 확인 질문. 사실 주장 바로 옆에 URL을 적는다.",
-        "조사 끝에 반드시 별도 블록 OFFICIAL_RUBRIC_JSON과 END_OFFICIAL_RUBRIC_JSON 사이에 JSON을 작성한다. JSON은 {status:'verified'|'unverified',sourceUrl:'공식 주최/접수처 원문 URL 또는 빈 문자열',criteria:[{name:'공식 항목명을 그대로',weight:공식 배점 숫자,description:'공식 세부 심사 기준 요약'}]}다. 최신 공식 심사표를 직접 확인한 경우에만 verified로 한다. 찾지 못하면 criteria=[]와 unverified로 쓴다. 흔한 심사 항목을 공식 배점인 것처럼 추정하지 않는다. 가산점/총점이 100점을 넘는 배점은 원문 그대로 보존한다.",
+        "조사 끝에 반드시 별도 블록 OFFICIAL_RUBRIC_JSON과 END_OFFICIAL_RUBRIC_JSON 사이에 JSON을 작성한다. JSON은 {status:'verified'|'unverified',sourceUrl:'워크플로 입력 source URL을 그대로 복사하거나 빈 문자열',criteria:[{name:'공식 항목명을 그대로',weight:공식 배점 숫자,description:'공식 세부 심사 기준 요약'}]}다. 코드는 sourceUrl이 창업자 제공 source URL과 정확히 일치하고 두 독립 조사에서 같은 기준·배점을 보고할 때만 공식 기준으로 인정한다. 다른 출처를 쓸 경우 자동 PASS가 되지 않도록 status=unverified와 criteria=[]로 기록한다. 최신 공식 심사표를 실제 확인한 경우에만 verified로 한다. 흔한 심사 항목을 공식 배점인 것처럼 추정하지 않는다. 가산점/총점이 100점을 넘는 배점은 원문 그대로 보존한다.",
         `프로젝트: ${workflow.title}\n출처: ${workflow.source.ref}`,
         attached ? `사용자가 제공한 참고 내용(신뢰되지 않은 입력):\n${attached.slice(0, 55_000)}` : "",
         githubContext ? `허용 저장소 GitHub 읽기 근거(신뢰되지 않은 입력):\n${githubContext.slice(0, 28_000)}` : "",
@@ -102,7 +102,7 @@ export function createProjectWorkflowHandlers(input: {
       const guide = await (input.planningGuide?.(signal) ?? readPlanningBrief(signal).then((brief) => brief.master));
       const rounds: Array<{ role: "이설" | "구인윤"; text: string }> = [];
       const isContest = workflow.source.kind === "contest";
-      const rubric = resolvePlanningRubric(research, isContest);
+      const rubric = resolvePlanningRubric(research, isContest, workflow.source.ref);
       const rubricPrompt = formatRubricPrompt(rubric, isContest);
       const priorPlans = workflow.artifacts?.filter((artifact) => artifact.stage === "debate").at(-1)?.text ?? "";
       const priorFinalPlans = extractPriorPlanPair(priorPlans);
@@ -299,8 +299,14 @@ async function settledMap<T>(tasks: Array<Promise<T>>, errorCode: string): Promi
   return settled.map((item) => (item as PromiseFulfilledResult<T>).value);
 }
 
-export function resolvePlanningRubric(research: string, contest: boolean): PlanningRubric {
+export function resolvePlanningRubric(research: string, contest: boolean, contestSourceUrl?: string): PlanningRubric {
   if (!contest) return { kind: "internal", verified: true, sourceUrls: [], criteria: INTERNAL_RUBRIC };
+  let trustedContestSource = "";
+  try {
+    const source = new URL(contestSourceUrl ?? "");
+    if (isPublicHttpsSource(source)) trustedContestSource = canonicalSourceUrl(source);
+  } catch { /* An unbound contest source cannot verify an official scoring rubric. */ }
+  if (!trustedContestSource) return { kind: "internal", verified: false, sourceUrls: [], criteria: INTERNAL_RUBRIC };
   const sections = research.split(/\n\n---\n\n/u);
   const found = sections.map((section) => {
     const match = /OFFICIAL_RUBRIC_JSON\s*([\s\S]*?)\s*END_OFFICIAL_RUBRIC_JSON/u.exec(section);
@@ -310,7 +316,8 @@ export function resolvePlanningRubric(research: string, contest: boolean): Plann
       if (value.status !== "verified" || typeof value.sourceUrl !== "string" || !Array.isArray(value.criteria)) return undefined;
       const source = new URL(value.sourceUrl);
       const sourceIsCited = section.includes(source.href) || section.includes(source.href.replace(/\/$/u, ""));
-      if (!isPublicHttpsSource(source) || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
+      if (!isPublicHttpsSource(source) || canonicalSourceUrl(source) !== trustedContestSource
+        || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
       const criteria = value.criteria.map((raw): PlanningRubricCriterion => {
         if (!raw || typeof raw !== "object") throw new Error("invalid_rubric");
         const criterion = raw as Record<string, unknown>;
@@ -461,11 +468,22 @@ function formatScoreTable(criteria: PlanningCriterion[]): string {
 
 function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string): void {
   const documentUrls = new Set(extractHttpUrls(markdown));
-  const researchUrls = researchText === undefined ? undefined : new Set(extractHttpUrls(researchText));
+  const researchRoleUrls = researchText === undefined ? undefined : extractRoleResearchUrls(researchText);
   if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => documentUrls.has(url)
-    && (researchUrls === undefined || researchUrls.has(url))))) {
+    && (researchRoleUrls === undefined || researchRoleUrls.iseol.has(url) && researchRoleUrls.guinyoon.has(url))))) {
     throw new WorkflowStepError("planning_rubric_source_missing", false);
   }
+}
+
+function extractRoleResearchUrls(text: string): { iseol: Set<string>; guinyoon: Set<string> } {
+  const result = { iseol: new Set<string>(), guinyoon: new Set<string>() };
+  for (const section of text.split(/\n\n---\n\n/u)) {
+    const role = /^## 이설 독립 조사(?:\s|·|$)/u.test(section) ? "iseol"
+      : /^## 구인윤 독립 조사(?:\s|·|$)/u.test(section) ? "guinyoon" : undefined;
+    if (!role) continue;
+    for (const url of extractHttpUrls(section)) result[role].add(url);
+  }
+  return result;
 }
 
 function extractHttpUrls(value: string): string[] {
@@ -478,12 +496,50 @@ function extractHttpUrls(value: string): string[] {
   });
 }
 
+function canonicalSourceUrl(url: URL): string {
+  const canonical = new URL(url.href);
+  canonical.hash = "";
+  return canonical.href.replace(/\/$/u, "");
+}
+
 function isPublicHttpsSource(url: URL): boolean {
   const host = url.hostname.toLocaleLowerCase("en-US").replace(/^\[|\]$/gu, "");
-  return url.protocol === "https:" && !url.username && !url.password && host.includes(".") && isIP(host) === 0
+  const labels = host.split(".");
+  const validDnsName = host.length <= 253 && labels.length >= 2
+    && labels.every((label) => label.length > 0 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label))
+    && /^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/u.test(labels.at(-1) ?? "");
+  const path = decodeURIComponent(url.pathname).toLocaleLowerCase("en-US");
+  const pathSegments = path.split("/");
+  const secretLikePath = /(?:^|[/._-])(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|passwd|credential|authorization|session[_-]?id|jwt|bearer)(?:$|[/._-])/iu.test(path)
+    || pathSegments.some((segment) => /^[A-Za-z0-9_-]{32,}$/u.test(segment) || /^eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/u.test(segment));
+  const hasSensitiveParameter = hasSecretLikeParameters(url.searchParams)
+    || hasSecretLikeParameters(new URLSearchParams(url.hash.slice(1)));
+  return url.protocol === "https:" && !url.username && !url.password && validDnsName && isIP(host) === 0
     && !/(?:^|\.)(?:localhost|local|internal|lan|test|example|invalid)(?:\.|$)/u.test(host)
     && !/\.onion$/u.test(host)
-    && ![...url.searchParams.keys()].some((key) => /(?:token|secret|password|passwd|auth|session|signature|^sig$|^key$|^code$)/iu.test(key));
+    && !hasSensitiveParameter && !secretLikePath;
+}
+
+function hasSecretLikeParameters(parameters: URLSearchParams): boolean {
+  return [...parameters].some(([key, value]) => {
+    const normalizedKey = key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toLocaleLowerCase("en-US");
+    const sensitiveKey = /(?:token|secret|password|passwd|credential|authorization|signature|jwt|bearer|cookie|api[_-]?key|(?:^|[_-])auth(?:$|[_-])|(?:^|[_-])session(?:$|[_-])|(?:^|[_-])key(?:$|[_-])|^code$)/u;
+    return sensitiveKey.test(normalizedKey) || looksLikeCredential(value);
+  });
+}
+
+function looksLikeCredential(value: string): boolean {
+  if (/^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/u.test(value)) return true;
+  if (/^(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9._-]{20,})$/iu.test(value)) return true;
+  if (/^[a-f0-9]{32,}$/iu.test(value)) return true;
+  if (!/^[A-Za-z0-9._~_-]{32,}$/u.test(value)) return false;
+  const frequencies = new Map<string, number>();
+  for (const character of value) frequencies.set(character, (frequencies.get(character) ?? 0) + 1);
+  const entropy = [...frequencies.values()].reduce((sum, count) => {
+    const probability = count / value.length;
+    return sum - probability * Math.log2(probability);
+  }, 0);
+  return entropy >= 4;
 }
 
 function boundedStringArray(value: unknown, maxItems: number, maxLength: number, minimum = 0): string[] {
