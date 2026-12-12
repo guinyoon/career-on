@@ -152,6 +152,11 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(revisions.every((call) => call.text.includes("선택 서비스의 공식 필요기술에 직접 연결")
       && call.text.includes("실제 운영·배차·제어를 실행하지 않는다")),
     "revisions must restore core technology fit without enabling real operations");
+    assert.ok(draftCalls.every((call) => call.text.includes("1-1은 마이크로모빌리티 운영 대안 비교")
+      && call.text.includes("1-2는 로봇-모빌리티 간 이동·인계 시나리오")),
+    "the proposal should concretely instantiate each selected service's official technology");
+    assert.ok(revisions.every((call) => call.text.includes("자체·상대 점수표, 채점표를 기획서 본문에서 삭제")),
+      "internal evaluation scores must stay out of the published proposal");
     assert.ok(draftCalls.every((call) => call.text.includes("조사 메모나 조사 계획만 내지 않는다") && call.text.includes("실패 시 수동 경로")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
     assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
@@ -206,6 +211,7 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
   const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
     "공식 서비스 추천: 4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 도시 추천: 부산\n봇 추천, 창업자 확정 대기.");
   assert.deepEqual(planningArtifactGaps(exactService, true, serviceCatalog), []);
+  assert.ok(planningArtifactGaps(`${exactService}\n자체 점수: 90점`, true, serviceCatalog).includes("기획서 본문에서 내부 점수표 삭제"));
   assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
 });
 
