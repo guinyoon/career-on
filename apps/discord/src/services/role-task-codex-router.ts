@@ -20,7 +20,11 @@ export class RoleTaskCodexRouter {
     if (input.signal.aborted) throw new RoleTaskError("workflow_stopped");
     const kind = input.mode === "implement" || input.mode === "troubleshoot" ? "codex.development" as const : "codex.review" as const;
     const now = this.now();
-    const idempotencyKey = createHash("sha256").update(`${workflow.id}\0${workflow.version}\0${input.mode}\0${digest}`).digest("hex");
+    // Workflow reclaims keep the same version after a process restart. Include the
+    // fresh claim token so a new execution attempt cannot collide with a stale task.
+    const idempotencyKey = createHash("sha256").update([
+      workflow.id, workflow.version, workflow.lease?.claimToken ?? "unleased", input.mode, digest,
+    ].join("\0")).digest("hex");
     const task = this.ledger.enqueue({ role: "guinyoon", kind, workflowId: workflow.id, workflowVersion: workflow.version,
       idempotencyKey, payload: { workspaceId: this.workspaceId, mode: input.mode, plan: input.plan,
         priorFindings: input.priorFindings.slice(0, 12_000), planDigest: digest },
