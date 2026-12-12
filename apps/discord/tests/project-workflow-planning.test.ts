@@ -3,10 +3,21 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
+import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
+
+test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {
+  const previous = "제안의 핵심 개입 대상인 로봇-모빌리티 인계 및 상태 충돌이 공개 근거로 확인되지 않았습니다. 공식 자료는 교통약자의 혼잡·환승·접근성 문제를 뒷받침하지만, 잇길이 전제하는 정보 불일치 문제까지 입증하지는 않습니다.";
+  const paraphrase = "공식 자료는 부산에서 로봇과 모빌리티가 실제 연결되거나 교통약자 인계 과정의 상태 충돌이 발생한다는 근거를 보여주지 않습니다. 따라서 공개 근거가 부족한 핵심 문제를 바꾸거나 입증해야 합니다.";
+  const different = "서비스 1-2의 핵심 기능은 로봇-모빌리티 융합 자율주행과 교통 안전 제어인데, 제안은 운영자용 기록 검토만 지원하므로 목표 기술과 기능 연결을 설명해야 합니다.";
+  const unrelated = "공식 제출 양식의 글자수 제한과 익명 심사 규정을 확인하고 AI 활용 내역 입력 항목을 찾으세요.";
+
+  assert.equal(isRepeatedPlanningFinding(previous, paraphrase), true);
+  assert.equal(isRepeatedPlanningFinding(previous, different), false);
+  assert.equal(isRepeatedPlanningFinding(previous, unrelated), false);
+});
 
 test("workflow planning routes research, debate, code, and review entirely through Codex", async () => {
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
