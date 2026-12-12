@@ -113,6 +113,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
     assert.equal(revisions.length, 8);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 독립적인 공개 근거를 새로 검색")));
+    assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
+      && call.text.includes("공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천")));
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.deepEqual(codexCalls.filter((call) => call.requestKey.includes("-draft-") && !call.requestKey.includes("-citation-repair")).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("동등하다")));
