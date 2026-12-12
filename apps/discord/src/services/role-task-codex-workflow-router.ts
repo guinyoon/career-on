@@ -11,8 +11,9 @@ export class RoleTaskCodexWorkflowRouter {
     requestKey: string; text: string; planningGuide?: string; signal: AbortSignal }) {
     const workflow = input.workflow;
     if (workflow.status !== "running" || workflow.stopRequested || input.signal.aborted) throw new RoleTaskError("workflow_not_running");
-    const stage = input.purpose === "research" ? "research" : input.purpose === "plan" ? "debate" : "code_review";
-    if (workflow.stage !== stage) throw new RoleTaskError("workflow_stage_mismatch");
+    const allowedStages = input.purpose === "research" ? ["research", "debate"] : input.purpose === "plan" ? ["debate"] : ["code_review"];
+    if (!allowedStages.includes(workflow.stage)) throw new RoleTaskError("workflow_stage_mismatch");
+    const stage = workflow.stage;
     if (input.purpose === "review" && (!workflow.approvedPlanDigest || workflow.approvedPlanVersion === undefined)) throw new RoleTaskError("approved_plan_missing");
     if (!/^[A-Za-z0-9._:-]{1,120}$/u.test(input.requestKey)) throw new RoleTaskError("invalid_workflow_request_key");
     const idempotencyKey = createHash("sha256").update([workflow.id, workflow.version, input.requestKey, input.purpose, input.persona].join("\0")).digest("hex");

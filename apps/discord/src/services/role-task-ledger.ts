@@ -16,8 +16,8 @@ export const codexWorkflowPayloadSchema = z.object({
   prompt: z.string().trim().min(1).max(250_000),
   planningGuide: z.string().max(180_000).optional(),
 }).strict().superRefine((payload, ctx) => {
-  const expectedStage = payload.purpose === "research" ? "research" : payload.purpose === "plan" ? "debate" : "code_review";
-  if (payload.stage !== expectedStage) ctx.addIssue({ code: "custom", path: ["stage"], message: "codex_workflow_stage_purpose_mismatch" });
+  const allowedStages = payload.purpose === "research" ? ["research", "debate"] : payload.purpose === "plan" ? ["debate"] : ["code_review"];
+  if (!allowedStages.includes(payload.stage)) ctx.addIssue({ code: "custom", path: ["stage"], message: "codex_workflow_stage_purpose_mismatch" });
 });
 export const roleTaskInputSchema = z.object({
   id: z.string().min(8).max(120).default(() => randomUUID()),
