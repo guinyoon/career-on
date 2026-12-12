@@ -134,6 +134,12 @@ test("workflow planning routes research, debate, code, and review entirely throu
       .every((call) => call.text.includes("필요하면 공식 원문과 사실 근거를 다시 확인한다")));
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
       .every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트") && call.text.includes("Track 01은 아이디어 제안")));
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-draft-") || call.requestKey.includes("-review-") || call.requestKey.includes("-revise-"))
+      .every((call) => call.text.includes("저녁·심야·주말 등 취약시간대 버스·택시 등 대중교통 수단 부족")),
+    "planning, peer review, and revision prompts must include official service problem evidence, not only service names");
+    assert.ok(revisions.every((call) => call.text.includes("사용자/요청 제공 스냅샷")), "revision must identify the stale snapshot caveat");
+    assert.ok(revisions.every((call) => call.text.includes("공식 출처로 인용")), "revision must cite the verified official source");
+    assert.ok(revisions.every((call) => call.text.includes("오래된 미확인 표기를 삭제")), "revision must remove stale unverified caveats");
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
     assert.ok(draftCalls.every((call) => call.text.includes("조사 메모나 조사 계획만 내지 않는다") && call.text.includes("실패 시 수동 경로")));
