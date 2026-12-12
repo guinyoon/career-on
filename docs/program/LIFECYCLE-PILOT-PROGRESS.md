@@ -18,7 +18,7 @@
 - 작업 브랜치 `feat/LIFECYCLE-01`, worktree `GUINYOON/.worktrees/career-on-LIFECYCLE-01`, 기준 `origin/develop` `3459aab`.
 - 제품 코드 전용 새 영역 `experiments/lifecycle-pilot/`을 사용한다. 기존 원본·백업·운영 데이터·`orca`/`harlequin`은 읽기/수정 대상에서 제외한다.
 - 금지: 공모전 실제 제출, 프로젝트의 실제 공개 배포, 운영 데이터 삭제, 비밀키 노출. 창업자가 요청한 테스트 서버 Discord 상에서 실제 두 봇 실행 및 Codex 사용은 허용됨. 봇 산출물은 봇이 직접 생성하며 Codex는 감독·수정·독립 검수 역할만 한다.
-- 현재 단계: 3 진행 중. 테스트 서버에서 기존 작업 ID `0a4c67c1-6727-42b2-a9d5-905aba922756`를 오너 전용 `이어하기` 버튼으로 재개했고, 자동 진행 중(version 139) 상태를 확인했다. 직전 실패는 공식 조사 뒤 기획 JSON 구조 검증(`planning_revision_failed:planning_author_result_invalid`)이다.
+- 현재 단계: 3 진행 중. 테스트 서버에서 기존 작업 ID `0a4c67c1-6727-42b2-a9d5-905aba922756`를 오너 전용 `이어하기` 버튼으로 재개했고, 자동 진행 중(version 139) 상태를 확인했다. 직전 실패는 초안 길이/구조 불일치였고, 이전 코드는 citation 보정만 처리해 토론 전에 멈췄다. 초안 스키마 보정 요청을 추가했으며 공개 출처 URL을 사용한 회귀 테스트, Discord 앱 타입 검사 및 전체 테스트 515개가 통과했다. 다음은 테스트 서버의 작업 상태와 두 봇 산출물을 다시 확인하는 것이다.
 
 ## 결정 및 트레이드오프
 
