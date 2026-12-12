@@ -352,6 +352,13 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(author.criteria.length, 4);
   const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown, researchWithEvidence);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
+  const sourceWithEmptyTrackingParameter = "https://pf.sjwf.or.kr/board.es?act=view&bid=0002&list_no=1036&mid=a10301000000";
+  const querySourceDocument = `${planMarkdown}\n${sourceWithEmptyTrackingParameter}`;
+  const querySourceEvidence = criteria.map((item) => ({ ...item, score: 80,
+    evidence: `${item.name} 기준에서 확인한 내용 ${sourceWithEmptyTrackingParameter}&tag=` }));
+  const querySourceResearch = `${researchWithEvidence}\n${sourceWithEmptyTrackingParameter}`;
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: querySourceEvidence, feedback: ["동일 출처 확인"], blockingIssues: [] }),
+    rubric.criteria, querySourceDocument, querySourceResearch).criteria.length, 4);
   const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
   const iseolOnlyResearch = research.replace("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
