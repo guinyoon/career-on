@@ -62,7 +62,9 @@ test("Codex research-purpose review requests can run during the debate stage", a
       .then((value) => ({ value }), (error: unknown) => ({ error }));
     const task = ledger.claimNext("iseol", "test-worker", 10_000, 2_000);
     assert.ok(task, "review request should be accepted in the debate stage");
-    assert.equal(task.payload.stage, "debate");
+    // Research workers on older bot releases accept `research` as their wire
+    // stage; debate context remains in the request prompt and workflow record.
+    assert.equal(task.payload.stage, "research");
     ledger.settle({ id: task.id, role: task.role, workerId: "test-worker", leaseToken: task.leaseToken,
       state: "completed", now: 10_001, result: { model: "gpt-6-luna", text: "peer review complete" } });
     const outcome = await request;
