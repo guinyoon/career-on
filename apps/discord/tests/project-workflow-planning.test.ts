@@ -10,7 +10,7 @@ import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.j
 
 test("workflow planning routes research, debate, code, and review entirely through Codex", async () => {
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
-  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  let store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
   try {
     let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
@@ -21,7 +21,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     let peerCitationRepairRequested = false;
     const completePlan = (role: string) => [
       `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
-      "도입 희망 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 적용 도시 세종.",
+      "봇 추천 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 추천 도시 세종. 창업자 서비스·도시 최종 선택 대기.",
       "문제와 근거: 공식 공고의 돌봄 공백 진술은 공모 범위 FACT다. 지역별 실제 수요 크기는 미확인이다.",
       "대안 비교와 선정 이유: 현행 유지, 비AI 연락망, AI 위험신호 분류를 비교해 AI는 우선순위 보조에만 제한한다.",
       "사용 시나리오: 동의한 시민의 단말이 위험 신호를 감지하면 담당자가 확인하고 기존 복지 절차로 연결한다.",
@@ -75,7 +75,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
       } },
       codeTask: async ({ mode }) => { codeCalls.push(mode); return { ref: `codex:${mode}`, text: `synthetic ${mode} result` }; },
     });
-    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    let worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
     assert.equal((await worker.processNext(1_000)).status, "completed");
     workflow = store.get(workflow.id)!;
     assert.equal(workflow.stage, "debate");
@@ -84,7 +84,21 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const researchArtifact = workflow.artifacts?.find((artifact) => artifact.stage === "research")?.text ?? "";
     assert.equal(resolvePlanningRubric(researchArtifact, true, workflow.source.ref).verified, true);
     assert.ok(researchArtifact.length <= 52_100);
-    const planningResult = await worker.processNext(2_000);
+    let planningResult = await worker.processNext(2_000);
+    let planningSteps = 1;
+    while (planningResult.status === "completed" && store.get(workflow.id)?.stage === "debate" && planningSteps < 20) {
+      workflow = store.get(workflow.id)!;
+      assert.ok(workflow.planningSession, "every planning iteration must checkpoint durable session state");
+      if (planningSteps === 1) {
+        const savedSession = JSON.stringify(workflow.planningSession);
+        store.close();
+        store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+        assert.equal(JSON.stringify(store.get(workflow.id)?.planningSession), savedSession, "checkpoint survives process/store restart");
+        worker = new ProjectWorkflowWorker(store, handlers, { workerId: "restarted-test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+      }
+      planningResult = await worker.processNext(2_000 + planningSteps);
+      planningSteps += 1;
+    }
     assert.equal(planningResult.status, "awaiting_owner", `${planningResult.status}:${store.get(workflow.id)?.lastErrorCode}`);
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
@@ -117,8 +131,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(workflow.planningQuality?.revisionRounds, 4);
     assert.equal(workflow.planningQuality?.rubricKind, "official");
     assert.equal(workflow.planningQuality?.rubricVerified, true);
+    assert.equal(workflow.planningSession, undefined);
     assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
-    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 모의 94/100 · 상대 모의 93/100 · 통과"));
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 기록 근거 기준 90점 통과"));
     assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
@@ -141,7 +156,7 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
   assert.ok(planningArtifactGaps("후보 선정은 나중에 하고 자료가 필요하다.", true).length > 0);
   const complete = [
     "문제 근거와 선정 이유, 이해관계자 여정과 현행 업무 흐름, 대안 비교, 사용 시나리오, 검증 방법, 미확인 항목, 출처.",
-    "공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종.",
+    "봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
     "운영 주체와 책임은 미확인이다. 데이터 권한과 위험·중단 기준도 미확인으로 남긴다.",
     "창의성 시민 필요성 실현 가능성 도시 적용성, 접수 양식의 제안 요약. 두 독립 초안의 반론과 남은 이견을 기록한다.",
     "기본정보, 도시 문제, AI 아이디어, 실현가능성, 기대효과, 참고자료·AI 사용 표기.",
@@ -209,7 +224,7 @@ test("planning repairs model criteria that substitute an unverified official rub
       "## 이설 독립 조사\n사용자 관점 자료 https://smartcity-ai.kr/notice https://www.smartcity.go.kr/ko/pages/nationalPilotCities https://smartcity-ai.kr/guideline",
       "## 구인윤 독립 조사\n운영 관점 자료 https://smartcity-ai.kr/notice https://www.smartcity.go.kr/ko/pages/nationalPilotCities https://smartcity-ai.kr/guideline",
     ].join("\n\n---\n\n");
-    const workflow = { ...created, stage: "debate" as const,
+    let workflow = { ...created, stage: "debate" as const,
       artifacts: [{ stage: "research" as const, ref: "research:test", digest: "test", text: research, createdAt: 101 }] };
     const expected = resolvePlanningRubric("", false).criteria;
     const substitute = [
@@ -259,7 +274,14 @@ test("planning repairs model criteria that substitute an unverified official rub
       codeTask: async () => ({ ref: "unused", text: "unused" }),
     });
 
-    const result = await handlers.debate(workflow, new AbortController().signal);
+    let result = await handlers.debate(workflow, new AbortController().signal);
+    let steps = 1;
+    while (result.nextStage === "debate" && steps < 10) {
+      assert.ok(result.planningSession, "planning state is checkpointed between model phases");
+      workflow = { ...workflow, planningSession: result.planningSession, version: workflow.version + 1 };
+      result = await handlers.debate(workflow, new AbortController().signal);
+      steps += 1;
+    }
     assert.equal(result.nextStage, "plan_approval");
     assert.equal(result.planningQuality?.passed, true);
     assert.equal(result.planningQuality?.rubricKind, "internal");
