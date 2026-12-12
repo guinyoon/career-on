@@ -37,12 +37,18 @@ test("workflow planning routes research, debate, code, and review entirely throu
       "출처: https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
     ].join("\n");
     const rubric = [
-      { name: "문제 해결 가능성", weight: 20, description: "현안 해결 기여도" },
-      { name: "독창성", weight: 25, description: "기존과 차별되는 아이디어" },
-      { name: "구체성", weight: 25, description: "기획의 충실도와 구현 세부" },
-      { name: "발전 가능성", weight: 30, description: "향후 확장과 지속 가능성" },
+      { name: "창의성·독창성", weight: 30, description: "새롭고 독창적인 제안인지" },
+      { name: "시민 체감도·필요성", weight: 30, description: "시민이 느끼는 필요성과 개선 정도" },
+      { name: "실현가능성", weight: 20, description: "실행과 운영이 가능한지" },
+      { name: "국가시범도시 적용성", weight: 20, description: "국가시범도시에 적용 가능한지" },
     ];
-    const officialRubric = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria: rubric })}\nEND_OFFICIAL_RUBRIC_JSON`;
+    const officialRubric = `OFFICIAL_RUBRIC_JSON\n\`\`\`json\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria: [
+      ...rubric,
+      { name: "기술성·혁신성", weight: 30, description: "Track 02 only" },
+      { name: "국가시범도시 적용성", weight: 30, description: "Track 02 only" },
+      { name: "실증·사업화 가능성", weight: 25, description: "Track 02 only" },
+      { name: "기대효과·확장성", weight: 15, description: "Track 02 only" },
+    ] })}\n\`\`\`\nEND_OFFICIAL_RUBRIC_JSON`;
     const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
     const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
     const handlers = createProjectWorkflowHandlers({
@@ -184,10 +190,12 @@ test("planning fails closed when citation repair still has no research-backed pu
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
     workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
     const criteria = [
-      { name: "문제 해결 가능성", weight: 50, description: "문제와 근거" },
-      { name: "구체성", weight: 50, description: "구현과 검증" },
+      { name: "창의성·독창성", weight: 30, description: "새롭고 독창적인 제안인지" },
+      { name: "시민 체감도·필요성", weight: 30, description: "시민이 느끼는 필요성과 개선 정도" },
+      { name: "실현가능성", weight: 20, description: "실행과 운영이 가능한지" },
+      { name: "국가시범도시 적용성", weight: 20, description: "국가시범도시에 적용 가능한지" },
     ];
-    const block = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria });
+    const block = `\`\`\`json\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria })}\n\`\`\``;
     const research = "## 이설 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n" + block
       + "\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n" + block + "\nEND_OFFICIAL_RUBRIC_JSON";
     assert.equal(resolvePlanningRubric(research, true, "https://smartcity-ai.kr/notice").verified, true);
@@ -319,13 +327,13 @@ test("research output is published under each independently authenticated bot ro
 
 test("author and peer scores preserve the official contest weights and link scores to document citations", () => {
   const criteria = [
-    { name: "문제 해결 가능성", weight: 20, description: "현안 해결 기여도" },
-    { name: "독창성", weight: 25, description: "독창성 및 차별성" },
-    { name: "구체성", weight: 25, description: "기획 충실성과 구체성" },
-    { name: "발전 가능성", weight: 30, description: "향후 발전 가능성" },
+    { name: "창의성·독창성", weight: 30, description: "새롭고 독창적인 제안인지" },
+    { name: "시민 체감도·필요성", weight: 30, description: "시민이 느끼는 필요성과 개선 정도" },
+    { name: "실현가능성", weight: 20, description: "실행과 운영이 가능한지" },
+    { name: "국가시범도시 적용성", weight: 20, description: "국가시범도시에 적용 가능한지" },
   ];
-  const officialBlock = JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria });
-  const research = `## 이설 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON`;
+  const officialBlock = `\`\`\`json\n${JSON.stringify({ status: "verified", sourceUrl: "https://smartcity-ai.kr/notice", criteria })}\n\`\`\``;
+  const research = `## 이설 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON\n\n---\n\n## 구인윤 독립 조사\nhttps://smartcity-ai.kr/notice\nOFFICIAL_RUBRIC_JSON\n${officialBlock}\nEND_OFFICIAL_RUBRIC_JSON`;
   const rubric = resolvePlanningRubric(research, true, "https://smartcity-ai.kr/notice");
   assert.equal(rubric.verified, true);
   assert.equal(rubric.criteria.reduce((sum, item) => sum + item.weight, 0), 100);
