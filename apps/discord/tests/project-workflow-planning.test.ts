@@ -12,7 +12,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
   const directory = mkdtempSync(join(tmpdir(), "workflow-planning-"));
   let store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
   try {
-    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "합성 해커톤", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
+    let workflow = store.create({ id: "wf-plan-1", idempotencyKey: "contest:plan-1", ownerId: "owner", guildId: "guild", title: "2026 국가시범도시 AI 아이디어·기술 공모전", source: { kind: "contest", ref: "https://smartcity-ai.kr/notice" }, now: 100 });
     workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
     workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
     const codexCalls: Array<{ purpose: string; persona: string; requestKey: string; text: string; planningGuide?: string }> = [];
@@ -21,7 +21,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     let peerCitationRepairRequested = false;
     const completePlan = (role: string) => [
       `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
-      "봇 추천 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 추천 도시 세종. 창업자 서비스·도시 최종 선택 대기.",
+      "공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종",
+      "봇 추천, 창업자 확정 대기.",
       "문제와 근거: 공식 공고의 돌봄 공백 진술은 공모 범위 FACT다. 지역별 실제 수요 크기는 미확인이다.",
       "대안 비교와 선정 이유: 현행 유지, 비AI 연락망, AI 위험신호 분류를 비교해 AI는 우선순위 보조에만 제한한다.",
       "사용 시나리오: 동의한 시민의 단말이 위험 신호를 감지하면 담당자가 확인하고 기존 복지 절차로 연결한다.",
@@ -119,6 +120,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(citationRepairCalls.every((call) => call.text.includes("최소 한쪽") && call.text.includes("https://smartcity-ai.kr/notice")),
       citationRepairCalls.map((call) => call.text.slice(-900)).join("\n---\n"));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
+    assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
+    assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
+    assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
@@ -164,6 +168,12 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
     "https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
   ].join("\n");
   assert.deepEqual(planningArtifactGaps(complete, true), []);
+  const serviceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
+  assert.ok(planningArtifactGaps(complete, true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
+  const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
+    "공식 서비스 추천: 4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 도시 추천: 부산\n봇 추천, 창업자 확정 대기.");
+  assert.deepEqual(planningArtifactGaps(exactService, true, serviceCatalog), []);
+  assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
 });
 
 test("planning fails closed when citation repair still has no research-backed public source", async () => {
