@@ -230,10 +230,19 @@ test("planning repairs model criteria that substitute an unverified official rub
       codex: { request: async (request) => {
         calls.push({ key: request.requestKey, persona: request.persona });
         const scores = expected.map((item) => ({ ...item, score: 95, evidence: `근거 확인 ${item.name} https://smartcity-ai.kr/notice` }));
-        if (request.requestKey.endsWith("-rubric-repair")) {
-          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: request.requestKey.includes("-review-")
+        if (request.requestKey.endsWith("-json-repair")) {
+          const repaired = request.requestKey.includes("-review-")
             ? JSON.stringify({ criteria: scores, feedback: ["근거와 책임 조건을 유지한다."], blockingIssues: [] })
-            : JSON.stringify({ planMarkdown: markdown, criteria: scores }) };
+            : JSON.stringify({ planMarkdown: markdown, criteria: scores });
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: repaired };
+        }
+        if (request.requestKey.endsWith("-rubric-repair")) {
+          const repaired = request.requestKey.includes("-review-")
+            ? JSON.stringify({ criteria: scores, feedback: ["근거와 책임 조건을 유지한다."], blockingIssues: [] })
+            : JSON.stringify({ planMarkdown: markdown, criteria: scores });
+          const malformed = (request.persona === "guinyoon" && !request.requestKey.includes("-review-"))
+            || (request.persona === "iseol" && request.requestKey.includes("-review-"));
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: malformed ? `${repaired}\"}` : repaired };
         }
         if (request.requestKey.includes("-draft-")) {
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: markdown,
@@ -256,6 +265,7 @@ test("planning repairs model criteria that substitute an unverified official rub
     assert.equal(result.planningQuality?.rubricKind, "internal");
     assert.equal(result.planningQuality?.rubricVerified, true);
     assert.equal(calls.filter((call) => call.key.endsWith("-rubric-repair")).length, 4);
+    assert.equal(calls.filter((call) => call.key.endsWith("-json-repair")).length, 2);
     assert.ok(result.outputText?.includes("창의성·독창성") === false);
     assert.ok(result.outputText?.includes("기획서 완성도"));
   } finally {
