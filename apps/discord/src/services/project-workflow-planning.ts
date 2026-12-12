@@ -110,14 +110,14 @@ export function createProjectWorkflowHandlers(input: {
       const candidates: PlanningCandidate[] = [];
       const initial = await settledMap(authors.map(async (role) => {
         const priorNote = priorFinalPlans ? `\n\n이전 기획안 두 개(참고용, 이번에는 다른 문제 프레임/해결 원리로 새로운 두 안을 만들고 중복을 피한다):\n${priorFinalPlans}` : "";
-        const result = await input.codex.request({ workflow, persona: role, purpose: "plan", requestKey: `plan-run-${workflow.planningRun}-draft-${role}`,
+        const request: ProjectWorkflowCodexRequest = { workflow, persona: role, purpose: "plan", requestKey: `plan-run-${workflow.planningRun}-draft-${role}`,
           text: [
             "너는 이설과 동등한 공동 기획자다. 아래 조사 전체를 바탕으로 본인 이름의 완결된 기획서 하나를 독립 작성한다. 아직 상대 초안은 보여주지 않았으므로 합의·상대 동의를 꾸며내지 않는다.",
             "문제 정의, 사용자/이해관계자 여정, 근거 원장, 해결 원리 대안 3개(현행·비AI 포함), 대안 선정 근거, 서비스 블루프린트, 기술·AI 선택 이유, 역할/운영·비용, 데이터 권한·보존, 위험·중단 기준, MVP·검증 실험, 정의된 KPI·성공/실패 기준, 로드맵과 출처를 담는다. G0~G4를 각각 PASS/HOLD와 근거/남은 조건으로 표시한다. 공모전은 공식 접수 양식 6개 항목 순으로 실제 제출용 문안을 쓰고, 글자 수 미확인은 확인 대기로 적는다. 이름·학교·직장 식별정보는 쓰지 않는다. 외부 제출은 하지 않는다.",
             rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 전체:\n${researchContext}`, priorNote,
             `JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"기획서 본문에 실제 있는 근거 문장과 URL"}`).join(", ")}]}. 공식 기준의 항목명·배점을 그대로 쓴다. 각 항목의 자체 점수는 공식 세부 기준에 따라 매기고 점수는 서버가 공식 배점 비율로 계산한다. 계획서 Markdown 안에는 채점 점수표를 넣지 않는다. 근거 없이 90점을 부여하지 않는다.`,
-          ].filter(Boolean).join("\n\n"), planningGuide: guide, signal });
-        const parsed = parsePlanAuthorOutput(result.text, rubric.criteria);
+          ].filter(Boolean).join("\n\n"), planningGuide: guide, signal };
+        const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria);
         const candidate: PlanningCandidate = { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: weightedScore(parsed.criteria),
           peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [] };
         rounds.push({ role: role === "iseol" ? "이설" : "구인윤", text: `## ${role === "iseol" ? 1 : 2}차 · ${role === "iseol" ? "이설" : "구인윤"} · 독립 기획 초안 · 자체 ${candidate.selfScore}/100\n\n${candidate.markdown.slice(0, 600)}` });
@@ -136,14 +136,15 @@ export function createProjectWorkflowHandlers(input: {
         ];
         const reviews = await settledMap(reviewPairs.map(async ({ reviewer, candidateRole }) => {
           const candidate = candidates.find((item) => item.role === candidateRole)!;
-          const response = await input.codex.request({ workflow, persona: reviewer, purpose: "research",
+          const request: ProjectWorkflowCodexRequest = { workflow, persona: reviewer, purpose: "research",
             requestKey: `plan-run-${workflow.planningRun}-review-${reviewRound}-${candidateRole}`,
             text: [
               "너는 동등한 공동 기획자이자 독립 평가자다. 필요하면 현재 웹에서 공식 심사표·사실 근거를 다시 확인하고 상대 기획서를 냉정하게 평가한다. 저자의 자체 점수는 공개하지 않는다. 공식 기준 항목·배점으로 채점하고 점수만큼이나 근거의 질을 본다. 반증이 해결되지 않았다면 점수를 올리지 않는다.",
               rubricPrompt, `상대의 기획서:\n${candidate.markdown.slice(0, 18_000)}`,
               `독립 조사 근거:\n${researchContext.slice(0, 28_000)}`,
               `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
-            ].join("\n\n"), planningGuide: guide, signal });
+            ].join("\n\n"), planningGuide: guide, signal };
+          const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown);
           const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown);
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
         }), "planning_peer_review_failed");
@@ -169,7 +170,7 @@ export function createProjectWorkflowHandlers(input: {
           const peerRole = candidate.role === "iseol" ? "guinyoon" as const : "iseol" as const;
           const review = reviews.find((item) => item.candidateRole === candidate.role)!.review;
           const gaps = planningArtifactGaps(candidate.markdown, isContest);
-          const response = await input.codex.request({ workflow, persona: candidate.role,
+          const request: ProjectWorkflowCodexRequest = { workflow, persona: candidate.role,
             requestKey: `plan-run-${workflow.planningRun}-revise-${reviewRound + 1}-${candidate.role}`,
             text: [
               "네가 작성한 기획서를 상대 봇의 구체적 반박에 답하면서 직접 수정하고, 이전보다 근거와 완성도를 높여라. 형식만 바꾸거나 점수만 올리지 않는다. 각 지적에 수용/부분수용/기각 및 근거를 기획서에 기록하고 남은 미해결 이견을 숨기지 않는다. 근거 없이 점수를 올리지 않는다.",
@@ -179,9 +180,9 @@ export function createProjectWorkflowHandlers(input: {
               `현재 기획서:\n${candidate.markdown.slice(0, 18_000)}`, `조사 근거:\n${researchContext.slice(0, 28_000)}`,
               rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
             ].filter(Boolean).join("\n\n"), purpose: candidate.repeatedBlockingIssues.length ? "research" as const : "plan" as const,
-            planningGuide: guide, signal });
-          const parsed = parsePlanAuthorOutput(response.text, rubric.criteria);
-          return { candidate, parsed, displayName: response.model.display_name };
+            planningGuide: guide, signal };
+          const { parsed, displayName } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria);
+          return { candidate, parsed, displayName };
         }), "planning_revision_failed");
         revisionRounds += 1;
         for (const { candidate, parsed, displayName } of revisions) {
@@ -370,6 +371,44 @@ export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubri
   const feedback = boundedStringArray(candidate.feedback, 8, 1_500, 1);
   const blockingIssues = boundedStringArray(candidate.blockingIssues, 20, 1_500);
   return { criteria, feedback, blockingIssues };
+}
+
+async function requestPlanWithCitationRepair(
+  codex: ProjectWorkflowCodex,
+  request: ProjectWorkflowCodexRequest,
+  expectedCriteria: PlanningRubricCriterion[],
+): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
+  const first = await codex.request(request);
+  try { return { parsed: parsePlanAuthorOutput(first.text, expectedCriteria), displayName: first.model.display_name }; }
+  catch (error) {
+    if (!isMissingRubricCitation(error)) throw error;
+  }
+
+  const repaired = await codex.request({ ...request, requestKey: `${request.requestKey}-citation-repair`,
+    text: `${request.text}\n\n[자동 형식 보정] 직전 응답은 rubric 각 항목의 evidence URL이 planMarkdown 본문/출처 목록에 실제로 포함되지 않아 검증에 실패했다. 공식 rubric 항목명·배점, 사실 판단, 점수는 바꾸지 말고 전체 JSON을 다시 반환하라. 각 criteria.evidence에는 planMarkdown 안에 실제로 적은, 해당 판단을 직접 뒷받침하는 URL을 그대로 복사한다. planMarkdown의 참고자료에도 같은 URL을 추가한다. 원문에서 확인하지 못한 URL이나 근거는 만들지 말고, 근거를 찾지 못하면 점수를 낮추고 미확인으로 명시한다. 보정 후에도 출처 연결을 확인할 수 없으면 성공한 것처럼 꾸미지 말고 그 항목의 evidence에 "미확인: 본문에 연결할 원문 근거 없음"이라고 적는다.` });
+  return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria), displayName: repaired.model.display_name };
+}
+
+async function requestPeerReviewWithCitationRepair(
+  codex: ProjectWorkflowCodex,
+  request: ProjectWorkflowCodexRequest,
+  expectedCriteria: PlanningRubricCriterion[],
+  planMarkdown: string,
+): Promise<{ model: { slug: string; display_name: string }; text: string }> {
+  const first = await codex.request(request);
+  try { parsePeerPlanReview(first.text, expectedCriteria, planMarkdown); return first; }
+  catch (error) {
+    if (!isMissingRubricCitation(error)) throw error;
+  }
+
+  const repaired = await codex.request({ ...request, requestKey: `${request.requestKey}-citation-repair`,
+    text: `${request.text}\n\n[자동 형식 보정] 직전 평가의 evidence가 평가 대상 기획서에 실제로 있는 URL을 인용하지 않아 검증에 실패했다. 평가 대상 문서의 참고자료와 근거 문장을 다시 확인하고, 각 evidence에 문서에 그대로 존재하는 가장 직접적인 URL을 복사하라. 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 문서에 없는 근거가 있는 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` });
+  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown);
+  return repaired;
+}
+
+function isMissingRubricCitation(error: unknown): boolean {
+  return error instanceof WorkflowStepError && error.code === "planning_rubric_source_missing";
 }
 
 function parseJsonObject(raw: string): unknown {
