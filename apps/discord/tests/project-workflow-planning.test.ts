@@ -69,6 +69,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
         else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
         else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
         else if (request.purpose === "research") text = `FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${"긴 조사 내용으로 응답 길이 제한을 넘긴다. ".repeat(3_000)}\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
           const invalid = JSON.parse(authorOutput(request.persona, 88)) as { criteria: Array<{ evidence: string }> };
@@ -76,7 +77,6 @@ test("workflow planning routes research, debate, code, and review entirely throu
           text = JSON.stringify(invalid);
         }
         else if (request.requestKey.includes("-draft-")) text = authorOutput(request.persona, 88);
-        else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
         else text = authorOutput(request.persona, 94);
         return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text };
       } },
@@ -110,7 +110,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair") && call.purpose === "research").length, 10);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-") && call.purpose === "plan").length, 8);
+    const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
+    assert.equal(revisions.length, 8);
+    assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 독립적인 공개 근거를 새로 검색")));
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.deepEqual(codexCalls.filter((call) => call.requestKey.includes("-draft-") && !call.requestKey.includes("-citation-repair")).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
     assert.ok(codexCalls.slice(0, 2).every((call) => call.text.includes("동등하다")));

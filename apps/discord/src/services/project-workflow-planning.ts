@@ -223,13 +223,13 @@ export function createProjectWorkflowHandlers(input: {
           const request: ProjectWorkflowCodexRequest = { workflow, persona: candidate.role,
             requestKey: `plan-run-${workflow.planningRun}-revise-${session!.reviewRound}-${candidate.role}`,
             text: [
-              "네가 작성한 기획서를 상대 봇의 구체적 반박에 답하면서 직접 수정하고, 이전보다 근거와 완성도를 높여라. 형식만 바꾸거나 점수만 올리지 않는다. 각 지적에 수용/부분수용/기각 및 근거를 기획서에 기록하고 남은 미해결 이견을 숨기지 않는다. 근거 없이 점수를 올리지 않는다.",
+              "네가 작성한 기획서를 상대 봇의 구체적 반박에 답하면서 직접 수정하고, 이전보다 근거와 완성도를 높여라. 형식만 바꾸거나 점수만 올리지 않는다. 각 지적에 수용/부분수용/기각 및 근거를 기획서에 기록하고 남은 미해결 이견을 숨기지 않는다. 근거 없이 점수를 올리지 않는다. 상대가 추가 사실이나 최신 자료를 요구하면 이번 수정에서도 공식 원문과 독립적인 공개 근거를 새로 검색하고 확인한다. 검색으로 해소하지 못한 사항은 가정/미확인으로 유지하고 실제 확인 계획과 완료 전 의사결정 게이트를 구체화한다.",
               `현재 자체 모의점수: ${candidate.selfScore}/100 · 상대 모의점수: ${candidate.peerScore}/100`,
               candidate.repeatedBlockingIssues.length ? `같은 차단 지적이 재검토에서도 남아 있다: ${JSON.stringify(candidate.repeatedBlockingIssues)}. 문구를 반복하지 말고 기획.md 10.2.1 원칙에 따라 핵심 원리를 바꾸는 대안 최대 2개를 내고 새 원문 근거를 검색해 비교하라. 필요한 경우 이 재작성 호출은 live web research를 사용한다.` : "",
               `문서 구조/근거 누락: ${gaps.join("; ") || "없음"}`, `상대 ${peerRole}의 평가: ${JSON.stringify(review)}`,
               `현재 기획서:\n${candidate.markdown.slice(0, 14_000)}`, `조사 근거 발췌:\n${researchContext}`,
               rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
-            ].filter(Boolean).join("\n\n"), purpose: candidate.repeatedBlockingIssues.length ? "research" as const : "plan" as const,
+            ].filter(Boolean).join("\n\n"), purpose: "research",
             planningGuide: boundedGuide, signal };
           const { parsed, displayName } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
           return { candidate, parsed, displayName };
