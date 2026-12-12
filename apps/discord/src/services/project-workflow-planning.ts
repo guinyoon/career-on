@@ -197,8 +197,8 @@ export function createProjectWorkflowHandlers(input: {
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
         }), "planning_peer_review_failed");
         for (const { candidate, review } of reviews) {
-          const previousBlockers = new Set(candidate.blockingIssues.map(normalizeFinding));
-          candidate.repeatedBlockingIssues = review.blockingIssues.filter((issue) => previousBlockers.has(normalizeFinding(issue)));
+          candidate.repeatedBlockingIssues = review.blockingIssues.filter((issue) =>
+            candidate.blockingIssues.some((previous) => isRepeatedPlanningFinding(previous, issue)));
           candidate.peerScore = weightedScore(review.criteria);
           candidate.feedback = review.feedback;
           candidate.blockingIssues = review.blockingIssues;
@@ -674,7 +674,26 @@ function assertSameRubric(actual: PlanningCriterion[], expected: PlanningRubricC
   }
 }
 
-function normalizeFinding(value: string): string { return value.trim().toLocaleLowerCase("ko-KR").replace(/[\\s\\p{P}]+/gu, ""); }
+const PLANNING_FINDING_STOP_WORDS = new Set([
+  "제안", "핵심", "문제", "자료", "공식", "근거", "현재", "점수", "통과", "확인", "아이디어", "서비스", "설명", "경우", "해당", "필요", "부족", "입증", "전제",
+]);
+
+export function isRepeatedPlanningFinding(previous: string, current: string): boolean {
+  const left = planningFindingTerms(previous);
+  const right = planningFindingTerms(current);
+  if (!left.size || !right.size) return normalizeFinding(previous) === normalizeFinding(current);
+  const shared = [...left].filter((term) => right.has(term)).length;
+  const union = left.size + right.size - shared;
+  return shared >= 5 && shared / union >= 0.22 && shared / Math.min(left.size, right.size) >= 0.4;
+}
+
+function planningFindingTerms(value: string): Set<string> {
+  return new Set((value.toLocaleLowerCase("ko-KR").replace(/https?:\/\/\S+/gu, " ").match(/[가-힣]{2,}|[a-z0-9]{3,}/gu) ?? [])
+    .map((term) => term.replace(/(으로부터|으로서|으로|에서|에게|한테|까지|부터|처럼|보다|만큼|이나|라도|과정의|과정에서|하는|하며|합니다|않습니다|않는다|되지|되는|라고|라는|이라|이다|은|는|이|가|을|를|의|에|와|과|도|만|로|요|다|며|지만|고|된|인)$/u, ""))
+    .filter((term) => term.length >= 2 && !PLANNING_FINDING_STOP_WORDS.has(term)));
+}
+
+function normalizeFinding(value: string): string { return value.trim().toLocaleLowerCase("ko-KR").replace(/[\s\p{P}]+/gu, ""); }
 
 function formatScoreTable(criteria: PlanningCriterion[]): string {
   return ["### 항목별 모의 채점", "| 평가 항목 | 배점 | 모의 점수 | 근거 URL 및 반영 내용 |", "|---|---:|---:|---|"]
