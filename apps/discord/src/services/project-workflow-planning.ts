@@ -795,7 +795,7 @@ function isPublicHttpsSource(url: URL): boolean {
   const path = decodeURIComponent(url.pathname).toLocaleLowerCase("en-US");
   const pathSegments = path.split("/");
   const secretLikePath = /(?:^|[/._-])(?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|passwd|credential|authorization|session[_-]?id|jwt|bearer)(?:$|[/._-])/iu.test(path)
-    || pathSegments.some((segment) => /^[A-Za-z0-9_-]{32,}$/u.test(segment) || /^eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/u.test(segment));
+    || pathSegments.some((segment) => looksLikeCredential(segment));
   const hasSensitiveParameter = hasSecretLikeParameters(url.searchParams)
     || hasSecretLikeParameters(new URLSearchParams(url.hash.slice(1)));
   return url.protocol === "https:" && !url.username && !url.password && validDnsName && isIP(host) === 0

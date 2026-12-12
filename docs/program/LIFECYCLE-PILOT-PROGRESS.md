@@ -15,11 +15,11 @@
 ## 현재
 
 - 시작: 2026-12-13 KST. 창업자가 검증 가능 시간을 11시간 45분으로 지정함.
-- 작업 브랜치 `feat/LIFECYCLE-01`, worktree `GUINYOON/.worktrees/career-on-LIFECYCLE-01`, 기준 `origin/develop` `3459aab`.
+- 작업 브랜치 `feat/LIFECYCLE-01-citation-slug`, worktree `GUINYOON/career-on-codex`, 기준 `origin/develop` `ab46208`.
 - 제품 코드 전용 새 영역 `experiments/lifecycle-pilot/`을 사용한다. 기존 원본·백업·운영 데이터·`orca`/`harlequin`은 읽기/수정 대상에서 제외한다.
 - 금지: 공모전 실제 제출, 프로젝트의 실제 공개 배포, 운영 데이터 삭제, 비밀키 노출. 창업자가 요청한 테스트 서버 Discord 상에서 실제 두 봇 실행 및 Codex 사용은 허용됨. 봇 산출물은 봇이 직접 생성하며 Codex는 감독·수정·독립 검수 역할만 한다.
-- 현재 단계: 3 진행 중. malformed author JSON schema 복구를 포함한 커밋 `1f26368`은 PR #81 CI 통과 후 `develop`에 병합되었다(merge `d5c61eb`). 이설 서버는 데이터·환경 파일을 기존 경로로 연결한 새 빌드를 실행 중이며, PM2 `iseol-bot-release`가 `iseol-bot-release-d5c61eb/apps/discord`에서 online임을 확인했다. npm build/typecheck, 전체 테스트 515개, PR CI가 통과했다.
-- 라이브 관찰: 작업 `0a4c67c1-6727-42b2-a9d5-905aba922756`는 `debate` 단계, planningRun 6, revision 137/review 138에서 멈췄다(version 328). 이설 안은 자체/상대 56/61, 구인윤 안은 60/64로 목표 90에 못 미친다. 자동 수정의 출처 보정이 세 차례의 인용 검증 실패 뒤 `planning_revision_failed:planning_rubric_source_missing`로 정지했고, 이 현상을 재현해 제한된 재시도 경로를 추가 중이다. 재배포 후 기존 작업을 재개하고 통과하는지 확인한다. 아직 완성/승인/개발 단계로 보고하지 않는다. 별도 PWA 코드 작업공간과 `ROLE_TASK_CODEX_WORKSPACE_ID`/`CODEX_WORKSPACES` 구성이 없는 점도 확인되어, 개발 게이트 전에 단일 프로젝트로 제한한 안전한 작업공간 구성이 필요하다.
+- 현재 단계: 3 진행 중. PR #81의 schema 복구와 PR #82의 라이브 관찰·paraphrase 진단, PR #84의 출처 보정 재시도는 모두 CI 통과 후 `develop`에 병합됐다. `2026-12-13` 이설 release `iseol-bot-release-ab46208`을 별도 디렉터리에 배포했으며 기존 `.env`·공유 데이터 링크는 유지했다. PM2는 새 `dist/index.js` 경로에서 online이다. 새 release에서 전체 테스트 517개, typecheck, build를 통과했다.
+- 라이브 관찰: 작업 `0a4c67c1-6727-42b2-a9d5-905aba922756`는 `debate` 단계 version 332에서 `planning_revision_failed:planning_rubric_source_missing`로 다시 일시 정지했다. 이설의 공식 심사 첫 항목 근거에 정상 공개 논문 URL `https://publications.ri.cmu.edu/person-transfers-between-multiple-service-robots`가 포함됐지만, URL 안전 필터가 긴 경로 슬러그를 고엔트로피 토큰으로 오인해 거부하는 결함을 재현했다. `looksLikeCredential` 판별을 경로 세그먼트에도 적용해 의미 있는 긴 슬러그는 허용하고 실제 자격증명 패턴은 계속 차단하도록 수정·회귀 테스트를 추가했다. 단위 테스트 10/10, 전체 테스트 517/517, typecheck, build 통과. 이 수정은 아직 PR/배포 전이다. 배포 후 v332 작업에서 상호 평가와 90점 목표 달성 여부를 확인해야 하며 아직 완성/승인/개발 단계가 아니다. 별도 PWA 코드 작업공간과 `ROLE_TASK_CODEX_WORKSPACE_ID`/`CODEX_WORKSPACES` 구성이 없는 점도 확인되어, 개발 게이트 전에 단일 프로젝트로 제한한 안전한 작업공간 구성이 필요하다.
 - 반복 차단 진단: 같은 근거 공백 지적이 표현만 달라질 때 문자열 완전 일치 비교로는 반복으로 감지하지 못해 핵심 원리를 바꾸라는 지시가 누락될 수 있었다. `a0aa057`에서 한국어 형태소/핵심어 겹침 기반 판별과 회귀 테스트를 추가했고, 실제 관찰된 두 가지 차단 문구의 재현 테스트도 `2b9ed66`에 포함했다. 타입 검사, 빌드, 전체 테스트 516개, 최신 커밋 CI가 통과했다. 이설 코디네이터 릴리스 `e5b3a9e`를 유휴 lease 구간에 배포했고 PM2 online/재시작 0회를 확인했으며 공유 DB·`.env` 경로는 보존됐다. 새 빌드가 기존 workflow를 version 186에서 187로 이어가는 것도 확인했다. 배포 후 새 출처 보정 실패가 관찰되어 `repairPlanCitations`에서 최대 3개의 고유 요청 키로 재시도하되 전부 실패하면 계속 안전하게 멈추는 회귀 방지와 성공 재시도 테스트를 추가했다. 단순히 점수 검증을 완화하지 않는다.
 
 ## 결정 및 트레이드오프

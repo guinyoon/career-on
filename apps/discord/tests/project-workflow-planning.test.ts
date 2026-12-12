@@ -474,6 +474,11 @@ test("author and peer scores preserve the official contest weights and link scor
   const researchWithEvidence = research.replaceAll("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
   const author = parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, researchWithEvidence);
   assert.equal(author.criteria.length, 4);
+  const naturalLongSlug = "https://publications.ri.cmu.edu/person-transfers-between-multiple-service-robots";
+  const longSlugEvidence = criteria.map((item) => ({ ...item, score: 80,
+    evidence: `${item.name} 근거 ${naturalLongSlug}` }));
+  assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown: `${planMarkdown}\n${naturalLongSlug}`, criteria: longSlugEvidence }),
+    rubric.criteria, `${researchWithEvidence}\n${naturalLongSlug}`).criteria.length, 4);
   const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown, researchWithEvidence);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
   const sourceWithEmptyTrackingParameter = "https://pf.sjwf.or.kr/board.es?act=view&bid=0002&list_no=1036&mid=a10301000000";
