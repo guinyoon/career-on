@@ -142,6 +142,16 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(revisions.every((call) => call.text.includes("오래된 미확인 표기를 삭제")), "revision must remove stale unverified caveats");
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
+    assert.ok(draftCalls.every((call) => call.text.includes("공식 서비스의 필요기술을 실제 제안 기능으로 구현")
+      && call.text.includes("안내·요약 기능만으로 축소하지 않는다") && call.text.includes("오프라인 시뮬레이션")),
+    "drafts must address the official service's core technology while keeping execution approval-gated");
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
+      .every((call) => call.text.includes("공식 서비스의 필요기술을 실제 제안 기능으로 구현")
+        && call.text.includes("안전 문구만으로 기술 적합성 점수를 높이지 않는다")),
+    "peer review must check real technical fit instead of over-rewarding safe but generic ideas");
+    assert.ok(revisions.every((call) => call.text.includes("선택 서비스의 공식 필요기술에 직접 연결")
+      && call.text.includes("실제 운영·배차·제어를 실행하지 않는다")),
+    "revisions must restore core technology fit without enabling real operations");
     assert.ok(draftCalls.every((call) => call.text.includes("조사 메모나 조사 계획만 내지 않는다") && call.text.includes("실패 시 수동 경로")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
     assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
