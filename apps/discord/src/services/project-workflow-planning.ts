@@ -630,12 +630,26 @@ function formatScoreTable(criteria: PlanningCriterion[]): string {
 }
 
 function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string, allowPlanSourcesNotInResearch = false): void {
-  const documentUrls = new Set(extractHttpUrls(markdown));
+  const documentUrls = new Set(extractHttpUrls(markdown).map(canonicalEvidenceUrl));
   const researchRoleUrls = researchText === undefined ? undefined : extractRoleResearchUrls(researchText);
-  if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => documentUrls.has(url)
-    && (allowPlanSourcesNotInResearch || researchRoleUrls === undefined || researchRoleUrls.iseol.has(url) || researchRoleUrls.guinyoon.has(url))))) {
+  if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => {
+    const canonical = canonicalEvidenceUrl(url);
+    const isInResearch = researchRoleUrls === undefined || [...researchRoleUrls.iseol, ...researchRoleUrls.guinyoon]
+      .some((researchUrl) => canonicalEvidenceUrl(researchUrl) === canonical);
+    return documentUrls.has(canonical) && (allowPlanSourcesNotInResearch || isInResearch);
+  }))) {
     throw new WorkflowStepError("planning_rubric_source_missing", false);
   }
+}
+
+function canonicalEvidenceUrl(value: string): string {
+  const url = new URL(value);
+  url.hash = "";
+  const entries = [...url.searchParams].filter(([, parameterValue]) => parameterValue !== "")
+    .sort(([aKey, aValue], [bKey, bValue]) => aKey.localeCompare(bKey) || aValue.localeCompare(bValue));
+  url.search = "";
+  for (const [key, parameterValue] of entries) url.searchParams.append(key, parameterValue);
+  return url.href.replace(/\/$/u, "");
 }
 
 function extractRoleResearchUrls(text: string): { iseol: Set<string>; guinyoon: Set<string> } {
