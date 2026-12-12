@@ -102,7 +102,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
     const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
-    assert.ok(citationRepairCalls.every((call) => call.text.includes("공통") && call.text.includes("https://smartcity-ai.kr/notice")),
+    assert.ok(citationRepairCalls.every((call) => call.text.includes("최소 한쪽") && call.text.includes("https://smartcity-ai.kr/notice")),
       citationRepairCalls.map((call) => call.text.slice(-900)).join("\n---\n"));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
@@ -307,7 +307,8 @@ test("author and peer scores preserve the official contest weights and link scor
   const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
   const iseolOnlyResearch = research.replace("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");
-  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, iseolOnlyResearch), /planning_rubric_source_missing/u);
+  assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), rubric.criteria, iseolOnlyResearch).criteria.length, 4);
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["근거를 검토함"], blockingIssues: [] }), rubric.criteria, planMarkdown, iseolOnlyResearch).criteria.length, 4);
   const external = scored.map((item) => ({ ...item, evidence: "출처 표기 https://research.example.org/source" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown: planMarkdown + "\nhttps://research.example.org/source", criteria: external }), rubric.criteria, researchWithEvidence + "\nhttps://research.example.org/source"), /planning_rubric_source_missing/u);
   const privateSource = scored.map((item) => ({ ...item, evidence: "외부 확인 https://127.0.0.1/private" }));
