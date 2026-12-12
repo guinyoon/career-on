@@ -112,7 +112,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair") && call.purpose === "research").length, 10);
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
     assert.equal(revisions.length, 8);
-    assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 독립적인 공개 근거를 새로 검색")));
+    assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
     assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
       && call.text.includes("공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천")));
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
@@ -132,12 +132,16 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(authorCitationRepairCall?.text.includes("최소 한쪽") && authorCitationRepairCall.text.includes("https://smartcity-ai.kr/notice"));
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
       .every((call) => call.text.includes("필요하면 공식 원문과 사실 근거를 다시 확인한다")));
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
+      .every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트") && call.text.includes("Track 01은 아이디어 제안")));
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
+    assert.ok(draftCalls.every((call) => call.text.includes("조사 메모나 조사 계획만 내지 않는다") && call.text.includes("실패 시 수동 경로")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
     assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
+    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 8);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-4-")).length, 2);
