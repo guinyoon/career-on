@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  contestPlanningRunKey,
   SQLiteProjectWorkflowStore,
   type ProjectWorkflow,
 } from "../src/services/project-workflow.js";
@@ -41,6 +42,13 @@ test("project workflow creation is idempotent and starts research automatically"
   assert.equal(first.autoMode, true);
   assert.equal(first.version, 3);
 }));
+
+test("a legacy plan starts one stable rubric-based run while other workflow states keep their key", () => {
+  const legacy = { status: "awaiting_owner", stage: "plan_approval", planningQuality: undefined } as ProjectWorkflow;
+  assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
+  assert.equal(contestPlanningRunKey("contest:guild:contest", null), "contest:guild:contest");
+  assert.equal(contestPlanningRunKey("contest:guild:contest", { ...legacy, planningQuality: passingPlanningQuality }), "contest:guild:contest");
+});
 
 test("worker cannot claim a project before its category, channels, and control card are durable", () => withStore((store) => {
   const workflow = store.create({ id: "project-1", idempotencyKey: "contest:1", ownerId: "owner-1", guildId: "guild-1",
