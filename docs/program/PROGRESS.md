@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-12 · BOT-03 기획 출처 보정 배포·운영 점검 · `1ab5858`
+
+- [통합/배포] PR #57의 최신 코드(`4cfb0e4`)를 독립 보안 재검토와 CI(`verify` 성공: 타입검사·Discord 전체 테스트·진행표 일관성)를 확인한 뒤 `1ab5858`로 develop에 squash merge했다. 두 학교 서버 모두 해당 커밋을 새 release worktree에 배치하고 기존 `.env`·`data` 외부 경로의 심볼릭 링크를 연결했다. 앱 폴더에서 양쪽 `npm ci --ignore-scripts` 및 `npm audit --audit-level=moderate` 0 vulnerabilities. 이설 원격 typecheck/build 종료0, 구인윤 build 산출물 생성 확인; 동일 커밋의 GitHub CI 및 로컬 검사에서 전체 성공을 확인했다.
+- [런타임] PM2 `iseol-bot-release`와 `guinyoon-bot`을 각각 새 `1ab5858` release 경로로 교체하고 둘 다 online, restart count 0을 확인했으며 `pm2 save`로 재부팅 복구 목록을 갱신했다. 기존 서버 데이터 디렉터리·환경파일은 수정/삭제하지 않았다.
+- [워크플로] 이설 workflow SQLite를 `mode=ro`로 조회했다. workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 여전히 `paused/debate`, version 6, `planning_draft_failed:planning_rubric_source_missing`, autoMode=false다. 배포 뒤 실제 기획 버튼 클릭이나 모델 요청은 발생시키지 않았다.
+- [검수 경계] Discord 창은 최소화돼 있었고 UI 도구가 창 활성화/상태 캡처에 실패했다. 따라서 버전 결속 `이어하기` 버튼, 양 역할의 최신 조사·기획 산출물, 실제 Codex 응답·사용량은 아직 화면에서 확인하지 못했다. workflow DB를 직접 변경하거나 Discord 쓰기 API를 우회하지 않았다. BOT-03은 `in_progress` 유지; Discord 창을 열어 둔 상태에서 같은 workflow의 owner/version 버튼으로 재개하고 산출물을 검수해야 한다. 제출·게시·외부 개발 승인 없음.
+
 ### 2026-12-12 · BOT-03 기획 자료조사·완성도 게이트 · 로컬 후보
 
 - [구현] 자료조사를 `기획.md v4.1` G0~G1/STEP 1~5 기준으로 구체화했다. 공고·최신 정정·Q&A·접수 양식과 공식 서비스 상세를 먼저 대조하고, 사용자 문제와 공식 문제 진술을 분리하며, 출처 URL·날짜·범위·한계·반대 근거와 FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 구분, 후보 3개와 비AI/현행 대안을 요구한다. 네 번의 이설↔구인윤 역할 교환은 서비스 적합성·근거 감사 → 대안 비교 → 레드팀 반박 → 양식 맞춤 최종 기획으로 강화했다.

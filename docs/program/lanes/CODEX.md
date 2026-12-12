@@ -121,6 +121,14 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-12 · BOT-03 기획 보정 배포와 실제 실행 대기 · `1ab5858`
+
+- [통합] PR #57 최신 후보 `4cfb0e4`의 독립 보안 재검토 및 최신 CI `48925538164` 성공(Discord typecheck/test, progress consistency)을 확인하고 develop squash merge `1ab5858` 완료.
+- [배포] Iseol 24160과 GUINYOON 24136에 기존 데이터/환경파일은 외부 경로 symlink로 보존하고 새 release worktree를 만들었다. 각 앱 디렉터리에서 npm ci --ignore-scripts와 npm audit 종료0/0 vulnerabilities. 이설 원격 typecheck/build 종료0; 구인윤 build 산출물 timestamp 확인 및 npm audit 종료0. 새 PM2 script 경로 둘 다 online, restart 0; PM2 save 성공.
+- [상태] read-only SQLite 조회에서 `0a4c67c1-6727-42b2-a9d5-905aba922756`가 paused/debate, version 6, `planning_draft_failed:planning_rubric_source_missing`, autoMode=false임을 재확인했다. 오류를 고친 코드는 배포됐지만 실제 재개 버튼은 누르지 않았고 모델 호출 및 plan 게시는 0건.
+- [보안/한계] 패치 URL 검증은 창업자 입력 URL과 출처 일치, 양 역할 연구·문서 근거 연결, HTTPS 공개 호스트/credential 유사 패턴 방어를 검사한다. 외부 페이지의 HTTP 상태/본문 진실성 검증은 하지 않는다. 독립 리뷰에서 GitHub PAT query/fragment 및 generic underscore 토큰 패턴을 회귀 확인했다.
+- [차단/다음] Discord 창은 최소화 상태였고 UI 활성화 도구가 두 번 실패했으며 브라우저 연결도 제공되지 않아 버전 바인딩된 이어하기 버튼 및 역할별 결과를 확인하지 못했다. 수동 DB/API 우회 없이 화면 사용 가능 상태에서 같은 워크플로를 재개하고 두 기획안·90점 게이트·근거/미확인을 검수해야 한다. BOT-03=`in_progress`.
+
 ### 2026-12-12 · BOT-03 출처 연결 보정 재시도 · 로컬 후보
 
 - [확인] Discord에서 새로 시작한 `0a4c67c1-6727-42b2-a9d5-905aba922756` 워크플로가 조사 뒤 기획 초안 단계에서 `planning_rubric_source_missing`으로 안전 정지했다. 읽기 전용 role-task 조회 결과 구인윤 기준 한 평가 항목의 evidence URL은 공식 PDF의 `smartcity-ai.kr` 호스트였고, 기획서 출처 목록에는 같은 PDF의 `smartcity.go.kr` 주소만 있어 동일 URL로 입증되지 않았다. 기존 검증은 올바르게 통과를 막았다.
