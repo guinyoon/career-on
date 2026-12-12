@@ -531,10 +531,11 @@ async function repairPeerReviewCitations(
   codex: ProjectWorkflowCodex, request: ProjectWorkflowCodexRequest, previousText: string,
   expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText: string,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
-  const researchedSources = researchedResearchUrls(researchText);
-  const sourceConstraint = researchedSources.length
-    ? `기획서에 없는 URL을 만들지 말고, 다음은 양쪽 독립 조사 중 최소 한쪽에서 확인된 URL이다. 실제로 주장을 뒷받침하는 링크만 사용한다: ${researchedSources.join(" ")}.`
-    : "독립 조사에서 확인된 공개 URL이 없다. 링크를 만들지 말고 근거 부족을 지적 및 blockingIssues에 남긴다.";
+  const researchedSources = new Set(researchedResearchUrls(researchText));
+  const sharedSources = extractHttpUrls(planMarkdown).filter((url) => researchedSources.has(url));
+  const sourceConstraint = sharedSources.length
+    ? `기획서와 독립 조사 양쪽에 실제로 있는 공통 URL만 criteria.evidence에 인용한다. 기획서에 적혀 있어도 독립 조사에 없는 링크, 조사에 있어도 기획서에 없는 링크는 사용할 수 없다. 허용된 공통 URL: ${sharedSources.join(" ")}.`
+    : "기획서와 독립 조사에서 대조되는 공통 공개 URL이 없다. 링크를 만들지 말고 근거 부족을 feedback 및 blockingIssues에 남기며, 해당 기준 점수를 낮춘다.";
   const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair`,
     text: `${request.text}\n\n[검증 실패한 기존 평가]\n${previousText}\n\n[자동 출처 보정] 직전 평가의 evidence가 평가 대상 기획서와 독립 조사 기록에서 확인되는 URL을 인용하지 않아 검증에 실패했다. 평가 대상 문서의 참고자료와 근거 문장을 다시 확인하고, 각 evidence에 문서에 그대로 존재하는 가장 직접적인 URL을 복사하라. ${sourceConstraint} 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 문서에 없는 근거가 있는 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` };
   const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "상대 기획안 출처 보정");
