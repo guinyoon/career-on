@@ -63,6 +63,12 @@ const SMARTCITY_SERVICE_CATALOG = [
   ["6-3", "AI 기반 스마트 헬스케어 및 응급상황 자동 감지·이송 연계 서비스", "세종·부산"],
 ] as const;
 const SMARTCITY_SERVICE_SOURCE = "https://smartcity-ai.kr/_next/static/chunks/1yww1hbrw32id.js";
+const SMARTCITY_TRACK_01_RUBRIC = [
+  { name: "창의성·독창성", weight: 30 },
+  { name: "시민 체감도·필요성", weight: 30 },
+  { name: "실현가능성", weight: 20 },
+  { name: "국가시범도시 적용성", weight: 20 },
+] as const;
 
 function smartcityCatalogFor(workflow: ProjectWorkflow) {
   return workflow.source.kind === "contest" && workflow.title.includes("국가시범도시 AI 아이디어·기술 공모전")
@@ -377,7 +383,7 @@ export function resolvePlanningRubric(research: string, contest: boolean, contes
     const match = /OFFICIAL_RUBRIC_JSON\s*([\s\S]*?)\s*END_OFFICIAL_RUBRIC_JSON/u.exec(section);
     if (!match?.[1]) return undefined;
     try {
-      const value = parseJsonObject(match[1]) as Record<string, unknown>;
+      const value = parseJsonObject(stripJsonMarkdownFence(match[1])) as Record<string, unknown>;
       if (value.status !== "verified" || typeof value.sourceUrl !== "string" || !Array.isArray(value.criteria)) return undefined;
       const source = new URL(value.sourceUrl);
       const sourceIsCited = section.includes(source.href) || section.includes(source.href.replace(/\/$/u, ""));
@@ -391,14 +397,24 @@ export function resolvePlanningRubric(research: string, contest: boolean, contes
           || typeof criterion.description !== "string" || criterion.description.trim().length < 4 || criterion.description.length > 1_000) throw new Error("invalid_rubric");
         return { name: criterion.name.trim(), weight: criterion.weight as number, description: criterion.description.trim() };
       });
-      if (new Set(criteria.map((item) => item.name)).size !== criteria.length) return undefined;
-      return { sourceUrl: source.href, criteria };
+      const applicableCriteria = trustedContestSource === "https://smartcity-ai.kr/notice"
+        ? SMARTCITY_TRACK_01_RUBRIC.map((expected) => criteria.find((item) => item.name === expected.name && item.weight === expected.weight))
+        : criteria;
+      if (applicableCriteria.some((item) => !item)) return undefined;
+      if (new Set(applicableCriteria.map((item) => item!.name)).size !== applicableCriteria.length) return undefined;
+      return { sourceUrl: source.href, criteria: applicableCriteria as PlanningRubricCriterion[] };
     } catch { return undefined; }
   }).filter((item): item is NonNullable<typeof item> => Boolean(item));
   if (found.length === 2 && sameOfficialRubric(found[0]!.criteria, found[1]!.criteria)) {
     return { kind: "official", verified: true, sourceUrls: [...new Set(found.map((item) => item.sourceUrl))], criteria: found[0]!.criteria };
   }
   return { kind: "internal", verified: false, sourceUrls: [], criteria: INTERNAL_RUBRIC };
+}
+
+function stripJsonMarkdownFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/iu.exec(trimmed);
+  return (fenced?.[1] ?? trimmed).trim();
 }
 
 function sameOfficialRubric(left: PlanningRubricCriterion[], right: PlanningRubricCriterion[]): boolean {
