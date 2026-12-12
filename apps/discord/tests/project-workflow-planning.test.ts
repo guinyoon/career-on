@@ -200,6 +200,70 @@ test("planning fails closed when citation repair still has no research-backed pu
   }
 });
 
+test("planning repairs model criteria that substitute an unverified official rubric", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-rubric-repair-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    const created = store.create({ id: "wf-rubric-repair", idempotencyKey: "brief:rubric-repair", ownerId: "owner", guildId: "guild", title: "합성 기획", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    const research = [
+      "## 이설 독립 조사\n사용자 관점 자료 https://smartcity-ai.kr/notice https://www.smartcity.go.kr/ko/pages/nationalPilotCities https://smartcity-ai.kr/guideline",
+      "## 구인윤 독립 조사\n운영 관점 자료 https://smartcity-ai.kr/notice https://www.smartcity.go.kr/ko/pages/nationalPilotCities https://smartcity-ai.kr/guideline",
+    ].join("\n\n---\n\n");
+    const workflow = { ...created, stage: "debate" as const,
+      artifacts: [{ stage: "research" as const, ref: "research:test", digest: "test", text: research, createdAt: 101 }] };
+    const expected = resolvePlanningRubric("", false).criteria;
+    const substitute = [
+      { name: "창의성·독창성", weight: 30 }, { name: "시민 체감도·필요성", weight: 30 },
+      { name: "실현가능성", weight: 20 }, { name: "국가시범도시 적용성", weight: 20 },
+    ];
+    const markdown = [
+      "독립 초안. 문제와 근거: 현재 업무의 불편은 확인이 필요하며 이용자별 차이를 검증한다.",
+      "이해관계자 여정과 현행 업무 흐름을 기록하고, 현행·비AI·자동화 대안을 비교해 선택 이유를 제시한다.",
+      "사용 시나리오와 작동 흐름, 검증 실험, 평가 지표를 작성한다. 운영 주체와 운영기관 책임은 확인 대기다.",
+      "데이터 권한, 위험과 중단 기준을 분리한다. 미확인 사실과 가정을 표시한다.",
+      "상대의 반론과 이견 처리, 출처 목록과 참고자료를 포함한다.",
+      "https://smartcity-ai.kr/notice https://www.smartcity.go.kr/ko/pages/nationalPilotCities https://smartcity-ai.kr/guideline",
+    ].join("\n\n");
+    const calls: Array<{ key: string; persona: string }> = [];
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "합성 기획 가이드",
+      codex: { request: async (request) => {
+        calls.push({ key: request.requestKey, persona: request.persona });
+        const scores = expected.map((item) => ({ ...item, score: 95, evidence: `근거 확인 ${item.name} https://smartcity-ai.kr/notice` }));
+        if (request.requestKey.endsWith("-rubric-repair")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: request.requestKey.includes("-review-")
+            ? JSON.stringify({ criteria: scores, feedback: ["근거와 책임 조건을 유지한다."], blockingIssues: [] })
+            : JSON.stringify({ planMarkdown: markdown, criteria: scores }) };
+        }
+        if (request.requestKey.includes("-draft-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: markdown,
+            criteria: substitute.map((item) => ({ ...item, score: 90, evidence: `공식 평가 ${item.name} https://smartcity-ai.kr/notice` })) }) };
+        }
+        if (request.requestKey.includes("-review-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({
+            criteria: substitute.map((item) => ({ ...item, score: 90, evidence: `상대 기획 검토 ${item.name} https://smartcity-ai.kr/notice` })),
+            feedback: ["내부 기준을 사용해 검토한다."], blockingIssues: [],
+          }) };
+        }
+        throw new Error(`unexpected_codex_request:${request.requestKey}`);
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+
+    const result = await handlers.debate(workflow, new AbortController().signal);
+    assert.equal(result.nextStage, "plan_approval");
+    assert.equal(result.planningQuality?.passed, true);
+    assert.equal(result.planningQuality?.rubricKind, "internal");
+    assert.equal(result.planningQuality?.rubricVerified, true);
+    assert.equal(calls.filter((call) => call.key.endsWith("-rubric-repair")).length, 4);
+    assert.ok(result.outputText?.includes("창의성·독창성") === false);
+    assert.ok(result.outputText?.includes("기획서 완성도"));
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("research output is published under each independently authenticated bot role", () => {
   const contributions = splitResearchByRole([
     "## 이설 독립 조사 · Codex gpt-6-luna\n\n사용자 여정 자료와 가설",
