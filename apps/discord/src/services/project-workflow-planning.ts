@@ -41,6 +41,34 @@ const INTERNAL_RUBRIC: PlanningRubricCriterion[] = [
   { name: "기획서 완성도", weight: 10, description: "공식 양식, 논리, 출처, 미확인·제한의 정직한 기록" },
 ];
 
+// Snapshot of the official 17-service catalog read from the contest's own public
+// page bundle on 2026-12-12. The prompt still requires live source re-checks.
+const SMARTCITY_SERVICE_CATALOG = [
+  ["1-1", "심야·취약시간대 대응 AI 기반 맞춤형 모빌리티(자율주행·마이크로) 및 교통신호 연계 서비스", "부산"],
+  ["1-2", "교통약자 맞춤형 로봇-모빌리티 연계 심리스(Seamless) 이동 서비스", "부산"],
+  ["1-3", "AI 기반 육·공로 융합 배송로봇(도로·드론) 스마트 물류 서비스", "부산"],
+  ["2-1", "AI 기반 공사 현장-보행자 안전 실시간 관제 및 위험 예측 서비스", "세종"],
+  ["2-2", "AI 영상관제 기반 실종자·요구조자·용의자 고속 추적 및 골든타임 확보 서비스", "세종"],
+  ["3-1", "맞춤형 가정용 돌봄·생활 지원 로봇 RaaS(구독·관제) 플랫폼 서비스", "세종·부산"],
+  ["3-2", "광역 실외 공간 대응 이종(異種) 자율주행 로봇 자율 제어·관제 서비스", "부산"],
+  ["3-3", "이기종(異種) 로봇 연동 및 데이터 축적 기반 AI RaaS 통합관제 서비스", "세종·부산"],
+  ["4-1", "디지털트윈 기반 도시 재난·교통 상황 시뮬레이션 및 AI 의사결정 지원 서비스", "부산"],
+  ["4-2", "실증 주거단지 세대 내·외부 인프라 데이터 통합 관리 서비스", "부산"],
+  ["4-3", "모빌리티·로봇·AI 파이프라인 기반 연속형 서비스 연계 플랫폼 서비스", "부산"],
+  ["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"],
+  ["5-1", "AI 기반 기업민원 통합 처리 서비스", "세종"],
+  ["5-2", "데이터 기반 업무 자동화 및 AI 정책 수요 분석 중심의 도시 행정 전환(AX) 서비스", "부산"],
+  ["6-1", "행정망 연계형 AI 시민 헬스케어 및 응급·돌봄 통합 관리 서비스", "부산"],
+  ["6-2", "AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스", "세종·부산"],
+  ["6-3", "AI 기반 스마트 헬스케어 및 응급상황 자동 감지·이송 연계 서비스", "세종·부산"],
+] as const;
+const SMARTCITY_SERVICE_SOURCE = "https://smartcity-ai.kr/_next/static/chunks/1yww1hbrw32id.js";
+
+function smartcityCatalogFor(workflow: ProjectWorkflow) {
+  return workflow.source.kind === "contest" && workflow.title.includes("국가시범도시 AI 아이디어·기술 공모전")
+    && new URL(workflow.source.ref).hostname === "smartcity-ai.kr" ? SMARTCITY_SERVICE_CATALOG : undefined;
+}
+
 /**
  * Bounded Codex research, two-perspective debate, planning, and review. Provider
  * calls only occur after a workflow has been explicitly created and claimed.
@@ -102,7 +130,14 @@ export function createProjectWorkflowHandlers(input: {
       }
       const guide = await (input.planningGuide?.(signal) ?? readPlanningBrief(signal).then((brief) => brief.master));
       const isContest = workflow.source.kind === "contest";
-      const researchContext = research.slice(0, 52_000);
+      const serviceCatalog = smartcityCatalogFor(workflow);
+      // Keep model calls comfortably below the provider's large-input failure edge.
+      // The full research artifact remains in SQLite; prompts receive a compact excerpt.
+      const researchContext = compactResearchContext(research);
+      const boundedGuide = guide.slice(0, 12_000);
+      const serviceCatalogPrompt = serviceCatalog
+        ? `공식 사이트의 17개 서비스 스냅샷(반드시 공식 원문 ${SMARTCITY_SERVICE_SOURCE}에서 재확인하고, 불일치하면 원문 우선):\n${serviceCatalog.map(([no, name, city]) => `${no} | ${name} | 적용 가능 도시: ${city}`).join("\n")}`
+        : "";
       let session = workflow.planningSession;
       const rubric = session?.rubric ?? resolvePlanningRubric(research, isContest, workflow.source.ref);
       const rubricPrompt = formatRubricPrompt(rubric, isContest);
@@ -118,9 +153,11 @@ export function createProjectWorkflowHandlers(input: {
               "너는 이설과 동등한 공동 기획자다. 조사 전체를 바탕으로 완결된 기획서 하나를 독립 작성한다. 상대의 동의나 합의를 꾸며내지 않는다.",
               "공모전은 공식 서비스 목록 전체를 조사하고, 가장 적합한 서비스 번호·정식 명칭·도시를 반드시 하나 추천한다. 창업자가 지정하지 않았으면 '봇 추천, 창업자 확정 대기'로 명시하고 다른 서비스 후보와 비교한다. '미선택/나중에 결정'을 이유로 양식이나 기획서를 비워두지 않는다. 공식 접수 양식의 실제 필드 순서를 따라 6개 항목(기본정보, 도시 문제, AI 아이디어, 실현 가능성, 기대효과, 참고자료·AI 표기)을 각각 작성한다. 확인되지 않은 현장조사·수치·기관 권한은 만들지 말고, 사실·가정·미확인과 검증 계획을 분리한다. 공식 서비스·공고와 창업자 초안 내용을 출처로 연결한다. 글자수 미확인만 확인 대기로 둔다.",
               "문제·사용자 여정·근거, 해결 원리 대안 3개(현행·비AI 포함)와 선정 근거, 서비스 블루프린트, 기술·AI 선택, 역할·운영·비용, 데이터 권한·보존, 위험·중단 기준, MVP 실험, 측정 가능한 KPI·성공/실패 기준, 로드맵, 양식 문안, 출처를 포함한다. G0~G4는 각각 근거와 남은 조건을 들어 PASS/HOLD로 판정한다. 개인정보 식별정보는 쓰지 않는다. 외부 제출은 하지 않는다.",
-              rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 전체:\n${researchContext}`, priorNote,
+              serviceCatalogPrompt,
+              serviceCatalog ? "공식 17개 서비스를 전부 적합도 기준으로 비교하고, 정확한 번호·정식 이름·허용 도시를 조합해 아래 한 줄을 본문 맨 앞에 그대로 채운다: `공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천: <세종 또는 부산>`. 서비스가 세종·부산이면 둘 중 제안에 맞는 도시를 선택한다. 비공식 순번은 쓰지 않는다." : "",
+              rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 근거 발췌:\n${researchContext}`, priorNote,
               `JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"기획서 본문에 실제 있는 근거 문장과 URL"}`).join(", ")}]}. 공식 기준의 항목명·배점을 그대로 쓴다. 점수는 실제 근거에 맞춰 매기고 서버가 공식 배점 비율로 계산한다. 계획서 Markdown 안에는 자체/상대 채점표를 넣지 않는다. 근거 없는 90점은 금지.`,
-            ].filter(Boolean).join("\n\n"), planningGuide: guide, signal };
+            ].filter(Boolean).join("\n\n"), planningGuide: boundedGuide, signal };
           const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
           return { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: weightedScore(parsed.criteria),
             peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [] } satisfies PlanningCandidate;
@@ -144,9 +181,9 @@ export function createProjectWorkflowHandlers(input: {
             text: [
               "너는 동등한 공동 기획자이자 독립 평가자다. 필요하면 공식 원문과 사실 근거를 다시 확인한다. 저자의 자체 점수는 공개하지 않는다. 작성자가 채운 여섯 공식 접수 항목, 구체적 서비스·도시 선택, 주장별 출처, 사실/가정 구분을 확인하고 근거·양식·실행 가능성으로 냉정하게 채점한다. 현장 실증이 아직 없어도 완성된 제안과 명시된 검증 계획은 평가한다. 거짓 실증·숫자는 차단한다. 반증이 해결되지 않았다면 점수를 올리지 않는다.",
               rubricPrompt, `상대의 기획서:\n${candidate.markdown.slice(0, 18_000)}`,
-              `독립 조사 근거:\n${researchContext.slice(0, 28_000)}`,
+              `독립 조사 근거 발췌:\n${researchContext}`,
               `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
-            ].join("\n\n"), planningGuide: guide, signal };
+            ].join("\n\n"), planningGuide: boundedGuide, signal };
           const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext);
           const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown);
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
@@ -162,7 +199,7 @@ export function createProjectWorkflowHandlers(input: {
         session.history = [...session.history, ...reviews.map(({ reviewer, candidateRole, review }) =>
           `## ${reviewer} → ${candidateRole} 상호 평가 · ${weightedScore(review.criteria)}/100\n${JSON.stringify(review)}`.slice(0, 700))].slice(-40);
         const scoresAndEvidenceMet = candidates.every((candidate) => candidate.selfScore >= 90 && candidate.peerScore >= 90
-          && candidate.blockingIssues.length === 0 && planningArtifactGaps(candidate.markdown, isContest).length === 0);
+          && candidate.blockingIssues.length === 0 && planningArtifactGaps(candidate.markdown, isContest, serviceCatalog).length === 0);
         if (scoresAndEvidenceMet && rubric.verified) return finishPlanning(workflow, session, isContest);
         session.phase = "revise";
         return planningCheckpoint(workflow, session);
@@ -171,12 +208,12 @@ export function createProjectWorkflowHandlers(input: {
       if (session.phase === "revise") {
         if (signal.aborted) throw signal.reason ?? new Error("workflow_stopped");
         const failing = candidates.filter((candidate) => candidate.selfScore < 90 || candidate.peerScore < 90
-          || candidate.blockingIssues.length > 0 || planningArtifactGaps(candidate.markdown, isContest).length > 0);
+          || candidate.blockingIssues.length > 0 || planningArtifactGaps(candidate.markdown, isContest, serviceCatalog).length > 0);
         if (!failing.length && !rubric.verified) throw new WorkflowStepError("official_rubric_unverified", false);
         const revisions = await settledMap(failing.map(async (candidate) => {
           const peerRole = candidate.role === "iseol" ? "guinyoon" as const : "iseol" as const;
           const review = { criteria: [], feedback: candidate.feedback, blockingIssues: candidate.blockingIssues };
-          const gaps = planningArtifactGaps(candidate.markdown, isContest);
+          const gaps = planningArtifactGaps(candidate.markdown, isContest, serviceCatalog);
           const request: ProjectWorkflowCodexRequest = { workflow, persona: candidate.role,
             requestKey: `plan-run-${workflow.planningRun}-revise-${session!.reviewRound}-${candidate.role}`,
             text: [
@@ -184,10 +221,10 @@ export function createProjectWorkflowHandlers(input: {
               `현재 자체 모의점수: ${candidate.selfScore}/100 · 상대 모의점수: ${candidate.peerScore}/100`,
               candidate.repeatedBlockingIssues.length ? `같은 차단 지적이 재검토에서도 남아 있다: ${JSON.stringify(candidate.repeatedBlockingIssues)}. 문구를 반복하지 말고 기획.md 10.2.1 원칙에 따라 핵심 원리를 바꾸는 대안 최대 2개를 내고 새 원문 근거를 검색해 비교하라. 필요한 경우 이 재작성 호출은 live web research를 사용한다.` : "",
               `문서 구조/근거 누락: ${gaps.join("; ") || "없음"}`, `상대 ${peerRole}의 평가: ${JSON.stringify(review)}`,
-              `현재 기획서:\n${candidate.markdown.slice(0, 18_000)}`, `조사 근거:\n${researchContext.slice(0, 28_000)}`,
+              `현재 기획서:\n${candidate.markdown.slice(0, 14_000)}`, `조사 근거 발췌:\n${researchContext}`,
               rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
             ].filter(Boolean).join("\n\n"), purpose: candidate.repeatedBlockingIssues.length ? "research" as const : "plan" as const,
-            planningGuide: guide, signal };
+            planningGuide: boundedGuide, signal };
           const { parsed, displayName } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
           return { candidate, parsed, displayName };
         }), "planning_revision_failed");
@@ -276,13 +313,14 @@ function planningCheckpoint(workflow: ProjectWorkflow, planningSession: ProjectW
 }
 
 function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlanningSession, contest: boolean) {
+  const serviceCatalog = smartcityCatalogFor(workflow);
   const quality: ProjectWorkflowPlanningQuality = {
     targetScore: 90,
     revisionRounds: session.revisionRounds,
     rubricKind: session.rubric.kind,
     rubricVerified: session.rubric.verified,
     passed: session.candidates.every((candidate) => candidate.selfScore >= 90 && candidate.peerScore >= 90
-      && candidate.blockingIssues.length === 0 && planningArtifactGaps(candidate.markdown, contest).length === 0) && session.rubric.verified,
+      && candidate.blockingIssues.length === 0 && planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length === 0) && session.rubric.verified,
     candidates: session.candidates.map((candidate) => ({ role: candidate.role, selfScore: candidate.selfScore,
       peerScore: candidate.peerScore, blockingIssues: Math.min(20, candidate.blockingIssues.length
         + planningArtifactGaps(candidate.markdown, contest).length) })),
@@ -292,7 +330,7 @@ function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlann
     ? `공식 심사표 확인(${session.rubric.sourceUrls.join(", ")})`
     : "내부 보조기준 · 공식 심사표 미확인";
   const finalPlans = session.candidates.map((candidate) => {
-    const gaps = planningArtifactGaps(candidate.markdown, contest);
+    const gaps = planningArtifactGaps(candidate.markdown, contest, serviceCatalog);
     const heading = `## 완성 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · 자체 ${candidate.selfScore}/100 · 상대 ${candidate.peerScore}/100 · 기록 근거 기준 90점 통과`;
     return `${heading}\n\n> 평가 기준: ${rubricStatus} · 목표 90 · 상호 수정 ${session.revisionRounds}회 · 구조/근거 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 차단 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n${formatScoreTable(candidate.criteria)}\n\n### 상대 피드백과 반영\n${candidate.feedback.map((item) => `- ${item}`).join("\n") || "- 없음"}\n\n${candidate.markdown}`;
   });
@@ -598,6 +636,13 @@ function researchedResearchUrls(text: string): string[] {
   return [...new Set([...urls.iseol, ...urls.guinyoon])].sort();
 }
 
+function compactResearchContext(text: string, maxChars = 18_000): string {
+  const sections = text.split(/\n\n---\n\n/u).filter((section) => /^## (?:이설|구인윤) 독립 조사(?:\s|·|$)/u.test(section));
+  if (!sections.length) return text.slice(0, maxChars);
+  const perRole = Math.floor(maxChars / sections.length);
+  return sections.map((section) => section.slice(0, perRole)).join("\n\n---\n\n");
+}
+
 function boundedResearchOutput(text: string, maxChars = 26_000): string {
   const match = /OFFICIAL_RUBRIC_JSON[\s\S]*?END_OFFICIAL_RUBRIC_JSON/u.exec(text);
   if (!match) return text.slice(0, maxChars);
@@ -677,7 +722,7 @@ function weightedScore(criteria: PlanningCriterion[]): number {
 }
 
 /** Prevents a placeholder or uncited outline from being presented as an owner-ready plan. */
-export function planningArtifactGaps(text: string, contest: boolean): string[] {
+export function planningArtifactGaps(text: string, contest: boolean, serviceCatalog?: readonly (readonly [string, string, string])[]): string[] {
   const gaps: string[] = [];
   const value = text.toLocaleLowerCase("ko-KR");
   if (!/문제/u.test(text) || !/근거/u.test(text)) gaps.push("사용자 문제와 근거 연결");
@@ -699,6 +744,12 @@ export function planningArtifactGaps(text: string, contest: boolean): string[] {
     }));
     if (hosts.size < 2) gaps.push("서로 독립된 출처 도메인 2개 이상");
     if (!/공식 서비스|도입 희망 서비스/u.test(text) || !/\b[1-6]-[1-4]\b/u.test(text)) gaps.push("선택한 공식 서비스 번호·이름");
+    if (serviceCatalog) {
+      const selected = /^공식 서비스 추천:\s*(\d-\d)\s*\|\s*(.+?)\s*\|\s*적용 도시 추천:\s*(세종·부산|세종|부산)\s*$/mu.exec(text);
+      const service = selected ? serviceCatalog.find(([no, name, eligibleCities]) => no === selected[1] && name === selected[2]
+        && (eligibleCities === "세종·부산" || eligibleCities === selected[3])) : undefined;
+      if (!service) gaps.push("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천");
+    }
     if (!/봇 추천|추천 서비스|서비스 추천|추천안/u.test(text)) gaps.push("봇의 구체적 서비스 추천");
     if (!/창업자.{0,12}(?:확정|선택).{0,8}대기|창업자 선택 대기|창업자 확정 대기/u.test(text)) gaps.push("창업자 서비스·도시 최종 선택 대기 표시");
     if (!/세종|부산/u.test(text)) gaps.push("적용 도시 선택");
