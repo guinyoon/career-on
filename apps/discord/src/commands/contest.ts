@@ -29,9 +29,9 @@ import {
   updateContestVote,
   type ContestVote,
 } from "../services/contest-votes.js";
-import { SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
+import { contestPlanningRunKey, SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
-import { DiscordGuildProjectWorkflowPort, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
+import { DiscordGuildProjectWorkflowPort, projectWorkflowCategoryName, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 import { resolveContestDeadline } from "../services/contest-time.js";
 import { SQLiteContestScheduleStore } from "../services/contest-schedule-store.js";
 import { ensureSharedScheduleChannel, refreshSharedSchedulePanel } from "../services/contest-schedule-discord.js";
@@ -453,11 +453,23 @@ export async function handleContestPlanButton(
       total_prize: vote.totalPrize, first_prize: vote.firstPrize, attachments: vote.attachments,
     }, null, 2);
     const sha256 = createHash("sha256").update(content).digest("hex");
+    const baseKey = `contest:${vote.guildId}:${vote.id}`;
+    const priorWorkflow = deps.workflow.store.getByIdempotencyKey(baseKey);
+    const runKey = contestPlanningRunKey(baseKey, priorWorkflow);
     let workflow = deps.workflow.store.create({
-      id: randomUUID(), idempotencyKey: `contest:${vote.guildId}:${vote.id}`,
+      id: randomUUID(), idempotencyKey: runKey,
       ownerId: interaction.user.id, guildId: vote.guildId, title: vote.title,
       source: { kind: "contest", ref: vote.homepage || vote.url, filename: `contest-${vote.id}.json`, sha256 },
     });
+    if (runKey !== baseKey && priorWorkflow?.categoryId && priorWorkflow.id !== workflow.id) {
+      // The first rubric-based run gets a fresh workflow identity. Delete only the prior run's
+      // marker-verified Discord space; leave its durable workflow record as audit history.
+      await new DiscordGuildProjectWorkflowPort(interaction.guild, source).deleteWorkflowSpace({
+        workflowId: priorWorkflow.id,
+        categoryId: priorWorkflow.categoryId,
+        categoryName: projectWorkflowCategoryName(priorWorkflow.title, priorWorkflow.id),
+      });
+    }
     workflow = deps.workflow.store.attachSourceContext(workflow.id, interaction.user.id, workflow.version, {
       filename: `contest-${vote.id}.json`, text: content, sha256,
     });

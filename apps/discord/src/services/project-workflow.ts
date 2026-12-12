@@ -38,6 +38,14 @@ export const projectWorkflowPlanningQualitySchema = z.object({
 });
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 
+/** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */
+export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null): string {
+  if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !prior.planningQuality) {
+    return `${baseKey}:quality-v1`;
+  }
+  return baseKey;
+}
+
 export interface ProjectWorkflow {
   id: string;
   idempotencyKey: string;
