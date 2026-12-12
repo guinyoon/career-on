@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
-import type { ProjectWorkflow, ProjectWorkflowPlanningQuality, ProjectWorkflowPlanningSession, ProjectWorkflowStage } from "./project-workflow.js";
+import { digestProjectWorkflowPlanningSession, type ProjectWorkflow, type ProjectWorkflowPlanningQuality, type ProjectWorkflowPlanningSession, type ProjectWorkflowStage } from "./project-workflow.js";
 import { WorkflowStepError, type ProjectWorkflowHandlers } from "./project-workflow-worker.js";
 import { readPlanningBrief } from "./planning-brief.js";
 
@@ -266,12 +266,11 @@ function stageResult(workflow: ProjectWorkflow, nextStage: ProjectWorkflowStage,
 }
 
 function planningCheckpoint(workflow: ProjectWorkflow, planningSession: ProjectWorkflowPlanningSession) {
-  const serialized = JSON.stringify(planningSession);
   return {
     nextStage: "debate" as const,
     eventId: `${workflow.id}:debate:v${workflow.version}`,
     outputRef: `workflow:${workflow.id}:debate:checkpoint:${planningSession.phase}:${planningSession.reviewRound}:${planningSession.revisionRounds}`,
-    outputDigest: sha256(serialized),
+    outputDigest: digestProjectWorkflowPlanningSession(planningSession),
     planningSession,
   };
 }

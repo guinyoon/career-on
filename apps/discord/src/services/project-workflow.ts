@@ -55,6 +55,10 @@ export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["r
   });
 export type ProjectWorkflowPlanningSession = z.infer<typeof projectWorkflowPlanningSessionSchema>;
 
+export function digestProjectWorkflowPlanningSession(session: ProjectWorkflowPlanningSession): string {
+  return sha256(canonicalJson(session));
+}
+
 /** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */
 export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null): string {
   if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !prior.planningQuality) {
@@ -346,6 +350,9 @@ export class SQLiteProjectWorkflowStore {
       planningSession: projectWorkflowPlanningSessionSchema.nullable().optional(),
       now: z.number().int().nonnegative().default(Date.now()),
     }).strict().parse(result);
+    if (parsed.planningSession && parsed.outputDigest !== digestProjectWorkflowPlanningSession(parsed.planningSession)) {
+      throw new Error("workflow_planning_session_digest_mismatch");
+    }
     return this.exclusive(() => {
       const workflow = this.get(id);
       if (!workflow) throw new Error("workflow_not_found");
@@ -546,4 +553,10 @@ function validateChannelMap(value: Record<string, string>): Record<string, strin
 }
 
 function sha256(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
 function isDeepEqual(left: unknown, right: unknown): boolean { return JSON.stringify(left) === JSON.stringify(right); }
