@@ -30,7 +30,7 @@ export type PlanningRubricCriterion = { name: string; weight: number; descriptio
 export type PlanningRubric = { kind: "official" | "internal"; verified: boolean; sourceUrls: string[]; criteria: PlanningRubricCriterion[] };
 type PlanningCriterion = PlanningRubricCriterion & { score: number; evidence: string };
 type PlanningCandidate = { role: "iseol" | "guinyoon"; markdown: string; criteria: PlanningCriterion[]; selfScore: number;
-  peerScore: number; feedback: string[]; blockingIssues: string[]; repeatedBlockingIssues: string[] };
+  peerScore: number; feedback: string[]; blockingIssues: string[]; repeatedBlockingIssues: string[]; repeatedFeedback: string[] };
 
 const INTERNAL_RUBRIC: PlanningRubricCriterion[] = [
   { name: "문제 근거", weight: 25, description: "공식·1차 자료, 실제 사례, 반증과 불확실성 구분" },
@@ -167,7 +167,7 @@ export function createProjectWorkflowHandlers(input: {
             ].filter(Boolean).join("\n\n"), planningGuide: boundedGuide, signal };
           const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
           return { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: weightedScore(parsed.criteria),
-            peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [] } satisfies PlanningCandidate;
+            peerScore: 0, feedback: [], blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [] } satisfies PlanningCandidate;
         }), "planning_draft_failed");
         session = { phase: "review", rubric, candidates, revisionRounds: 0, reviewRound: 0,
           history: candidates.map((candidate) => `## ${candidate.role} 독립 초안 · 자체 ${candidate.selfScore}/100\n${candidate.markdown.slice(0, 500)}`) };
@@ -199,6 +199,7 @@ export function createProjectWorkflowHandlers(input: {
         for (const { candidate, review } of reviews) {
           candidate.repeatedBlockingIssues = review.blockingIssues.filter((issue) =>
             candidate.blockingIssues.some((previous) => isRepeatedPlanningFinding(previous, issue)));
+          candidate.repeatedFeedback = repeatedPlanningFeedback(candidate.feedback, review.feedback);
           candidate.peerScore = weightedScore(review.criteria);
           candidate.feedback = review.feedback;
           candidate.blockingIssues = review.blockingIssues;
@@ -233,6 +234,7 @@ export function createProjectWorkflowHandlers(input: {
               serviceCatalog ? "공모전 필수: 현재 서비스 선택이 미정이면 이 수정에서 공식 17개 서비스와 허용 도시 중 가장 적합한 하나를 반드시 추천하고, 상대 반박과 비교해 선택 근거를 본문에 적는다. 사용자 확정 전이라는 이유로 빈칸·미선택으로 남기지 말고 `공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천: <세종 또는 부산>` 형식을 문서 첫 부분에 채운다. 이는 봇 추천이며 창업자 최종 확정·제출 승인을 뜻하지 않는다." : "",
               `현재 자체 모의점수: ${candidate.selfScore}/100 · 상대 모의점수: ${candidate.peerScore}/100`,
               candidate.repeatedBlockingIssues.length ? `같은 차단 지적이 재검토에서도 남아 있다: ${JSON.stringify(candidate.repeatedBlockingIssues)}. 문구를 반복하지 말고 기획.md 10.2.1 원칙에 따라 핵심 원리를 바꾸는 대안 최대 2개를 내고 새 원문 근거를 검색해 비교하라. 필요한 경우 이 재작성 호출은 live web research를 사용한다.` : "",
+              candidate.repeatedFeedback.length ? `[반복되는 핵심 개선 피드백 — 단순 문장 보완으로 끝내지 말 것]\n이 비차단 피드백이 연속 검토에서 반복됐다: ${JSON.stringify(candidate.repeatedFeedback)}. 현재 아이디어의 핵심 작동 원리를 다시 검토하고, 서로 다른 해결 원리 대안 2개를 비교한 뒤 하나를 선택해 전체 기획서를 다시 써라. 반복 지적이 말한 문제를 새 공개 근거로 입증하지 못하면 그 문제를 전제로 유지하지 말고, 확인된 공공 근거에 맞는 시민 문제·서비스 여정으로 핵심 아이디어를 바꿔라. 대안 비교와 선택 사유를 문서에 남기고, 기존 문장을 동의어로 바꾸거나 검증 계획만 추가해 해결했다고 주장하지 말라. 점수는 실제 개선 뒤에만 높인다.` : "",
               `문서 구조/근거 누락: ${gaps.join("; ") || "없음"}`, `상대 ${peerRole}의 평가: ${JSON.stringify(review)}`,
               `현재 기획서:\n${candidate.markdown.slice(0, 14_000)}`, `조사 근거 발췌:\n${researchContext}`,
               rubricPrompt, `JSON 객체만 반환: {\"planMarkdown\":\"전체 수정 기획서\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}]}. 점수만 높이는 수정은 금지.`,
@@ -698,6 +700,10 @@ export function isRepeatedPlanningFinding(previous: string, current: string): bo
   const shared = [...left].filter((term) => right.has(term)).length;
   const union = left.size + right.size - shared;
   return shared >= 5 && shared / union >= 0.22 && shared / Math.min(left.size, right.size) >= 0.4;
+}
+
+export function repeatedPlanningFeedback(previous: string[], current: string[]): string[] {
+  return current.filter((finding) => previous.some((prior) => isRepeatedPlanningFinding(prior, finding)));
 }
 
 function planningFindingTerms(value: string): Set<string> {
