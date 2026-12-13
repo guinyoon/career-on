@@ -10,6 +10,13 @@
 - [수정] worker가 알 수 없는 예외를 안전하게 분류하도록 보강했다. 검증 오류는 정규화한 첫 필드 경로만 기록하고, 제한된 프로젝트 workflow 소스 위치를 보고하며, provider의 임의 `code`/메시지 값은 기록하지 않는다. 비밀 형태 오류 code가 저장되지 않는 회귀 테스트를 추가했다. 운영 SQLite는 직접 변경하지 않았다.
 - [검증] 마지막 보안 회귀를 포함해 `apps/discord` 전체 테스트 523/523, typecheck, build 통과. `node scripts/check-feature-list.mjs` 및 `git diff --check`도 통과했다.
 - [다음/경계] 아직 PR·배포·Discord 재개 전이다. 독립 검토와 최신 CI를 통과하면 Iseol 단독 반영 후 같은 오너 버튼으로 한 번 재현한다. 오류 분류로 실제 원인을 특정하고 다시 수정해야 할 수 있다. 외부 제출·게시·개발 승인 없음. BOT-03=`in_progress`.
+### 2026-12-13 · BOT-03 상호검토 구조 오류 복구 · 로컬 검증
+
+- [운영 원인 확인] 이설 운영 DB를 SQLite `mode=ro`로 읽었다. workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 v385, `paused`, `autoMode=false`, `planning_peer_review_failed:planning_peer_review_invalid`였다. v384 구인윤 리뷰에는 기준 항목 8개가 들어와 기존 rubric 보정이 진행됐고, 이설의 10개 피드백 리뷰는 `blockingIssues` 필드가 빠져 있었다. 필수 차단 필드를 빈 배열로 추정하지 않은 것은 옳지만 복구 경로가 없어 멈췄다. 운영 DB는 변경하지 않았다.
+- [수정] 상호검토 JSON이 `feedback`/`blockingIssues` 형식을 어기면 해당 역할 Codex에 명시적 보정을 요청한다. 차단 항목이 없다고 판단할 때도 `blockingIssues: []`를 명시해야 한다. schema/rubric 보정 요청 키에 시도 번호를 붙여 반복 보정이 같은 idempotency 키와 충돌하지 않게 했다. 보정은 최대 3회 뒤에도 형식이 잘못되면 fail-closed다.
+- [회귀/독립 검토] 통합 테스트는 필수 `blockingIssues` 누락, 첫 보정도 누락된 상황, 두 번째 보정의 고유 키 및 성공, 세 번 모두 실패하면 중단하는 경계를 재현한다. 독립 리뷰에서 같은 idempotency 키 충돌 가능성을 찾아 재시도 번호를 추가했고, 재검토에서 수정 및 fail-closed를 확인했다. 점수·출처 검증·버전 결속은 그대로 적용한다.
+- [검증/상태] `apps/discord`에서 집중 테스트 13/13, 전체 테스트 527/527, typecheck/build, diff 검사 통과. PR/CI·이설 배포·오너 버튼 재개가 남아 있다. 새 코드가 실제 계획 리뷰에 적용됐는지는 미검증이다. 90점 미달 상태이므로 승인·개발·제출 단계로 넘기지 않으며 BOT-03=`in_progress`.
+
 # 진행 기록
 
 ### 2026-12-13 · BOT-03 리뷰 저장 상한 수정 · PR 준비

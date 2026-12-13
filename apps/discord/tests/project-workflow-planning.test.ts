@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, planningFailureCode, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
-import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
+import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
 test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {
@@ -49,6 +49,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const codeCalls: string[] = [];
     let authorCitationRepairRequested = false;
     let peerCitationRepairRequested = false;
+    let peerSchemaRepairRequested = false;
+    let peerSchemaRepairCount = 0;
     const completePlan = (role: string) => [
       `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
       "공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종",
@@ -87,8 +89,22 @@ test("workflow planning routes research, debate, code, and review entirely throu
         codexCalls.push(request);
         let text = "";
         if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
+        else if (request.requestKey.includes("-schema-repair") && request.requestKey.includes("-review-0-guinyoon")) {
+          peerSchemaRepairRequested = true;
+          peerSchemaRepairCount += 1;
+          if (peerSchemaRepairCount === 1) {
+            const stillInvalid = JSON.parse(peerOutput(80)) as { blockingIssues?: string[] };
+            delete stillInvalid.blockingIssues;
+            text = JSON.stringify(stillInvalid);
+          } else text = peerOutput(80);
+        }
         else if (request.requestKey.includes("-citation-repair") && request.requestKey.includes("-review-0-iseol")) { peerCitationRepairRequested = true; text = peerOutput(80); }
         else if (request.requestKey.includes("-citation-repair")) { authorCitationRepairRequested = true; text = authorOutput(request.persona, 88); }
+        else if (request.requestKey.includes("-review-0-guinyoon") && !peerSchemaRepairRequested) {
+          const invalid = JSON.parse(peerOutput(80)) as { blockingIssues?: string[] };
+          delete invalid.blockingIssues;
+          text = JSON.stringify(invalid);
+        }
         else if (request.requestKey.includes("-review-0-iseol") && !peerCitationRepairRequested) {
           const invalid = JSON.parse(peerOutput(80)) as { criteria: Array<{ evidence: string }> };
           invalid.criteria[0]!.evidence = "조사에서만 확인한 링크 https://smartcity-ai.kr/score";
@@ -139,7 +155,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(planningResult.status, "awaiting_owner", `${planningResult.status}:${store.get(workflow.id)?.lastErrorCode}`);
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair") && call.purpose === "research").length, 10);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair")
+      && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 10);
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
     assert.equal(revisions.length, 8);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
@@ -154,6 +171,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(draftCalls.length, 3);
     assert.equal(authorCitationRepairRequested, true);
     assert.equal(peerCitationRepairRequested, false, "a peer may cite a public source it actually researched even if the draft omitted it");
+    assert.equal(peerSchemaRepairRequested, true, "a review missing blockingIssues must be repaired explicitly instead of treated as zero blockers or stopping the workflow");
+    assert.equal(peerSchemaRepairCount, 2, "a malformed first repair must allow a distinct second repair request");
+    assert.equal(new Set(codexCalls.filter((call) => call.requestKey.includes("-schema-repair")).map((call) => call.requestKey)).size, 2);
+    assert.match(codexCalls.find((call) => call.requestKey.includes("-schema-repair"))?.text ?? "", /blockingIssues.*빈 배열 \[\]/u);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).length, 1,
       "author evidence must still be tied to its draft while peer reviews can cite researched public sources");
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-citation-repair")).every((call) => /실제|그대로 복사/u.test(call.text)));
@@ -192,7 +213,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(draftCalls.every((call) => call.text.includes("조사 메모나 조사 계획만 내지 않는다") && call.text.includes("실패 시 수동 경로")));
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
     assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 4);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
@@ -220,6 +241,59 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.deepEqual(codeCalls, ["implement", "security-review", "code-review"]);
     assert.deepEqual(codexCalls.slice(-2).map((call) => call.persona), ["iseol", "guinyoon"]);
     assert.deepEqual(codexCalls.slice(-2).map((call) => call.purpose), ["review", "review"]);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("peer review stops after three malformed schema repairs with distinct idempotency keys", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-peer-schema-exhaustion-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    const initial = store.create({ id: "wf-peer-schema-exhaustion", idempotencyKey: "brief:peer-schema-exhaustion", ownerId: "owner", guildId: "guild",
+      title: "명함 교환 PWA", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    const project = store.setDiscordProject(initial.id, "owner", initial.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    const ready = store.setControlMessage(project.id, "owner", project.version, "control-message-1", 102);
+    const sourceUrl = "https://smartcity-ai.kr/notice";
+    const rubricCriteria = [
+      { name: "필요성", weight: 50, description: "사용자 필요" },
+      { name: "실현성", weight: 50, description: "실행 가능성" },
+    ];
+    const criteria = rubricCriteria.map((item) => ({ ...item, score: 70, evidence: `기획서 근거 ${sourceUrl}` }));
+    const markdown = `${"사용자 문제와 해결 흐름을 검증한다. ".repeat(15)}\n${sourceUrl}`;
+    const research = `## 이설 독립 조사\n현장 근거 ${sourceUrl}\n---\n## 구인윤 독립 조사\n운영 근거 ${sourceUrl}`;
+    const planningSession = {
+      phase: "review" as const,
+      rubric: { kind: "internal" as const, verified: true, sourceUrls: [sourceUrl], criteria: rubricCriteria },
+      candidates: (["iseol", "guinyoon"] as const).map((role) => ({ role, markdown, criteria, selfScore: 70, peerScore: 0,
+        feedback: [], blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [] })),
+      revisionRounds: 0, reviewRound: 0, history: [],
+    };
+    const workflow = { ...ready, stage: "debate" as const, planningSession,
+      artifacts: [{ stage: "research" as const, ref: "research", digest: "research-digest", text: research, createdAt: 103 }] } as ProjectWorkflow;
+    const repairKeys: string[] = [];
+    const validReview = JSON.stringify({ criteria, feedback: ["문제의 표본 가정을 명시한다."], blockingIssues: [] });
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "보정 검사 가이드",
+      codex: { request: async (request) => {
+        if (request.requestKey.includes("-review-0-guinyoon")) {
+          if (request.requestKey.includes("-schema-repair-")) repairKeys.push(request.requestKey);
+          const missingBlockers = JSON.stringify({ criteria, feedback: ["문제의 표본 가정을 명시한다."] });
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: missingBlockers };
+        }
+        return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: validReview };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+
+    await assert.rejects(handlers.debate(workflow, new AbortController().signal), /planning_peer_review_failed:planning_peer_review_invalid/u);
+    assert.equal(repairKeys.length, 3);
+    assert.deepEqual(repairKeys, [
+      "plan-run-1-review-0-guinyoon-schema-repair-1",
+      "plan-run-1-review-0-guinyoon-schema-repair-2",
+      "plan-run-1-review-0-guinyoon-schema-repair-3",
+    ]);
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });
@@ -420,7 +494,7 @@ test("planning repairs model criteria that substitute an unverified official rub
             : JSON.stringify({ planMarkdown: markdown, criteria: scores });
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: repaired };
         }
-        if (request.requestKey.endsWith("-rubric-repair")) {
+        if (request.requestKey.includes("-rubric-repair")) {
           const repaired = request.requestKey.includes("-review-")
             ? JSON.stringify({ criteria: scores, feedback: ["근거와 책임 조건을 유지한다."], blockingIssues: [] })
             : JSON.stringify({ planMarkdown: markdown, criteria: scores });
@@ -455,7 +529,7 @@ test("planning repairs model criteria that substitute an unverified official rub
     assert.equal(result.planningQuality?.passed, true);
     assert.equal(result.planningQuality?.rubricKind, "internal");
     assert.equal(result.planningQuality?.rubricVerified, true);
-    assert.equal(calls.filter((call) => call.key.endsWith("-rubric-repair")).length, 4);
+    assert.equal(calls.filter((call) => /-rubric-repair(?:-\d+)?$/u.test(call.key)).length, 4);
     assert.equal(calls.filter((call) => call.key.endsWith("-json-repair")).length, 2);
     assert.ok(result.outputText?.includes("창의성·독창성") === false);
     assert.ok(result.outputText?.includes("기획서 완성도"));
