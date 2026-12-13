@@ -1322,6 +1322,12 @@
 
 - worker가 workflow DB에 category, overview channel, control message ID가 기록되기 전에는 claim하지 않도록 했다. Discord 공간 생성 도중 research가 먼저 끝나 결과 메시지가 빠지는 순서 경쟁을 막는다.
 - 앱 경로의 workflow store/Discord controls/provisioning 집중 테스트 20/20, typecheck 통과. 채널/카드 준비 전에 중단된 workflow는 자동 실행하지 않고 owner가 복구해야 한다.
+
+### 2026-12-14 · Iseol standalone release 의존성 보안 감사
+
+- `apps/discord/package-lock.json`의 독립 배포용 resolved versions가 전체 workspace lock과 달라 high 취약점 4건을 설치하는 것을 확인했다. 이설 live release는 아직 교체하지 않았다.
+- standalone app lockfile만 semver 범위 내 업데이트 후 `npm ci --workspaces=false --ignore-scripts`, `npm audit --workspaces=false --audit-level=moderate` 0 vulnerabilities, typecheck/build와 `npm test --workspaces=false` 533/533 통과.
+- PR/CI와 develop 반영 후 새 Iseol release에 보안 lock 적용·기존 DB 재개 검증이 남았다. 외부 제출·게시·실제 개발 없음. BOT-03 `in_progress`.
 ### 2026-12-14 · BOT-03 피드백 수렴 규칙 분리 · 후보 브랜치
 
 - 이설 운영 workflow는 v686, `running/debate`, revise 반복 137회까지 진행 중이며 SQLite read-only `quick_check=ok`다. 저장 데이터 변경 없이 확인했다.
