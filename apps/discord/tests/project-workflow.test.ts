@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   contestPlanningRunKey,
+  projectWorkflowPlanningSessionSchema,
   SQLiteProjectWorkflowStore,
   type ProjectWorkflow,
 } from "../src/services/project-workflow.js";
@@ -77,6 +78,21 @@ test("loading an older saved planning session defaults newly added feedback arra
     store.close();
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("planning session storage accepts the full peer feedback limit", () => {
+  const criteria = [
+    { name: "A", weight: 50, description: "", score: 60, evidence: "근거" },
+    { name: "B", weight: 50, description: "", score: 60, evidence: "근거" },
+  ];
+  const candidate = (role: "iseol" | "guinyoon") => ({ role, markdown: "기획안 ".repeat(80), criteria,
+    selfScore: 60, peerScore: 60, feedback: Array.from({ length: 12 }, (_, index) => `피드백 ${index + 1}`), blockingIssues: [],
+    repeatedBlockingIssues: [], repeatedFeedback: [] });
+  const session = { phase: "review" as const,
+    rubric: { kind: "internal" as const, verified: true, sourceUrls: [], criteria: criteria.map(({ name, weight, description }) => ({ name, weight, description })) },
+    candidates: [candidate("iseol"), candidate("guinyoon")], revisionRounds: 0, reviewRound: 1, history: [] };
+
+  assert.equal(projectWorkflowPlanningSessionSchema.parse(session).candidates[0]?.feedback.length, 12);
 });
 
 test("worker cannot claim a project before its category, channels, and control card are durable", () => withStore((store) => {

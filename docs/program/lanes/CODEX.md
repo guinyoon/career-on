@@ -905,6 +905,13 @@
 - [검증] apps/discord targeted planning suite 12/12, typecheck, build 통과. 전체 CI는 PR에서 수행한다.
 - [다음] 오류 위치를 확인한 뒤 그 한 경로를 최소 수정하고 독립 기획·상호 검토·점수가 확인될 때까지 BOT-03 `in_progress`로 둔다.
 
+### 2026-12-13 · BOT-03 리뷰 저장 상한 일치
+
+- [원인] PR #90 이후 version 372에서 이설 리뷰 피드백 10개와 구인윤 리뷰 피드백 6개가 역할 작업 DB에 정상 완료로 기록됐지만, workflow는 version 373 `step_failed`로 일시 정지했다. 저장 스키마의 `feedback`/`repeatedFeedback` 최대 8개가 파서가 허용하는 12개와 달라 완료 체크포인트 저장 시 검증이 거부됐다.
+- [수정] planning session 저장 스키마의 두 배열 상한을 12로 맞췄다. 실패한 기존 workflow/DB는 직접 수정하지 않았고, 이어하기는 다음 배포 후 다시 실행한다.
+- [검증] 회귀 테스트를 먼저 추가해 8개 초과 입력이 실제로 거부되는 것을 확인한 뒤 수정했다. `apps/discord` targeted workflow 테스트 및 전체 `npm test` 521/521, `npm run typecheck`, `npm run build` 통과.
+- [다음] 수정 PR/CI와 Iseol 단독 릴리스 배포 후 version 373에서 owner-bound 이어하기를 실행한다. 봇 결과의 독립 리뷰·90점 통과·기획안 채널 게시를 확인하기 전까지 BOT-03 `in_progress`, 개발 승인과 외부 제출은 시작하지 않는다.
+
 ### 2026-12-13 · BOT-03 이전 세션 호환성 수정
 
 - [원인] PR #88 배포 후 version 354 재개에서 화면 오류 코드 `planning_revision_failed:type_error:project-workflow-planning:206`을 확인했다. dist 206행은 반복 개선 프롬프트가 `candidate.repeatedFeedback.length`를 읽는 위치다. 읽기 전용 DB 구조 확인 결과 두 후보 모두 과거 저장 세션에 `repeatedFeedback` 필드가 없었다. 따라서 요청 enqueue와 Codex 호출 전에 TypeError가 발생했다.
