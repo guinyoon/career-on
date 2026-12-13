@@ -44,8 +44,8 @@ const planningRubricSchema = z.object({ kind: z.enum(["official", "internal"]), 
   sourceUrls: z.array(z.string().url().max(2_048)).max(12), criteria: z.array(planningCriterionSchema.omit({ score: true, evidence: true })).min(2).max(12) }).strict();
 const planningCandidateSchema = z.object({ role: z.enum(["iseol", "guinyoon"]), markdown: z.string().min(200).max(18_000),
   criteria: z.array(planningCriterionSchema).min(2).max(12), selfScore: z.number().int().min(0).max(100), peerScore: z.number().int().min(0).max(100),
-  feedback: z.array(z.string().max(1_500)).max(8), blockingIssues: z.array(z.string().max(1_500)).max(20),
-  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(8).default([]) }).strict();
+  feedback: z.array(z.string().max(1_500)).max(12), blockingIssues: z.array(z.string().max(1_500)).max(20),
+  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(12).default([]) }).strict();
 export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise"]), rubric: planningRubricSchema,
   candidates: z.array(planningCandidateSchema).length(2), revisionRounds: z.number().int().min(0).max(10_000), reviewRound: z.number().int().min(0).max(10_000),
   history: z.array(z.string().max(700)).max(40) }).strict().superRefine((session, ctx) => {

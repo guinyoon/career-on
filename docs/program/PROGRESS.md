@@ -1,5 +1,12 @@
 # 진행 기록
 
+### 2026-12-13 · BOT-03 리뷰 저장 상한 수정 · PR 준비
+
+- [관찰] PR #90 배포 후 owner-bound 이어하기로 Iseol workflow v371→v372를 실제 재개했다. 두 역할 리뷰 작업은 완료됐으나 v373 `step_failed`로 중단됐다. 읽기 전용 DB에서 Iseol 리뷰 피드백 10개, 구인윤 6개가 확인됐다.
+- [원인/수정] 응답 파서는 최대 12개를 허용했지만 durable session schema는 `feedback`과 `repeatedFeedback`을 최대 8개로 제한해 정상 체크포인트를 저장하지 못했다. 두 저장 상한을 12로 맞추고 12개 회귀 테스트를 추가했다. 기존 운영 workflow DB는 수정하지 않았다.
+- [검증] `apps/discord`에서 targeted project workflow 테스트 통과, 전체 `npm test` 521/521, `npm run typecheck`, `npm run build` 통과. 테스트 전 프로젝트 경로를 확인했다.
+- [다음] 독립 코드 리뷰·CI 후 창업자 승인 범위에 따라 Iseol 단독 릴리스에 반영하고 v373을 다시 이어간다. 양 봇의 점수·문서 품질과 기획안 채널 게시 전까지 BOT-03 `in_progress`; 개발·제출은 시작하지 않는다.
+
 ### 2026-12-12 · BOT-03 기획 출처 보정 배포·운영 점검 · `1ab5858`
 
 - [통합/배포] PR #57의 최신 코드(`4cfb0e4`)를 독립 보안 재검토와 CI(`verify` 성공: 타입검사·Discord 전체 테스트·진행표 일관성)를 확인한 뒤 `1ab5858`로 develop에 squash merge했다. 두 학교 서버 모두 해당 커밋을 새 release worktree에 배치하고 기존 `.env`·`data` 외부 경로의 심볼릭 링크를 연결했다. 앱 폴더에서 양쪽 `npm ci --ignore-scripts` 및 `npm audit --audit-level=moderate` 0 vulnerabilities. 이설 원격 typecheck/build 종료0, 구인윤 build 산출물 생성 확인; 동일 커밋의 GitHub CI 및 로컬 검사에서 전체 성공을 확인했다.
