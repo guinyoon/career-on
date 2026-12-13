@@ -500,6 +500,10 @@ test("author and peer scores preserve the official contest weights and link scor
     rubric.criteria, `${researchWithEvidence}\n${naturalLongSlug}`).criteria.length, 4);
   const peer = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["현장 자료의 표본 범위를 본문에 더 명확히 밝혀라."], blockingIssues: [] }), rubric.criteria, planMarkdown, researchWithEvidence);
   assert.equal(peer.criteria.reduce((sum, item) => sum + item.score * item.weight, 0) / 100, 90);
+  const nineFeedbackItems = Array.from({ length: 9 }, (_, index) => `검토 피드백 ${index + 1}`);
+  const peerWithNineFeedbackItems = parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: nineFeedbackItems, blockingIssues: [] }),
+    rubric.criteria, planMarkdown, researchWithEvidence);
+  assert.equal(peerWithNineFeedbackItems.feedback.length, 9);
   const sourceWithEmptyTrackingParameter = "https://pf.sjwf.or.kr/board.es?act=view&bid=0002&list_no=1036&mid=a10301000000";
   const querySourceDocument = `${planMarkdown}\n${sourceWithEmptyTrackingParameter}`;
   const querySourceEvidence = criteria.map((item) => ({ ...item, score: 80,
