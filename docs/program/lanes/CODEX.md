@@ -965,3 +965,9 @@
 - [관찰] PR #110 (`92a36aa`) Iseol release가 workflow v794, `running/debate/revise`, reviewRound 192 / revisionRounds 191까지 lease를 인계했다. 이설 required revisions 0, 구인윤 2, blocker 양쪽 0이었다. 현재 문서를 테스트된 validator에 대조한 결과 두 안 모두 창의성·독창성 및 국가시범도시 적용성 설명이 실제로 빠져 있었다. 미확인 상태를 억지 PASS 처리하면 안 된다.
 - [수정 후보] 공식 rubric completeness gap을 일반 메시지 하나로 뭉치지 않고 누락된 기준명마다 출력한다. `시민 체감도/시민 필요`, `국가시범도시 적용성/도시 적용성`으로만 인정해 무관한 필요성·적용성 단어가 통과시키지 못하게 한다. `실현가능성` 붙여쓰기와 긴 대시 gate 표시도 허용한다.
 - [검증/경계] generic false-positive 회귀 포함 planning test 18/18, 전체 앱 test 537/537, typecheck/build, diff check 통과. 독립 리뷰 재검토 문제없음. PR/CI 및 새 release 검증 전이다. 창업자 승인 대기까지만 진행하고 실제 개발·외부 제출은 시작하지 않는다. BOT-03=`in_progress`.
+
+### 2026-12-14 · BOT-03 공식 심사기준별 대응 절 보강 · 로컬 후보
+
+- 수정: 수정 프롬프트에 `공식 심사기준별 대응` 절과 공식 네 기준을 각각 제목으로 요구한다. 각 기준마다 설계·사용 흐름과 본문 근거를 연결하고, 현장 자료가 없으면 가설·미확인으로 표시하며 점수는 쓰지 않는다.
+- 검증: 새 regression assertion은 변경 전 실패, 수정 후 통과했다. 앱 테스트 537/537, typecheck/build, diff check 통과. 독립 리뷰 문제 없음.
+- 다음: PR/CI 통과 후 Iseol release에 반영하고 같은 workflow를 이어간다. 최종 기획안과 승인 대기는 아직 확인되지 않았다. BOT-03은 `in_progress`; 승인·개발·외부 제출은 금지.
