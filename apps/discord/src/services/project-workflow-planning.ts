@@ -897,9 +897,22 @@ export function planningArtifactGaps(text: string, contest: boolean, serviceCata
 }
 
 function sha256(text: string): string { return createHash("sha256").update(text).digest("hex"); }
+export function planningFailureCode(error: unknown): string {
+  let current: unknown = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth += 1) {
+    const candidate = current as { code?: unknown; cause?: unknown; name?: unknown };
+    if (typeof candidate.code === "string" && /^[a-z0-9_:-]{1,80}$/iu.test(candidate.code)) return candidate.code.toLowerCase();
+    if (candidate.name === "TypeError") return "type_error";
+    if (candidate.name === "ReferenceError") return "reference_error";
+    if (candidate.name === "SyntaxError") return "syntax_error";
+    if (candidate.name === "RangeError") return "range_error";
+    current = candidate.cause;
+  }
+  return "request_failed";
+}
 function safeCode(error: unknown): string {
   const value = error instanceof Error ? error.message : "unknown";
-  return /^[a-z0-9_:-]{1,120}$/iu.test(value) ? value : "request_failed";
+  return /^[a-z0-9_:-]{1,120}$/iu.test(value) ? value : planningFailureCode(error);
 }
 
 function parseReviewVote(value: string): { needsChanges: boolean; findings: string[] } {

@@ -884,3 +884,10 @@
 - [기획 기준] `기획-v4.1.zip`은 두 서버에서 같은 SHA-256(`4891765f…c2a23cf6`)임을 확인했다. 이설 기존 경로는 그대로 두고, 파일이 없던 구인윤 서버에는 `/home/ubuntu/Downloads/기획-v4.1.zip`으로 복사했다.
 - [기존 작업 보존] 지정 공모전의 기존 workflow 1건은 `awaiting_owner`/`plan_approval`, 구버전 version 10이며 새 `planningQuality` 기록이 없다. 이력·채널·결과를 삭제하거나 초기화하지 않는다. 새 코드의 계획 생성·상호검토는 기존 계획안 카드의 `더 작성하기`로 이어서 확인한다.
 - [미완] Discord 창이 최소화되어 CUA가 접근하지 못했다. 실제 Codex 호출과 이설·구인윤 계획안 게시, 내용·근거·평가 결과 검수는 아직 수행하지 않았다. BOT-03은 `in_progress` 유지.
+
+### 2026-12-13 · BOT-03 실기획 재개 원인 진단
+
+- [관찰] 작업 `0a4c67c1-6727-42b2-a9d5-905aba922756`는 Discord에서 `이어하기`를 눌러도 version 350/352에서 빠르게 paused 됐다. 마지막 상태는 `planning_revision_failed:request_failed`; 그 뒤 새로운 역할 작업 행이 없고, Iseol SQLite `quick_check=ok` 및 쓰기/롤백 점검 성공, role relay 인증 claim 200(빈 큐)으로 확인했다. 이전 버전 역할 행은 uncertain 1회였으며 성공 응답/기획 게시/90점 계획은 없다.
+- [변경] 실패 메시지에 예외 문구/URL/프롬프트를 노출하지 않고 제한된 시스템 error code 또는 표준 오류 타입만 기록하도록 진단을 추가했다. 안전한 원인을 얻기 전 추측 기반 수정과 연속 재시도는 중단한다.
+- [검증] `apps/discord`에서 `npm ci`(감사 취약점 0), `npm test` 519/519, `npm run build`, `npm run typecheck` 통과. 첫 실행은 worktree 의존성 부재로 실패했고, 앱 경로에서 설치 후 재실행해 통과했다.
+- [다음] 이 진단 변경 PR/CI와 Iseol 단독 릴리스 배포 후 Discord 이어하기를 한 번 눌러 safe failure code 및 enqueue 경계를 읽는다. 각 봇의 독립 계획안·상호 평가·실제 최종 점수 검수 전까지 BOT-03 `in_progress`, auto mode 및 개발 승인 전환 금지. AI 호출은 사용자가 누르는 계획 실행 버튼에서만 발생한다.

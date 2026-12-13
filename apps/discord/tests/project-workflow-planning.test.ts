@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
+import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, planningFailureCode, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
@@ -26,6 +26,13 @@ test("recognizes repeated non-blocking review feedback so a stagnant plan can ch
   const current = ["현재 AI는 메모에서 체크 항목 외 단서를 찾는 보조에 그칩니다. 규칙 기반 대조가 핵심이므로 AI가 이 서비스의 문제를 어떻게 해결하는지 작동 흐름에 연결하세요.",
     "검토자·입력자료·중단기준을 표로 정리하세요."];
   assert.deepEqual(repeatedPlanningFeedback(previous, current), [current[0]]);
+});
+
+test("planning failure diagnostics preserve only safe error type and system code", () => {
+  const networkError = Object.assign(new Error("sensitive request URL must not be exposed"), { code: "ECONNRESET" });
+  assert.equal(planningFailureCode(networkError), "econnreset");
+  assert.equal(planningFailureCode(new TypeError("sensitive prompt text must not be exposed")), "type_error");
+  assert.equal(planningFailureCode(new Error("unsafe arbitrary detail")), "request_failed");
 });
 
 test("workflow planning routes research, debate, code, and review entirely through Codex", async () => {
