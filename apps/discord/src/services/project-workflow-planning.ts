@@ -251,7 +251,10 @@ export function createProjectWorkflowHandlers(input: {
 
       if (session.phase === "revise") {
         if (signal.aborted) throw signal.reason ?? new Error("workflow_stopped");
-        const revisions = await settledMap(candidates.map(async (candidate) => {
+        const candidatesNeedingRevision = candidates.filter((candidate) => candidate.requiredRevisions.length > 0
+          || candidate.blockingIssues.length > 0
+          || planningArtifactGaps(candidate.markdown, isContest, serviceCatalog).length > 0);
+        const revisions = await settledMap(candidatesNeedingRevision.map(async (candidate) => {
           const peerRole = candidate.role === "iseol" ? "guinyoon" as const : "iseol" as const;
           const review = { requiredRevisions: candidate.requiredRevisions, optionalNotes: candidate.optionalNotes, blockingIssues: candidate.blockingIssues };
           const gaps = planningArtifactGaps(candidate.markdown, isContest, serviceCatalog);
