@@ -787,11 +787,14 @@ function isInvalidPeerReview(error: unknown): boolean {
 
 function parseJsonObject(raw: string): unknown {
   const value = raw.split("\n\nToken usage")[0]!.trim().replace(/^```(?:json)?\s*/iu, "").replace(/\s*```$/u, "");
-  try { return JSON.parse(value) as unknown; }
+  // Codex can append one extra `"}` after a complete object. Require the
+  // full four-character shape so valid objects ending in `"}` stay intact.
+  const normalized = value.endsWith('"}"}') ? value.slice(0, -2) : value;
+  try { return JSON.parse(normalized) as unknown; }
   catch {
-    const start = value.indexOf("{"); const end = value.lastIndexOf("}");
+    const start = normalized.indexOf("{"); const end = normalized.lastIndexOf("}");
     if (start < 0 || end <= start) throw new WorkflowStepError("planning_result_json_invalid", false);
-    try { return JSON.parse(value.slice(start, end + 1)) as unknown; }
+    try { return JSON.parse(normalized.slice(start, end + 1)) as unknown; }
     catch { throw new WorkflowStepError("planning_result_json_invalid", false); }
   }
 }

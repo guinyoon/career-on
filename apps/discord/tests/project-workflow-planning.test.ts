@@ -118,6 +118,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
         }
         else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
         else if (request.requestKey.includes("-final-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-revise-1-iseol")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })}"}`;
         else if (request.requestKey.includes("-revise-1-guinyoon-json-repair")) {
           revisionSyntaxRepairRequested = true;
           text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
@@ -181,6 +182,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(peerCitationRepairRequested, false, "a peer may cite a public source it actually researched even if the draft omitted it");
     assert.equal(peerSchemaRepairRequested, true, "a review missing blockingIssues must be repaired explicitly instead of treated as zero blockers or stopping the workflow");
     assert.equal(revisionSyntaxRepairRequested, true, "a malformed revision JSON response must be repaired before the workflow is paused");
+    assert.equal(codexCalls.some((call) => call.requestKey.includes("-revise-1-iseol-json-repair")), false,
+      "a complete revision object with only the observed stray wrapper suffix must be recovered without another model call");
     assert.equal(peerSchemaRepairCount, 2, "a malformed first repair must allow a distinct second repair request");
     assert.equal(new Set(codexCalls.filter((call) => call.requestKey.includes("-schema-repair")).map((call) => call.requestKey)).size, 2);
     assert.match(codexCalls.find((call) => call.requestKey.includes("-schema-repair"))?.text ?? "", /blockingIssues.*빈 배열 \[\]/u);
