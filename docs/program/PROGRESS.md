@@ -1,3 +1,10 @@
+### 2026-12-14 · BOT-03 공모 기획 게이트 표기 복구 · 검증 완료, 배포 대기
+
+- [운영 원인] 이설 운영 SQLite를 read-only로 조회했다. workflow는 version 760, `running/debate`, `revise`, reviewRound 175 / revisionRounds 174였다. 둘 다 상호검토 required revisions와 blockers는 0건이었지만, 문서에 실제로 적힌 `G0 — PASS`, `G1 — HOLD` 같은 긴 대시를 validator가 인식하지 못해 구조 누락으로 반복 재작성을 유발했다. 이설도 같은 판정 오작동으로 대기했다. 구인윤에는 별도의 데이터·위험 설명 누락이 있어 다음 검토에 남긴다.
+- [수정/회귀] 계획 게이트에서 ASCII 하이픈뿐 아니라 en/em dash를 허용했다. 회귀 테스트는 두 표기 모두 전체 문서 완성 검사를 통과하는지 확인한다. 실제 문서·운영 DB는 수정하지 않았다.
+- [검증] 수정 전 새 회귀 테스트 실패(G0~G4 전체 누락), 수정 후 계획 테스트 18/18, `npm test` 537/537, `npm run typecheck` exit 0, `npm run build` exit 0, `git diff --check` 통과. 모두 `apps/discord`에서 실행했다.
+- [다음/경계] 독립 read-only 리뷰에서 지적 없음. commit `7eab989`을 push했고 PR/CI 및 Iseol에 새 release를 반영한 뒤 기존 실행을 read-only로 이어서 본다. owner approval 대기까지만 진행하며 승인 버튼·실제 개발·외부 제출은 금지한다. BOT-03=`in_progress`.
+
 ### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 갱신 예정
 
 - [독립 리뷰/수정] 독립 리뷰가 동적 Zod 경로 키가 문자열 형태면 저장될 수 있음을 찾았다. 경로는 고정 schema 필드 허용 목록만 보존하고, 나머지 문자열은 `field`로 치환하며 최대 8개 segment·32자씩 제한한다. 비정상 path 속성 접근은 안전한 generic 오류로 접는다.

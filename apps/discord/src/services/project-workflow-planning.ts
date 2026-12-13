@@ -1188,11 +1188,11 @@ export function planningArtifactGaps(text: string, contest: boolean, serviceCata
       [/기대효과|기대 효과/u, "양식 기대효과"], [/참고자료|참고 자료/u, "양식 참고자료·AI 표기"],
     ];
     for (const [pattern, label] of formSections) if (!pattern.test(text)) gaps.push(label);
-    if (!/G0[\s:：-]*(PASS|HOLD)|G0.*(?:통과|보류)/iu.test(text)) gaps.push("G0 공고·자격 게이트 판정");
-    if (!/G1[\s:：-]*(PASS|HOLD)|G1.*(?:통과|보류)/iu.test(text)) gaps.push("G1 문제 근거 게이트 판정");
-    if (!/G2[\s:：-]*(PASS|HOLD)|G2.*(?:통과|보류)/iu.test(text)) gaps.push("G2 대안·차별성 게이트 판정");
-    if (!/G3[\s:：-]*(PASS|HOLD)|G3.*(?:통과|보류)/iu.test(text)) gaps.push("G3 실행·검증 게이트 판정");
-    if (!/G4[\s:：-]*(PASS|HOLD)|G4.*(?:통과|보류)/iu.test(text)) gaps.push("G4 레드팀·오너 게이트 판정");
+    if (!/G0[\s:：–—-]*(PASS|HOLD)|G0.*(?:통과|보류)/iu.test(text)) gaps.push("G0 공고·자격 게이트 판정");
+    if (!/G1[\s:：–—-]*(PASS|HOLD)|G1.*(?:통과|보류)/iu.test(text)) gaps.push("G1 문제 근거 게이트 판정");
+    if (!/G2[\s:：–—-]*(PASS|HOLD)|G2.*(?:통과|보류)/iu.test(text)) gaps.push("G2 대안·차별성 게이트 판정");
+    if (!/G3[\s:：–—-]*(PASS|HOLD)|G3.*(?:통과|보류)/iu.test(text)) gaps.push("G3 실행·검증 게이트 판정");
+    if (!/G4[\s:：–—-]*(PASS|HOLD)|G4.*(?:통과|보류)/iu.test(text)) gaps.push("G4 레드팀·오너 게이트 판정");
   }
   return gaps;
 }

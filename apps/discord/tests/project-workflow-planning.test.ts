@@ -534,6 +534,10 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
     "https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
   ].join("\n");
   assert.deepEqual(planningArtifactGaps(complete, true), []);
+  for (const dash of ["–", "—"]) {
+    const typographicDashGates = complete.replace(/G([0-4]) (PASS|HOLD)/gu, `G$1 ${dash} $2`);
+    assert.deepEqual(planningArtifactGaps(typographicDashGates, true), []);
+  }
   const serviceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
   assert.ok(planningArtifactGaps(complete, true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
   const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
