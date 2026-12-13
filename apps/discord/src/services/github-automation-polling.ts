@@ -12,6 +12,7 @@ import { validateCiArtifactForPull } from "./review/github-ci-review.js";
 import { GitHubReviewService } from "./review/github-review.js";
 import { reviewRuntimeMessages } from "./review/review-runtime.js";
 import { ensureProjectReviewWorkflows } from "./review/review-workflow-install.js";
+import { safeErrorType } from "./safe-error.js";
 
 const POLL_INTERVAL_MS = 60_000;
 type RepositorySide = "frontend" | "backend";
@@ -141,7 +142,7 @@ export async function syncGitHubAutomationPolling(client: Client): Promise<void>
       try {
         await syncPullRequests(client, source, reviewer, project, side);
       } catch (error) {
-        console.error(`PR 목록 폴링 실패 (${project.name}/${side})`, error);
+        console.error(`PR 목록 폴링 실패 (${project.name}/${side}) · ${safeErrorType(error)}`);
       }
 
       if (schedule && project.calendarId) {
