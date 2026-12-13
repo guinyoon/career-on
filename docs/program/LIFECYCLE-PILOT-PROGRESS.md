@@ -36,3 +36,11 @@
 - 공식 적용 서비스 후보: 공고 분야의 “교통약자 맞춤형 로봇-모빌리티 연계 심리스 이동 서비스” (홈페이지 6분야 17서비스). 초안에서 서비스명은 바꾸지 않고 정확히 인용한다.
 - 연구 workflow source: `research/ceo-desk/workflow.json` (R0-R3, P1-P4, D1, Q1). sample dual-bot workflow is synthetic until operator tokens and production activation are explicitly enabled.
 - PWA QR component candidate: `kazuhikoarase/qrcode-generator` JS 2.0.4, MIT. Browser module (~50 KB) avoids server library dependency. Source: https://github.com/kazuhikoarase/qrcode-generator/tree/js2.0.4/js; license MIT. Pin and record immutable commit/package digest before vendoring.
+
+### 2026-12-13 · BOT-03 기준표 2단계 적용 및 중간 검토 복구
+
+- [창업자 결정] 기준표는 각 안의 초기 약점을 찾을 때 1회, 개선이 끝난 뒤 최종 최소 품질을 판정할 때 1회만 적용한다. 중간 토론·반박·수정은 점수·등급·평가표 없이 내용 피드백으로 이어간다. 50/100은 최소선이지 목표점수가 아니다.
+- [라이브 확인] 테스트 서버 workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 version 402, reviewRound 1, revisionRounds 1에서 `planning_peer_review_failed:planning_result_json_invalid`로 멈췄다. 이설·구인윤 Codex 작업은 모두 완료됐고, JSON 파싱 단계에서 정지했다. 원장 조회는 SQLite 읽기 전용으로 했다.
+- [수정] 중간 검토 JSON 문법/형식이 잘못된 경우 제한된 형식 복구를 거치고, criteria/score가 들어오면 제거한 점수 없는 feedback/blockingIssues만 저장한다. 이 분기의 복구 요청에도 기준표를 주지 않는다.
+- [검증] `apps/discord`에서 `node --import tsx --test tests/project-workflow-planning.test.ts` 14/14, `npm test` 529/529, `npm run typecheck`, `npm run build`, `git diff --check` 통과. 실제 서버 반영과 version 402 재개는 아직 안 했다. 계획 승인·개발·제출 게이트는 그대로다.
+- [다음] 수정 PR/CI → Iseol 서버에만 새 release 적용 → owner-bound 이어하기로 실제 두 안의 초기/최종 점수표와 score-free 중간 피드백을 확인한다. BOT-03은 계속 `in_progress`다.

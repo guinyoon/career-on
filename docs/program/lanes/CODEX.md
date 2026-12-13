@@ -934,3 +934,9 @@
 - [수정] workflow 저장소의 `get/list/claimNext`가 기존 `planningSession`을 스키마로 hydrate하게 했다. 새로 추가된 반복 피드백/차단지적 배열은 구버전 payload에서 빈 배열로 채운다. 기존 SQLite 데이터는 직접 수정하지 않았다.
 - [검증] 구버전 payload 복원 회귀 테스트에서 수정 전 실패, 수정 후 통과. `apps/discord` npm test 520/520, `npm run typecheck`, `npm run build` 통과.
 - [실행 상태] BOT-03는 `in_progress`. 수정 PR/CI/배포와 다음 재개 실행이 남았다. 성공적인 양 봇 응답·90점 평가·최종 계획은 아직 확인되지 않았고 자동 모드/개발/제출 승인을 시작하지 않는다.
+
+### 2026-12-13 · BOT-03 기준표 2단계 및 점수 없는 중간 검토 복구
+
+- [결정] 기준표는 초기 약점 진단과 최종 최소 품질 판정에 각각 1회만 쓴다. 중간 토론·수정에는 점수·등급·평가표가 없다. 50/100은 최소선이며 점수 자체를 높이기 위한 반복 목표가 아니다.
+- [관찰] 테스트 서버 workflow `0a4c67c1-6727-42b2-a9d5-905aba922756` version 402에서 두 role task가 완료됐으나 `planning_result_json_invalid`로 중단됐다. 작업 기록은 SQLite read-only로 확인했다.
+- [수정/검증] 중간 review의 malformed JSON/schema를 점수 없는 feedback 형식으로 보정하고 criteria/score 필드는 거부한다. planning suite 14/14, Discord `npm test` 529/529, typecheck/build, diff check 통과. 새 release와 재개는 아직 안 했다. PR/CI 및 Iseol 재배포 후 다시 확인한다. BOT-03은 `in_progress`; owner 승인·개발·실제 제출은 시작하지 않는다.
