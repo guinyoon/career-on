@@ -1,9 +1,11 @@
-### 2026-12-14 · BOT-03 공모 기획 게이트 표기 복구 · 검증 완료, 배포 대기
+### 2026-12-14 · BOT-03 gate 오판 복구 · PR #110 배포 및 후속 수정
 
-- [운영 원인] 이설 운영 SQLite를 read-only로 조회했다. workflow는 version 760, `running/debate`, `revise`, reviewRound 175 / revisionRounds 174였다. 둘 다 상호검토 required revisions와 blockers는 0건이었지만, 문서에 실제로 적힌 `G0 — PASS`, `G1 — HOLD` 같은 긴 대시를 validator가 인식하지 못해 구조 누락으로 반복 재작성을 유발했다. 이설도 같은 판정 오작동으로 대기했다. 구인윤에는 별도의 데이터·위험 설명 누락이 있어 다음 검토에 남긴다.
-- [수정/회귀] 계획 게이트에서 ASCII 하이픈뿐 아니라 en/em dash를 허용했다. 회귀 테스트는 두 표기 모두 전체 문서 완성 검사를 통과하는지 확인한다. 실제 문서·운영 DB는 수정하지 않았다.
-- [검증] 수정 전 새 회귀 테스트 실패(G0~G4 전체 누락), 수정 후 계획 테스트 18/18, `npm test` 537/537, `npm run typecheck` exit 0, `npm run build` exit 0, `git diff --check` 통과. 모두 `apps/discord`에서 실행했다.
-- [다음/경계] 독립 read-only 리뷰에서 지적 없음. commit `7eab989`을 push했고 PR/CI 및 Iseol에 새 release를 반영한 뒤 기존 실행을 read-only로 이어서 본다. owner approval 대기까지만 진행하며 승인 버튼·실제 개발·외부 제출은 금지한다. BOT-03=`in_progress`.
+- [운영 원인] 이설 workflow를 SQLite read-only로 확인했다. version 760에서 두 봇이 `G0 — PASS` 등 실제 긴 대시를 썼지만 validator는 ASCII 하이픈만 받아 175회차까지 구조 누락으로 재작성했다.
+- [수정/배포] 회귀 테스트와 정규식을 고쳐 en/em dash도 인정했다. PR #110 CI 성공 후 develop `92a36aa`로 merge. 독립 release `/home/ubuntu/iseol-bot-release-92a36aa-full`에서 앱 위치 확인, `npm ci --workspaces=false --ignore-scripts`, audit 0, typecheck/build 통과 후 PM2를 교체·저장했다. PM2 script/cwd가 새 release를 가리키고 기존 `.env`·data symlink는 기존 저장 위치로 연결되는 것을 확인했다.
+- [검증] 계획 테스트 18/18, 전체 앱 테스트 537/537, typecheck/build 통과. 서버에서 기본 `npm test --workspaces=false`는 운영 `.env`의 기능 설정 때문에 격리 테스트 1건이 예상과 다르게 실패했다. `.env`를 읽지 않도록 `DOTENV_CONFIG_PATH=/dev/null`을 둔 재실행은 537/537 통과했다. 운영 파일은 수정하지 않았다.
+- [후속 구현/독립 리뷰] completeness feedback에서 공식 심사기준 누락을 항목별로 표시한다. `시민 체감도/시민 필요`, `국가시범도시 적용성/도시 적용성`만 인정하고 일반 `필요성`, `적용성` 언급은 오판 방지를 위해 제외했다. `실현가능성`과 `실현 가능성` 간격 및 긴 대시 gate 표기는 허용한다. 일반 단어만 있는 반례도 추가했고 독립 리뷰 재검토에서 문제없음.
+- [최신 검증/후속] 후보 `fix/BOT-03-rubric-space-normalization`에서 계획 테스트 18/18, 전체 앱 테스트 537/537, typecheck/build, diff check 통과. PR/CI와 배포 전이다. 새 worker가 기존 DB lease를 인계했고 workflow는 version 794 `running/debate/revise`, round 192 / revision 191, 이설 required 0·구인윤 required 2·blockers 0이다. 새 validator 기준 양쪽의 실질 누락은 창의성·독창성 및 국가시범도시 적용성 연결이다. 누락을 통과 처리하지 않고 봇 재작성 피드백에 각각 명시한다.
+- [경계] 창업자 최종 평가·승인 대기 결과 확인 전까지 BOT-03=`in_progress`. 승인 버튼, 실제 개발, 외부 제출·게시를 실행하지 않는다.
 
 ### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 갱신 예정
 
