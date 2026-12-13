@@ -201,6 +201,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
       return outputContract.includes("requiredRevisions") && outputContract.includes("optionalNotes")
         && !/"criteria"\s*:/u.test(outputContract) && !/"score"\s*:/u.test(outputContract);
     }), "middle rounds separate required fixes from optional notes, without a rubric or score schema");
+    assert.ok(constructiveReviews.every((call) => call.text.includes("제출 전 창업자 확인")
+      && call.text.includes("이번 회차에 다시 열지 못했다는 이유로 필수 수정을 반복하지 않는다")),
+    "owner-only submission checks and dated source evidence must not create an endless review loop");
     assert.ok(scoredReviews.every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트")));
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-draft-") || call.requestKey.includes("-review-") || call.requestKey.includes("-revise-"))
       .every((call) => call.text.includes("저녁·심야·주말 등 취약시간대 버스·택시 등 대중교통 수단 부족")),
@@ -208,6 +211,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(revisions.every((call) => call.text.includes("사용자/요청 제공 스냅샷")), "revision must identify the stale snapshot caveat");
     assert.ok(revisions.every((call) => call.text.includes("공식 출처로 인용")), "revision must cite the verified official source");
     assert.ok(revisions.every((call) => call.text.includes("오래된 미확인 표기를 삭제")), "revision must remove stale unverified caveats");
+    assert.ok(revisions.every((call) => call.text.includes("종료점은 창업자 승인 대기")
+      && call.text.includes("제출 전 창업자 확인") && call.text.includes("2026-12-12 HTTP 200")),
+    "revision must keep external applicant checks pending and preserve dated official-source provenance");
     assert.ok(revisions.every((call) => !call.text.includes("초기 평가: 자체") && !call.text.includes("점수는 실제 개선 뒤에만 높인다.")),
       "revision must not carry numerical scores into the middle improvement rounds");
     assert.ok(revisions.slice(2).every((call) => call.text.includes("반복되는 핵심 개선 피드백")),
