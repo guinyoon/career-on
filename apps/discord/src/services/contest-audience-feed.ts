@@ -30,6 +30,7 @@ import {
 } from "./contest-votes.js";
 import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
 import { type Contest } from "./contests.js";
+import { safeErrorType } from "./safe-error.js";
 
 const DATA_FILE = resolve(process.cwd(), "data", "contest-audience-feeds.json");
 const POLL_INTERVAL_MS = 60 * 60 * 1000;
@@ -332,7 +333,7 @@ export async function syncAllContestAudienceFeeds(client: Client): Promise<void>
   try {
     listings = await loadContestFeedListings();
   } catch (error) {
-    console.error("참가대상별 공모전 원본 수집 실패", error);
+    console.error("Contest audience feed source failed", safeErrorType(error));
     return;
   }
   warnAboutListings(listings);
@@ -344,12 +345,19 @@ export async function syncAllContestAudienceFeeds(client: Client): Promise<void>
         console.log(`새 ${contestAudienceFilterLabel(state.audienceFilter)} 대상 IT 공모전 게시 완료: ${added}개`);
       }
     } catch (error) {
-      console.error(`참가대상별 공모전 자동 수집 실패 (${state.guildId}/${state.audienceFilter})`, error);
+      console.error("Contest audience feed sync failed", safeErrorType(error));
     }
   }
 }
 
-export function startContestAudienceFeedPolling(client: Client): void {
+export function startContestAudienceFeedPolling(
+  client: Client,
+  enabled = process.env.CONTEST_AUTO_COLLECTOR_ENABLED?.trim() === "true",
+): void {
+  if (!enabled) {
+    console.log("Automatic contest audience polling disabled · founder-submitted intake only");
+    return;
+  }
   void syncAllContestAudienceFeeds(client);
   setInterval(() => void syncAllContestAudienceFeeds(client), POLL_INTERVAL_MS);
   console.log("참가대상별 IT 공모전 자동 수집 시작: 1시간 간격");

@@ -20,6 +20,7 @@ import {
   type ContestVote,
 } from "./contest-votes.js";
 import { listActiveItContests, type Contest, type ContestAttachment } from "./contests.js";
+import { safeErrorType } from "./safe-error.js";
 import {
   ledgerFeedListings,
   ledgerListingKey,
@@ -1088,7 +1089,7 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
       if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
       else if (message) console.log(message);
     } catch (error) {
-      console.error(`공모전 자동 수집 실패 (${state.guildId})`, error);
+      console.error("Contest feed polling failed", safeErrorType(error));
     }
   }
 }
