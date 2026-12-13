@@ -121,6 +121,12 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-13 · BOT-03 상호평가 응답 경계 버그 수정 · 로컬 후보
+
+- [원인] 운영 워크플로 `0a4c67c1-6727-42b2-a9d5-905aba922756`가 v371에서 `planning_peer_review_failed:planning_peer_review_invalid`로 정지했다. 읽기 전용 작업 원장에서 두 봇의 정상 JSON 응답을 확인했고, 한 응답의 피드백 9개가 parser의 8개 상한을 넘은 것이 원인이다. 평가 항목·인용은 정상이며 검토 결과를 저장하지 못했다.
+- [수정/검증] 피드백 허용 범위와 요청 문구를 12개로 맞추고 9개 회귀 사례를 추가했다. 새 테스트는 수정 전 `planning_peer_review_invalid`로 실패한 뒤 통과했다. `apps/discord` 폴더에서 전체 테스트 520/520, typecheck 및 build 종료0.
+- [상태/다음] 이설 서버는 온라인이고 워크플로는 v371 paused, autoMode=false다. 코드 후보의 PR·독립 검토·CI·배포 후 Discord 이어하기를 한 번 실행해 계속 검증한다. 제출·최종 게시·개발 승인 없음. BOT-03=`in_progress`.
+
 ### 2026-12-12 · BOT-03 기획 보정 배포와 실제 실행 대기 · `1ab5858`
 
 - [통합] PR #57 최신 후보 `4cfb0e4`의 독립 보안 재검토 및 최신 CI `48925538164` 성공(Discord typecheck/test, progress consistency)을 확인하고 develop squash merge `1ab5858` 완료.

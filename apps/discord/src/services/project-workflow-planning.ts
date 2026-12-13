@@ -190,7 +190,7 @@ export function createProjectWorkflowHandlers(input: {
               serviceCatalog ? "공식 서비스의 필요기술을 실제 제안 기능으로 구현했는지 평가한다. 안내·요약이 핵심기술을 대체하면 서비스 적합성·독창성을 낮게 평가한다. 안전 문구만으로 기술 적합성 점수를 높이지 않는다. 실증 부재만으로 감점할 필요는 없지만, 제출하려는 목표 서비스와 검증할 기능이 구체적으로 대응돼야 한다. 실제 운영 승인 여부는 아이디어 점수와 분리한다. 선택 서비스 예시 확인: 1-1은 마이크로모빌리티 운영 대안 비교, 1-2는 로봇-모빌리티 간 이동·인계 시나리오가 핵심 작동 흐름에 나타나는지 본다." : "",
               serviceCatalogPrompt, rubricPrompt, `상대의 기획서:\n${candidate.markdown.slice(0, 18_000)}`,
               `독립 조사 근거 발췌:\n${researchContext}`,
-              `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~8개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
+              `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],\"feedback\":[\"구체적 수정 요구 1~12개\"],\"blockingIssues\":[\"90점 통과를 막는 실재 항목\"]}. 해당 심사표 평가 항목·배점을 모두 그대로 사용한다. 공식 배점으로 계산한 결과는 서버가 계산한다. 자격/법/안전/핵심 반증 등 점수로 상쇄할 수 없는 문제는 blockingIssues에 넣는다.`,
             ].join("\n\n"), planningGuide: boundedGuide, signal };
           const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext);
           const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown, undefined, false, true);
@@ -467,7 +467,7 @@ export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubri
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertSameRubric(criteria, expectedCriteria);
   assertRubricEvidenceLinks(criteria, planMarkdown, researchText, allowPlanSourcesNotInResearch, allowPeerSourcesOutsidePlan);
-  const feedback = boundedStringArray(candidate.feedback, 8, 1_500, 1);
+  const feedback = boundedStringArray(candidate.feedback, 12, 1_500, 1);
   const blockingIssues = boundedStringArray(candidate.blockingIssues, 20, 1_500);
   return { criteria, feedback, blockingIssues };
 }
