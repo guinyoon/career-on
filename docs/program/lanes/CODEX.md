@@ -1,7 +1,7 @@
 ### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 업데이트
 
-- [리뷰 반영] 독립 리뷰에서 Zod 동적 path key가 오류 코드에 저장될 수 있음을 확인했다. 문자열 경로는 고정 schema 필드 허용 목록으로 제한하고 나머지는 일반 필드명으로 대체한다. path 길이를 제한하고 비정상 속성 접근은 `step_failed`로 안전하게 접는다.
-- [검증/다음] 동적 키·malformed getter·workflow 소스 위치·민감 값 미저장 회귀를 추가했고 집중 workflow 테스트 24/24, 전체 앱 테스트 526/526, typecheck/build, feature-list 및 diff 검사 통과. 수정본 CI와 독립 재검토 완료 후 Iseol 서버에 반영한다. BOT-03은 `in_progress`.
+- [리뷰 반영] 독립 리뷰에서 Zod 동적 path key가 오류 코드에 저장될 수 있음을 확인했다. 문자열 경로는 고정 schema 필드 허용 목록으로 제한하고 나머지는 일반 필드명으로 대체한다. segment당 32자, 최대 8개로 자르고 비정상 속성 접근은 `step_failed`로 안전하게 접는다.
+- [검증/다음] 동적 키·긴 경로·malformed getter·workflow 소스 위치·민감 값 미저장 회귀를 추가했고 집중 workflow 테스트 24/24, 전체 앱 테스트 526/526, typecheck/build, feature-list 및 diff 검사 통과. 수정본 CI와 독립 재검토 완료 후 Iseol 서버에 반영한다. BOT-03은 `in_progress`.
 
 ### 2026-12-13 · BOT-03 재개 실패 안전 진단 · PR 준비
 

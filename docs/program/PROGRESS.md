@@ -1,7 +1,7 @@
 ### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 갱신 예정
 
-- [독립 리뷰/수정] 독립 리뷰가 동적 Zod 경로 키가 문자열 형태면 저장될 수 있음을 찾았다. 경로는 고정 schema 필드 허용 목록만 보존하고, 나머지 문자열은 `field`로 치환하며 최대 8개 segment로 제한했다. 비정상 path 속성 접근은 안전한 generic 오류로 접는다.
-- [회귀 검증] 동적 민감 키, malformed getter, 허용된 workflow 소스 위치, provider code/메시지 비저장 사례를 추가했다. 집중 workflow 테스트 24/24, 전체 앱 테스트 526/526, typecheck/build, feature-list, diff 검사 통과. 수정본 독립 재검토와 CI는 PR에 반영 후 확인한다.
+- [독립 리뷰/수정] 독립 리뷰가 동적 Zod 경로 키가 문자열 형태면 저장될 수 있음을 찾았다. 경로는 고정 schema 필드 허용 목록만 보존하고, 나머지 문자열은 `field`로 치환하며 최대 8개 segment·32자씩 제한한다. 비정상 path 속성 접근은 안전한 generic 오류로 접는다.
+- [회귀 검증] 동적 민감 키, 긴 경로, malformed getter, 허용된 workflow 소스 위치, provider code/메시지 비저장 사례를 추가했다. 집중 workflow 테스트 24/24, 전체 앱 테스트 526/526, typecheck/build, feature-list, diff 검사 통과. 수정본 독립 재검토와 CI는 PR에 반영 후 확인한다.
 - [경계/다음] 기존 운영 DB 직접 변경이나 계획 재개는 없었다. 재검토와 CI 통과 후 Iseol 배포 및 같은 오너 버튼 재개를 이어간다. BOT-03=`in_progress`.
 
 ### 2026-12-13 · BOT-03 재개 실패 안전 진단 · PR 준비

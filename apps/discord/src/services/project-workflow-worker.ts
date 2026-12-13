@@ -157,7 +157,7 @@ function safeFailureCode(error: unknown): string {
       const issue = candidate.issues[0] as { path?: unknown } | undefined;
       const rawPath = issue?.path;
       const path = Array.isArray(rawPath) ? rawPath.slice(0, 8).map((part) => typeof part === "number" ? "item"
-        : typeof part === "string" && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field").join("_") : "unknown";
+        : typeof part === "string" && part.length <= 32 && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field").join("_") : "unknown";
       return `workflow_validation_failed:${path || "unknown"}`.slice(0, 80);
     }
     const name = String(candidate.name ?? "");

@@ -283,15 +283,16 @@ test("worker reports safe validation paths without persisting validation message
 test("worker redacts dynamic validation path keys and bounds malformed paths", async () => withStore(async (store) => {
   const workflow = create(store);
   const validationError = Object.assign(new Error("invalid dynamic record entry"), {
-    name: "ZodError", issues: [{ path: ["record", "customersecret", "field".repeat(100)] }],
+    name: "ZodError", issues: [{ path: ["record", "customersecret", "x".repeat(500), ...Array(10).fill("feedback")] }],
   });
   const worker = new ProjectWorkflowWorker(store, { research: async () => { throw validationError; } },
     { workerId: "worker-safe-dynamic-path", leaseMs: 10_000, stepTimeoutMs: 500 });
 
   assert.equal((await worker.processNext(1_010)).status, "paused");
   const after = store.get(workflow.id)!;
-  assert.equal(after.lastErrorCode, "workflow_validation_failed:field_field_field");
+  assert.equal(after.lastErrorCode, "workflow_validation_failed:field_field_field_feedback_feedback_feedback_feedback");
   assert.equal(JSON.stringify(after).includes("customersecret"), false);
+  assert.ok((after.lastErrorCode.split(":")[1]?.split("_").length ?? 0) <= 8);
   assert.ok(after.lastErrorCode.length <= 80);
 }));
 
