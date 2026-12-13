@@ -51,6 +51,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     let peerCitationRepairRequested = false;
     let peerSchemaRepairRequested = false;
     let peerSchemaRepairCount = 0;
+    let revisionSyntaxRepairRequested = false;
     const completePlan = (role: string) => [
       `${role} 최종 제안 요약: 시민 필요성과 공식 서비스 기준을 함께 반영한다.`,
       "공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종",
@@ -117,6 +118,11 @@ test("workflow planning routes research, debate, code, and review entirely throu
         }
         else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
         else if (request.requestKey.includes("-final-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-revise-1-guinyoon-json-repair")) {
+          revisionSyntaxRepairRequested = true;
+          text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
+        }
+        else if (request.requestKey.includes("-revise-1-guinyoon")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })}}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
         else if (request.requestKey.includes("-revise-")) text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
         else if (request.purpose === "research") text = `FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${"긴 조사 내용으로 응답 길이 제한을 넘긴다. ".repeat(3_000)}\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
@@ -159,7 +165,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair")
       && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 12);
-    const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
+    const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-") && !call.requestKey.includes("-json-repair"));
     assert.equal(revisions.length, 10);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
     assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
@@ -174,6 +180,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(authorCitationRepairRequested, true);
     assert.equal(peerCitationRepairRequested, false, "a peer may cite a public source it actually researched even if the draft omitted it");
     assert.equal(peerSchemaRepairRequested, true, "a review missing blockingIssues must be repaired explicitly instead of treated as zero blockers or stopping the workflow");
+    assert.equal(revisionSyntaxRepairRequested, true, "a malformed revision JSON response must be repaired before the workflow is paused");
     assert.equal(peerSchemaRepairCount, 2, "a malformed first repair must allow a distinct second repair request");
     assert.equal(new Set(codexCalls.filter((call) => call.requestKey.includes("-schema-repair")).map((call) => call.requestKey)).size, 2);
     assert.match(codexCalls.find((call) => call.requestKey.includes("-schema-repair"))?.text ?? "", /blockingIssues.*빈 배열 \[\]/u);
@@ -222,10 +229,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(draftCalls.every((call) => call.text.includes("## 이설 독립 조사") && call.text.includes("## 구인윤 독립 조사")));
     assert.ok(draftCalls.every((call) => call.text.length < 36_000 && (call.planningGuide?.length ?? 0) <= 12_000));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair")).length, 4);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-") && !call.requestKey.includes("-json-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 10);
+    assert.equal(revisions.length, 10);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-4-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-final-")).length, 4, "one final self and peer evaluation is made for each plan");
     assert.ok(revisions.every((call) => !call.text.includes("\"criteria\"") && !call.text.includes("\"score\"")),

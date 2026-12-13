@@ -255,7 +255,12 @@ export function createProjectWorkflowHandlers(input: {
               `JSON 객체만 반환: {"planMarkdown":"전체 수정 기획서 Markdown"}. 점수, criteria, 등급을 만들지 않는다. 새 사실은 원문에서 실제 확인하고 출처 URL을 문서에 포함한다.`,
             ].filter(Boolean).join("\n\n"), purpose: "research",
             planningGuide: boundedGuide, signal };
-          const response = await input.codex.request(request);
+          const response = await requestWithJsonSyntaxRepair(
+            input.codex,
+            request,
+            await input.codex.request(request),
+            "기획 수정",
+          );
           const parsed = parsePlanMarkdownOutput(response.text);
           const displayName = response.model.display_name;
           return { candidate, parsed, displayName };
