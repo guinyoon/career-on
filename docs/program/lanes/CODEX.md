@@ -959,3 +959,9 @@
 - [운영 원인] 이설 운영 SQLite를 read-only로 조회했다. workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 version 760, running/debate, revise, reviewRound 175 / revisionRounds 174였다. 양쪽 required revisions와 blockers는 0건인데 실제 문서의 `G0 — PASS` 형식 긴 대시를 completeness validator가 인식하지 못해 이설·구인윤 안을 계속 재작성했다. 구인윤 안의 데이터 권한·위험 설명 공백은 별도의 실제 수정 항목으로 남겼다.
 - [수정/검증] gate parser가 hyphen/en dash/em dash를 허용하고 회귀 테스트는 두 typographic dash를 검사한다. 수정 전 테스트는 G0~G4 모두 누락으로 실패했다. `apps/discord` 계획 테스트 18/18, 전체 테스트 537/537, typecheck/build, diff check 통과. 독립 read-only 리뷰에서 문제없음.
 - [배포/다음] `7eab989`을 push했다. PR/CI, Iseol 새 release 및 기존 DB read-only 검수가 남아 있다. 최종 문서와 오너 승인 대기 단계가 실제로 확인되기 전까지 BOT-03=`in_progress`; 개발·외부 제출·게시 금지.
+
+### 2026-12-14 · BOT-03 심사기준별 누락 표시 · PR 후보
+
+- [관찰] PR #110 (`92a36aa`) Iseol release가 workflow v794, `running/debate/revise`, reviewRound 192 / revisionRounds 191까지 lease를 인계했다. 이설 required revisions 0, 구인윤 2, blocker 양쪽 0이었다. 현재 문서를 테스트된 validator에 대조한 결과 두 안 모두 창의성·독창성 및 국가시범도시 적용성 설명이 실제로 빠져 있었다. 미확인 상태를 억지 PASS 처리하면 안 된다.
+- [수정 후보] 공식 rubric completeness gap을 일반 메시지 하나로 뭉치지 않고 누락된 기준명마다 출력한다. `시민 체감도/시민 필요`, `국가시범도시 적용성/도시 적용성`으로만 인정해 무관한 필요성·적용성 단어가 통과시키지 못하게 한다. `실현가능성` 붙여쓰기와 긴 대시 gate 표시도 허용한다.
+- [검증/경계] generic false-positive 회귀 포함 planning test 18/18, 전체 앱 test 537/537, typecheck/build, diff check 통과. 독립 리뷰 재검토 문제없음. PR/CI 및 새 release 검증 전이다. 창업자 승인 대기까지만 진행하고 실제 개발·외부 제출은 시작하지 않는다. BOT-03=`in_progress`.
