@@ -785,6 +785,111 @@ function isInvalidPeerReview(error: unknown): boolean {
   return error instanceof WorkflowStepError && error.code === "planning_peer_review_invalid";
 }
 
+function escapeRawJsonStringContent(value: string): string {
+  let result = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index]!;
+    if (character === "\\") {
+      const next = value[index + 1];
+      if (next === "u" && /^[0-9a-f]{4}$/iu.test(value.slice(index + 2, index + 6))) {
+        result += value.slice(index, index + 6);
+        index += 5;
+      } else if (next !== undefined && '"\\/bfnrt'.includes(next)) {
+        result += character + next;
+        index += 1;
+      } else result += "\\\\";
+    } else if (character === '"') result += "\\\"";
+    else if (character.charCodeAt(0) < 0x20) result += JSON.stringify(character).slice(1, -1);
+    else result += character;
+  }
+  return result;
+}
+
+function parseRawPlanMarkdownJson(raw: string): unknown | undefined {
+  const objectStart = raw.indexOf("{");
+  if (objectStart < 0) return undefined;
+  const objectPrefix = raw.slice(objectStart);
+  const field = /"planMarkdown"\s*:\s*"/u.exec(objectPrefix);
+  if (!field || objectPrefix.slice(0, field.index).trim() !== "{") return undefined;
+  const openQuote = objectStart + field.index + field[0].lastIndexOf('"');
+
+  const markerPattern = /,\s*"criteria"\s*:/gu;
+  const markers = [...raw.matchAll(markerPattern)].filter((match) => match.index !== undefined && match.index > openQuote);
+  for (let index = markers.length - 1; index >= 0; index -= 1) {
+    const marker = markers[index]!;
+    const markerStart = marker.index!;
+    let closeQuote = markerStart - 1;
+    while (/\s/u.test(raw[closeQuote] ?? "")) closeQuote -= 1;
+    if (raw[closeQuote] !== '"') continue;
+    const criteriaStart = markerStart + marker[0].lastIndexOf('"criteria"');
+    let suffix = raw.slice(criteriaStart).trimEnd();
+    // Some Codex responses append a stray `"}` after an otherwise complete
+    // object. Remove only that exact tail before locating the real object close.
+    if (suffix.endsWith('"}')) suffix = suffix.slice(0, -2);
+    let cursor = suffix.length - 1;
+    const trailingClosures: number[] = [];
+    while (cursor >= 0 && trailingClosures.length < 4) {
+      while (cursor >= 0 && /\s/u.test(suffix[cursor]!)) cursor -= 1;
+      if (suffix[cursor] !== "}") break;
+      trailingClosures.push(cursor);
+      cursor -= 1;
+    }
+    if (trailingClosures.length < 1 || trailingClosures.length > 3) continue;
+    const actualClose = Math.min(...trailingClosures);
+    const criteriaJson = suffix.slice(0, actualClose).trimEnd();
+    let criteriaObject: unknown;
+    try { criteriaObject = JSON.parse(`{${criteriaJson}}`) as unknown; }
+    catch { continue; }
+    if (!criteriaObject || typeof criteriaObject !== "object" || !Array.isArray((criteriaObject as Record<string, unknown>).criteria)) continue;
+
+    const objectText = raw.slice(objectStart, criteriaStart + actualClose + 1);
+    const relativeOpenQuote = openQuote - objectStart;
+    const relativeCloseQuote = closeQuote - objectStart;
+    const repaired = `${objectText.slice(0, relativeOpenQuote + 1)}${escapeRawJsonStringContent(objectText.slice(relativeOpenQuote + 1, relativeCloseQuote))}${objectText.slice(relativeCloseQuote)}`;
+    try { return JSON.parse(repaired) as unknown; }
+    catch { return undefined; }
+  }
+
+  const suffix = raw.trimEnd();
+  for (let removedClosures = 1; removedClosures <= 3; removedClosures += 1) {
+    if (!suffix.endsWith("}".repeat(removedClosures))) break;
+    const objectEnd = suffix.length - (removedClosures - 1);
+    const objectText = suffix.slice(objectStart, objectEnd);
+    if (!objectText.endsWith("}")) continue;
+    const closeQuote = objectText.lastIndexOf('"', objectText.length - 2);
+    if (closeQuote <= openQuote - objectStart || objectText.slice(closeQuote + 1, -1).trim() !== "") continue;
+    const relativeOpenQuote = openQuote - objectStart;
+    const repaired = `${objectText.slice(0, relativeOpenQuote + 1)}${escapeRawJsonStringContent(objectText.slice(relativeOpenQuote + 1, closeQuote))}${objectText.slice(closeQuote)}`;
+    try { return JSON.parse(repaired) as unknown; }
+    catch { return undefined; }
+  }
+  return undefined;
+}
+
+function escapeRawJsonStringControlCharacters(value: string): string {
+  let inString = false;
+  let escaped = false;
+  let result = "";
+  for (const character of value) {
+    if (!inString) {
+      result += character;
+      if (character === '"') inString = true;
+      continue;
+    }
+    if (character.charCodeAt(0) < 0x20) {
+      const escape = JSON.stringify(character).slice(1, -1);
+      result += escaped ? `\\${escape}` : escape;
+      escaped = false;
+      continue;
+    }
+    result += character;
+    if (escaped) escaped = false;
+    else if (character === "\\") escaped = true;
+    else if (character === '"') inString = false;
+  }
+  return result;
+}
+
 function parseJsonObject(raw: string): unknown {
   const value = raw.split("\n\nToken usage")[0]!.trim().replace(/^```(?:json)?\s*/iu, "").replace(/\s*```$/u, "");
   // Codex can append one extra `"}` after a complete object. Require the
@@ -792,6 +897,8 @@ function parseJsonObject(raw: string): unknown {
   const normalized = value.endsWith('"}"}') ? value.slice(0, -2) : value;
   try { return JSON.parse(normalized) as unknown; }
   catch {
+    const recoveredPlan = parseRawPlanMarkdownJson(normalized);
+    if (recoveredPlan !== undefined) return recoveredPlan;
     const start = normalized.indexOf("{");
     if (start < 0) throw new WorkflowStepError("planning_result_json_invalid", false);
     let depth = 0;
@@ -818,8 +925,12 @@ function parseJsonObject(raw: string): unknown {
     if (trailing !== "" && trailing !== "}" && trailing !== '"}') {
       throw new WorkflowStepError("planning_result_json_invalid", false);
     }
-    try { return JSON.parse(normalized.slice(start, end + 1)) as unknown; }
-    catch { throw new WorkflowStepError("planning_result_json_invalid", false); }
+    const objectText = normalized.slice(start, end + 1);
+    try { return JSON.parse(objectText) as unknown; }
+    catch {
+      try { return JSON.parse(escapeRawJsonStringControlCharacters(objectText)) as unknown; }
+      catch { throw new WorkflowStepError("planning_result_json_invalid", false); }
+    }
   }
 }
 
