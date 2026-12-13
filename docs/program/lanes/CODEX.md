@@ -12,6 +12,14 @@
 
 이 문서는 이전 대화 기억이 없어도 바로 시작할 수 있게 썼다. 이제 **Codex 한 명이 모든 작업을 한다.** 예전 A.md, B.md, C.md는 이력으로만 남긴다. 그 문서들의 §8 기록은 지난 상태를 확인할 때 참고한다. 작성은 2026-12-04 PM(Claude)이 했다.
 
+### 2026-12-13 · BOT-03 JSON 응답 복구 배포 · 재개 대기
+
+- [수정] Iseol Codex가 완성된 revision JSON 뒤에 관측된 불필요한 `"}`를 덧붙이는 경우만 제한적으로 정규화한다. 유효 JSON이나 다른 malformed 응답의 검증은 그대로 둔다.
+- [검증] regression red→green, `apps/discord` 전체 529/529, typecheck/build, GitHub PR #97 CI success, 별도 리뷰 결함 없음.
+- [배포] `3dc132e`만 Iseol 24160의 `/home/ubuntu/iseol-bot-release-3dc132e`에 배치했다. 앱 폴더에서 `npm ci --ignore-scripts`, typecheck/build 성공, PM2 online/restart 0, loopback healthz 200. 기존 `.env` 및 workflow DB 외부 symlink는 보존했다. Guinyoon 서버는 건드리지 않았다.
+- [운영 상태] workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 DB read-only 기준 version 467 `paused/debate`로 변함없다. Discord 창이 최소화 상태라 버전 결속 재개 버튼은 미실행이며, 이 시점까지 새 AI call/task는 발생하지 않았다.
+- [다음/경계] Discord를 복원한 뒤 같은 workflow의 이어하기를 실행하고 양쪽 Codex 응답·상호 비평·최종 최소 기준과 양식 검수를 확인한다. 결과 생성 전까지 BOT-03=`in_progress`; founder approval gate, 개발 시작, 외부 제출·게시 금지.
+
 ## 0. 너는 누구인가
 
 - 통합 프로그램 전체를 개발하고, 검증하고, 통합하고, 기록하는 유일한 담당자다.
