@@ -1,3 +1,13 @@
+### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 업데이트
+
+- [리뷰 반영] 독립 리뷰에서 Zod 동적 path key가 오류 코드에 저장될 수 있음을 확인했다. 문자열 경로는 고정 schema 필드 허용 목록으로 제한하고 나머지는 일반 필드명으로 대체한다. segment당 32자, 최대 8개로 자르고 비정상 속성 접근은 `step_failed`로 안전하게 접는다.
+- [검증/다음] 동적 키·긴 경로·malformed getter·workflow 소스 위치·민감 값 미저장 회귀를 추가했고 집중 workflow 테스트 24/24, 전체 앱 테스트 526/526, typecheck/build, feature-list 및 diff 검사 통과. 독립 재검토 Ready to merge 및 직전 커밋 CI 통과. 최종 formatter 변경을 push해 CI 재확인 후 Iseol 서버에 반영한다. BOT-03은 `in_progress`.
+
+### 2026-12-13 · BOT-03 재개 실패 안전 진단 · PR 준비
+
+- [관찰] PR #91 반영 후 오너 이어하기로 workflow v373이 다시 `step_failed`로 멈췄다. 이전 단계의 이설·구인윤 역할 작업은 정상 완료됐다. 저장된 입력으로 planning handler 및 임시 DB 단계 전이를 재현했지만 둘 다 성공해 실제 원인은 아직 확인하지 못했다.
+- [수정] worker의 예외 분류를 보강해 검증 오류의 정규화된 필드 경로와 제한된 workflow 파일 위치만 기록한다. 예외 메시지 및 임의 provider `code`는 저장하지 않는다. 민감한 오류 값이 ledger에 남지 않는 회귀 검사를 추가했다.
+- [검증/다음] 보안 회귀를 포함한 최종 전체 검증 523/523, typecheck/build, feature-list 일관성, diff 검사 통과. 변경은 PR·독립 검토·최신 CI를 거친 뒤 Iseol에만 배포하고, Discord의 버전 결속 오너 버튼으로 재현한다. BOT-03은 `in_progress`; 계획 승인 전 개발·제출·최종 게시 없음.
 # Codex 단일 레인 (D28·D29, 2026-12-04)
 
 이 문서는 이전 대화 기억이 없어도 바로 시작할 수 있게 썼다. 이제 **Codex 한 명이 모든 작업을 한다.** 예전 A.md, B.md, C.md는 이력으로만 남긴다. 그 문서들의 §8 기록은 지난 상태를 확인할 때 참고한다. 작성은 2026-12-04 PM(Claude)이 했다.

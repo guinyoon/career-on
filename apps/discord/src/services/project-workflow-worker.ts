@@ -101,7 +101,7 @@ export class ProjectWorkflowWorker {
       if (controller.signal.aborted && this.store.get(workflow.id)?.status !== "running") {
         return { status: "stale", workflowId: workflow.id };
       }
-      const failure = error instanceof WorkflowStepError ? error : new WorkflowStepError("step_failed", false);
+      const failure = error instanceof WorkflowStepError ? error : new WorkflowStepError(safeFailureCode(error), false);
       return this.fail(workflow, claimToken, failure.code, failure.retryable, this.now());
     } finally {
       if (timer) clearTimeout(timer);
@@ -141,6 +141,47 @@ export class ProjectWorkflowWorker {
 function bounded(value: number, min: number, max: number): number {
   if (!Number.isInteger(value) || value < min || value > max) throw new Error("invalid_project_workflow_worker_limit");
   return value;
+}
+
+const safeValidationFields = new Set([
+  "workflow", "planningSession", "candidates", "feedback", "blockingIssues", "repeatedFeedback",
+  "repeatedBlockingIssues", "score", "scores", "evidence", "url", "section", "title", "summary",
+  "research", "rubric", "criteria", "weight", "status", "stage", "version", "ownerId", "projectId",
+].map((field) => field.toLowerCase()));
+
+function safeFailureCode(error: unknown): string {
+  try {
+    if (!error || typeof error !== "object") return "step_failed";
+    const candidate = error as { name?: unknown; issues?: unknown; stack?: unknown };
+    if (candidate.name === "ZodError" && Array.isArray(candidate.issues)) {
+      const issue = candidate.issues[0] as { path?: unknown } | undefined;
+      const rawPath = issue?.path;
+      const fields = Array.isArray(rawPath) ? rawPath.slice(0, 8).map((part) => typeof part === "number" ? "item"
+        : typeof part === "string" && part.length <= 32 && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field") : [];
+      const prefix = "workflow_validation_failed:";
+      let path = "";
+      for (const field of fields) {
+        const next = path ? `${path}_${field}` : field;
+        if (prefix.length + next.length > 80) break;
+        path = next;
+      }
+      return `${prefix}${path || "unknown"}`;
+    }
+    const name = String(candidate.name ?? "");
+    if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(name)) {
+      const kind = `${name.replace(/Error$/u, "").replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase()}_error`;
+      if (typeof candidate.stack === "string") {
+        for (const line of candidate.stack.slice(0, 16_384).split("\n").slice(1, 12)) {
+          const match = /[/\\](project-workflow(?:-[a-z0-9-]+)?)\.js:(\d+):\d+/iu.exec(line);
+          if (match) return `${kind}:${match[1]}:${match[2]}`.slice(0, 80);
+        }
+      }
+      return kind;
+    }
+  } catch {
+    // Diagnostic extraction must not prevent the workflow from being paused safely.
+  }
+  return "step_failed";
 }
 
 function delay(milliseconds: number, signal: AbortSignal): Promise<void> {
