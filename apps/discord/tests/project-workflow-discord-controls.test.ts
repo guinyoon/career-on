@@ -113,6 +113,9 @@ test("paused contest workflow exposes a version-bound research refresh that pres
   workflow = store.get(workflow.id)!;
 
   const recoveryCard = projectWorkflowCard(workflow);
+  const recoveryDescription = recoveryCard.embeds[0]?.data.description ?? "";
+  assert.match(recoveryDescription, /자동 진행이 멈춰 있습니다/u);
+  assert.doesNotMatch(recoveryDescription, /작성하고 교차 검토를 이어갑니다|자동 진행 중입니다/u);
   assert.deepEqual(recoveryCard.components[0]?.components.map((button) => button.data.label), ["이어하기", "조사부터 다시"]);
   assert.throws(() => applyProjectWorkflowButton({ store, customId: staleCardId, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
   const refreshed = applyProjectWorkflowButton({ store,
