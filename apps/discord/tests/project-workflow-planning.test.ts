@@ -422,6 +422,59 @@ test("optional review notes do not block final evaluation and remain on the fina
   }
 });
 
+test("revision only rewrites candidates with required feedback, blockers, or structural gaps", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-selective-revision-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-selective-revision", idempotencyKey: "brief:selective-revision",
+      ownerId: "owner", guildId: "guild", title: "명함 교환 PWA", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", false);
+    const source = "https://www.w3.org/TR/WCAG22/";
+    const criteria = rubric.criteria.map((item) => ({ ...item, score: 68, evidence: `명시한 근거 ${source}` }));
+    const markdown = [
+      "명함 관리 PWA는 사용자가 동의해 연락처를 등록하고 검색·QR/vCard로 교환한다. 데이터는 브라우저 로컬에 보관한다.",
+      "사용자 문제와 근거, 이해관계자 여정, 현재 흐름, 대안 비교와 선택 이유를 구체적으로 적는다.",
+      "작동 시나리오에는 운영 주체와 책임, 검증 계획과 측정 방법, 데이터 권한, 위험 및 중단 기준을 포함한다.",
+      "미확인 사항은 가정으로 둔다. 상대 반론과 해결하지 않은 이견을 정리하고 참고 출처를 적는다.",
+      "G0 PASS, G1 PASS, G2 PASS, G3 PASS, G4 PASS. 검증 전 효과는 가설이다. 참고자료 https://www.w3.org/TR/WCAG22/ https://developer.mozilla.org/ https://web.dev/",
+    ].join("\n\n");
+    const revision = "필수 수정: 실패 시 사용자가 직접 복구할 단계를 명시한다.";
+    const calls: string[] = [];
+    const revisedMarkdown = `${markdown}\n\n실패 시 복구: 사용자가 로컬 백업을 선택해 복원하고 결과를 확인한다.`;
+    const planningSession = {
+      phase: "revise" as const, rubric,
+      candidates: (["iseol", "guinyoon"] as const).map((role) => ({ role, markdown, criteria, selfScore: 68, peerScore: 67,
+        initialSelfScore: 68, initialPeerScore: 67, feedback: role === "iseol" ? [revision] : [],
+        requiredRevisions: role === "iseol" ? [revision] : [], optionalNotes: role === "guinyoon" ? ["선택 개선 메모"] : [],
+        blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [] })),
+      revisionRounds: 4, reviewRound: 5, history: [],
+    };
+    const withSession = { ...workflow, stage: "debate" as const, planningSession,
+      artifacts: [{ stage: "research" as const, ref: "research", digest: "research-digest",
+        text: "## 이설 독립 조사\n사용자 자료를 확인했다.\n\n---\n\n## 구인윤 독립 조사\n운영 자료를 확인했다.", createdAt: 103 }] } as ProjectWorkflow;
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "기획 가이드",
+      codex: { request: async (request) => {
+        calls.push(request.requestKey);
+        return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: revisedMarkdown }) };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+
+    const checkpoint = await handlers.debate(withSession, new AbortController().signal);
+    assert.deepEqual(calls, ["plan-run-1-revise-5-iseol"]);
+    assert.equal(checkpoint.planningSession?.phase, "review");
+    assert.equal(checkpoint.planningSession?.revisionRounds, 5);
+    assert.equal(checkpoint.planningSession?.candidates.find((candidate) => candidate.role === "iseol")?.markdown, revisedMarkdown);
+    assert.equal(checkpoint.planningSession?.candidates.find((candidate) => candidate.role === "guinyoon")?.markdown, markdown);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("planner repairs an invalid author schema and checkpoints both bot drafts", async () => {
   const directory = mkdtempSync(join(tmpdir(), "workflow-schema-repair-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
