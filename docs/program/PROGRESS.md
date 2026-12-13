@@ -1,3 +1,11 @@
+### 2026-12-13 · BOT-03 기획 JSON 꼬리 복구 및 Iseol 배포 · PR #97
+
+- [원인] Iseol의 revision 응답이 완전한 JSON object 뒤에 관측된 추가 `"}`를 붙여 보내면 workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`가 version 467 `paused/debate`에서 멈췄다. 전체 본문이나 운영 DB는 변경하지 않았다.
+- [수정] 정확히 관측한 네 글자 꼬리 `"}"}`만 잘라낸 후 JSON 파싱하도록 했다. 다른 잘못된 응답은 기존 검증·repair 경로를 따른다. 회귀 테스트는 수정을 적용하기 전 `awaiting_owner` 대신 `paused:planning_revision_failed:planning_result_json_invalid`를 재현했다.
+- [리뷰/검증] PR #97 (`17eeee0`)는 독립 코드 검토에서 결함 없음, GitHub `verify` 성공 뒤 `3dc132e`로 squash merge됐다. `apps/discord` 전체 529/529, typecheck, build, `git diff --check` 모두 통과.
+- [배포] 이설 서버 24160만 새 release `/home/ubuntu/iseol-bot-release-3dc132e`로 전환했다. 해당 프로젝트 폴더의 `npm ci --ignore-scripts`(취약점 0), typecheck/build 통과. 기존 `.env`·data 외부 경로를 symlink로 유지했다. PM2 online/restart 0, loopback `/healthz` HTTP 200 확인.
+- [현재/다음] DB 읽기 전용 확인에서 workflow는 그대로 version 467 `paused/debate`다. Discord가 최소화되어 owner/version 결속 `이어하기` 조작은 아직 못 했고, 새 AI task enqueue·결과 생성은 확인되지 않았다. 창업자가 Discord 창을 복원하면 같은 workflow의 현재 버전 재개를 감독한다. BOT-03=`in_progress`; 계획 승인·개발·제출은 시작하지 않는다.
+
 ### 2026-12-13 · BOT-03 진단 경로 개인정보 보정 · PR #92 갱신 예정
 
 - [독립 리뷰/수정] 독립 리뷰가 동적 Zod 경로 키가 문자열 형태면 저장될 수 있음을 찾았다. 경로는 고정 schema 필드 허용 목록만 보존하고, 나머지 문자열은 `field`로 치환하며 최대 8개 segment·32자씩 제한한다. 비정상 path 속성 접근은 안전한 generic 오류로 접는다.
