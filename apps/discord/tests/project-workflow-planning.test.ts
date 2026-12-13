@@ -114,7 +114,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-review-0-")) text = peerOutput(80);
         else if (request.requestKey.includes("-review-1-") || request.requestKey.includes("-review-2-")
           || request.requestKey.includes("-review-3-") || request.requestKey.includes("-review-4-")) {
-          text = JSON.stringify({ feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
+          text = JSON.stringify({ requiredRevisions: [], optionalNotes: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
         }
         else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
         else if (request.requestKey.includes("-final-")) text = peerOutput(93);
@@ -165,9 +165,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair")
-      && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 12);
+      && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 4);
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-") && !call.requestKey.includes("-json-repair"));
-    assert.equal(revisions.length, 10);
+    assert.equal(revisions.length, 2);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
     assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
       && call.text.includes("공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천")));
@@ -198,8 +198,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(scoredReviews.every((call) => call.text.includes("최초 기준선") || call.text.includes("초기 기준선 평가")));
     assert.ok(constructiveReviews.every((call) => {
       const outputContract = call.text.slice(call.text.lastIndexOf("JSON 객체만 반환"));
-      return outputContract.includes("feedback") && !/"criteria"\s*:/u.test(outputContract) && !/"score"\s*:/u.test(outputContract);
-    }), "middle rounds request actionable feedback only, without a rubric or score schema");
+      return outputContract.includes("requiredRevisions") && outputContract.includes("optionalNotes")
+        && !/"criteria"\s*:/u.test(outputContract) && !/"score"\s*:/u.test(outputContract);
+    }), "middle rounds separate required fixes from optional notes, without a rubric or score schema");
     assert.ok(scoredReviews.every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트")));
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-draft-") || call.requestKey.includes("-review-") || call.requestKey.includes("-revise-"))
       .every((call) => call.text.includes("저녁·심야·주말 등 취약시간대 버스·택시 등 대중교통 수단 부족")),
@@ -235,8 +236,6 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-") && !call.requestKey.includes("-json-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
-    assert.equal(revisions.length, 10);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-4-")).length, 2);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-final-")).length, 4, "one final self and peer evaluation is made for each plan");
     assert.ok(revisions.every((call) => !call.text.includes("\"criteria\"") && !call.text.includes("\"score\"")),
       `revision requests do not ask for another score: ${revisions.filter((call) => call.text.includes("\"criteria\"") || call.text.includes("\"score\"")).map((call) => `${call.requestKey} criteria=${call.text.includes("\"criteria\"")} score=${call.text.includes("\"score\"")}`).join(",")}`);
@@ -244,12 +243,13 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(workflow.artifacts?.filter((artifact) => artifact.stage === "debate").length, 1);
     assert.ok(workflow.planDigest);
     assert.equal(workflow.planningQuality?.passed, true);
-    assert.equal(workflow.planningQuality?.revisionRounds, 5);
+    assert.equal(workflow.planningQuality?.revisionRounds, 1);
     assert.equal(workflow.planningQuality?.rubricKind, "official");
     assert.equal(workflow.planningQuality?.rubricVerified, true);
     assert.equal(workflow.planningSession, undefined);
     assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
     assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 최종 평가 통과"));
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("### 상호 검토 · 선택 개선 메모"));
     assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
@@ -368,6 +368,54 @@ test("score-free intermediate reviews repair malformed JSON without requesting o
       "mid-round prompts never request a score table");
     assert.ok(calls.some(({ key }) => key.endsWith("-review-1-guinyoon-schema-repair-1")));
     assert.ok(calls.some(({ key }) => key.endsWith("-review-1-iseol-format-1-json-repair")));
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("optional review notes do not block final evaluation and remain on the final plan", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-optional-review-notes-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-optional-review-notes", idempotencyKey: "brief:optional-review-notes",
+      ownerId: "owner", guildId: "guild", title: "명함 교환 PWA", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", false);
+    const source = "https://www.w3.org/TR/WCAG22/";
+    const criteria = rubric.criteria.map((item) => ({ ...item, score: 68, evidence: `명시한 근거 ${source}` }));
+    const markdown = [
+      "명함 관리 PWA는 사용자가 동의해 연락처를 등록하고 검색·QR/vCard로 교환한다. 데이터는 브라우저 로컬에 보관한다.",
+      "사용자 문제와 근거를 설명하고, 이해관계자 여정과 현재 흐름, 대안 비교와 선택 이유를 기록한다.",
+      "작동 시나리오에는 사용 흐름, 운영 주체와 책임, 검증 계획과 측정 방법, 데이터 권한, 위험 및 중단 기준을 포함한다.",
+      "미확인 사항은 가정으로 둔다. 상대 반론과 해결하지 않은 이견을 정리하고 참고 출처를 적는다.",
+      "G0 PASS, G1 PASS, G2 PASS, G3 PASS, G4 PASS. 검증 전 효과는 가설이며 사업 방향과 보완 관계다. 참고자료 https://www.w3.org/TR/WCAG22/ https://developer.mozilla.org/ https://web.dev/",
+    ].join("\n\n");
+    assert.deepEqual(planningArtifactGaps(markdown, false), []);
+    const optional = "검색 화면의 빈 상태 문구를 더 구체화하면 사용성이 좋아질 수 있다.";
+    const workflowWithSession = { ...workflow, stage: "debate" as const, planningSession: {
+      phase: "review" as const, rubric, candidates: (["iseol", "guinyoon"] as const).map((role) => ({
+        role, markdown, criteria, selfScore: 68, peerScore: 67, initialSelfScore: 68, initialPeerScore: 67,
+        feedback: [], blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [],
+      })), revisionRounds: 1, reviewRound: 1, history: [],
+    }, artifacts: [{ stage: "research" as const, ref: "research", digest: "research-digest",
+      text: "## 이설 독립 조사\n사용자 근거를 검토했다.\n\n---\n\n## 구인윤 독립 조사\n제품 근거를 검토했다.", createdAt: 103 }] } as ProjectWorkflow;
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "기획 가이드",
+      codex: { request: async (request) => ({ model: { slug: "gpt-6-luna", display_name: "fixture" },
+        text: request.requestKey.includes("-final-")
+          ? JSON.stringify({ criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 68, evidence: `계획 근거 ${source}` })), feedback: [optional], blockingIssues: [] })
+          : JSON.stringify({ requiredRevisions: [], optionalNotes: [optional], blockingIssues: [] }) }) },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const checkpoint = await handlers.debate(workflowWithSession, new AbortController().signal);
+    assert.equal(checkpoint.planningSession?.phase, "final_evaluation");
+    assert.ok(checkpoint.planningSession?.candidates.every((candidate) => candidate.optionalNotes.includes(optional)));
+    assert.ok(checkpoint.planningSession?.candidates.every((candidate) => candidate.requiredRevisions.length === 0));
+    const finalized = await handlers.debate({ ...workflowWithSession, planningSession: checkpoint.planningSession }, new AbortController().signal);
+    assert.equal(finalized.nextStage, "plan_approval");
+    assert.ok(finalized.outputText?.includes(optional), "optional improvements are preserved in the owner-facing final plans");
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });

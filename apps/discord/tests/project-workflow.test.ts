@@ -62,7 +62,7 @@ test("legacy planning quality loads under the new two-stage minimum-score shape"
   assert.deepEqual(legacy.candidates.map((item) => [item.initialSelfScore, item.initialPeerScore]), [[91, 92], [93, 94]]);
 });
 
-test("loading an older saved planning session defaults newly added feedback arrays", () => {
+test("loading an older saved planning session keeps legacy feedback as required revision work", () => {
   const directory = mkdtempSync(join(tmpdir(), "project-workflow-legacy-session-"));
   const path = join(directory, "workflow.sqlite");
   const store = new SQLiteProjectWorkflowStore(path);
@@ -73,14 +73,17 @@ test("loading an older saved planning session defaults newly added feedback arra
       { name: "A", weight: 50, description: "", score: 60, evidence: "근거" },
       { name: "B", weight: 50, description: "", score: 60, evidence: "근거" },
     ];
+    const legacyRequired = "기존 세션의 피드백은 새 분류 전까지 필수 수정으로 승계한다.";
     const candidate = (role: "iseol" | "guinyoon") => ({ role, markdown: "기획안 ".repeat(80), criteria,
-      selfScore: 60, peerScore: 60, feedback: [], blockingIssues: [] });
+      selfScore: 60, peerScore: 60, feedback: [legacyRequired], blockingIssues: [] });
     const legacy = { ...workflow, planningSession: { phase: "review", rubric: { kind: "internal", verified: true,
       sourceUrls: [], criteria: criteria.map(({ name, weight, description }) => ({ name, weight, description })) },
       candidates: [candidate("iseol"), candidate("guinyoon")], revisionRounds: 0, reviewRound: 1, history: [] } };
     db.prepare("UPDATE project_workflows SET payload=? WHERE workflow_id=?").run(JSON.stringify(legacy), workflow.id);
 
     const restored = store.get(workflow.id);
+    assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.requiredRevisions), [[legacyRequired], [legacyRequired]]);
+    assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.optionalNotes), [[], []]);
     assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.repeatedFeedback), [[], []]);
     assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.repeatedBlockingIssues), [[], []]);
   } finally {

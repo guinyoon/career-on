@@ -1322,3 +1322,8 @@
 
 - worker가 workflow DB에 category, overview channel, control message ID가 기록되기 전에는 claim하지 않도록 했다. Discord 공간 생성 도중 research가 먼저 끝나 결과 메시지가 빠지는 순서 경쟁을 막는다.
 - 앱 경로의 workflow store/Discord controls/provisioning 집중 테스트 20/20, typecheck 통과. 채널/카드 준비 전에 중단된 workflow는 자동 실행하지 않고 owner가 복구해야 한다.
+### 2026-12-14 · BOT-03 피드백 수렴 규칙 분리 · 후보 브랜치
+
+- 이설 운영 workflow는 v686, `running/debate`, revise 반복 137회까지 진행 중이며 SQLite read-only `quick_check=ok`다. 저장 데이터 변경 없이 확인했다.
+- 앱은 중간 검토를 필수 수정·선택 개선·차단 사유로 분리한다. 선택 개선만 남으면 최종 평가와 승인 대기안으로 이동하고, 필수 차단은 최종 게이트에서 실패 상태를 유지한다. 구버전 저장 피드백은 승계한다.
+- Discord 테스트 533/533, TypeScript build 통과. PR/CI, develop 반영, Iseol 배포 및 기존 작업 재개 검증은 남았다. 실제 개발·제출·외부 게시하지 않으며 BOT-03 `in_progress`.
