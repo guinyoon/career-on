@@ -40,9 +40,9 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     `**작업 ID:** \`${workflow.id}\` · 버전 ${workflow.version}`,
     latestArtifact ? `\n**최근 기록 (${latestArtifact.stage})**\n${latestArtifact.text.slice(0, 2_500)}` : "",
     workflow.lastErrorCode ? `\n**오류 코드:** \`${workflow.lastErrorCode}\`` : "",
-    workflow.planningQuality ? `\n**기획 모의 점수 (목표 90 · ${workflow.planningQuality.rubricKind === "official" && workflow.planningQuality.rubricVerified ? "공식 심사표 대조" : "내부 보조기준"}):** ${workflow.planningQuality.candidates.map((item) =>
-      `${item.role === "iseol" ? "이설" : "구인윤"} 자체 ${item.selfScore} · 상대 ${item.peerScore}${item.blockingIssues ? ` · 지적 ${item.blockingIssues}` : ""}`
-    ).join(" / ")} · ${workflow.planningQuality.passed ? "두 안 모두 통과" : "추가 작성 필요"}` : "",
+    workflow.planningQuality ? `\n**최종 평가 (최소선 ${workflow.planningQuality.minimumScore} · 기준표 최초/최종 1회 · ${workflow.planningQuality.rubricKind === "official" && workflow.planningQuality.rubricVerified ? "공식 심사표" : "내부 보조기준"}):** ${workflow.planningQuality.candidates.map((item) =>
+      `${item.role === "iseol" ? "이설" : "구인윤"} 초기 ${item.initialSelfScore}/${item.initialPeerScore} → 최종 ${item.selfScore}/${item.peerScore}${item.blockingIssues ? ` · 지적 ${item.blockingIssues}` : ""}`
+    ).join(" / ")} · ${workflow.planningQuality.passed ? "최소 기준 통과" : "수정 필요 · 개발 승인 불가"}` : "",
   ].filter(Boolean).join("\n");
   const embed = new EmbedBuilder().setTitle(`🗂️ ${workflow.title}`).setDescription(description).setFooter({ text: "오너 전용 제어 · 버튼은 현재 작업 버전에만 유효" });
   const buttons: ButtonBuilder[] = [];

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   contestPlanningRunKey,
+  projectWorkflowPlanningQualitySchema,
   projectWorkflowPlanningSessionSchema,
   SQLiteProjectWorkflowStore,
   type ProjectWorkflow,
@@ -32,9 +33,9 @@ function create(store: SQLiteProjectWorkflowStore, overrides: Partial<Parameters
   return workflow;
 }
 const planDigest = "a".repeat(64);
-const passingPlanningQuality = { targetScore: 90 as const, revisionRounds: 1, rubricKind: "official" as const, rubricVerified: true, passed: true,
-  candidates: [{ role: "iseol" as const, selfScore: 95, peerScore: 94, blockingIssues: 0 },
-    { role: "guinyoon" as const, selfScore: 93, peerScore: 95, blockingIssues: 0 }] };
+const passingPlanningQuality = { minimumScore: 50 as const, revisionRounds: 1, rubricKind: "official" as const, rubricVerified: true, passed: true,
+  candidates: [{ role: "iseol" as const, initialSelfScore: 52, initialPeerScore: 48, selfScore: 65, peerScore: 60, blockingIssues: 0 },
+    { role: "guinyoon" as const, initialSelfScore: 49, initialPeerScore: 55, selfScore: 70, peerScore: 61, blockingIssues: 0 }] };
 
 test("project workflow creation is idempotent and starts research automatically", () => withStore((store) => {
   const first = create(store);
@@ -50,6 +51,15 @@ test("a legacy plan starts one stable rubric-based run while other workflow stat
   assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
   assert.equal(contestPlanningRunKey("contest:guild:contest", null), "contest:guild:contest");
   assert.equal(contestPlanningRunKey("contest:guild:contest", { ...legacy, planningQuality: passingPlanningQuality }), "contest:guild:contest");
+});
+
+test("legacy planning quality loads under the new two-stage minimum-score shape", () => {
+  const legacy = projectWorkflowPlanningQualitySchema.parse({ targetScore: 90, revisionRounds: 2,
+    rubricKind: "official", rubricVerified: true, passed: true,
+    candidates: [{ role: "iseol", selfScore: 91, peerScore: 92, blockingIssues: 0 },
+      { role: "guinyoon", selfScore: 93, peerScore: 94, blockingIssues: 0 }] });
+  assert.equal(legacy.minimumScore, 50);
+  assert.deepEqual(legacy.candidates.map((item) => [item.initialSelfScore, item.initialPeerScore]), [[91, 92], [93, 94]]);
 });
 
 test("loading an older saved planning session defaults newly added feedback arrays", () => {

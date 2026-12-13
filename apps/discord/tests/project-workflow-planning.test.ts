@@ -115,7 +115,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
         else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
         else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
-        else if (request.requestKey.includes("-revise-")) text = authorOutput(request.persona, 94);
+        else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
+        else if (request.requestKey.includes("-final-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-revise-")) text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
         else if (request.purpose === "research") text = `FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${"긴 조사 내용으로 응답 길이 제한을 넘긴다. ".repeat(3_000)}\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
           const invalid = JSON.parse(authorOutput(request.persona, 88)) as { criteria: Array<{ evidence: string }> };
@@ -156,9 +158,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     workflow = store.get(workflow.id)!;
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.purpose), ["research", "research"]);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair")
-      && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 10);
+      && !call.requestKey.includes("-schema-repair") && call.purpose === "research").length, 12);
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-"));
-    assert.equal(revisions.length, 8);
+    assert.equal(revisions.length, 10);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
     assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
       && call.text.includes("공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천")));
@@ -181,16 +183,22 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const citationRepairCalls = codexCalls.filter((call) => call.requestKey.includes("-citation-repair"));
     const authorCitationRepairCall = citationRepairCalls.find((call) => !call.requestKey.includes("-review-"));
     assert.ok(authorCitationRepairCall?.text.includes("최소 한쪽") && authorCitationRepairCall.text.includes("https://smartcity-ai.kr/notice"));
-    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
-      .every((call) => call.text.includes("필요하면 공식 원문과 사실 근거를 다시 확인한다")));
-    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
-      .every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트") && call.text.includes("Track 01은 아이디어 제안")));
+    const scoredReviews = codexCalls.filter((call) => call.requestKey.includes("-review-0-") && !call.requestKey.includes("-citation-repair"));
+    const constructiveReviews = codexCalls.filter((call) => /-review-[1-9]/u.test(call.requestKey) && !call.requestKey.includes("-schema-repair"));
+    assert.ok(scoredReviews.every((call) => call.text.includes("최초 기준선") || call.text.includes("초기 기준선 평가")));
+    assert.ok(constructiveReviews.every((call) => {
+      const outputContract = call.text.slice(call.text.lastIndexOf("JSON 객체만 반환"));
+      return outputContract.includes("feedback") && !/"criteria"\s*:/u.test(outputContract) && !/"score"\s*:/u.test(outputContract);
+    }), "middle rounds request actionable feedback only, without a rubric or score schema");
+    assert.ok(scoredReviews.every((call) => call.text.includes("HTTP 200으로 직접 조회한 공식 페이지 스크립트")));
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-draft-") || call.requestKey.includes("-review-") || call.requestKey.includes("-revise-"))
       .every((call) => call.text.includes("저녁·심야·주말 등 취약시간대 버스·택시 등 대중교통 수단 부족")),
     "planning, peer review, and revision prompts must include official service problem evidence, not only service names");
     assert.ok(revisions.every((call) => call.text.includes("사용자/요청 제공 스냅샷")), "revision must identify the stale snapshot caveat");
     assert.ok(revisions.every((call) => call.text.includes("공식 출처로 인용")), "revision must cite the verified official source");
     assert.ok(revisions.every((call) => call.text.includes("오래된 미확인 표기를 삭제")), "revision must remove stale unverified caveats");
+    assert.ok(revisions.every((call) => !call.text.includes("초기 평가: 자체") && !call.text.includes("점수는 실제 개선 뒤에만 높인다.")),
+      "revision must not carry numerical scores into the middle improvement rounds");
     assert.ok(revisions.slice(2).every((call) => call.text.includes("반복되는 핵심 개선 피드백")),
       "the second and later revisions must respond with a new core design when independent reviewers repeat the same critique");
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
@@ -198,9 +206,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(draftCalls.every((call) => call.text.includes("공식 서비스의 필요기술을 실제 제안 기능으로 구현")
       && call.text.includes("안내·요약 기능만으로 축소하지 않는다") && call.text.includes("오프라인 시뮬레이션")),
     "drafts must address the official service's core technology while keeping execution approval-gated");
-    assert.ok(codexCalls.filter((call) => call.requestKey.includes("-review-") && !call.requestKey.includes("-citation-repair"))
+    assert.ok(scoredReviews
       .every((call) => call.text.includes("공식 서비스의 필요기술을 실제 제안 기능으로 구현")
-        && call.text.includes("안전 문구만으로 기술 적합성 점수를 높이지 않는다")),
+        && call.text.includes("안내·안전 문구만으로 기술 적합성을 통과 처리하지 않는다")),
     "peer review must check real technical fit instead of over-rewarding safe but generic ideas");
     assert.ok(revisions.every((call) => call.text.includes("선택 서비스의 공식 필요기술에 직접 연결")
       && call.text.includes("실제 운영·배차·제어를 실행하지 않는다")),
@@ -217,18 +225,21 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 8);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-")).length, 10);
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-4-")).length, 2);
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-final-")).length, 4, "one final self and peer evaluation is made for each plan");
+    assert.ok(revisions.every((call) => !call.text.includes("\"criteria\"") && !call.text.includes("\"score\"")),
+      `revision requests do not ask for another score: ${revisions.filter((call) => call.text.includes("\"criteria\"") || call.text.includes("\"score\"")).map((call) => `${call.requestKey} criteria=${call.text.includes("\"criteria\"")} score=${call.text.includes("\"score\"")}`).join(",")}`);
     assert.ok(codexCalls.filter((call) => call.purpose !== "review" && call.requestKey.includes("-plan-")).every((call) => call.planningGuide?.includes("G0")));
     assert.equal(workflow.artifacts?.filter((artifact) => artifact.stage === "debate").length, 1);
     assert.ok(workflow.planDigest);
     assert.equal(workflow.planningQuality?.passed, true);
-    assert.equal(workflow.planningQuality?.revisionRounds, 4);
+    assert.equal(workflow.planningQuality?.revisionRounds, 5);
     assert.equal(workflow.planningQuality?.rubricKind, "official");
     assert.equal(workflow.planningQuality?.rubricVerified, true);
     assert.equal(workflow.planningSession, undefined);
     assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
-    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 기록 근거 기준 90점 통과"));
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 최종 평가 통과"));
     assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
@@ -502,11 +513,22 @@ test("planning repairs model criteria that substitute an unverified official rub
             || (request.persona === "iseol" && request.requestKey.includes("-review-"));
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: malformed ? `${repaired}\"}` : repaired };
         }
+        if (request.requestKey.includes("-revise-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: markdown }) };
+        }
         if (request.requestKey.includes("-draft-")) {
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: markdown,
             criteria: substitute.map((item) => ({ ...item, score: 90, evidence: `공식 평가 ${item.name} https://smartcity-ai.kr/notice` })) }) };
         }
-        if (request.requestKey.includes("-review-")) {
+        if (request.requestKey.includes("-final-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({
+            criteria: scores, feedback: ["최종 근거 기준 확인"], blockingIssues: [],
+          }) };
+        }
+        if (request.requestKey.includes("-review-") && !request.requestKey.includes("-review-0-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ feedback: [], blockingIssues: [] }) };
+        }
+        if (request.requestKey.includes("-review-0-")) {
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({
             criteria: substitute.map((item) => ({ ...item, score: 90, evidence: `상대 기획 검토 ${item.name} https://smartcity-ai.kr/notice` })),
             feedback: ["내부 기준을 사용해 검토한다."], blockingIssues: [],
