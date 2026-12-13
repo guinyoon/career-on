@@ -538,6 +538,21 @@ test("planning artifact completeness rejects a placeholder and accepts a sourced
     const typographicDashGates = complete.replace(/G([0-4]) (PASS|HOLD)/gu, `G$1 ${dash} $2`);
     assert.deepEqual(planningArtifactGaps(typographicDashGates, true), []);
   }
+  const compactRubricSection = complete.replace("실현 가능성", "실현가능성");
+  assert.deepEqual(planningArtifactGaps(compactRubricSection, true), []);
+  const missingNamedRubricItems = complete.replace("창의성 ", "").replace("도시 적용성", "");
+  assert.deepEqual(planningArtifactGaps(missingNamedRubricItems, true), [
+    "공식 평가기준 대응: 창의성·독창성",
+    "공식 평가기준 대응: 국가시범도시 적용성",
+  ]);
+  const genericRubricWords = complete.replace("창의성 ", "")
+    .replace("시민 필요성", "사업 필요성")
+    .replace("도시 적용성", "기존 서비스 적용성");
+  assert.deepEqual(planningArtifactGaps(genericRubricWords, true), [
+    "공식 평가기준 대응: 창의성·독창성",
+    "공식 평가기준 대응: 시민 체감도·필요성",
+    "공식 평가기준 대응: 국가시범도시 적용성",
+  ]);
   const serviceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
   assert.ok(planningArtifactGaps(complete, true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
   const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",

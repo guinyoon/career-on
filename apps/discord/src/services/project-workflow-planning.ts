@@ -1179,8 +1179,13 @@ export function planningArtifactGaps(text: string, contest: boolean, serviceCata
     if (!/봇 추천|추천 서비스|서비스 추천|추천안/u.test(text)) gaps.push("봇의 구체적 서비스 추천");
     if (!/창업자.{0,12}(?:확정|선택).{0,8}대기|창업자 선택 대기|창업자 확정 대기/u.test(text)) gaps.push("창업자 서비스·도시 최종 선택 대기 표시");
     if (!/세종|부산/u.test(text)) gaps.push("적용 도시 선택");
-    if (!/창의성|독창성/u.test(text) || !/시민 수요|시민 필요|필요성/u.test(text)
-      || !/실현 가능성|실현성/u.test(text) || !/도시 적용성|적용성/u.test(text)) gaps.push("공식 평가기준별 대응");
+    const officialCriteria: Array<[RegExp, string]> = [
+      [/창의\s*성|독창성/u, "공식 평가기준 대응: 창의성·독창성"],
+      [/시민\s*(?:체감도|필요)/u, "공식 평가기준 대응: 시민 체감도·필요성"],
+      [/실현\s*가능성|실현성/u, "공식 평가기준 대응: 실현가능성"],
+      [/(?:국가시범도시|도시)\s*적용성/u, "공식 평가기준 대응: 국가시범도시 적용성"],
+    ];
+    for (const [pattern, gap] of officialCriteria) if (!pattern.test(text)) gaps.push(gap);
     if (!/접수 양식|제출 항목|제안 요약/u.test(text)) gaps.push("공식 접수 양식 반영");
     const formSections: Array<[RegExp, string]> = [
       [/기본정보|기본 정보/u, "양식 기본정보"], [/도시 문제/u, "양식 도시 문제"],
