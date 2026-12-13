@@ -891,3 +891,10 @@
 - [변경] 실패 메시지에 예외 문구/URL/프롬프트를 노출하지 않고 제한된 시스템 error code 또는 표준 오류 타입만 기록하도록 진단을 추가했다. 안전한 원인을 얻기 전 추측 기반 수정과 연속 재시도는 중단한다.
 - [검증] `apps/discord`에서 `npm ci`(감사 취약점 0), `npm test` 519/519, `npm run build`, `npm run typecheck` 통과. 첫 실행은 worktree 의존성 부재로 실패했고, 앱 경로에서 설치 후 재실행해 통과했다.
 - [다음] 이 진단 변경 PR/CI와 Iseol 단독 릴리스 배포 후 Discord 이어하기를 한 번 눌러 safe failure code 및 enqueue 경계를 읽는다. 각 봇의 독립 계획안·상호 평가·실제 최종 점수 검수 전까지 BOT-03 `in_progress`, auto mode 및 개발 승인 전환 금지. AI 호출은 사용자가 누르는 계획 실행 버튼에서만 발생한다.
+
+### 2026-12-13 · BOT-03 오류 위치 진단 추가
+
+- [관찰] 안전 진단 배포 후 Discord `이어하기` 한 번을 실행했다. workflow는 version 354에서 pause, error code `planning_revision_failed:type_error`; 새 role task 행이 없어 역할 worker에 전달되기 전 revision 경로에서 실패했다. 결과물·AI 응답·양식 게시 없음.
+- [변경] 앱 dist 경로 안의 예외 stack frame에서 파일명과 줄 번호만 오류 코드에 추가한다. 메시지·URL·프롬프트·전체 경로는 노출하지 않는다. 이는 원인 위치 확인 도구이며 기능 수정은 아직 아니다.
+- [검증] apps/discord targeted planning suite 12/12, typecheck, build 통과. 전체 CI는 PR에서 수행한다.
+- [다음] 오류 위치를 확인한 뒤 그 한 경로를 최소 수정하고 독립 기획·상호 검토·점수가 확인될 때까지 BOT-03 `in_progress`로 둔다.
