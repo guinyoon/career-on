@@ -121,9 +121,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
         else if (request.requestKey.includes("-revise-1-iseol")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })}"}`;
         else if (request.requestKey.includes("-revise-1-guinyoon-json-repair")) {
           revisionSyntaxRepairRequested = true;
-          text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
+          text = JSON.stringify({ error: "원문에 포함된 큰따옴표와 줄바꿈 때문에 기존 planMarkdown 값을 내용 변경 없이 복구할 수 없습니다." });
         }
-        else if (request.requestKey.includes("-revise-1-guinyoon")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })}}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
+        else if (request.requestKey.includes("-revise-1-guinyoon")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })} }\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
         else if (request.requestKey.includes("-revise-")) text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
         else if (request.purpose === "research") text = `FACT/REPORTED/HYPOTHESIS/ASSUMPTION/UNKNOWN 근거와 반대 증거. brief.md. https://smartcity-ai.kr/notice https://smartcity-ai.kr/score\n\n${"긴 조사 내용으로 응답 길이 제한을 넘긴다. ".repeat(3_000)}\n\n${officialRubric}`;
         else if (request.requestKey.includes("-draft-guinyoon") && !authorCitationRepairRequested) {
@@ -181,7 +181,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(authorCitationRepairRequested, true);
     assert.equal(peerCitationRepairRequested, false, "a peer may cite a public source it actually researched even if the draft omitted it");
     assert.equal(peerSchemaRepairRequested, true, "a review missing blockingIssues must be repaired explicitly instead of treated as zero blockers or stopping the workflow");
-    assert.equal(revisionSyntaxRepairRequested, true, "a malformed revision JSON response must be repaired before the workflow is paused");
+    assert.equal(revisionSyntaxRepairRequested, false, "a complete revision object followed by an extra spaced brace must be recovered without a model repair");
     assert.equal(codexCalls.some((call) => call.requestKey.includes("-revise-1-iseol-json-repair")), false,
       "a complete revision object with only the observed stray wrapper suffix must be recovered without another model call");
     assert.equal(peerSchemaRepairCount, 2, "a malformed first repair must allow a distinct second repair request");
@@ -615,7 +615,8 @@ test("planning repairs model criteria that substitute an unverified official rub
     assert.equal(result.planningQuality?.rubricKind, "internal");
     assert.equal(result.planningQuality?.rubricVerified, true);
     assert.equal(calls.filter((call) => /-rubric-repair(?:-\d+)?$/u.test(call.key)).length, 4);
-    assert.equal(calls.filter((call) => call.key.endsWith("-json-repair")).length, 2);
+    assert.equal(calls.filter((call) => call.key.endsWith("-json-repair")).length, 0,
+      "a complete object with the observed wrapper tail is recovered without a syntax-repair call");
     assert.ok(result.outputText?.includes("창의성·독창성") === false);
     assert.ok(result.outputText?.includes("기획서 완성도"));
   } finally {
