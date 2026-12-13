@@ -32,6 +32,9 @@ test("planning failure diagnostics preserve only safe error type and system code
   const networkError = Object.assign(new Error("sensitive request URL must not be exposed"), { code: "ECONNRESET" });
   assert.equal(planningFailureCode(networkError), "econnreset");
   assert.equal(planningFailureCode(new TypeError("sensitive prompt text must not be exposed")), "type_error");
+  assert.equal(planningFailureCode(Object.assign(new TypeError("private message"), {
+    stack: "TypeError: private message\n    at run (file:///srv/apps/discord/dist/services/role-task-codex-workflow-router.js:73:11)",
+  })), "type_error:role-task-codex-workflow-router:73");
   assert.equal(planningFailureCode(new Error("unsafe arbitrary detail")), "request_failed");
 });
 

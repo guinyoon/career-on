@@ -902,13 +902,22 @@ export function planningFailureCode(error: unknown): string {
   for (let depth = 0; depth < 3 && current && typeof current === "object"; depth += 1) {
     const candidate = current as { code?: unknown; cause?: unknown; name?: unknown };
     if (typeof candidate.code === "string" && /^[a-z0-9_:-]{1,80}$/iu.test(candidate.code)) return candidate.code.toLowerCase();
-    if (candidate.name === "TypeError") return "type_error";
-    if (candidate.name === "ReferenceError") return "reference_error";
-    if (candidate.name === "SyntaxError") return "syntax_error";
-    if (candidate.name === "RangeError") return "range_error";
+    if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(String(candidate.name))) {
+      const kind = `${String(candidate.name).replace(/Error$/u, "").replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase()}_error`;
+      return `${kind}${safeErrorLocation((candidate as { stack?: unknown }).stack) ?? ""}`;
+    }
     current = candidate.cause;
   }
   return "request_failed";
+}
+function safeErrorLocation(stack: unknown): string | undefined {
+  if (typeof stack !== "string") return undefined;
+  for (const line of stack.split("\n").slice(1, 12)) {
+    if (!line.includes("/apps/discord/dist/") && !line.includes("\\apps\\discord\\dist\\")) continue;
+    const match = /([A-Za-z0-9_-]{1,80})\.js:(\d+):\d+/u.exec(line);
+    if (match) return `:${match[1]}:${match[2]}`;
+  }
+  return undefined;
 }
 function safeCode(error: unknown): string {
   const value = error instanceof Error ? error.message : "unknown";
