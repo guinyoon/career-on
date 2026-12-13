@@ -792,8 +792,32 @@ function parseJsonObject(raw: string): unknown {
   const normalized = value.endsWith('"}"}') ? value.slice(0, -2) : value;
   try { return JSON.parse(normalized) as unknown; }
   catch {
-    const start = normalized.indexOf("{"); const end = normalized.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new WorkflowStepError("planning_result_json_invalid", false);
+    const start = normalized.indexOf("{");
+    if (start < 0) throw new WorkflowStepError("planning_result_json_invalid", false);
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let index = start; index < normalized.length; index += 1) {
+      const character = normalized[index]!;
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (character === "\\") escaped = true;
+        else if (character === '"') inString = false;
+        continue;
+      }
+      if (character === '"') inString = true;
+      else if (character === "{") depth += 1;
+      else if (character === "}") {
+        depth -= 1;
+        if (depth === 0) { end = index; break; }
+      }
+    }
+    if (end < 0) throw new WorkflowStepError("planning_result_json_invalid", false);
+    const trailing = normalized.slice(end + 1).trim();
+    if (trailing !== "" && trailing !== "}" && trailing !== '"}') {
+      throw new WorkflowStepError("planning_result_json_invalid", false);
+    }
     try { return JSON.parse(normalized.slice(start, end + 1)) as unknown; }
     catch { throw new WorkflowStepError("planning_result_json_invalid", false); }
   }
