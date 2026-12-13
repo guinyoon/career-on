@@ -169,6 +169,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
     const revisions = codexCalls.filter((call) => call.requestKey.includes("-revise-") && !call.requestKey.includes("-json-repair"));
     assert.equal(revisions.length, 2);
     assert.ok(revisions.every((call) => call.purpose === "research" && call.text.includes("공식 원문과 공개 근거를 검색해 반영")));
+    const officialCriteria = ["창의성·독창성", "시민 체감도·필요성", "실현가능성", "국가시범도시 적용성"];
+    assert.ok(revisions.every((call) => call.text.includes("공식 심사기준별 대응")
+      && officialCriteria.every((criterion) => call.text.includes(criterion))
+      && call.text.includes("점수를 넣지 않는다")));
     assert.ok(revisions.every((call) => call.text.includes("1-1 | 심야·취약시간대 대응 AI 기반 맞춤형 모빌리티")
       && call.text.includes("공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천")));
     assert.deepEqual(codexCalls.slice(0, 2).map((call) => call.persona).sort(), ["guinyoon", "iseol"]);
