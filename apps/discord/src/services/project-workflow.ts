@@ -18,24 +18,36 @@ const sourceSchema = z.object({
   sha256: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 }).strict();
 
-export const projectWorkflowPlanningQualitySchema = z.object({
-  targetScore: z.literal(90),
+export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const legacy = input as Record<string, unknown>;
+  if ("minimumScore" in legacy) return input;
+  const candidates = Array.isArray(legacy.candidates) ? legacy.candidates.map((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return candidate;
+    const item = candidate as Record<string, unknown>;
+    return { ...item, initialSelfScore: item.initialSelfScore ?? item.selfScore, initialPeerScore: item.initialPeerScore ?? item.peerScore };
+  }) : legacy.candidates;
+  const { targetScore: _legacyTarget, ...quality } = legacy;
+  return { ...quality, minimumScore: 50, candidates };
+}, z.object({
+  minimumScore: z.literal(50),
   revisionRounds: z.number().int().min(0),
   rubricKind: z.enum(["official", "internal"]),
   rubricVerified: z.boolean(),
   passed: z.boolean(),
   candidates: z.array(z.object({
-    role: z.enum(["iseol", "guinyoon"]), selfScore: z.number().int().min(0).max(100),
+    role: z.enum(["iseol", "guinyoon"]), initialSelfScore: z.number().int().min(0).max(100),
+    initialPeerScore: z.number().int().min(0).max(100), selfScore: z.number().int().min(0).max(100),
     peerScore: z.number().int().min(0).max(100), blockingIssues: z.number().int().min(0).max(20),
   }).strict()).length(2),
 }).strict().superRefine((quality, ctx) => {
   if (new Set(quality.candidates.map((item) => item.role)).size !== 2) {
     ctx.addIssue({ code: "custom", path: ["candidates"], message: "planning_quality_requires_both_roles" });
   }
-  const scoresPass = quality.candidates.every((item) => item.selfScore >= quality.targetScore
-    && item.peerScore >= quality.targetScore && item.blockingIssues === 0);
+  const scoresPass = quality.candidates.every((item) => item.selfScore >= quality.minimumScore
+    && item.peerScore >= quality.minimumScore && item.blockingIssues === 0);
   if (quality.passed !== (scoresPass && quality.rubricVerified)) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
-});
+}));
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 
 const planningCriterionSchema = z.object({ name: z.string().min(1).max(180), weight: z.number().int().min(1).max(200),
@@ -44,9 +56,12 @@ const planningRubricSchema = z.object({ kind: z.enum(["official", "internal"]), 
   sourceUrls: z.array(z.string().url().max(2_048)).max(12), criteria: z.array(planningCriterionSchema.omit({ score: true, evidence: true })).min(2).max(12) }).strict();
 const planningCandidateSchema = z.object({ role: z.enum(["iseol", "guinyoon"]), markdown: z.string().min(200).max(18_000),
   criteria: z.array(planningCriterionSchema).min(2).max(12), selfScore: z.number().int().min(0).max(100), peerScore: z.number().int().min(0).max(100),
+  initialSelfScore: z.number().int().min(0).max(100).optional(), initialPeerScore: z.number().int().min(0).max(100).optional(),
+  initialPeerCriteria: z.array(planningCriterionSchema).min(2).max(12).optional(),
+  finalSelfCriteria: z.array(planningCriterionSchema).min(2).max(12).optional(), finalPeerCriteria: z.array(planningCriterionSchema).min(2).max(12).optional(),
   feedback: z.array(z.string().max(1_500)).max(12), blockingIssues: z.array(z.string().max(1_500)).max(20),
   repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(12).default([]) }).strict();
-export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise"]), rubric: planningRubricSchema,
+export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise", "final_evaluation"]), rubric: planningRubricSchema,
   candidates: z.array(planningCandidateSchema).length(2), revisionRounds: z.number().int().min(0).max(10_000), reviewRound: z.number().int().min(0).max(10_000),
   history: z.array(z.string().max(700)).max(40) }).strict().superRefine((session, ctx) => {
     if (new Set(session.candidates.map((candidate) => candidate.role)).size !== 2) {

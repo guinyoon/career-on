@@ -25,9 +25,9 @@ function create(store: SQLiteProjectWorkflowStore) {
 }
 
 function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
-  targetScore: 90, revisionRounds: 1, rubricKind: "official", rubricVerified: true, passed: true,
-  candidates: [{ role: "iseol" as const, selfScore: 95, peerScore: 94, blockingIssues: 0 },
-    { role: "guinyoon" as const, selfScore: 93, peerScore: 95, blockingIssues: 0 }],
+  minimumScore: 50, revisionRounds: 1, rubricKind: "official", rubricVerified: true, passed: true,
+  candidates: [{ role: "iseol" as const, initialSelfScore: 52, initialPeerScore: 48, selfScore: 65, peerScore: 60, blockingIssues: 0 },
+    { role: "guinyoon" as const, initialSelfScore: 49, initialPeerScore: 55, selfScore: 70, peerScore: 61, blockingIssues: 0 }],
 }) {
   let workflow = create(store);
   for (const [stage, next, event] of [["research", "debate", "r"], ["debate", "plan_approval", "d"]] as const) {
@@ -51,10 +51,10 @@ test("project workflow buttons encode and validate an exact version and supporte
 
 test("owner can request another planning pair from review, and approval stays hidden until both scores pass", () => withStore((store) => {
   let workflow = advanceToPlan(store, {
-    targetScore: 90, revisionRounds: 4, rubricKind: "official", rubricVerified: true, passed: false,
+    minimumScore: 50, revisionRounds: 4, rubricKind: "official", rubricVerified: true, passed: false,
     candidates: [
-      { role: "iseol", selfScore: 92, peerScore: 88, blockingIssues: 1 },
-      { role: "guinyoon", selfScore: 89, peerScore: 91, blockingIssues: 0 },
+      { role: "iseol", initialSelfScore: 40, initialPeerScore: 35, selfScore: 49, peerScore: 60, blockingIssues: 1 },
+      { role: "guinyoon", initialSelfScore: 52, initialPeerScore: 51, selfScore: 59, peerScore: 62, blockingIssues: 0 },
     ],
   });
   const card = projectWorkflowCard(workflow);
