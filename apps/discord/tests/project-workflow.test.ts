@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,6 +49,34 @@ test("a legacy plan starts one stable rubric-based run while other workflow stat
   assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
   assert.equal(contestPlanningRunKey("contest:guild:contest", null), "contest:guild:contest");
   assert.equal(contestPlanningRunKey("contest:guild:contest", { ...legacy, planningQuality: passingPlanningQuality }), "contest:guild:contest");
+});
+
+test("loading an older saved planning session defaults newly added feedback arrays", () => {
+  const directory = mkdtempSync(join(tmpdir(), "project-workflow-legacy-session-"));
+  const path = join(directory, "workflow.sqlite");
+  const store = new SQLiteProjectWorkflowStore(path);
+  const db = new DatabaseSync(path);
+  try {
+    const workflow = create(store);
+    const criteria = [
+      { name: "A", weight: 50, description: "", score: 60, evidence: "근거" },
+      { name: "B", weight: 50, description: "", score: 60, evidence: "근거" },
+    ];
+    const candidate = (role: "iseol" | "guinyoon") => ({ role, markdown: "기획안 ".repeat(80), criteria,
+      selfScore: 60, peerScore: 60, feedback: [], blockingIssues: [] });
+    const legacy = { ...workflow, planningSession: { phase: "review", rubric: { kind: "internal", verified: true,
+      sourceUrls: [], criteria: criteria.map(({ name, weight, description }) => ({ name, weight, description })) },
+      candidates: [candidate("iseol"), candidate("guinyoon")], revisionRounds: 0, reviewRound: 1, history: [] } };
+    db.prepare("UPDATE project_workflows SET payload=? WHERE workflow_id=?").run(JSON.stringify(legacy), workflow.id);
+
+    const restored = store.get(workflow.id);
+    assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.repeatedFeedback), [[], []]);
+    assert.deepEqual(restored?.planningSession?.candidates.map((item) => item.repeatedBlockingIssues), [[], []]);
+  } finally {
+    db.close();
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("worker cannot claim a project before its category, channels, and control card are durable", () => withStore((store) => {

@@ -45,7 +45,7 @@ const planningRubricSchema = z.object({ kind: z.enum(["official", "internal"]), 
 const planningCandidateSchema = z.object({ role: z.enum(["iseol", "guinyoon"]), markdown: z.string().min(200).max(18_000),
   criteria: z.array(planningCriterionSchema).min(2).max(12), selfScore: z.number().int().min(0).max(100), peerScore: z.number().int().min(0).max(100),
   feedback: z.array(z.string().max(1_500)).max(8), blockingIssues: z.array(z.string().max(1_500)).max(20),
-  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20), repeatedFeedback: z.array(z.string().max(1_500)).max(8).default([]) }).strict();
+  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(8).default([]) }).strict();
 export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise"]), rubric: planningRubricSchema,
   candidates: z.array(planningCandidateSchema).length(2), revisionRounds: z.number().int().min(0).max(10_000), reviewRound: z.number().int().min(0).max(10_000),
   history: z.array(z.string().max(700)).max(40) }).strict().superRefine((session, ctx) => {
@@ -212,17 +212,17 @@ export class SQLiteProjectWorkflowStore {
 
   get(id: string): ProjectWorkflow | null {
     const row = this.db.prepare("SELECT payload FROM project_workflows WHERE workflow_id = ?").get(id) as { payload: string } | undefined;
-    return row ? JSON.parse(row.payload) as ProjectWorkflow : null;
+    return row ? hydrateWorkflow(JSON.parse(row.payload)) : null;
   }
 
   list(): ProjectWorkflow[] {
     const rows = this.db.prepare("SELECT payload FROM project_workflows ORDER BY updated_at DESC LIMIT 500").all() as Array<{ payload: string }>;
-    return rows.map((row) => JSON.parse(row.payload) as ProjectWorkflow);
+    return rows.map((row) => hydrateWorkflow(JSON.parse(row.payload)));
   }
 
   getByIdempotencyKey(key: string): ProjectWorkflow | null {
     const row = this.db.prepare("SELECT payload FROM project_workflows WHERE idempotency_key = ?").get(key) as { payload: string } | undefined;
-    return row ? JSON.parse(row.payload) as ProjectWorkflow : null;
+    return row ? hydrateWorkflow(JSON.parse(row.payload)) : null;
   }
 
   setDiscordProject(id: string, ownerId: string, expectedVersion: number, categoryId: string, channels: Record<string, string>, now = Date.now()): ProjectWorkflow {
@@ -309,7 +309,7 @@ export class SQLiteProjectWorkflowStore {
     const duration = z.number().int().min(1_000).max(15 * 60_000).parse(leaseMs);
     return this.exclusive(() => {
       const rows = this.db.prepare("SELECT payload FROM project_workflows ORDER BY updated_at, workflow_id LIMIT 500").all() as Array<{ payload: string }>;
-      const candidates = rows.map((row) => JSON.parse(row.payload) as ProjectWorkflow)
+      const candidates = rows.map((row) => hydrateWorkflow(JSON.parse(row.payload)))
         .filter((item) => item.status === "running" && item.autoMode && !item.stopRequested && runnableStages.has(item.stage)
           && Boolean(item.categoryId && item.channels?.overview && item.controlMessageId)
           && (item.retryAt === undefined || item.retryAt <= now)
@@ -553,6 +553,13 @@ function validateChannelMap(value: Record<string, string>): Record<string, strin
 }
 
 function sha256(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+function hydrateWorkflow(value: unknown): ProjectWorkflow {
+  const workflow = value as ProjectWorkflow;
+  if (workflow.planningSession) {
+    workflow.planningSession = projectWorkflowPlanningSessionSchema.parse(workflow.planningSession);
+  }
+  return workflow;
+}
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value).sort(([left], [right]) => left.localeCompare(right))

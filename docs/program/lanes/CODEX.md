@@ -898,3 +898,10 @@
 - [변경] 앱 dist 경로 안의 예외 stack frame에서 파일명과 줄 번호만 오류 코드에 추가한다. 메시지·URL·프롬프트·전체 경로는 노출하지 않는다. 이는 원인 위치 확인 도구이며 기능 수정은 아직 아니다.
 - [검증] apps/discord targeted planning suite 12/12, typecheck, build 통과. 전체 CI는 PR에서 수행한다.
 - [다음] 오류 위치를 확인한 뒤 그 한 경로를 최소 수정하고 독립 기획·상호 검토·점수가 확인될 때까지 BOT-03 `in_progress`로 둔다.
+
+### 2026-12-13 · BOT-03 이전 세션 호환성 수정
+
+- [원인] PR #88 배포 후 version 354 재개에서 화면 오류 코드 `planning_revision_failed:type_error:project-workflow-planning:206`을 확인했다. dist 206행은 반복 개선 프롬프트가 `candidate.repeatedFeedback.length`를 읽는 위치다. 읽기 전용 DB 구조 확인 결과 두 후보 모두 과거 저장 세션에 `repeatedFeedback` 필드가 없었다. 따라서 요청 enqueue와 Codex 호출 전에 TypeError가 발생했다.
+- [수정] workflow 저장소의 `get/list/claimNext`가 기존 `planningSession`을 스키마로 hydrate하게 했다. 새로 추가된 반복 피드백/차단지적 배열은 구버전 payload에서 빈 배열로 채운다. 기존 SQLite 데이터는 직접 수정하지 않았다.
+- [검증] 구버전 payload 복원 회귀 테스트에서 수정 전 실패, 수정 후 통과. `apps/discord` npm test 520/520, `npm run typecheck`, `npm run build` 통과.
+- [실행 상태] BOT-03는 `in_progress`. 수정 PR/CI/배포와 다음 재개 실행이 남았다. 성공적인 양 봇 응답·90점 평가·최종 계획은 아직 확인되지 않았고 자동 모드/개발/제출 승인을 시작하지 않는다.
