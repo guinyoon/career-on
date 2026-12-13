@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
+import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
@@ -19,6 +19,13 @@ test("recognizes a repeated planning blocker when reviewers paraphrase the same 
   assert.equal(isRepeatedPlanningFinding(previous, observedParaphrase), true);
   assert.equal(isRepeatedPlanningFinding(previous, different), false);
   assert.equal(isRepeatedPlanningFinding(previous, unrelated), false);
+});
+
+test("recognizes repeated non-blocking review feedback so a stagnant plan can change its core design", () => {
+  const previous = ["AI의 역할을 핵심 작동 흐름에 더 분명히 연결하세요. 현재 AI는 자유 메모에서 체크리스트 밖 단서를 찾는 보조 기능이고, 주 흐름은 규칙 기반 이벤트 대조와 사람 확인입니다."];
+  const current = ["현재 AI는 메모에서 체크 항목 외 단서를 찾는 보조에 그칩니다. 규칙 기반 대조가 핵심이므로 AI가 이 서비스의 문제를 어떻게 해결하는지 작동 흐름에 연결하세요.",
+    "검토자·입력자료·중단기준을 표로 정리하세요."];
+  assert.deepEqual(repeatedPlanningFeedback(previous, current), [current[0]]);
 });
 
 test("workflow planning routes research, debate, code, and review entirely through Codex", async () => {
@@ -153,6 +160,8 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(revisions.every((call) => call.text.includes("사용자/요청 제공 스냅샷")), "revision must identify the stale snapshot caveat");
     assert.ok(revisions.every((call) => call.text.includes("공식 출처로 인용")), "revision must cite the verified official source");
     assert.ok(revisions.every((call) => call.text.includes("오래된 미확인 표기를 삭제")), "revision must remove stale unverified caveats");
+    assert.ok(revisions.slice(2).every((call) => call.text.includes("반복되는 핵심 개선 피드백")),
+      "the second and later revisions must respond with a new core design when independent reviewers repeat the same critique");
     assert.ok(draftCalls.every((call) => call.text.includes("독립 작성") && !call.text.includes("상대 기획서")));
     assert.ok(draftCalls.every((call) => call.text.includes("17개 서비스를 전부") && call.text.includes("4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 가능 도시: 부산")));
     assert.ok(draftCalls.every((call) => call.text.includes("공식 서비스의 필요기술을 실제 제안 기능으로 구현")
