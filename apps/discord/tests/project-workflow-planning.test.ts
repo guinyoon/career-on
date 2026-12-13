@@ -111,10 +111,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
           text = JSON.stringify(invalid);
         }
         else if (request.requestKey.includes("-review-0-")) text = peerOutput(80);
-        else if (request.requestKey.includes("-review-1-")) text = peerOutput(82);
-        else if (request.requestKey.includes("-review-2-")) text = peerOutput(85);
-        else if (request.requestKey.includes("-review-3-")) text = peerOutput(87);
-        else if (request.requestKey.includes("-review-4-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-review-1-") || request.requestKey.includes("-review-2-")
+          || request.requestKey.includes("-review-3-") || request.requestKey.includes("-review-4-")) {
+          text = JSON.stringify({ feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
+        }
         else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
         else if (request.requestKey.includes("-final-")) text = peerOutput(93);
         else if (request.requestKey.includes("-revise-")) text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
@@ -305,6 +305,59 @@ test("peer review stops after three malformed schema repairs with distinct idemp
       "plan-run-1-review-0-guinyoon-schema-repair-2",
       "plan-run-1-review-0-guinyoon-schema-repair-3",
     ]);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("score-free intermediate reviews repair malformed JSON without requesting or retaining a rubric", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-score-free-review-repair-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-score-free-review-repair", idempotencyKey: "brief:score-free-review-repair",
+      ownerId: "owner", guildId: "guild", title: "명함 교환 PWA", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const sourceUrl = "https://www.w3.org/TR/WCAG22/";
+    const rubric = resolvePlanningRubric("", false);
+    const criteria = rubric.criteria.map((item) => ({ ...item, score: 68, evidence: `현재 기획서에 적힌 근거 ${sourceUrl}` }));
+    const markdown = `명함을 등록하고 검색해 QR로 교환하는 오프라인 PWA다. ${"개인정보는 브라우저에서만 보관하고 접근성과 복원 흐름을 검증한다. ".repeat(5)}${sourceUrl}`;
+    const calls: Array<{ key: string; text: string }> = [];
+    const scoreFreeReview = JSON.stringify({ feedback: ["오프라인 복원 실패 시 사용자가 이해할 수 있는 복구 경로를 적는다."], blockingIssues: [] });
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "합성 기획 가이드",
+      codex: { request: async (request) => {
+        calls.push({ key: request.requestKey, text: request.text });
+        if (request.requestKey.includes("-schema-repair-") || request.requestKey.includes("-json-repair")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: scoreFreeReview };
+        }
+        if (request.requestKey.endsWith("-review-1-guinyoon")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ feedback: ["오프라인 복원 실패 시 사용자가 이해할 수 있는 복구 경로를 적는다."], blockingIssues: [], criteria }) };
+        }
+        return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: '{"feedback":["오류 복구 방법을 구체적으로 적는다."],"blockingIssues":[]' };
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const planningSession = {
+      phase: "review" as const, rubric, candidates: (["iseol", "guinyoon"] as const).map((role) => ({
+        role, markdown, criteria, selfScore: 68, peerScore: 67, initialSelfScore: 68, initialPeerScore: 67,
+        initialPeerCriteria: criteria, feedback: [], blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [],
+      })), revisionRounds: 1, reviewRound: 1, history: [],
+    };
+    const withSession = { ...workflow, stage: "debate" as const, planningSession,
+      artifacts: [{ stage: "research" as const, ref: "research", digest: "research-digest",
+        text: "## 이설 독립 조사\n사용자 관점 자료를 확인했다.\n\n---\n\n## 구인윤 독립 조사\n운영 관점 자료를 확인했다.", createdAt: 103 }] } as ProjectWorkflow;
+    const checkpoint = await handlers.debate(withSession, new AbortController().signal);
+    assert.equal(checkpoint.planningSession.phase, "revise");
+    assert.ok(checkpoint.planningSession.candidates.every((candidate) => candidate.selfScore === 68 && candidate.initialPeerScore === 67));
+    assert.ok(checkpoint.planningSession.candidates.every((candidate) => candidate.feedback.length === 1));
+    assert.equal(calls.length, 4);
+    const originalReviewPrompts = calls.filter(({ key }) => key.endsWith("-review-1-guinyoon") || key.endsWith("-review-1-iseol"));
+    assert.ok(originalReviewPrompts.every(({ text }) => !text.includes('"score":0') && !text.includes('"criteria":[')),
+      "mid-round prompts never request a score table");
+    assert.ok(calls.some(({ key }) => key.endsWith("-review-1-guinyoon-schema-repair-1")));
+    assert.ok(calls.some(({ key }) => key.endsWith("-review-1-iseol-format-1-json-repair")));
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });
