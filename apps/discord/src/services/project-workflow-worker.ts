@@ -101,7 +101,7 @@ export class ProjectWorkflowWorker {
       if (controller.signal.aborted && this.store.get(workflow.id)?.status !== "running") {
         return { status: "stale", workflowId: workflow.id };
       }
-      const failure = error instanceof WorkflowStepError ? error : new WorkflowStepError("step_failed", false);
+      const failure = error instanceof WorkflowStepError ? error : new WorkflowStepError(safeFailureCode(error), false);
       return this.fail(workflow, claimToken, failure.code, failure.retryable, this.now());
     } finally {
       if (timer) clearTimeout(timer);
@@ -141,6 +141,29 @@ export class ProjectWorkflowWorker {
 function bounded(value: number, min: number, max: number): number {
   if (!Number.isInteger(value) || value < min || value > max) throw new Error("invalid_project_workflow_worker_limit");
   return value;
+}
+
+function safeFailureCode(error: unknown): string {
+  if (!error || typeof error !== "object") return "step_failed";
+  const candidate = error as { name?: unknown; issues?: unknown; stack?: unknown };
+  if (candidate.name === "ZodError" && Array.isArray(candidate.issues)) {
+    const issue = candidate.issues[0] as { path?: unknown } | undefined;
+    const path = Array.isArray(issue?.path) ? issue.path.map((part) => typeof part === "number" ? "item"
+      : typeof part === "string" && /^[a-z0-9_-]{1,32}$/iu.test(part) ? part.toLowerCase() : "field").join("_") : "unknown";
+    return `workflow_validation_failed:${path}`.slice(0, 80);
+  }
+  const name = String(candidate.name ?? "");
+  if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(name)) {
+    const kind = `${name.replace(/Error$/u, "").replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase()}_error`;
+    if (typeof candidate.stack === "string") {
+      for (const line of candidate.stack.split("\n").slice(1, 12)) {
+        const match = /[/\\](project-workflow(?:-[a-z0-9-]+)?)\.js:(\d+):\d+/iu.exec(line);
+        if (match) return `${kind}:${match[1]}:${match[2]}`.slice(0, 80);
+      }
+    }
+    return kind;
+  }
+  return "step_failed";
 }
 
 function delay(milliseconds: number, signal: AbortSignal): Promise<void> {

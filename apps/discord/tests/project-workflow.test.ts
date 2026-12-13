@@ -266,6 +266,32 @@ test("unknown worker failure pauses instead of retrying forever", async () => wi
   assert.equal(after.lastErrorCode, "step_failed");
 }));
 
+test("worker reports safe validation paths without persisting validation messages", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const validationError = Object.assign(new Error("private submitted value"), {
+    name: "ZodError", issues: [{ path: ["planningSession", "candidates", 0, "feedback"], message: "private submitted value" }],
+  });
+  const worker = new ProjectWorkflowWorker(store, { research: async () => { throw validationError; } },
+    { workerId: "worker-safe-diagnostics", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.lastErrorCode, "workflow_validation_failed:planningsession_candidates_item_feedback");
+  assert.equal(JSON.stringify(after).includes("private submitted value"), false);
+}));
+
+test("worker does not persist arbitrary provider error codes", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const providerError = Object.assign(new Error("provider failure"), { code: "sk_test_secret_123456789" });
+  const worker = new ProjectWorkflowWorker(store, { research: async () => { throw providerError; } },
+    { workerId: "worker-safe-provider-code", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.lastErrorCode, "step_failed");
+  assert.equal(JSON.stringify(after).includes("sk_test_secret_123456789"), false);
+}));
+
 test("retryable failures wait before another claim", () => withStore((store) => {
   const workflow = create(store);
   const claim = store.claimNext("worker", 1_010, 10_000)!;
