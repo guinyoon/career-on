@@ -280,6 +280,49 @@ test("worker reports safe validation paths without persisting validation message
   assert.equal(JSON.stringify(after).includes("private submitted value"), false);
 }));
 
+test("worker redacts dynamic validation path keys and bounds malformed paths", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const validationError = Object.assign(new Error("invalid dynamic record entry"), {
+    name: "ZodError", issues: [{ path: ["record", "customersecret", "field".repeat(100)] }],
+  });
+  const worker = new ProjectWorkflowWorker(store, { research: async () => { throw validationError; } },
+    { workerId: "worker-safe-dynamic-path", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.lastErrorCode, "workflow_validation_failed:field_field_field");
+  assert.equal(JSON.stringify(after).includes("customersecret"), false);
+  assert.ok(after.lastErrorCode.length <= 80);
+}));
+
+test("worker safely falls back when malformed validation diagnostics throw", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const issue = Object.defineProperty({}, "path", { get() { throw new Error("private diagnostic value"); } });
+  const validationError = Object.assign(new Error("invalid payload"), { name: "ZodError", issues: [issue] });
+  const worker = new ProjectWorkflowWorker(store, { research: async () => { throw validationError; } },
+    { workerId: "worker-malformed-diagnostic", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.lastErrorCode, "step_failed");
+  assert.equal(JSON.stringify(after).includes("private diagnostic value"), false);
+}));
+
+test("worker reports only bounded project workflow source locations", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const typeError = Object.assign(new TypeError("private provider detail"), {
+    stack: "TypeError: private provider detail\n    at run (C:\\src\\project-workflow-planning.js:206:13)\n    at run (C:\\private\\secret.js:9:1)",
+  });
+  const worker = new ProjectWorkflowWorker(store, { research: async () => { throw typeError; } },
+    { workerId: "worker-safe-source-location", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.lastErrorCode, "type_error:project-workflow-planning:206");
+  assert.equal(JSON.stringify(after).includes("private provider detail"), false);
+  assert.equal(JSON.stringify(after).includes("secret.js"), false);
+}));
+
 test("worker does not persist arbitrary provider error codes", async () => withStore(async (store) => {
   const workflow = create(store);
   const providerError = Object.assign(new Error("provider failure"), { code: "sk_test_secret_123456789" });

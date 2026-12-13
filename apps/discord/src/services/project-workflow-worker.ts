@@ -143,25 +143,36 @@ function bounded(value: number, min: number, max: number): number {
   return value;
 }
 
+const safeValidationFields = new Set([
+  "workflow", "planningSession", "candidates", "feedback", "blockingIssues", "repeatedFeedback",
+  "repeatedBlockingIssues", "score", "scores", "evidence", "url", "section", "title", "summary",
+  "research", "rubric", "criteria", "weight", "status", "stage", "version", "ownerId", "projectId",
+].map((field) => field.toLowerCase()));
+
 function safeFailureCode(error: unknown): string {
-  if (!error || typeof error !== "object") return "step_failed";
-  const candidate = error as { name?: unknown; issues?: unknown; stack?: unknown };
-  if (candidate.name === "ZodError" && Array.isArray(candidate.issues)) {
-    const issue = candidate.issues[0] as { path?: unknown } | undefined;
-    const path = Array.isArray(issue?.path) ? issue.path.map((part) => typeof part === "number" ? "item"
-      : typeof part === "string" && /^[a-z0-9_-]{1,32}$/iu.test(part) ? part.toLowerCase() : "field").join("_") : "unknown";
-    return `workflow_validation_failed:${path}`.slice(0, 80);
-  }
-  const name = String(candidate.name ?? "");
-  if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(name)) {
-    const kind = `${name.replace(/Error$/u, "").replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase()}_error`;
-    if (typeof candidate.stack === "string") {
-      for (const line of candidate.stack.split("\n").slice(1, 12)) {
-        const match = /[/\\](project-workflow(?:-[a-z0-9-]+)?)\.js:(\d+):\d+/iu.exec(line);
-        if (match) return `${kind}:${match[1]}:${match[2]}`.slice(0, 80);
-      }
+  try {
+    if (!error || typeof error !== "object") return "step_failed";
+    const candidate = error as { name?: unknown; issues?: unknown; stack?: unknown };
+    if (candidate.name === "ZodError" && Array.isArray(candidate.issues)) {
+      const issue = candidate.issues[0] as { path?: unknown } | undefined;
+      const rawPath = issue?.path;
+      const path = Array.isArray(rawPath) ? rawPath.slice(0, 8).map((part) => typeof part === "number" ? "item"
+        : typeof part === "string" && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field").join("_") : "unknown";
+      return `workflow_validation_failed:${path || "unknown"}`.slice(0, 80);
     }
-    return kind;
+    const name = String(candidate.name ?? "");
+    if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(name)) {
+      const kind = `${name.replace(/Error$/u, "").replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase()}_error`;
+      if (typeof candidate.stack === "string") {
+        for (const line of candidate.stack.slice(0, 16_384).split("\n").slice(1, 12)) {
+          const match = /[/\\](project-workflow(?:-[a-z0-9-]+)?)\.js:(\d+):\d+/iu.exec(line);
+          if (match) return `${kind}:${match[1]}:${match[2]}`.slice(0, 80);
+        }
+      }
+      return kind;
+    }
+  } catch {
+    // Diagnostic extraction must not prevent the workflow from being paused safely.
   }
   return "step_failed";
 }
