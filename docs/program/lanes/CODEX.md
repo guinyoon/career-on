@@ -947,3 +947,9 @@
 - [원인/수정 후보] 중간 review가 모든 `feedback`을 필수 수정으로 보고해 매회 새 개선점이 추가되는 동안 revise/review를 반복한다. 검토 JSON을 필수 수정(requiredRevisions)·선택 메모(optionalNotes)·차단 사유(blockingIssues)로 나누고, 필수 수정·차단·구조 누락만 재작성 조건으로 사용한다. 미해결 필수 차단은 최종 품질 게이트에서 계속 실패한다. 선택 메모는 결과물에 남긴다. 이전 DB 세션의 feedback은 새 검토 전까지 필수 수정으로 승계한다. 고정 라운드 제한은 추가하지 않았다.
 - [회귀/검증] 선택 메모만 있을 때 최종 평가·오너 승인 대기 산출물까지 도달하고 메모가 결과에 남는 통합 회귀, 기존 세션 복원 회귀를 추가했다. `apps/discord` `npm test` 533/533, `npm run build` 통과. 실제 서비스 worker 재시작·Codex 호출·Discord 게시는 아직 전이다.
 - [경계/다음] 수정은 `fix/BOT-03-feedback-convergence` 후보다. PR/CI·develop 반영·이설 배포 후 기존 v686 작업을 이어받아 두 봇의 독립안과 최종 평가를 확인한다. 결과는 창업자 승인 대기까지만 두며 승인 버튼, 실제 개발, 외부 제출·게시를 누르지 않는다. BOT-03=`in_progress`.
+
+### 2026-12-14 · BOT-03 Iseol 독립 release lockfile 보안 수정 · 후보
+
+- [발견] develop merge 후 이설 서버용 standalone release를 준비하면서 해당 프로젝트 폴더의 `npm audit --audit-level=moderate`가 high 4건을 보고했다. 전체 저장소 workspace lock은 안전 버전을 사용하지만, 별도 배포에 쓰는 `apps/discord/package-lock.json`은 `sharp 0.35.3`, `undici 6.28.0`, `ws 8.21.3`, `zod 4.5.4`를 고정한다.
+- [수정 후보] 앱 lockfile에서 선언된 semver 범위 안의 취약 버전을 업데이트했다. 앱 폴더에서 `npm ci --workspaces=false --ignore-scripts`, `npm audit --workspaces=false --audit-level=moderate` 결과 0 vulnerabilities, typecheck/build, 전체 앱 테스트 533/533 통과. `package.json`의 직접 버전 범위는 바꾸지 않았다.
+- [경계/다음] 이설 실행 중인 release는 교체하지 않았다. PR/CI와 해당 lockfile이 반영된 `develop` commit을 확인한 뒤 새 release에서 다시 audit/build하고, 기존 data/.env symlink를 유지해 배포한다. BOT-03=`in_progress`.
