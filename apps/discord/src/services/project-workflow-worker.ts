@@ -156,9 +156,16 @@ function safeFailureCode(error: unknown): string {
     if (candidate.name === "ZodError" && Array.isArray(candidate.issues)) {
       const issue = candidate.issues[0] as { path?: unknown } | undefined;
       const rawPath = issue?.path;
-      const path = Array.isArray(rawPath) ? rawPath.slice(0, 8).map((part) => typeof part === "number" ? "item"
-        : typeof part === "string" && part.length <= 32 && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field").join("_") : "unknown";
-      return `workflow_validation_failed:${path || "unknown"}`.slice(0, 80);
+      const fields = Array.isArray(rawPath) ? rawPath.slice(0, 8).map((part) => typeof part === "number" ? "item"
+        : typeof part === "string" && part.length <= 32 && safeValidationFields.has(part.toLowerCase()) ? part.toLowerCase() : "field") : [];
+      const prefix = "workflow_validation_failed:";
+      let path = "";
+      for (const field of fields) {
+        const next = path ? `${path}_${field}` : field;
+        if (prefix.length + next.length > 80) break;
+        path = next;
+      }
+      return `${prefix}${path || "unknown"}`;
     }
     const name = String(candidate.name ?? "");
     if (["TypeError", "ReferenceError", "SyntaxError", "RangeError"].includes(name)) {
