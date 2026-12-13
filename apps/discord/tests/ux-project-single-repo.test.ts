@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { commitFeedTargets } from "../src/services/github-commit-feed.js";
+import { commitFeedTargets, safeGitHubRequestErrorCode } from "../src/services/github-commit-feed.js";
 import { projectRepositorySides, type StoredProject } from "../src/services/projects.js";
 import { ensureProjectReviewWorkflows } from "../src/services/review/review-workflow-install.js";
 
@@ -39,6 +39,17 @@ test("commit feed yields one target (one notification per commit) for a single-r
     ["single1:frontend", "pair1:frontend", "pair1:backend"],
   );
   assert.deepEqual(targets.map((target) => target.key), ["single1:frontend", "pair1:frontend", "pair1:backend"]);
+});
+
+test("commit feed error diagnostics never return request messages or authorization headers", () => {
+  const secret = "Bearer test-secret-value";
+  const requestError = Object.assign(new Error(`request failed: ${secret}`), {
+    code: "UND_ERR_CONNECT_TIMEOUT",
+    headers: { authorization: secret },
+  });
+  assert.equal(safeGitHubRequestErrorCode(requestError), "und_err_connect_timeout");
+  assert.equal(safeGitHubRequestErrorCode(new Error(`request failed: ${secret}`)), "request_failed");
+  assert.equal(safeGitHubRequestErrorCode(Object.assign(new Error("rate limited"), { status: 429 })), "rate_limited");
 });
 
 function fakeGitHub() {

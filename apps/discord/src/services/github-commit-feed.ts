@@ -25,6 +25,23 @@ type CommitFeedState = {
   initializedAt: string;
 };
 
+/** Return only bounded transport metadata; fetch errors can carry authenticated request headers. */
+export function safeGitHubRequestErrorCode(error: unknown): string {
+  let current: unknown = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth += 1) {
+    const value = current as { code?: unknown; cause?: unknown; name?: unknown; status?: unknown };
+    const status = Number(value.status);
+    if (status === 429) return "rate_limited";
+    if (status === 403 || status === 404) return "unavailable_or_not_authorized";
+    if (typeof value.code === "string" && /^[a-z0-9_:-]{1,80}$/iu.test(value.code)) return value.code.toLowerCase();
+    if (typeof value.name === "string" && value.name !== "Error" && /^[a-z0-9_-]{1,80}$/iu.test(value.name)) {
+      return value.name.replace(/([a-z])([A-Z])/gu, "$1_$2").toLowerCase();
+    }
+    current = value.cause;
+  }
+  return "request_failed";
+}
+
 async function readStates(): Promise<CommitFeedState[]> {
   try {
     return JSON.parse(await readFile(DATA_FILE, "utf8")) as CommitFeedState[];
@@ -200,7 +217,7 @@ export async function syncGitHubCommitFeeds(client: Client): Promise<void> {
     try {
       await syncRepository(client, github, project, side, nextStates);
     } catch (error) {
-      console.error(`GitHub 연결 사용자 커밋 확인 실패 (${project.name}/${side})`, error);
+      console.error(`GitHub commit-feed poll failed (side=${side}, code=${safeGitHubRequestErrorCode(error)})`);
     }
   }
 
