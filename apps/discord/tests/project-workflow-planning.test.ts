@@ -721,3 +721,24 @@ test("both final plans are extracted separately for role-owned specification cha
   assert.match(contributions[0]!.text, /이설의 완결 문서/u);
   assert.match(contributions[1]!.text, /구인윤의 완결 문서/u);
 });
+
+test("recovers literal line breaks inside a Codex planMarkdown JSON string", () => {
+  const criteria = [
+    { name: "창의성·독창성", weight: 30, score: 80, evidence: "공식 원문 https://smartcity-ai.kr/notice" },
+    { name: "시민 체감도·필요성", weight: 30, score: 80, evidence: "공식 원문 https://smartcity-ai.kr/notice" },
+    { name: "실현가능성", weight: 20, score: 80, evidence: "공식 원문 https://smartcity-ai.kr/notice" },
+    { name: "국가시범도시 적용성", weight: 20, score: 80, evidence: "공식 원문 https://smartcity-ai.kr/notice" },
+  ];
+  const expected = [
+    "# 제출 초안",
+    "표 행 | 실제 원문 줄바꿈",
+    '문구에 "인용"과 \\경로도 포함',
+    "공식 출처 https://smartcity-ai.kr/notice",
+    "시민 여정과 검증 범위를 분리하고 모든 미확인 사항을 제출 전 점검한다. ".repeat(6),
+  ].join("\n").trimEnd();
+  const rawMarkdown = JSON.stringify(expected).slice(1, -1).replaceAll("\\\"", '"').replaceAll("\\n", "\n");
+  const malformedJson = `{"planMarkdown":"${rawMarkdown}","criteria":${JSON.stringify(criteria)}} }\n\nToken usage (reported by Codex for this run): input 100 · output 50.`;
+
+  assert.equal(parsePlanAuthorOutput(malformedJson, criteria.map(({ name, weight }) => ({ name, weight })),
+    "## 이설 독립 조사\nhttps://smartcity-ai.kr/notice").planMarkdown, expected);
+});
