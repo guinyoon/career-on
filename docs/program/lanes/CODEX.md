@@ -131,6 +131,12 @@
 
 ## 8. 진행 기록 (최신이 위)
 
+### 2026-12-13 · BOT-03 상호검토 구조 복구
+
+- [운영 상태 확인] 이설 workflow SQLite를 read-only로 조회했다. `0a4c67c1-6727-42b2-a9d5-905aba922756` v385는 `paused`, 자동 모드 꺼짐이었다. v384 이설 리뷰 응답에 `blockingIssues`가 없어서 `planning_peer_review_invalid`로 멈췄다. 운영 DB는 수정하지 않았다.
+- [변경] 리뷰 JSON의 필수 배열을 명시적으로 다시 생성하는 bounded schema repair를 추가했다. 누락을 blocker 0개로 간주하지 않는다. schema/rubric 재시도에 시도 번호를 포함해 ledger idempotency collision을 막는다. 수리 한도 뒤에도 불량이면 중단한다.
+- [검증/리뷰] 집중 테스트 13/13, 전체 앱 테스트 527/527, typecheck/build 통과. 독립 리뷰에서 재시도 idempotency key 충돌을 찾아 시도 번호를 넣었고, 재검토에서 확인했다. 세 번 모두 불량한 리뷰 응답은 fail-closed하는 회귀도 포함한다. PR/CI·운영 적용·Discord 재개는 아직 남았으며 BOT-03=`in_progress`.
+
 ### 2026-12-13 · BOT-03 상호평가 응답 경계 버그 수정 · 로컬 후보
 
 - [원인] 운영 워크플로 `0a4c67c1-6727-42b2-a9d5-905aba922756`가 v371에서 `planning_peer_review_failed:planning_peer_review_invalid`로 정지했다. 읽기 전용 작업 원장에서 두 봇의 정상 JSON 응답을 확인했고, 한 응답의 피드백 9개가 parser의 8개 상한을 넘은 것이 원인이다. 평가 항목·인용은 정상이며 검토 결과를 저장하지 못했다.
