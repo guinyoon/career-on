@@ -96,6 +96,10 @@ test("workflow button actions are owner, guild, and version bound; stop fences t
   const stopped = applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild", now: 101, cancel: (id) => cancelled.push(id) });
   assert.equal(stopped.autoMode, false);
   assert.deepEqual(cancelled, [workflow.id]);
+  const cancelledCard = projectWorkflowCard({ ...stopped, status: "cancelled" });
+  assert.match(cancelledCard.embeds[0]?.data.description ?? "", /취소되었습니다/u);
+  assert.doesNotMatch(cancelledCard.embeds[0]?.data.description ?? "", /이어하기/u);
+  assert.equal(cancelledCard.components.length, 0);
   assert.throws(() => applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
 }));
 

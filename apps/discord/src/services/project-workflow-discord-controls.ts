@@ -33,7 +33,9 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     running: "자동 진행 중", awaiting_owner: "창업자 결정 대기", paused: "일시 정지",
     failed: "오류", cancelled: "취소", done: "완료",
   };
-  const planningProgress = ["paused", "failed", "cancelled"].includes(workflow.status)
+  const planningProgress = workflow.status === "cancelled"
+    ? "이 작업은 취소되었습니다. 새 워크플로를 시작해야 합니다."
+    : ["paused", "failed"].includes(workflow.status)
     ? `자동 진행이 멈춰 있습니다.${workflow.lastErrorCode ? " 오류 코드를 확인하고, 원인을 해결한 뒤 이어하기를 사용해 주세요." : " 이어하기를 누르면 작업을 재개합니다."}`
     : workflow.status === "done"
       ? "워크플로가 완료되었습니다."
