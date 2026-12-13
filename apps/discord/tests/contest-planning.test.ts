@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
 import { executeContestPlanning, type ContestPlanningDependencies } from "../src/services/contest-planning.js";
+import { startContestAudienceFeedPolling } from "../src/services/contest-audience-feed.js";
+import { safeErrorType } from "../src/services/safe-error.js";
 
 const contest = {
   id: "contest-1",
@@ -17,6 +19,32 @@ const contest = {
   attachments: [],
   planningStatus: undefined,
 };
+
+test("manual founder-submitted contest intake leaves audience crawler polling disabled by default", () => {
+  const previousFlag = process.env.CONTEST_AUTO_COLLECTOR_ENABLED;
+  const previousSetInterval = globalThis.setInterval;
+  let timers = 0;
+  process.env.CONTEST_AUTO_COLLECTOR_ENABLED = "false";
+  globalThis.setInterval = (() => { timers += 1; return 0 as unknown as NodeJS.Timeout; }) as typeof setInterval;
+  try {
+    startContestAudienceFeedPolling({} as never);
+    assert.equal(timers, 0);
+  } finally {
+    globalThis.setInterval = previousSetInterval;
+    if (previousFlag === undefined) delete process.env.CONTEST_AUTO_COLLECTOR_ENABLED;
+    else process.env.CONTEST_AUTO_COLLECTOR_ENABLED = previousFlag;
+  }
+});
+
+test("safe error diagnostics expose only the error class, never request details", () => {
+  const failure = Object.assign(new Error("Authorization: Bearer top-secret"), {
+    name: "RequestError",
+    headers: { authorization: "Bearer top-secret" },
+  });
+  assert.equal(safeErrorType(failure), "RequestError");
+  assert.equal(safeErrorType(new Error("Authorization: Bearer top-secret")).includes("top-secret"), false);
+  assert.equal(safeErrorType("Authorization: Bearer top-secret"), "unknown");
+});
 
 function createDependencies(overrides: Partial<ContestPlanningDependencies> = {}) {
   const saved: Array<Record<string, unknown>> = [];

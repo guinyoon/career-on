@@ -23,6 +23,7 @@ import { commandHelpEmbed } from "./services/command-help.js";
 import { handleCalendarButton, handleCalendarModal, handleCalendarSelect } from "./services/calendar/calendar-discord.js";
 import { initializeGoogleTokenStorage } from "./services/calendar/google-token-store.js";
 import { startContestAudienceFeedPolling } from "./services/contest-audience-feed.js";
+import { safeErrorType } from "./services/safe-error.js";
 import { startContestFeedPolling } from "./services/contest-feed.js";
 import { startGmailContestIntakePolling } from "./services/gmail-contest-intake.js";
 import { ensureContestPrepAnnouncementChannels } from "./services/contest-prep-announcement.js";
@@ -641,7 +642,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (await handleCalendarModal(interaction)) return;
     }
   } catch (error) {
-    console.error(error);
+    console.error("Discord interaction handler failed", safeErrorType(error));
     if (interaction.isRepliable() && !interaction.deferred && !interaction.replied) {
       await interaction.reply({ content: "명령 처리 중 오류가 발생했습니다.", ephemeral: true }).catch(() => undefined);
     }
