@@ -940,3 +940,10 @@
 - [결정] 기준표는 초기 약점 진단과 최종 최소 품질 판정에 각각 1회만 쓴다. 중간 토론·수정에는 점수·등급·평가표가 없다. 50/100은 최소선이며 점수 자체를 높이기 위한 반복 목표가 아니다.
 - [관찰] 테스트 서버 workflow `0a4c67c1-6727-42b2-a9d5-905aba922756` version 402에서 두 role task가 완료됐으나 `planning_result_json_invalid`로 중단됐다. 작업 기록은 SQLite read-only로 확인했다.
 - [수정/검증] 중간 review의 malformed JSON/schema를 점수 없는 feedback 형식으로 보정하고 criteria/score 필드는 거부한다. planning suite 14/14, Discord `npm test` 529/529, typecheck/build, diff check 통과. 새 release와 재개는 아직 안 했다. PR/CI 및 Iseol 재배포 후 다시 확인한다. BOT-03은 `in_progress`; owner 승인·개발·실제 제출은 시작하지 않는다.
+
+### 2026-12-14 · BOT-03 상호검토 필수/선택 분리 · 후보 브랜치
+
+- [운영 관찰] 이설 24160의 `iseol-bot`은 `iseol-bot-release-1a0ee7f`에서 online/restart 0이다. workflow SQLite를 `mode=ro`로 조회했고 `quick_check=ok`; workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 v686, `running/debate`, `revise`, reviewRound 138 / revisionRounds 137, 최근 오류 없음이었다. 기존 데이터는 변경하지 않았다.
+- [원인/수정 후보] 중간 review가 모든 `feedback`을 필수 수정으로 보고해 매회 새 개선점이 추가되는 동안 revise/review를 반복한다. 검토 JSON을 필수 수정(requiredRevisions)·선택 메모(optionalNotes)·차단 사유(blockingIssues)로 나누고, 필수 수정·차단·구조 누락만 재작성 조건으로 사용한다. 미해결 필수 차단은 최종 품질 게이트에서 계속 실패한다. 선택 메모는 결과물에 남긴다. 이전 DB 세션의 feedback은 새 검토 전까지 필수 수정으로 승계한다. 고정 라운드 제한은 추가하지 않았다.
+- [회귀/검증] 선택 메모만 있을 때 최종 평가·오너 승인 대기 산출물까지 도달하고 메모가 결과에 남는 통합 회귀, 기존 세션 복원 회귀를 추가했다. `apps/discord` `npm test` 533/533, `npm run build` 통과. 실제 서비스 worker 재시작·Codex 호출·Discord 게시는 아직 전이다.
+- [경계/다음] 수정은 `fix/BOT-03-feedback-convergence` 후보다. PR/CI·develop 반영·이설 배포 후 기존 v686 작업을 이어받아 두 봇의 독립안과 최종 평가를 확인한다. 결과는 창업자 승인 대기까지만 두며 승인 버튼, 실제 개발, 외부 제출·게시를 누르지 않는다. BOT-03=`in_progress`.
