@@ -49,6 +49,22 @@ test("project workflow buttons encode and validate an exact version and supporte
   assert.deepEqual(projectWorkflowCard(workflow).components[0]?.components.map((button) => button.data.label), ["자동 진행 중지"]);
 }));
 
+test("running planning card shows a concise checkpoint instead of dumping raw research text", () => withStore((store) => {
+  let workflow = create(store);
+  const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
+  store.completeStep(workflow.id, claim.claimToken, workflow.version, {
+    nextStage: "debate", eventId: "research-card", outputRef: "research-card",
+    outputText: "OFFICIAL_RUBRIC_JSON {\"criteria\":[\"large raw payload\"]} " + "x".repeat(3_000), now: workflow.updatedAt + 2,
+  });
+  workflow = store.get(workflow.id)!;
+
+  const card = projectWorkflowCard(workflow);
+  const description = card.embeds[0]?.data.description ?? "";
+  assert.match(description, /두 봇이 서로 다른 관점의 기획안을 작성하고 교차 검토/u);
+  assert.doesNotMatch(description, /OFFICIAL_RUBRIC_JSON|large raw payload/u);
+  assert.ok(description.length < 1_000);
+}));
+
 test("owner can request another planning pair from review, and approval stays hidden until both scores pass", () => withStore((store) => {
   let workflow = advanceToPlan(store, {
     minimumScore: 50, revisionRounds: 4, rubricKind: "official", rubricVerified: true, passed: false,
@@ -80,6 +96,10 @@ test("workflow button actions are owner, guild, and version bound; stop fences t
   const stopped = applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild", now: 101, cancel: (id) => cancelled.push(id) });
   assert.equal(stopped.autoMode, false);
   assert.deepEqual(cancelled, [workflow.id]);
+  const cancelledCard = projectWorkflowCard({ ...stopped, status: "cancelled" });
+  assert.match(cancelledCard.embeds[0]?.data.description ?? "", /취소되었습니다/u);
+  assert.doesNotMatch(cancelledCard.embeds[0]?.data.description ?? "", /이어하기/u);
+  assert.equal(cancelledCard.components.length, 0);
   assert.throws(() => applyProjectWorkflowButton({ store, customId: id, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
 }));
 
@@ -97,6 +117,9 @@ test("paused contest workflow exposes a version-bound research refresh that pres
   workflow = store.get(workflow.id)!;
 
   const recoveryCard = projectWorkflowCard(workflow);
+  const recoveryDescription = recoveryCard.embeds[0]?.data.description ?? "";
+  assert.match(recoveryDescription, /자동 진행이 멈춰 있습니다/u);
+  assert.doesNotMatch(recoveryDescription, /작성하고 교차 검토를 이어갑니다|자동 진행 중입니다/u);
   assert.deepEqual(recoveryCard.components[0]?.components.map((button) => button.data.label), ["이어하기", "조사부터 다시"]);
   assert.throws(() => applyProjectWorkflowButton({ store, customId: staleCardId, actorId: "owner", guildId: "guild" }), /stale_workflow_version/u);
   const refreshed = applyProjectWorkflowButton({ store,

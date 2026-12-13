@@ -33,12 +33,34 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     running: "자동 진행 중", awaiting_owner: "창업자 결정 대기", paused: "일시 정지",
     failed: "오류", cancelled: "취소", done: "완료",
   };
-  const latestArtifact = workflow.artifacts?.at(-1);
+  const planningProgress = workflow.status === "cancelled"
+    ? "이 작업은 취소되었습니다. 새 워크플로를 시작해야 합니다."
+    : ["paused", "failed"].includes(workflow.status)
+    ? `자동 진행이 멈춰 있습니다.${workflow.lastErrorCode ? " 오류 코드를 확인하고, 원인을 해결한 뒤 이어하기를 사용해 주세요." : " 이어하기를 누르면 작업을 재개합니다."}`
+    : workflow.status === "done"
+      ? "워크플로가 완료되었습니다."
+      : workflow.status === "awaiting_owner" && workflow.stage === "development_approval"
+        ? "기획이 승인되었습니다. 창업자의 개발 시작 결정을 기다리고 있습니다."
+        : workflow.status === "awaiting_owner" && workflow.stage !== "plan_approval"
+          ? "창업자의 결정을 기다리고 있습니다."
+          : workflow.stage === "research"
+            ? "두 봇이 공고 원문과 사용자 문제를 나눠 조사하고 있습니다. 조사가 끝나면 서로 다른 기획안을 작성합니다."
+            : workflow.stage === "debate"
+      ? workflow.planningSession?.phase === "review"
+        ? `두 기획안 초안 작성 완료 · 서로 상대 안을 검토 중 (검토 ${workflow.planningSession.reviewRound + 1}회차)`
+        : workflow.planningSession?.phase === "revise"
+          ? `교차 검토 완료 · 서로 받은 근거 기반 피드백을 반영 중 (수정 ${workflow.planningSession.revisionRounds}회차)`
+          : workflow.planningSession?.phase === "final_evaluation"
+            ? "양쪽 수정안의 최종 기준표 평가 중입니다. 완료되면 기획안 채널에 게시하고 창업자 검토를 요청합니다."
+            : "두 봇이 서로 다른 관점의 기획안을 작성하고 교차 검토를 이어갑니다. 피드백 반영과 최종 평가 후 결과를 기획안 채널에 게시합니다."
+      : workflow.stage === "plan_approval"
+        ? `두 기획안 작성과 상호 평가를 완료했습니다. ${workflow.channels?.specification ? `<#${workflow.channels.specification}>` : "기획안 채널"}에서 결과를 확인해 주세요.`
+        : workflow.status === "running" ? "현재 단계의 작업을 자동 진행 중입니다." : "현재 상태를 확인해 주세요.";
   const description = [
     `**단계:** ${stageName[workflow.stage]}`,
     `**상태:** ${statusName[workflow.status]}`,
     `**작업 ID:** \`${workflow.id}\` · 버전 ${workflow.version}`,
-    latestArtifact ? `\n**최근 기록 (${latestArtifact.stage})**\n${latestArtifact.text.slice(0, 2_500)}` : "",
+    planningProgress ? `\n**진행 상황:** ${planningProgress}` : "",
     workflow.lastErrorCode ? `\n**오류 코드:** \`${workflow.lastErrorCode}\`` : "",
     workflow.planningQuality ? `\n**최종 평가 (최소선 ${workflow.planningQuality.minimumScore} · 기준표 최초/최종 1회 · ${workflow.planningQuality.rubricKind === "official" && workflow.planningQuality.rubricVerified ? "공식 심사표" : "내부 보조기준"}):** ${workflow.planningQuality.candidates.map((item) =>
       `${item.role === "iseol" ? "이설" : "구인윤"} 초기 ${item.initialSelfScore}/${item.initialPeerScore} → 최종 ${item.selfScore}/${item.peerScore}${item.blockingIssues ? ` · 지적 ${item.blockingIssues}` : ""}`
