@@ -214,6 +214,9 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.ok(revisions.every((call) => call.text.includes("종료점은 창업자 승인 대기")
       && call.text.includes("제출 전 창업자 확인") && call.text.includes("2026-12-12 HTTP 200")),
     "revision must keep external applicant checks pending and preserve dated official-source provenance");
+    assert.ok(revisions.every((call) => call.text.includes("기본 정보") && call.text.includes("도시 문제")
+      && call.text.includes("첫 비어 있지 않은 줄") && call.text.includes("G4 — PASS/HOLD")),
+    "revision must explicitly satisfy the exact form and approval-gate completeness checks");
     assert.ok(revisions.every((call) => !call.text.includes("초기 평가: 자체") && !call.text.includes("점수는 실제 개선 뒤에만 높인다.")),
       "revision must not carry numerical scores into the middle improvement rounds");
     assert.ok(revisions.slice(2).every((call) => call.text.includes("반복되는 핵심 개선 피드백")),
