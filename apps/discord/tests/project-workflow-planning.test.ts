@@ -742,3 +742,16 @@ test("recovers literal line breaks inside a Codex planMarkdown JSON string", () 
   assert.equal(parsePlanAuthorOutput(malformedJson, criteria.map(({ name, weight }) => ({ name, weight })),
     "## 이설 독립 조사\nhttps://smartcity-ai.kr/notice").planMarkdown, expected);
 });
+
+test("recovers raw Codex Markdown with the stray quote-brace suffix", () => {
+  const expected = [
+    "# 제출 초안",
+    '사용자 문구에 "인용"이 있고 줄바꿈도 있습니다.',
+    "공식 근거 https://smartcity-ai.kr/notice",
+    "문제·대안·검증 계획을 구분한다. ".repeat(8),
+  ].join("\n").trimEnd();
+  const rawMarkdown = JSON.stringify(expected).slice(1, -1).replaceAll("\\\"", '"').replaceAll("\\n", "\n");
+  const malformedJson = `{"planMarkdown":"${rawMarkdown}","criteria":[]}"}\n\nToken usage (reported by Codex for this run): input 100 · output 50.`;
+
+  assert.equal(parsePlanAuthorOutput(malformedJson, [], "공식 자료 https://smartcity-ai.kr/notice").planMarkdown, expected);
+});
