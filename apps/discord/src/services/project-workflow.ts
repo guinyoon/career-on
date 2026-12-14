@@ -110,8 +110,17 @@ export function digestProjectWorkflowPlanningSession(session: ProjectWorkflowPla
   return sha256(canonicalJson(projectWorkflowPlanningSessionSchema.parse(session)));
 }
 
-/** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */
-export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null): string {
+/** Keep contest workflow runs idempotent per card snapshot while preserving older invalid approvals as audit history. */
+export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null, sourceSha256?: string): string {
+  if (sourceSha256 !== undefined) {
+    if (!/^[a-f0-9]{64}$/u.test(sourceSha256)) throw new Error("contest_source_digest_invalid");
+    if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !hasCurrentPlanningConsensus(prior)) {
+      return `${baseKey}:quality-v1:source-${sourceSha256.slice(0, 16)}`;
+    }
+    if (prior?.source.sha256 === sourceSha256) return prior.idempotencyKey;
+    if (prior && prior.source.sha256 !== sourceSha256) return `${baseKey}:source-${sourceSha256.slice(0, 16)}`;
+    if (!prior) return `${baseKey}:source-${sourceSha256.slice(0, 16)}`;
+  }
   if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !hasCurrentPlanningConsensus(prior)) {
     return `${baseKey}:quality-v1`;
   }

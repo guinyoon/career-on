@@ -7,7 +7,7 @@ import {
   SlashCommandBuilder,
   TextChannel,
 } from "discord.js";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   contestAudienceFilterLabel,
   contestInfoEmbed,
@@ -33,6 +33,7 @@ import { contestPlanningRunKey, SQLiteProjectWorkflowStore } from "../services/p
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, projectWorkflowCategoryName, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 import { contestActionHoldReason, resolveContestDeadline } from "../services/contest-time.js";
+import { createContestWorkflowSourceSnapshot } from "../services/contest-workflow-source.js";
 import { SQLiteContestScheduleStore } from "../services/contest-schedule-store.js";
 import { ensureSharedScheduleChannel, refreshSharedSchedulePanel } from "../services/contest-schedule-discord.js";
 import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
@@ -460,20 +461,14 @@ export async function handleContestPlanButton(
       await interaction.followUp({ content: "기획 workflow는 등록된 창업자 계정만 시작할 수 있습니다.", ephemeral: true });
       return;
     }
-    const content = JSON.stringify({
-      title: vote.title, official_notice: vote.url, application_page: vote.homepage,
-      field: vote.field, eligibility: vote.target, host: vote.host, sponsor: vote.sponsor,
-      period: vote.period, deadline: vote.deadlineDate, status: vote.status,
-      total_prize: vote.totalPrize, first_prize: vote.firstPrize, attachments: vote.attachments,
-    }, null, 2);
-    const sha256 = createHash("sha256").update(content).digest("hex");
+    const sourceSnapshot = createContestWorkflowSourceSnapshot(vote);
     const baseKey = `contest:${vote.guildId}:${vote.id}`;
     const priorWorkflow = deps.workflow.store.getByIdempotencyKey(baseKey);
-    const runKey = contestPlanningRunKey(baseKey, priorWorkflow);
+    const runKey = contestPlanningRunKey(baseKey, priorWorkflow, sourceSnapshot.sha256);
     let workflow = deps.workflow.store.create({
       id: randomUUID(), idempotencyKey: runKey,
       ownerId: interaction.user.id, guildId: vote.guildId, title: vote.title,
-      source: { kind: "contest", ref: vote.homepage || vote.url, filename: `contest-${vote.id}.json`, sha256 },
+      source: { kind: "contest", ref: vote.homepage || vote.url, filename: sourceSnapshot.filename, sha256: sourceSnapshot.sha256 },
     });
     if (runKey !== baseKey && priorWorkflow?.categoryId && priorWorkflow.id !== workflow.id) {
       // The first rubric-based run gets a fresh workflow identity. Delete only the prior run's
@@ -485,7 +480,7 @@ export async function handleContestPlanButton(
       });
     }
     workflow = deps.workflow.store.attachSourceContext(workflow.id, interaction.user.id, workflow.version, {
-      filename: `contest-${vote.id}.json`, text: content, sha256,
+      filename: sourceSnapshot.filename, text: sourceSnapshot.text, sha256: sourceSnapshot.sha256,
     });
     const space = await provisionProjectWorkflowSpace({
       store: deps.workflow.store,

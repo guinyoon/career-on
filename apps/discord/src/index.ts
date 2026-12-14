@@ -89,6 +89,7 @@ import { OctokitProjectGitHubReadPort, ProjectGitHubSnapshotService, SQLiteProje
 import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQLiteProjectGitHubIssueDraftStore } from "./services/project-github-actions.js";
 import { buildProjectGitHubResearchContext, SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
 import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
+import { ContestResearchOutbox } from "./services/contest-research-outbox.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
 import { RoleTaskCodexWorkflowRouter } from "./services/role-task-codex-workflow-router.js";
@@ -112,14 +113,23 @@ const iseolCodexWorkflowHandler = process.env.CODEX_WORKFLOW_ENABLED?.trim() ===
   ? createCodexWorkflowHandler({ ownerIds: modelOwnerIds, role: "iseol", cliJsPath: process.env.CODEX_CLI_JS?.trim() || undefined })
   : undefined;
 const roleTaskCoordinator = createRoleTaskCoordinatorIfEnabled();
+const contestResearchOutbox = process.env.CONTEST_CODEX_RESEARCH_ENABLED?.trim() === "true"
+  && roleTaskCoordinator && iseolCodexWorkflowHandler && modelOwnerIds.size > 0
+  ? new ContestResearchOutbox(process.env.CONTEST_RESEARCH_OUTBOX_DATABASE?.trim() || "data/contest-research-outbox.sqlite", roleTaskCoordinator.ledger)
+  : undefined;
 const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
   ? new RoleTaskDebateApplication({ client, botUserIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
     ownerIds: modelOwnerIds, resolveOwner: (userId) => modelOwnerIds.has(userId), roleTasks: roleTaskCoordinator.ledger,
     databasePaths: { debate: "data/dual-bot-debate.sqlite", inbox: "data/dual-bot-debate-inbox.sqlite", publication: "data/dual-bot-debate-publication.sqlite" } })
   : undefined;
 if (roleTaskDebateApplication && roleTaskCoordinator) {
-  roleTaskCoordinator.apiOptions.onSettled = (task) => roleTaskDebateApplication.onRoleTaskSettled(task);
+  roleTaskCoordinator.apiOptions.onSettled = async (task) => {
+    contestResearchOutbox?.acceptTaskResult(task);
+    await roleTaskDebateApplication.onRoleTaskSettled(task);
+  };
   roleTaskCoordinator.apiOptions.handleDebateCommand = (role, command) => roleTaskDebateApplication.handleRemoteCommand(role, command);
+} else if (roleTaskCoordinator && contestResearchOutbox) {
+  roleTaskCoordinator.apiOptions.onSettled = (task) => { contestResearchOutbox.acceptTaskResult(task); };
 }
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
@@ -291,6 +301,7 @@ const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
       const findings = projectGitHubFindingStore.recordSnapshot(workflow.id, snapshot);
       return buildProjectGitHubResearchContext(snapshot, findings);
     } : undefined,
+    contestResearchDossier: (workflow) => contestResearchOutbox?.getStatus(workflow.source.ref)?.dossier,
     codeTask: async (input) => {
       if (!projectWorkflowCodeTask) throw new WorkflowStepError("codex_executor_disabled", false);
       return projectWorkflowCodeTask(input);
@@ -334,8 +345,12 @@ client.once(Events.ClientReady, async (readyClient) => {
   startWebhookServer(client, mobileOps?.apiOptions, roleTaskCoordinator?.apiOptions);
   if (roleTaskCoordinator) console.log("Role task coordinator enabled · HTTP bind remains loopback by default");
   if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=iseol");
-  startContestFeedPolling(client);
-  startGmailContestIntakePolling(client);
+  startContestFeedPolling(client, undefined, contestResearchOutbox ? (contests) => {
+    contestResearchOutbox.observe(contests, { ownerId: [...modelOwnerIds][0]! });
+  } : undefined);
+  startGmailContestIntakePolling(client, process.env, contestResearchOutbox ? (contest) => {
+    contestResearchOutbox.observe([contest], { ownerId: [...modelOwnerIds][0]! });
+  } : undefined);
   startContestAudienceFeedPolling(client);
   startJobFeedPolling(client);
   startGitHubCommitFeedPolling(client);

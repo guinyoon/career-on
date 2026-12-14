@@ -197,12 +197,15 @@ export function contestPublicationHoldReason(contest: Contest, now = new Date())
 
 export async function loadContestFeedListings(
   env: Record<string, string | undefined> = process.env,
-  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
+  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]>; onCollectedCandidates?: (contests: readonly Contest[]) => void } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
   const now = (deps.now ?? (() => new Date()))();
   if (source.mode === "collector") {
-    const contests = applyGuinyoonContestScope(await (deps.collect ?? listActiveItContests)(), now);
+    const collected = await (deps.collect ?? listActiveItContests)();
+    try { deps.onCollectedCandidates?.(collected); }
+    catch (error) { console.error("Contest official-research enqueue failed", safeErrorType(error)); }
+    const contests = applyGuinyoonContestScope(collected, now);
     return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
   let view: ReturnType<typeof parseCandidateLedgerExport>;
@@ -1143,6 +1146,7 @@ export async function syncContestFeed(client: Client, state: ContestFeedState): 
 async function syncContestFeedDetailed(
   client: Client,
   state: ContestFeedState,
+  onCollectedCandidates?: (contests: readonly Contest[]) => void,
 ): Promise<{ added: number; listings: ContestFeedListings | null }> {
   const guild = client.guilds.cache.get(state.guildId)
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
@@ -1152,7 +1156,7 @@ async function syncContestFeedDetailed(
   const textChannel = fetched instanceof TextChannel ? fetched : await restoreContestFeedChannel(guild, state);
 
   const [listings, eligibleHumans, storedVotes] = await Promise.all([
-    loadContestFeedListings(),
+    loadContestFeedListings(process.env, { onCollectedCandidates }),
     getEligibleHumans(textChannel),
     listContestVotesForChannel(state.guildId, state.channelId),
   ]);
@@ -1221,11 +1225,11 @@ async function syncContestFeedDetailed(
   return { added: count, listings };
 }
 
-export async function syncAllContestFeeds(client: Client): Promise<void> {
+export async function syncAllContestFeeds(client: Client, onCollectedCandidates?: (contests: readonly Contest[]) => void): Promise<void> {
   const states = await readStates();
   for (const state of states) {
     try {
-      const { added, listings } = await syncContestFeedDetailed(client, state);
+      const { added, listings } = await syncContestFeedDetailed(client, state, onCollectedCandidates);
       if (!listings) throw new Error("contest_channel_unavailable");
       state.lastSyncError = undefined;
       await saveContestFeed(state);
@@ -1240,7 +1244,7 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
   }
 }
 
-export function startContestFeedPolling(client: Client, enabled = isContestAutoCollectorEnabled()): void {
+export function startContestFeedPolling(client: Client, enabled = isContestAutoCollectorEnabled(), onCollectedCandidates?: (contests: readonly Contest[]) => void): void {
   if (!enabled) {
     console.log("Automatic contest portal collection disabled · founder-submitted intake only");
     return;
@@ -1249,7 +1253,7 @@ export function startContestFeedPolling(client: Client, enabled = isContestAutoC
   const run = async () => {
     if (running) return;
     running = true;
-    try { await syncAllContestFeeds(client); }
+    try { await syncAllContestFeeds(client, onCollectedCandidates); }
     catch (error) { console.error("공모전 자동 수집 상태 조회 실패", error instanceof Error ? error.message : "unknown"); }
     finally { running = false; }
   };

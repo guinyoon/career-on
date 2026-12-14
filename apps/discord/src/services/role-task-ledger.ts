@@ -175,6 +175,10 @@ export class SQLiteRoleTaskLedger {
     const row = this.db.prepare("SELECT * FROM role_tasks WHERE id=?").get(id) as Row | undefined;
     return row ? fromRow(row) : undefined;
   }
+  countActive(role: RoleTaskRole, kind: RoleTaskKind): number {
+    const row = this.db.prepare("SELECT count(*) AS count FROM role_tasks WHERE role=? AND kind=? AND state IN ('queued','leased','uncertain')").get(role, kind) as { count: number };
+    return Number(row.count);
+  }
   cancel(id: string, role: RoleTaskRole, workflowVersion: number, now: number): RoleTask {
     const task = this.get(id);
     if (!task) throw new RoleTaskError("role_task_not_found");
