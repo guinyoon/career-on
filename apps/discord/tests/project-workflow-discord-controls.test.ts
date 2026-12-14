@@ -25,7 +25,11 @@ function create(store: SQLiteProjectWorkflowStore) {
 }
 
 function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
-  minimumScore: 50, revisionRounds: 1, rubricKind: "official", rubricVerified: true, passed: true,
+  minimumScore: 50, revisionRounds: 1, rubricKind: "official", rubricVerified: true,
+  consensus: { planVersion: "p1", planDigest: "a".repeat(64), blockingIssues: [], approvals: [
+    { role: "iseol" as const, decision: "approve" as const, blockers: [], rationale: "동일 버전 승인" },
+    { role: "guinyoon" as const, decision: "approve" as const, blockers: [], rationale: "동일 버전 승인" },
+  ] }, passed: true,
   candidates: [{ role: "iseol" as const, initialSelfScore: 52, initialPeerScore: 48, selfScore: 65, peerScore: 60, blockingIssues: 0 },
     { role: "guinyoon" as const, initialSelfScore: 49, initialPeerScore: 55, selfScore: 70, peerScore: 61, blockingIssues: 0 }],
 }) {
@@ -34,7 +38,7 @@ function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
     const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
     assert.equal(workflow.stage, stage);
     store.completeStep(workflow.id, claim.claimToken, workflow.version, {
-      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputText: `## 기획안 두 개\n이설 / 구인윤\n- SHA-256: ${quality.consensus.planDigest}`, planningQuality: quality } : {}), now: workflow.updatedAt + 2,
+      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputText: `## 최종 통합 기획안\n\n최종안\n\n- SHA-256: ${quality.consensus.planDigest}`, planningQuality: quality } : {}), now: workflow.updatedAt + 2,
     });
     workflow = store.get(workflow.id)!;
   }
@@ -65,9 +69,13 @@ test("running planning card shows a concise checkpoint instead of dumping raw re
   assert.ok(description.length < 1_000);
 }));
 
-test("owner can request another planning pair from review, and approval stays hidden until both scores pass", () => withStore((store) => {
+test("owner can request another planning pair when same-version consensus is missing", () => withStore((store) => {
   let workflow = advanceToPlan(store, {
-    minimumScore: 50, revisionRounds: 4, rubricKind: "official", rubricVerified: true, passed: false,
+    minimumScore: 50, revisionRounds: 4, rubricKind: "official", rubricVerified: true,
+    consensus: { planVersion: "p1", planDigest: "a".repeat(64), blockingIssues: ["두 봇이 승인하지 않음"], approvals: [
+      { role: "iseol" as const, decision: "revise" as const, blockers: ["수정 필요"], rationale: "확인" },
+      { role: "guinyoon" as const, decision: "approve" as const, blockers: [], rationale: "확인" },
+    ] }, passed: false,
     candidates: [
       { role: "iseol", initialSelfScore: 40, initialPeerScore: 35, selfScore: 49, peerScore: 60, blockingIssues: 1 },
       { role: "guinyoon", initialSelfScore: 52, initialPeerScore: 51, selfScore: 59, peerScore: 62, blockingIssues: 0 },

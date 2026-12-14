@@ -55,9 +55,10 @@ export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
   if (new Set(quality.candidates.map((item) => item.role)).size !== 2) {
     ctx.addIssue({ code: "custom", path: ["candidates"], message: "planning_quality_requires_both_roles" });
   }
-  const scoresPass = quality.candidates.every((item) => item.selfScore >= quality.minimumScore
-    && item.peerScore >= quality.minimumScore && item.blockingIssues === 0);
-  if (quality.passed !== (scoresPass && quality.rubricVerified)) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
+  const consensusPass = quality.consensus.approvals.every((item) => item.decision === "approve" && item.blockers.length === 0)
+    && quality.consensus.blockingIssues.length === 0
+    && quality.candidates.every((item) => item.blockingIssues === 0);
+  if (quality.passed !== (consensusPass && quality.rubricVerified)) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
 }));
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 

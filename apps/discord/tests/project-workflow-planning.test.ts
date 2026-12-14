@@ -8,6 +8,12 @@ import { normalizeFinalPlanDocument, splitPlanApprovalByRole, splitResearchByRol
 import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
+function finalApprovalOutput(requestText: string): string {
+  const match = /고정 버전은 (plan-[a-f0-9]{16}), SHA-256은 ([a-f0-9]{64})다/u.exec(requestText);
+  if (!match) throw new Error("final_approval_version_missing");
+  return JSON.stringify({ planVersion: match[1], planDigest: match[2], decision: "approve", blockers: [], rationale: "동일한 최종 기획안을 검토했고 실질적 차단 문제가 없습니다." });
+}
+
 test("final rubric evidence stays readable when legacy escaping inserted pipes between characters", () => {
   const corrupted = "\\|시\\|민\\|의\\| \\|필\\|요\\|성\\|은\\| \\|미\\|확\\|인\\|이\\|다\\|. \\|근\\|거\\|가\\| \\|아\\|직\\| \\|없\\|다\\|.";
   assert.equal(readableScoreEvidence(corrupted), "시민의 필요성은 미확인이다. 근거가 아직 없다.");
@@ -137,7 +143,10 @@ test("workflow planning routes research, debate, code, and review entirely throu
       codex: { request: async (request) => {
         codexCalls.push(request);
         let text = "";
-        if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
+        const finalApproval = /-final-approval-([a-f0-9]{64})-(iseol|guinyoon)$/u.exec(request.requestKey);
+        if (finalApproval) text = JSON.stringify({ planVersion: `plan-${finalApproval[1]!.slice(0, 16)}`, planDigest: finalApproval[1], decision: "approve", blockers: [], rationale: "동일한 통합 기획안을 검토했고 실질적 차단 문제가 없습니다." });
+        else if (request.requestKey.includes("-final-synthesis-")) text = JSON.stringify({ planMarkdown: completePlan(request.persona) });
+        else if (request.purpose === "review") text = `${JSON.stringify({ needsChanges: false, findings: [] })}\n\nToken usage (reported by Codex for this run): input 10 · output 5.`;
         else if (request.requestKey.includes("-schema-repair") && request.requestKey.includes("-review-0-guinyoon")) {
           peerSchemaRepairRequested = true;
           peerSchemaRepairCount += 1;
@@ -165,7 +174,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
           text = JSON.stringify({ requiredRevisions: [], optionalNotes: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
         }
         else if (request.requestKey.includes("-review-5-")) text = JSON.stringify({ feedback: [], blockingIssues: [] });
-        else if (request.requestKey.includes("-final-")) text = peerOutput(93);
+        else if (request.requestKey.includes("-final-")) text = peerOutput(93, false);
         else if (request.requestKey.includes("-revise-1-iseol")) text = `${JSON.stringify({ planMarkdown: completePlan(request.persona) })}"}`;
         else if (request.requestKey.includes("-revise-1-guinyoon-json-repair")) {
           revisionSyntaxRepairRequested = true;
@@ -297,7 +306,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-revise-1-") && !call.requestKey.includes("-json-repair")).length, 2);
     assert.ok(codexCalls.filter((call) => call.requestKey.includes("-revise-")).every((call) => call.text.includes("제출 가능한 아이디어 제안서")));
     assert.equal(codexCalls.filter((call) => call.requestKey.includes("-review-1-")).length, 2);
-    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-final-")).length, 4, "one final self and peer evaluation is made for each plan");
+    assert.equal(codexCalls.filter((call) => call.requestKey.includes("-final-")).length, 7, "final evaluation, synthesis, and same-version approvals are recorded");
     assert.ok(revisions.every((call) => !call.text.includes("\"criteria\"") && !call.text.includes("\"score\"")),
       `revision requests do not ask for another score: ${revisions.filter((call) => call.text.includes("\"criteria\"") || call.text.includes("\"score\"")).map((call) => `${call.requestKey} criteria=${call.text.includes("\"criteria\"")} score=${call.text.includes("\"score\"")}`).join(",")}`);
     assert.ok(codexCalls.filter((call) => call.purpose !== "review" && call.requestKey.includes("-plan-")).every((call) => call.planningGuide?.includes("G0")));
@@ -309,9 +318,11 @@ test("workflow planning routes research, debate, code, and review entirely throu
     assert.equal(workflow.planningQuality?.rubricVerified, true);
     assert.equal(workflow.planningSession, undefined);
     assert.deepEqual(workflow.planningQuality?.candidates.map((item) => item.role), ["iseol", "guinyoon"]);
-    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 완성 기획안 · 이설 · 최종 평가 통과"));
-    assert.ok(workflow.artifacts?.at(-1)?.text.includes("### 상호 검토 · 선택 개선 메모"));
-    assert.equal(splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text.split("## 기획안 채널 게시\n\n").at(-1) ?? "").length, 2);
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 최종 통합 기획안"));
+    assert.ok(workflow.artifacts?.at(-1)?.text.includes("## 최종 동일 버전 상호 승인"));
+    const sharedApprovalDocuments = splitPlanApprovalByRole(workflow.artifacts?.at(-1)?.text ?? "");
+    assert.equal(sharedApprovalDocuments.length, 2);
+    assert.equal(sharedApprovalDocuments[0]?.text, sharedApprovalDocuments[1]?.text);
 
     workflow = store.approvePlan("owner", workflow.id, workflow.version, workflow.planVersion!, workflow.planDigest!, 2_100);
     workflow = store.startDevelopment("owner", workflow.id, workflow.version, workflow.approvedPlanDigest!, 2_200);
@@ -464,10 +475,15 @@ test("optional review notes do not block final evaluation and remain on the fina
       text: "## 이설 독립 조사\n사용자 근거를 검토했다.\n\n---\n\n## 구인윤 독립 조사\n제품 근거를 검토했다.", createdAt: 103 }] } as ProjectWorkflow;
     const handlers = createProjectWorkflowHandlers({
       planningGuide: async () => "기획 가이드",
-      codex: { request: async (request) => ({ model: { slug: "gpt-6-luna", display_name: "fixture" },
-        text: request.requestKey.includes("-final-")
-          ? JSON.stringify({ criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 68, evidence: `계획 근거 ${source}` })), feedback: [optional], blockingIssues: [] })
-          : JSON.stringify({ requiredRevisions: [], optionalNotes: [optional], blockingIssues: [] }) }) },
+      codex: { request: async (request) => {
+        let text: string;
+        const approval = /-final-approval-([a-f0-9]{64})-(iseol|guinyoon)$/u.exec(request.requestKey);
+        if (approval) text = JSON.stringify({ planVersion: `plan-${approval[1]!.slice(0, 16)}`, planDigest: approval[1], decision: "approve", blockers: [], rationale: "확인" });
+        else if (request.requestKey.includes("-final-synthesis-")) text = JSON.stringify({ planMarkdown: markdown });
+        else if (request.requestKey.includes("-final-")) text = JSON.stringify({ criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 68, evidence: `계획 근거 ${source}` })), feedback: [optional], blockingIssues: [] });
+        else text = JSON.stringify({ requiredRevisions: [], optionalNotes: [optional], blockingIssues: [] });
+        return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text };
+      } },
       codeTask: async () => ({ ref: "unused", text: "unused" }),
     });
     const checkpoint = await handlers.debate(workflowWithSession, new AbortController().signal);
@@ -476,7 +492,7 @@ test("optional review notes do not block final evaluation and remain on the fina
     assert.ok(checkpoint.planningSession?.candidates.every((candidate) => candidate.requiredRevisions.length === 0));
     const finalized = await handlers.debate({ ...workflowWithSession, planningSession: checkpoint.planningSession }, new AbortController().signal);
     assert.equal(finalized.nextStage, "plan_approval");
-    assert.ok(finalized.outputText?.includes(optional), "optional improvements are preserved in the owner-facing final plans");
+    assert.ok(finalized.outputText?.includes("## 최종 통합 기획안"), "the owner receives one synthesized final plan");
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });
@@ -806,7 +822,7 @@ test("planning repairs model criteria that substitute an unverified official rub
     assert.equal(calls.filter((call) => call.key.endsWith("-json-repair")).length, 0,
       "a complete object with the observed wrapper tail is recovered without a syntax-repair call");
     assert.ok(result.outputText?.includes("창의성·독창성") === false);
-    assert.ok(result.outputText?.includes("기획서 완성도"));
+    assert.ok(result.outputText?.includes("## 최종 통합 기획안"));
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });

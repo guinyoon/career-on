@@ -32,8 +32,14 @@ function create(store: SQLiteProjectWorkflowStore, overrides: Partial<Parameters
   }
   return workflow;
 }
-const planDigest = "a".repeat(64);
-const passingPlanningQuality = { minimumScore: 50 as const, revisionRounds: 1, rubricKind: "official" as const, rubricVerified: true, passed: true,
+const consensusDigest = "a".repeat(64);
+const planArtifactText = `## 최종 통합 기획안\n\n검증된 계획.\n\n## 최종 동일 버전 상호 승인\n\n- SHA-256: ${consensusDigest}`;
+const planDigest = createHash("sha256").update(planArtifactText).digest("hex");
+const passingPlanningQuality = { minimumScore: 50 as const, revisionRounds: 1, rubricKind: "official" as const, rubricVerified: true,
+  consensus: { planVersion: "plan-v1", planDigest: consensusDigest, blockingIssues: [], approvals: [
+    { role: "iseol" as const, decision: "approve" as const, blockers: [], rationale: "확인" },
+    { role: "guinyoon" as const, decision: "approve" as const, blockers: [], rationale: "확인" },
+  ] }, passed: true,
   candidates: [{ role: "iseol" as const, initialSelfScore: 52, initialPeerScore: 48, selfScore: 65, peerScore: 60, blockingIssues: 0 },
     { role: "guinyoon" as const, initialSelfScore: 49, initialPeerScore: 55, selfScore: 70, peerScore: 61, blockingIssues: 0 }] };
 
@@ -64,13 +70,12 @@ test("a legacy plan starts one stable rubric-based run while other workflow stat
     artifacts: [{ digest: planDigest, text: planArtifactText }], planningQuality: passingPlanningQuality }), "contest:guild:contest");
 });
 
-test("legacy planning quality loads under the new two-stage minimum-score shape", () => {
-  const legacy = projectWorkflowPlanningQualitySchema.parse({ targetScore: 90, revisionRounds: 2,
+test("legacy score-only planning quality fails closed until consensus exists", () => {
+  const legacy = projectWorkflowPlanningQualitySchema.safeParse({ targetScore: 90, revisionRounds: 2,
     rubricKind: "official", rubricVerified: true, passed: true,
     candidates: [{ role: "iseol", selfScore: 91, peerScore: 92, blockingIssues: 0 },
       { role: "guinyoon", selfScore: 93, peerScore: 94, blockingIssues: 0 }] });
-  assert.equal(legacy.minimumScore, 50);
-  assert.deepEqual(legacy.candidates.map((item) => [item.initialSelfScore, item.initialPeerScore]), [[91, 92], [93, 94]]);
+  assert.equal(legacy.success, false);
 });
 
 test("loading an older saved planning session keeps legacy feedback as required revision work", () => {

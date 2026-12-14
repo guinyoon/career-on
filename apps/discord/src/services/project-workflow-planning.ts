@@ -325,7 +325,7 @@ export function createProjectWorkflowHandlers(input: {
           candidate.blockingIssues = [...new Set([...candidate.blockingIssues, ...review.blockingIssues])].slice(0, 20);
         }
         session.history = [...session.history, "## 최종 기준표 평가 · 개선 루프 종료"].slice(-40);
-        return finishPlanning(workflow, session, isContest);
+        return await finishPlanning(workflow, session, isContest, input.codex, signal, boundedGuide);
       }
       throw new WorkflowStepError("planning_phase_invalid", false);
     },
@@ -403,31 +403,29 @@ function planningCheckpoint(workflow: ProjectWorkflow, planningSession: ProjectW
 async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlanningSession, contest: boolean,
   codex: ProjectWorkflowCodex, signal: AbortSignal, planningGuide: string) {
   const serviceCatalog = smartcityCatalogFor(workflow);
-  const quality: ProjectWorkflowPlanningQuality = {
-    minimumScore: MINIMUM_ACCEPTABLE_SCORE,
-    revisionRounds: session.revisionRounds,
-    rubricKind: session.rubric.kind,
-    rubricVerified: session.rubric.verified,
-    passed: session.candidates.every((candidate) => candidate.selfScore >= MINIMUM_ACCEPTABLE_SCORE && candidate.peerScore >= MINIMUM_ACCEPTABLE_SCORE
-      && [...(candidate.finalSelfCriteria ?? []), ...(candidate.finalPeerCriteria ?? [])].every((item) => item.score >= MINIMUM_ACCEPTABLE_SCORE)
-      && candidate.blockingIssues.length === 0 && planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length === 0) && session.rubric.verified,
-    candidates: session.candidates.map((candidate) => ({ role: candidate.role, initialSelfScore: candidate.initialSelfScore ?? candidate.selfScore,
-      initialPeerScore: candidate.initialPeerScore ?? candidate.peerScore, selfScore: candidate.selfScore,
-      peerScore: candidate.peerScore, blockingIssues: Math.min(20, candidate.blockingIssues.length
-        + planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length
-        + [...(candidate.finalSelfCriteria ?? []), ...(candidate.finalPeerCriteria ?? [])].filter((item) => item.score < MINIMUM_ACCEPTABLE_SCORE).length) })),
-  };
   const rubricStatus = session.rubric.kind === "official" && session.rubric.verified
     ? `공식 심사표 확인(${session.rubric.sourceUrls.join(", ")})`
     : "내부 보조기준 · 공식 심사표 미확인";
-  const finalPlans = session.candidates.map((candidate) => {
-    const gaps = planningArtifactGaps(candidate.markdown, contest, serviceCatalog);
-    const label = quality.passed ? "최종 평가 통과" : "최소 품질 기준 미달 · 창업자 수정 결정 필요";
-    return `## 완성 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · ${label}\n\n> 공식 기준표: 최초 1회 + 최종 1회 · ${rubricStatus} · 최소선 ${MINIMUM_ACCEPTABLE_SCORE}/100 · 상호 수정 ${session.revisionRounds}회 · 초기 자체/상대 ${candidate.initialSelfScore ?? candidate.selfScore}/${candidate.initialPeerScore ?? candidate.peerScore} · 최종 자체/상대 ${candidate.selfScore}/${candidate.peerScore} · 구조 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 차단 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n### 최종 자체 평가 기준표\n${formatScoreTable(candidate.finalSelfCriteria ?? candidate.criteria)}\n\n### 최종 상대 평가 기준표\n${formatScoreTable(candidate.finalPeerCriteria ?? candidate.criteria)}\n\n### 상호 검토 · 반드시 반영\n${candidate.requiredRevisions.map((item) => `- ${item}`).join("\n") || "- 미해결 필수 수정 없음"}\n\n### 상호 검토 · 선택 개선 메모\n${candidate.optionalNotes.map((item) => `- ${item}`).join("\n") || "- 남은 선택 제안 없음"}\n\n### 반영 및 이견 이력\n${candidate.feedback.map((item) => `- ${item}`).join("\n") || "- 개선 의견 없음"}\n\n${candidate.markdown}`;
-  });
+  const synthesisRole = workflow.planningRun % 2 === 1 ? "iseol" as const : "guinyoon" as const;
+  const synthesisRequest: ProjectWorkflowCodexRequest = { workflow, purpose: "plan", persona: synthesisRole,
+    requestKey: `plan-run-${workflow.planningRun}-final-synthesis-${synthesisRole}`,
+    text: [
+      "두 봇이 각각 독립안을 만들고 상대 안을 검토·수정했다. 이를 첨부용 단 하나의 통합 최종 기획안으로 합성한다. 별개 안 두 개를 병렬 최종안으로 제출하지 않는다.",
+      "서비스·도시·해결 원리가 다르면 공식 근거, 사용자 문제, 실현성, 심사 기준으로 하나를 택하고 기각 대안과 이유를 기록한다. 해결할 수 없는 핵심 이견은 미합의로 남긴다.",
+      "공식 양식의 순서·분량을 따른다. 출처가 확인된 사실, 가정, 미확인 사항과 실제 사용자 증거, 제안 검증을 구분하며 결과를 만들어내지 않는다.",
+      `JSON만 반환: {\"planMarkdown\":\"전체 통합 기획안 Markdown\"}`,
+      `이설 독립안:\n${session.candidates.find((candidate) => candidate.role === "iseol")!.markdown}`,
+      `구인윤 독립안:\n${session.candidates.find((candidate) => candidate.role === "guinyoon")!.markdown}`,
+      `조사 근거:\n${compactResearchContext(latestText(workflow, "research") ?? "")}`,
+    ].join("\n\n"), planningGuide, signal };
+  const synthesisResponse = await requestWithJsonSyntaxRepair(codex, synthesisRequest,
+    await codex.request(synthesisRequest), "최종 통합 기획안");
+  const synthesis = parsePlanMarkdownOutput(synthesisResponse.text);
+  const synthesisGaps = planningArtifactGaps(synthesis.planMarkdown, contest, serviceCatalog);
+  if (synthesisGaps.length) throw new WorkflowStepError(`planning_final_synthesis_incomplete:${synthesisGaps.slice(0, 5).join(",")}`.slice(0, 180), false);
   const transcript = session.history.map((item) => item.slice(0, 700)).join("\n\n---\n\n");
   const finalPlan = `## 최종 통합 기획안\n\n> 공식 기준: ${rubricStatus} · 이설·구인윤 독립 검토와 수정 완료 · 구조/근거 누락 없음\n\n${synthesis.planMarkdown}`;
-  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}\n\n## 내부 평가 대응\n\n${formatScoreTable(synthesis.criteria)}`;
+  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}`;
   if (packageText.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
   const digest = sha256(packageText);
   const planVersion = `plan-${digest.slice(0, 16)}`;
@@ -447,6 +445,7 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
   }), "planning_final_approval_failed");
   const blockers = [...sharedBlockers, ...approvals.flatMap((approval) => approval.blockers)];
   const quality: ProjectWorkflowPlanningQuality = {
+    minimumScore: MINIMUM_ACCEPTABLE_SCORE,
     revisionRounds: session.revisionRounds,
     rubricKind: session.rubric.kind,
     rubricVerified: session.rubric.verified,
@@ -454,7 +453,10 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
     passed: approvals.every((approval) => approval.decision === "approve" && approval.blockers.length === 0)
       && session.candidates.every((candidate) => candidate.blockingIssues.length === 0
         && planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length === 0) && session.rubric.verified,
-    candidates: session.candidates.map((candidate) => ({ role: candidate.role, selfScore: candidate.selfScore,
+    candidates: session.candidates.map((candidate) => ({ role: candidate.role,
+      initialSelfScore: candidate.initialSelfScore ?? candidate.selfScore,
+      initialPeerScore: candidate.initialPeerScore ?? candidate.peerScore,
+      selfScore: candidate.selfScore,
       peerScore: candidate.peerScore, blockingIssues: Math.min(20, candidate.blockingIssues.length
         + planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length) })),
   };
