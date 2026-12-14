@@ -132,7 +132,7 @@ export class ProjectWorkflowWorker {
   }
 
   private async fail(workflow: ProjectWorkflow, claimToken: string, errorCode: string, retryable: boolean, now: number): Promise<ProjectWorkflowRunResult> {
-    const outcome = this.store.failStep(workflow.id, claimToken, workflow.version, errorCode, retryable, now);
+    const outcome = this.store.failStep(workflow.id, claimToken, workflow.version, persistedFailureCode(errorCode), retryable, now);
     if (outcome === "stale") return { status: "stale", workflowId: workflow.id };
     const current = this.store.get(workflow.id);
     if (current) await this.notify(current);
@@ -145,6 +145,13 @@ export class ProjectWorkflowWorker {
     try { await this.onUpdate?.(structuredClone(workflow)); }
     catch { /* notification failure must not replay completed provider work */ }
   }
+}
+
+function persistedFailureCode(value: string): string {
+  // Workflow failure codes are persisted under a strict, ASCII-only schema.
+  // Never let a diagnostic or a future code-format mistake turn failure
+  // handling itself into an uncaught validation error that strands a lease.
+  return /^[a-z0-9_:-]{1,80}$/u.test(value) ? value : "workflow_error_code_invalid";
 }
 
 function bounded(value: number, min: number, max: number): number {

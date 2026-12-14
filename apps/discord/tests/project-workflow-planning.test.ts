@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createProjectWorkflowHandlers, formatScoreTable, isRepeatedPlanningFinding, planningFailureCode, readableScoreEvidence, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { normalizeFinalPlanDocument, splitPlanApprovalByRole, splitResearchByRole, workflowDiscussionUpdates } from "../src/services/project-workflow-discord-publisher.js";
-import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../src/services/project-workflow.js";
+import { digestProjectWorkflowPlanningSession, SQLiteProjectWorkflowStore, type ProjectWorkflow, type ProjectWorkflowPlanningSession } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
 function finalApprovalOutput(requestText: string): string {
@@ -593,42 +594,56 @@ test("planner repairs an invalid author schema and checkpoints both bot drafts",
 
 test("planning artifact completeness rejects a placeholder and accepts a sourced contest plan", () => {
   assert.ok(planningArtifactGaps("후보 선정은 나중에 하고 자료가 필요하다.", true).length > 0);
+  const serviceCatalog = [["6-2", "AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스", "세종·부산"]] as const;
   const complete = [
     "문제 근거와 선정 이유, 이해관계자 여정과 현행 업무 흐름, 대안 비교, 사용 시나리오, 검증 방법, 미확인 항목, 출처.",
-    "봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
+    "공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종",
+    "봇 추천, 창업자 서비스·도시 최종 선택 대기.",
     "운영 주체와 책임은 미확인이다. 데이터 권한과 위험·중단 기준도 미확인으로 남긴다.",
     "창의성 시민 필요성 실현 가능성 도시 적용성, 접수 양식의 제안 요약. 두 독립 초안의 반론과 남은 이견을 기록한다.",
     "기본정보, 도시 문제, AI 아이디어, 실현가능성, 기대효과, 참고자료·AI 사용 표기.",
     "G0 HOLD, G1 PASS, G2 HOLD, G3 HOLD, G4 HOLD.",
     "https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
   ].join("\n");
-  assert.deepEqual(planningArtifactGaps(complete, true), []);
+  assert.deepEqual(planningArtifactGaps(complete, true, serviceCatalog), []);
+  const genericContestDraft = [
+    "문제 근거와 이해관계자 여정, 대안 비교와 사용자 시나리오, 검증 방법, 운영 주체, 데이터 권한과 위험·중단 기준, 가정·미확인, 반론을 기록한다.",
+    "공식 공고·양식 대응: 자격과 마감은 원문 확인, 필수 제출물은 확인 필요, 분량·파일 규격은 확인 필요. G0 HOLD, G1 PASS, G2 PASS, G3 HOLD, G4 HOLD.",
+    "출처 목록: https://contest.example.org/notice https://contest.example.org/form https://research.example.org/study",
+  ].join("\n");
+  const genericGaps = planningArtifactGaps(genericContestDraft, true);
+  assert.equal(genericGaps.includes("공모전 자격 확인 또는 확인 필요"), false);
+  assert.equal(genericGaps.includes("공모전 일정 확인 또는 확인 필요"), false);
+  assert.equal(genericGaps.includes("필수 제출물 확인 또는 확인 필요"), false);
+  assert.ok(planningArtifactGaps(genericContestDraft.replace("자격과 마감은 원문 확인", "마감은 원문 확인"), true)
+    .includes("공모전 자격 확인 또는 확인 필요"));
+  assert.equal(genericGaps.some((gap) => gap.includes("공식 서비스") || gap.includes("국가시범도시")), false);
   for (const dash of ["–", "—"]) {
     const typographicDashGates = complete.replace(/G([0-4]) (PASS|HOLD)/gu, `G$1 ${dash} $2`);
-    assert.deepEqual(planningArtifactGaps(typographicDashGates, true), []);
+    assert.deepEqual(planningArtifactGaps(typographicDashGates, true, serviceCatalog), []);
   }
   const compactRubricSection = complete.replace("실현 가능성", "실현가능성");
-  assert.deepEqual(planningArtifactGaps(compactRubricSection, true), []);
+  assert.deepEqual(planningArtifactGaps(compactRubricSection, true, serviceCatalog), []);
   const missingNamedRubricItems = complete.replace("창의성 ", "").replace("도시 적용성", "");
-  assert.deepEqual(planningArtifactGaps(missingNamedRubricItems, true), [
+  assert.deepEqual(planningArtifactGaps(missingNamedRubricItems, true, serviceCatalog), [
     "공식 평가기준 대응: 창의성·독창성",
     "공식 평가기준 대응: 국가시범도시 적용성",
   ]);
   const genericRubricWords = complete.replace("창의성 ", "")
     .replace("시민 필요성", "사업 필요성")
     .replace("도시 적용성", "기존 서비스 적용성");
-  assert.deepEqual(planningArtifactGaps(genericRubricWords, true), [
+  assert.deepEqual(planningArtifactGaps(genericRubricWords, true, serviceCatalog), [
     "공식 평가기준 대응: 창의성·독창성",
     "공식 평가기준 대응: 시민 체감도·필요성",
     "공식 평가기준 대응: 국가시범도시 적용성",
   ]);
-  const serviceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
-  assert.ok(planningArtifactGaps(complete, true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
-  const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
+  const otherServiceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
+  assert.ok(planningArtifactGaps(complete, true, otherServiceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
+  const exactService = complete.replace("공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종\n봇 추천, 창업자 서비스·도시 최종 선택 대기.",
     "공식 서비스 추천: 4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 도시 추천: 부산\n봇 추천, 창업자 확정 대기.");
-  assert.deepEqual(planningArtifactGaps(exactService, true, serviceCatalog), []);
-  assert.ok(planningArtifactGaps(`${exactService}\n자체 점수: 90점`, true, serviceCatalog).includes("기획서 본문에서 내부 점수표 삭제"));
-  assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
+  assert.deepEqual(planningArtifactGaps(exactService, true, otherServiceCatalog), []);
+  assert.ok(planningArtifactGaps(`${exactService}\n자체 점수: 90점`, true, otherServiceCatalog).includes("기획서 본문에서 내부 점수표 삭제"));
+  assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, otherServiceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
 });
 
 test("planning fails closed when citation repair still has no research-backed public source", async () => {
@@ -677,6 +692,50 @@ test("planning fails closed when citation repair still has no research-backed pu
     assert.equal(workflow.artifacts?.some((artifact) => artifact.stage === "debate"), false);
     assert.equal(calls.filter((key) => key.includes("-citation-repair")).length, 6,
       "each author gets three independently keyed citation-repair attempts before the step fails closed");
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("generic contest with an unverified official rubric still checkpoints both independent drafts", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-unverified-contest-rubric-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    const sourceUrl = "https://bageljam-campus.bagelcode.ai/snu-2027";
+    let workflow = store.create({ id: "wf-unverified-contest", idempotencyKey: "contest:unverified-rubric", ownerId: "owner", guildId: "guild", title: "BAGELJAM : CAMPUS", source: { kind: "contest", ref: sourceUrl }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", true, sourceUrl);
+    assert.equal(rubric.verified, false);
+    const draftCalls: string[] = [];
+    const planMarkdown = `사용자 문제와 근거 가설, 현재 흐름과 대안 비교, 게임 사용 시나리오와 검증 계획을 설명한다. 운영 주체와 데이터 권한, 위험과 중단 기준, 가정·미확인, 독립 초안의 반론을 기록한다. 공식 공고·양식 대응에서 자격·일정·필수 제출물·분량·파일 규격을 확인 또는 확인 필요로 구분한다. G0 HOLD G1 HOLD G2 PASS G3 HOLD G4 HOLD. ${"주장과 가설을 구분한다. ".repeat(8)}`;
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# planning guide",
+      codex: { request: async (request) => {
+        if (request.purpose === "research") return { model: { slug: "gpt-6-luna", display_name: "test" }, text: `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사\n공식 심사표는 확인되지 않았다. 공고와 신청 양식을 조사한다.` };
+        if (request.requestKey.includes("-draft-")) {
+          draftCalls.push(request.requestKey);
+          return { model: { slug: "gpt-6-luna", display_name: "test" }, text: JSON.stringify({
+            planMarkdown: `${request.persona} 독립안\n${planMarkdown}`,
+            criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 60, evidence: `초안의 실제 문장에 근거한 내부 보조 판단: ${name}` })),
+          }) };
+        }
+        throw new Error(`unexpected_codex_request:${request.requestKey}`);
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    assert.equal((await worker.processNext(2_000)).status, "completed");
+    const current = store.get(workflow.id)!;
+    assert.equal(current.status, "running");
+    assert.equal(current.lastErrorCode, undefined);
+    assert.equal(current.planningSession?.rubric.verified, false);
+    assert.equal(current.planningSession?.phase, "review");
+    assert.deepEqual(current.planningSession?.candidates.map((candidate) => candidate.role), ["iseol", "guinyoon"]);
+    assert.equal(draftCalls.length, 2);
+    assert.equal(current.planningSession?.candidates.every((candidate) => candidate.markdown.includes("미확인")), true);
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });
@@ -927,6 +986,35 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(resolvePlanningRubric(unsafeRubric, true, "https://foo..com/notice").verified, false);
 });
 
+test("official rubric URL inside its JSON block alone does not count as an independent citation", () => {
+  const sourceUrl = "https://bageljam-campus.bagelcode.ai/snu-2027";
+  const criteria = [
+    { name: "문제 적합성", weight: 60, description: "공고가 제시한 문제와 제안의 적합성" },
+    { name: "실현 가능성", weight: 40, description: "제안 범위의 구현 가능성" },
+  ];
+  const block = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl, criteria })}\nEND_OFFICIAL_RUBRIC_JSON`;
+  const jsonOnlyCitation = `## 이설 독립 조사\n${block}\n\n---\n\n## 구인윤 독립 조사\n${block}`;
+  assert.equal(resolvePlanningRubric(jsonOnlyCitation, true, sourceUrl).verified, false);
+  const narrativeCitations = jsonOnlyCitation.replaceAll(block, `${block}\n공식 원문 확인: ${sourceUrl}`);
+  assert.equal(resolvePlanningRubric(narrativeCitations, true, sourceUrl).verified, true);
+});
+
+test("unverified internal rubric accepts explicit text evidence without pretending it is an official citation", () => {
+  const criteria = [
+    { name: "문제 적합성", weight: 50, description: "문제와 해결의 적합성" },
+    { name: "실현 가능성", weight: 50, description: "제안된 범위의 현실성" },
+  ];
+  const planMarkdown = `가설로 표시한 문제와 검증 계획입니다.\n${"미확인 사실은 창작하지 않고 실험으로 확인합니다. ".repeat(8)}`;
+  const scored = criteria.map((item) => ({ ...item, score: 60, evidence: "본문의 제안과 미확인 가정을 비교한 내부 보조 평가 근거" }));
+
+  assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), criteria, "", false, false).criteria.length, 2);
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["실험 표본 기준을 명시함"], blockingIssues: [] }),
+    criteria, planMarkdown, "", false, true, false).criteria.length, 2);
+  const unsafeUrl = scored.map((item) => ({ ...item, evidence: "내부 근거 https://127.0.0.1/private" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsafeUrl }), criteria, "", false, false),
+    /planning_rubric_source_missing/u);
+});
+
 test("the same integrated final plan is presented to both bots for approval", () => {
   const integrated = "## 최종 통합 기획안\n\n하나의 제출안\n\n## 최종 동일 버전 상호 승인\n\n승인 요약";
   const contributions = splitPlanApprovalByRole(integrated);
@@ -968,4 +1056,74 @@ test("recovers raw Codex Markdown with the stray quote-brace suffix", () => {
   const malformedJson = `{"planMarkdown":"${rawMarkdown}","criteria":[]}"}\n\nToken usage (reported by Codex for this run): input 100 · output 50.`;
 
   assert.equal(parsePlanAuthorOutput(malformedJson, [], "공식 자료 https://smartcity-ai.kr/notice").planMarkdown, expected);
+});
+
+test("an incomplete synthesis is sent back for targeted revision instead of stranding the workflow", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-synthesis-revision-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-synthesis-revision", idempotencyKey: "brief:synthesis-revision", ownerId: "owner", guildId: "guild", title: "완성도 보완", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", false);
+    const urls = ["https://smartcity-ai.kr/notice", "https://smartcity-ai.kr/apply", "https://smartcity-ai.kr/"];
+    const plan = `${"사용자 문제와 대안, 실행 검증 범위를 기록한다. ".repeat(8)}${urls.join(" ")}`;
+    const candidates = (["iseol", "guinyoon"] as const).map((role) => ({
+      role, markdown: `${role} 독립안\n${plan}`,
+      criteria: rubric.criteria.map(({ name, weight, description }) => ({ name, weight, description, score: 60, evidence: `근거 ${urls[0]}` })),
+      selfScore: 60, peerScore: 60, feedback: [], requiredRevisions: [], optionalNotes: [], blockingIssues: [],
+      repeatedBlockingIssues: [], repeatedFeedback: [],
+    }));
+    const session: ProjectWorkflowPlanningSession = { phase: "final_evaluation", rubric, candidates, revisionRounds: 0, reviewRound: 1, history: [] };
+    const claim = store.claimNext("synthesis-test-worker", 103, 10_000)!;
+    assert.equal(store.completeStep(workflow.id, claim.claimToken, claim.workflow.version, {
+      nextStage: "debate", eventId: "wf-synthesis-revision:research:v1", outputRef: "research-checkpoint",
+      outputDigest: digestProjectWorkflowPlanningSession(session), planningSession: session, now: 104,
+    }), true);
+    workflow = store.get(workflow.id)!;
+    const researchText = `## 이설 독립 조사\n근거 ${urls.join(" ")}\n\n---\n\n## 구인윤 독립 조사\n독립 확인 ${urls.join(" ")}`;
+    workflow = store.attachResearchEvidence(workflow.id, "owner", workflow.version, {
+      ref: "research:dual", text: researchText, sha256: createHash("sha256").update(researchText).digest("hex"),
+    }, 105);
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# brief\n필요성과 실행 조건을 검토한다.",
+      codex: { request: async (request) => {
+        if (request.requestKey.includes("-final-synthesis-")) {
+          return { model: { slug: "test", display_name: "test" }, text: JSON.stringify({ planMarkdown: "미완성 통합안. ".repeat(30) }) };
+        }
+        if (request.requestKey.includes("-final-")) {
+          return { model: { slug: "test", display_name: "test" }, text: JSON.stringify({
+            criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 60, evidence: `근거 ${urls[0]}` })),
+            feedback: ["검토 완료"], blockingIssues: [],
+          }) };
+        }
+        throw new Error("unexpected_planning_request");
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "synthesis-revision-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+
+    assert.deepEqual(await worker.processNext(106), { status: "completed", workflowId: workflow.id, stage: "debate" });
+    const after = store.get(workflow.id)!;
+    assert.equal(after.status, "running");
+    assert.equal(after.stage, "debate");
+    assert.equal(after.planningSession?.phase, "revise");
+    assert.ok(after.planningSession?.candidates.find((candidate) => candidate.role === "iseol")?.requiredRevisions.length);
+    assert.equal(after.lastErrorCode, undefined);
+
+    const repeatedSession = structuredClone(after.planningSession!);
+    repeatedSession.phase = "final_evaluation";
+    const repeatedClaim = store.claimNext("synthesis-repeat-worker", 107, 10_000)!;
+    assert.equal(store.completeStep(after.id, repeatedClaim.claimToken, repeatedClaim.workflow.version, {
+      nextStage: "debate", eventId: "wf-synthesis-revision:repeat-final-evaluation:v1", outputRef: "repeat-checkpoint",
+      outputDigest: digestProjectWorkflowPlanningSession(repeatedSession), planningSession: repeatedSession, now: 108,
+    }), true);
+    assert.equal((await worker.processNext(109)).status, "paused");
+    const paused = store.get(workflow.id)!;
+    assert.equal(paused.lastErrorCode, "planning_synthesis_gaps_repeated");
+    assert.equal(paused.autoMode, false);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

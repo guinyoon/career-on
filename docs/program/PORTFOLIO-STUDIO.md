@@ -12,7 +12,7 @@
 
 ## 2. Portfolio Studio 이해 [확인: 2026-12-04 파일 열람]
 
-- **위치:** `C:\Users\user\Documents\portfolio-studio`. 실행 코드는 `studio-app/`이며 React 19, Puck 0.24.2, Vite 7이다.
+- **위치:** 별도 로컬 비공개 저장소 `portfolio-studio`. 실행 코드는 `studio-app/`이며 React 19, Puck 0.24.2, Vite 7이다.
 - **기준 문서:** Studio 루트의 `README.md`, `HANDOFF-PROMPT.md`, `PORTFOLIO-STUDIO-PRD-v4.md`, `PORTFOLIO-STUDIO-ACCEPTANCE-v4.json`(완료 조건 55개, 전부 NOT_RUN), `OSS-ADOPTION-v5.md`
 - **현재 구현:**
   - 경험 후보 60개, 사례 초안 12개

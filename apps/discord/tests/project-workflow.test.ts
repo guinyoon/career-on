@@ -314,6 +314,19 @@ test("unknown worker failure pauses instead of retrying forever", async () => wi
   assert.equal(after.lastErrorCode, "step_failed");
 }));
 
+test("worker pauses safely when a workflow error code contains unpersistable diagnostics", async () => withStore(async (store) => {
+  const workflow = create(store);
+  const worker = new ProjectWorkflowWorker(store, {
+    research: async () => { throw new WorkflowStepError("planning_final_synthesis_incomplete:공식 평가기준 대응,양식 기본정보", false); },
+  }, { workerId: "worker-safe-workflow-code", leaseMs: 10_000, stepTimeoutMs: 500 });
+
+  assert.equal((await worker.processNext(1_010)).status, "paused");
+  const after = store.get(workflow.id)!;
+  assert.equal(after.status, "paused");
+  assert.equal(after.autoMode, false);
+  assert.equal(after.lastErrorCode, "workflow_error_code_invalid");
+}));
+
 test("worker reports safe validation paths without persisting validation messages", async () => withStore(async (store) => {
   const workflow = create(store);
   const validationError = Object.assign(new Error("private submitted value"), {
