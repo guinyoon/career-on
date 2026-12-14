@@ -56,16 +56,6 @@ test("discussion checkpoints attribute peer review to each bot without including
   assert.doesNotMatch(updates.map((update) => update.content).join("\n"), /완성 기획안/u);
 });
 
-test("different official service selections cannot be marked as one agreed contest plan", () => {
-  const candidates = [
-    { role: "iseol", markdown: "공식 서비스 추천: 1-2 | 로봇 연계 | 부산" },
-    { role: "guinyoon", markdown: "공식 서비스 추천: 1-1 | 모빌리티 | 부산" },
-  ];
-  assert.equal(planningAlignmentBlockers(candidates, true).length, 1);
-  assert.deepEqual(planningAlignmentBlockers(candidates.map((item) => ({ ...item, markdown: item.markdown.replace(/1-[12]/u, "1-1") })), true), []);
-  assert.deepEqual(planningAlignmentBlockers(candidates, false), []);
-});
-
 test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {
   const previous = "제안의 핵심 개입 대상인 로봇-모빌리티 인계 및 상태 충돌이 공개 근거로 확인되지 않았습니다. 공식 자료는 교통약자의 혼잡·환승·접근성 문제를 뒷받침하지만, 잇길이 전제하는 정보 불일치 문제까지 입증하지는 않습니다.";
   const paraphrase = "공식 자료는 부산에서 로봇과 모빌리티가 실제 연결되거나 교통약자 인계 과정의 상태 충돌이 발생한다는 근거를 보여주지 않습니다. 따라서 공개 근거가 부족한 핵심 문제를 바꾸거나 입증해야 합니다.";
@@ -754,6 +744,9 @@ test("planning repairs model criteria that substitute an unverified official rub
       codex: { request: async (request) => {
         calls.push({ key: request.requestKey, persona: request.persona });
         const scores = expected.map((item) => ({ ...item, score: 95, evidence: `근거 확인 ${item.name} https://smartcity-ai.kr/notice` }));
+        if (request.requestKey.includes("-final-synthesis-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: JSON.stringify({ planMarkdown: markdown, criteria: scores }) };
+        }
         if (request.requestKey.includes("-final-approval-")) {
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: finalApprovalOutput(request.text) };
         }
@@ -907,14 +900,13 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(resolvePlanningRubric(unsafeRubric, true, "https://foo..com/notice").verified, false);
 });
 
-test("both final plans are extracted separately for role-owned specification channel posts", () => {
-  const contributions = splitPlanApprovalByRole([
-    "## 완성 기획안 · 이설 · 자체 94/100 · 상대 93/100 · 통과\n\n이설의 완결 문서",
-    "## 완성 기획안 · 구인윤 · 자체 92/100 · 상대 94/100 · 통과\n\n구인윤의 완결 문서",
-  ].join("\n\n---\n\n"));
+test("the same integrated final plan is presented to both bots for approval", () => {
+  const integrated = "## 최종 통합 기획안\n\n하나의 제출안\n\n## 최종 동일 버전 상호 승인\n\n승인 요약";
+  const contributions = splitPlanApprovalByRole(integrated);
   assert.deepEqual(contributions.map((item) => item.role), ["iseol", "guinyoon"]);
-  assert.match(contributions[0]!.text, /이설의 완결 문서/u);
-  assert.match(contributions[1]!.text, /구인윤의 완결 문서/u);
+  assert.equal(contributions[0]!.text, contributions[1]!.text);
+  assert.match(contributions[0]!.text, /하나의 제출안/u);
+  assert.doesNotMatch(contributions[0]!.text, /최종 동일 버전 상호 승인/u);
 });
 
 test("recovers literal line breaks inside a Codex planMarkdown JSON string", () => {

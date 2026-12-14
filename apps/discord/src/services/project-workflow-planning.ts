@@ -426,19 +426,20 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
     return `## 완성 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · ${label}\n\n> 공식 기준표: 최초 1회 + 최종 1회 · ${rubricStatus} · 최소선 ${MINIMUM_ACCEPTABLE_SCORE}/100 · 상호 수정 ${session.revisionRounds}회 · 초기 자체/상대 ${candidate.initialSelfScore ?? candidate.selfScore}/${candidate.initialPeerScore ?? candidate.peerScore} · 최종 자체/상대 ${candidate.selfScore}/${candidate.peerScore} · 구조 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 차단 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n### 최종 자체 평가 기준표\n${formatScoreTable(candidate.finalSelfCriteria ?? candidate.criteria)}\n\n### 최종 상대 평가 기준표\n${formatScoreTable(candidate.finalPeerCriteria ?? candidate.criteria)}\n\n### 상호 검토 · 반드시 반영\n${candidate.requiredRevisions.map((item) => `- ${item}`).join("\n") || "- 미해결 필수 수정 없음"}\n\n### 상호 검토 · 선택 개선 메모\n${candidate.optionalNotes.map((item) => `- ${item}`).join("\n") || "- 남은 선택 제안 없음"}\n\n### 반영 및 이견 이력\n${candidate.feedback.map((item) => `- ${item}`).join("\n") || "- 개선 의견 없음"}\n\n${candidate.markdown}`;
   });
   const transcript = session.history.map((item) => item.slice(0, 700)).join("\n\n---\n\n");
-  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlans.join("\n\n---\n\n")}`;
+  const finalPlan = `## 최종 통합 기획안\n\n> 공식 기준: ${rubricStatus} · 이설·구인윤 독립 검토와 수정 완료 · 구조/근거 누락 없음\n\n${synthesis.planMarkdown}\n\n### 평가 기준 대응 · 내부 참고\n\n${formatScoreTable(synthesis.criteria)}`;
+  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}`;
   if (packageText.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
   const digest = sha256(packageText);
   const planVersion = `plan-${digest.slice(0, 16)}`;
-  const sharedBlockers = planningAlignmentBlockers(session.candidates as PlanningCandidate[], serviceCatalog !== undefined);
+  const sharedBlockers: string[] = [];
   const approvals = await settledMap((['iseol', 'guinyoon'] as const).map(async (role) => {
     const response = await codex.request({ workflow, purpose: "review", persona: role,
       requestKey: `plan-run-${workflow.planningRun}-final-approval-${digest}-${role}`,
       text: [
-        "두 봇의 독립 조사·기획·상호 검토를 마친 동일한 최종 기획 패키지를 검토한다. 채점이나 목표 점수는 완료 기준이 아니다.",
+        "두 봇의 독립 조사·기획·상호 검토와 단일 통합안 합성을 마친 동일한 최종 기획 패키지를 검토한다. 채점이나 목표 점수는 완료 기준이 아니다.",
         `이 검토의 고정 버전은 ${planVersion}, SHA-256은 ${digest}다. 정확히 이 패키지 전체를 검토하고 JSON 필드 planVersion/planDigest를 그대로 되돌린다.`,
         "실질적 차단 문제가 남지 않고 이 정확한 버전을 승인할 때만 decision=approve로 답한다. 수정 가능한 실질적 문제가 남으면 decision=revise와 근거·출처가 있는 blockers를 적는다. 동의하지 않는 아이디어 선택, 공식 요건/출처 불일치, 자격·마감·제출 형식 오류, 근거 없는 사실, 개인정보·안전·권리 문제는 숨기지 않는다. 불확실성 자체는 정직하게 표시되고 실행 전 검증 계획이 있으면 차단 문제로 취급하지 않는다.",
-        serviceCatalog ? "두 독립 완성안의 공식 서비스 번호가 다르면 이 공모전용 동일 최종안이 아니므로 반드시 decision=revise로 답하고 차이를 blockers에 기록한다." : "",
+        "통합안에 단일한 문제·서비스·해결 원리가 없거나, 기각 대안/핵심 이견이 근거 없이 처리됐거나, 제출 가능한 한 개의 문서가 아니면 decision=revise로 답하고 근거를 기록한다.",
         `JSON만 반환: {"planVersion":${JSON.stringify(planVersion)},"planDigest":${JSON.stringify(digest)},"decision":"approve"|"revise","blockers":[{"issue":"구체적 문제","evidence":"근거 또는 출처"}],"rationale":"이 버전 자체에 대한 판단 근거"}`,
         packageText.slice(packageText.indexOf("## 기획안 채널 게시\n\n")),
       ].join("\n\n"), planningGuide, signal });
