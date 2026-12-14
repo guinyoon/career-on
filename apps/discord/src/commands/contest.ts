@@ -338,7 +338,7 @@ export async function handleContestVoteButton(
       if (!migrated) throw new Error("기존 투표의 참여 기준을 저장하지 못했습니다.");
     }
 
-    const contestLink = vote.homepage || vote.url;
+    const contestLink = vote.applicationUrl || vote.homepage || vote.url;
 
     if (!eligibleVoterIds.includes(interaction.user.id)) {
       await interaction.followUp({ content: "이 투표의 참여 대상이 아닙니다.", ephemeral: true });
@@ -348,7 +348,7 @@ export async function handleContestVoteButton(
     if (vote.finalized) {
       await interaction.message.edit({
         embeds: [contestVoteEmbed(vote, vote.voterIds.length, majority, true, vote.planningStatus)],
-        components: contestVoteComponents(vote.id, contestLink, true, vote.planningStatus),
+        components: contestVoteComponents(vote.id, contestLink, true, vote.planningStatus, false, false, vote.homepage),
       });
       await interaction.followUp({ content: "이미 참여가 확정된 공모전입니다.", ephemeral: true });
       return;
@@ -381,7 +381,7 @@ export async function handleContestVoteButton(
 
     await interaction.message.edit({
       embeds: [contestVoteEmbed(updated, voterIds.length, majority, reachedMajority, updated.planningStatus)],
-      components: contestVoteComponents(updated.id, updated.homepage || updated.url, reachedMajority, updated.planningStatus),
+      components: contestVoteComponents(updated.id, updated.applicationUrl || updated.homepage || updated.url, reachedMajority, updated.planningStatus, false, false, updated.homepage),
     });
 
     const voteMessageUrl = `https://discord.com/channels/${updated.guildId}/${updated.channelId}/${updated.messageId}`;
@@ -420,6 +420,8 @@ export async function handleContestPlanButton(
     schedule?: SQLiteContestScheduleStore;
     github?: { service?: ProjectGitHubSnapshotService; repository: string };
     findVote?: typeof findContestVote;
+    researchPromotionRequired?: boolean;
+    getResearchPromotionDigest?: (url: string) => string | undefined;
   },
 ): Promise<void> {
   if (!interaction.customId.startsWith("contest_plan:")) return;
@@ -449,6 +451,10 @@ export async function handleContestPlanButton(
     const scopeDecision = classifyGuinyoonContest(vote);
     if (!isGuinyoonContestEligible(scopeDecision)) {
       await interaction.followUp({ content: "현재 GUINYOON 공모전 범위에 맞지 않아 기획 workflow를 시작하지 않았습니다.", ephemeral: true });
+      return;
+    }
+    if (deps?.researchPromotionRequired && (!vote.researchDigest || deps.getResearchPromotionDigest?.(vote.url) !== vote.researchDigest)) {
+      await interaction.followUp({ content: "현재 공고 revision의 공식자료 조사 결과가 없어 기획 workflow를 시작하지 않았습니다. 조사 완료 뒤 다시 시도해 주세요.", ephemeral: true });
       return;
     }
     if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id) && !deps?.workflow?.isOwner(interaction.user.id)) {
@@ -534,8 +540,8 @@ export async function handleContestPlanButton(
     const vote = await findContestVote(voteId).catch(() => null);
     if (vote) await interaction.message.edit({
       embeds: [contestVoteEmbed(vote, vote.voterIds.length, vote.majority ?? 1, vote.finalized, vote.planningStatus)],
-      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus,
-        Boolean(deps?.schedule?.get(vote.guildId, vote.id, interaction.user.id))),
+      components: contestVoteComponents(vote.id, vote.applicationUrl || vote.homepage || vote.url, vote.finalized, vote.planningStatus,
+        Boolean(deps?.schedule?.get(vote.guildId, vote.id, interaction.user.id)), false, vote.homepage),
     }).catch(() => undefined);
   } finally {
     processingPlans.delete(voteId);
@@ -560,8 +566,8 @@ export async function ensureContestApplicationButtons(
     const hasApplicationButton = message?.components.some((row) => "components" in row
       && row.components.some((component) => "customId" in component && component.customId === `contest_apply:${vote.id}`));
     if (!message || hasApplicationButton) continue;
-    await message.edit({ components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized,
-      vote.planningStatus, ownerIds.some((ownerId) => Boolean(schedule.get(vote.guildId, vote.id, ownerId)))) });
+    await message.edit({ components: contestVoteComponents(vote.id, vote.applicationUrl || vote.homepage || vote.url, vote.finalized,
+      vote.planningStatus, ownerIds.some((ownerId) => Boolean(schedule.get(vote.guildId, vote.id, ownerId))), false, vote.homepage) });
     updated += 1;
   }
   return updated;
@@ -595,14 +601,15 @@ export async function handleContestApplicationButton(
         : undefined);
     const registered = deps.store.register({
       guildId: contest.guildId, contestId: contest.id, ownerId: interaction.user.id,
-      title: contest.title, url: contest.homepage || contest.url, host: contest.host,
+      title: contest.title, url: contest.applicationUrl || contest.homepage || contest.url, host: contest.host,
       deadlineDate, deadlineAt: contest.deadlineAt,
     });
     const channel = await ensureSharedScheduleChannel(interaction.guild);
     await refreshSharedSchedulePanel(channel, deps.store);
     await interaction.message.edit({
       embeds: [contestVoteEmbed(contest, contest.voterIds.length, contest.majority ?? 1, contest.finalized, contest.planningStatus)],
-      components: contestVoteComponents(contest.id, contest.homepage || contest.url, contest.finalized, contest.planningStatus, true),
+      components: contestVoteComponents(contest.id, contest.applicationUrl || contest.homepage || contest.url, contest.finalized,
+        contest.planningStatus, true, false, contest.homepage),
     }).catch(() => undefined);
     await interaction.editReply(`✅ **${registered.title}** 지원 일정을 등록했습니다.\n${registered.deadlineDate ? `마감: **${registered.deadlineDate}**` : "마감 날짜는 확인이 필요합니다."}\n공용 <#${channel.id}> 달력에 반영했습니다.`);
   } catch (error) {

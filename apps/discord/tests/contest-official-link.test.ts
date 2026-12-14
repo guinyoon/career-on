@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contestInfoEmbed } from "../src/services/contest-feed.js";
+import { contestInfoEmbed, contestVoteComponents } from "../src/services/contest-feed.js";
 import { listActiveItContests } from "../src/services/contests.js";
 
 async function withContestPages(detailHtml: string, run: () => Promise<void>): Promise<void> {
@@ -54,4 +54,44 @@ test("aggregator-only contest cards do not label a third-party listing as an off
   assert.ok(linkField);
   assert.match(linkField.value, /공식 원문 확인 필요/);
   assert.match(linkField.value, /링커리어/);
+});
+
+test("researched contest cards show source caveat, cited facts, unknowns, and both direct URLs", () => {
+  const embed = contestInfoEmbed({
+    title: "지역 공공서비스 개선 아이디어 공모전",
+    url: "https://linkareer.com/activity/123",
+    sources: ["링커리어"],
+    homepage: "https://organizer.example/notice",
+    applicationUrl: "https://organizer.example/apply",
+    target: "대한민국 국민 (근거: https://organizer.example/notice § 참가 자격)",
+    deadlineDate: "2027-01-20",
+    submissionDetails: [
+      "AI 공식자료 조사 요약 · 공식 사이트 소유와 주장 진위는 자동 증명되지 않으므로 접수 전 원문을 직접 확인하세요.",
+      "평가기준: 확인 필요",
+      "공고 링크 (조사 결과): <https://organizer.example/notice>",
+      "세부 조사 기록 ".repeat(250),
+    ].join("\n"),
+    status: "AI 조사 결과 · 원문 확인 필요",
+    researchDigest: "a".repeat(64),
+  });
+  const detailsField = embed.data.fields?.find((field) => field.name === "제출 방법 및 제출물");
+  assert.ok(detailsField);
+  assert.match(detailsField.value, /공식 사이트 소유와 주장 진위는 자동 증명되지 않으므로/u);
+  assert.match(detailsField.value, /평가기준: 확인 필요/u);
+  assert.match(detailsField.value, /https:\/\/organizer\.example\/notice/u);
+  assert.ok(embed.data.fields?.find((field) => field.name.startsWith("접수 페이지"))?.value.includes("https://organizer.example/apply"));
+  assert.ok(embed.data.fields?.find((field) => field.name.includes("원문 링크"))?.value.includes("https://organizer.example/notice"));
+  assert.match(embed.data.fields?.find((field) => field.name === "참가 자격")?.value ?? "", /근거/u);
+  const row = contestVoteComponents("vote-id", "https://organizer.example/apply", false, undefined, false, false, "https://organizer.example/notice")[0]!;
+  assert.deepEqual(row.components.filter((component) => "url" in component.data).map((component) => component.data.url),
+    ["https://organizer.example/apply", "https://organizer.example/notice"]);
+});
+
+test("long application URLs remain visible in the card and are omitted from incompatible link buttons", () => {
+  const longUrl = `https://organizer.example/apply/${"a".repeat(580)}`;
+  const embed = contestInfoEmbed({ title: "링크 길이 점검", url: "https://list.example/1", sources: ["링커리어"],
+    applicationUrl: longUrl, researchDigest: "a".repeat(64) });
+  assert.ok(embed.data.fields?.find((field) => field.name.startsWith("접수 페이지"))?.value.includes(longUrl));
+  const row = contestVoteComponents("vote-id", longUrl, false)[0]!;
+  assert.equal(row.components.some((component) => "url" in component.data), false);
 });

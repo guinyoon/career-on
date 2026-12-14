@@ -1,5 +1,11 @@
 ### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
 
+- [피드 조사 연동 · 로컬 후보] collector·backend ledger·Gmail·대상별 피드·전체 재게시·수동 추가의 공통 피드 경로에 구조화 조사 outbox gate를 연결했다. 현재 revision digest, KST canonical 마감, 자격/제출물/범위 조건을 만족한 조사 결과만 노출하고, 설정이 없거나 enqueue/resolver 오류·stale digest·불확실 사항이 있으면 모든 원문 후보를 보류한다. 조사 완료 시 피드를 즉시 갱신하고 기존 카드를 source identity로 수정한다. 모든 기획 버튼은 현재 dossier와 카드 digest가 일치할 때만 시작한다. 모델이 보고한 주최기관은 확인된 host로 기록하지 않는다.
+- [입력·중복·표시] Gmail 후보를 게시 전에 durable outbox에 기록하고 공유 피드로 재진입시킨다. 재시작 시 이메일 후보는 현재 프롬프트 revision으로 다시 관찰한다. 이전 prompt digest 및 낡은 listing URL 별칭의 dossier 재사용도 차단한다. 공고 URL과 접수 URL은 각각 카드 필드/버튼으로 분리하고 긴 조사 텍스트에 접수 링크가 잘리지 않게 우선 배치한다. 512자를 넘는 URL은 Discord link button에서 빼되 카드 링크 필드에는 남긴다.
+- [표시·한계] 카드에는 조사 사실·인용·확인 필요 항목과 원문 직접 확인 경고가 표시된다. URL·인용을 구조적으로 검사해도 사이트 소유 및 사실 진위가 자동 증명되지 않는다. aggregator 첨부는 공식 첨부로 승격하지 않는다. v3 프롬프트로 바뀐 이전 dossier는 재조사 대상으로 취급한다.
+- [회귀·검증] collector/ledger fail-closed, Gmail durable replay, 오래된 revision, 개별 URL 필드 및 장문 링크 동작을 포함해 Discord 테스트 605/605, typecheck/build, `program:check`(125 items), `git diff --check` 통과. 독립 재리뷰에서 ledger·Gmail·old alias의 우회 경로를 다시 확인해 추가 차단점이 없었다. 최신 코드 commit `8141f1b`에 대한 PR #134 CI도 통과했다. Startup backlog 재큐잉 자체의 end-to-end 실행은 아직 서버에서 검증하지 않았다.
+- [운영 차단] PR merge와 실운영 반영은 아직 안 했다. SSH 연결 시 현재 alias의 host-key 검증이 실패했으므로 확인 절차를 우회하지 않았고, Guinyoon의 별도 SSH 인증 거부도 여전히 미해결이다. 따라서 실서버 동작·양 봇 동일 digest 승인·공식 원문 진실성은 미검증이며 A–Z 자동화 완료라 하지 않는다. 공식 공모전 접수·외부 공개 게시·공통 승인 전 Gmail 발송은 실행하지 않았다.
+
 - [저장소/변경 보호] 원본 저장소의 기존 사용자 변경사항은 건드리지 않고 clean worktree에서 작업했다. PR #129(연구 outbox 실패·미확인 공고 보류), #130(오래된 범위 이탈 카드의 기획 버튼 재검사), #131(구조화 조사 결과 schema), #132(프롬프트 revision binding 및 승격 적격성 parser)를 `develop`에 반영했다. 각 PR CI 통과를 확인했다.
 - [실제 확인] Iseol 운영 서버에서 collector가 1,191개 후보를 내고 7개 출처 중 0 실패·2 부분 오류를 기록한 것을 확인했다. 조사 outbox 3건이 모두 Codex workflow를 거쳐 dossier를 만들었고, 연구 outbox/role-task SQLite `quick_check`는 `ok`였다. 실제 결과 텍스트나 개인정보는 출력하지 않았다. live Discord의 만료 공고는 `마감`으로 갱신되고 기획/지원 버튼이 비활성화되는 것도 확인했다.
 - [최신 반영] PR #132 merge `b3087d84eb92ecc26661cd3d687ce7e0cb34d7e6`의 archive를 별도 release에 구성했다. 서버에서 `npm ci`/production audit(취약점 0)/Discord typecheck/build 및 조사 outbox·공식 결과·계획 테스트를 통과시킨 뒤 Iseol PM2를 해당 release로 교체했다. PM2 `online`, restart 0, script/cwd 확인. 운영 `.env`와 `data` symlink는 종전 외부 저장 위치를 유지했다.

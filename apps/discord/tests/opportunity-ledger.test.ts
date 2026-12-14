@@ -7,12 +7,15 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Contest } from "../src/services/contests.js";
+import { promoteResearchedContest } from "../src/services/contest-research-promotion.js";
+import type { OfficialContestResearchResult } from "../src/services/official-contest-research-result.js";
 import { contestAudienceFeedKeys } from "../src/services/contest-audience-feed.js";
 import { gmailContestIntakeStatus } from "../src/services/gmail-contest-intake.js";
 import {
   DEFAULT_CONTEST_LEDGER_API_URL,
   describeContestSyncOutcome,
   contestPublicationHoldReason,
+  configureContestResearchFeedGate,
   isContestAutoCollectorEnabled,
   loadContestFeedListings,
   resolveContestFeedSource,
@@ -233,15 +236,15 @@ test("collector mode keeps the title key; ledger mode keys by listing and fails 
   const collected = [{ ...listing("SW 해커톤", "https://www.wevity.com/?ix=1"), submissionDetails: "실행 앱과 소스코드 제출", deadlineDate: "2026-12-20" }];
   const collector = await loadContestFeedListings({}, { collect: async () => collected });
   assert.equal(collector.source, "collector");
-  assert.deepEqual(collector.contests.map((contest) => contest.title), ["SW 해커톤"]);
-  assert.deepEqual(collector.keysOf(collector.contests[0]!), ["sw해커톤"]);
+  assert.deepEqual(collector.contests, [], "raw collector leads are never public without a research resolver");
+  assert.equal(collector.heldForResearchCount, 1);
 
   const env = { CONTEST_FEED_SOURCE: "ledger", CONTEST_LEDGER_EXPORT_PATH: "ledger.json" };
   const now = () => new Date("2026-12-02T01:00:00Z");
   const ledger = await loadContestFeedListings(env, { readText: async () => JSON.stringify(ledgerExport()), now });
   assert.equal(ledger.source, "ledger");
-  assert.equal(ledger.contests[0]?.period, "2026-12-20 18:00");
-  assert.equal(ledger.contests[0]?.status, "접수중");
+  assert.deepEqual(ledger.contests, [], "ledger candidates also require structured official research");
+  assert.equal(ledger.heldForResearchCount, 1);
   assert.equal(ledger.unknownDeadlineCount, 0);
 
   await assert.rejects(loadContestFeedListings(env, { readText: async () => { throw new Error("ENOENT"); }, now }), /ENOENT/);
@@ -256,7 +259,7 @@ test("known expired notices are withheld from both collector and ledger feeds wi
     { ...listing("여유 있는 SW 해커톤", "https://example.org/future"), field: "소프트웨어", submissionDetails: "실행 앱과 코드", deadlineDate: "2026-12-17" },
     { ...listing("마감일 미확인 SW 공모전", "https://example.org/unknown-deadline"), field: "소프트웨어", submissionDetails: "실행 앱과 코드" },
   ];
-  const collector = await loadContestFeedListings({}, { collect: async () => collected, now });
+  const collector = await loadContestFeedListings({}, { collect: async () => collected, now, resolveResearchedCandidate: (contest) => contest });
   assert.deepEqual(collector.contests.map(({ title }) => title), ["여유 있는 SW 해커톤"]);
   assert.equal(collector.expiredCount, 1);
   assert.equal(collector.unknownDeadlineCount, 1);
@@ -301,10 +304,61 @@ test("official research handoff queues uncertain deadlines and requirements but 
   ];
   let handedOff: readonly typeof collected[number][] = [];
   const feed = await loadContestFeedListings({}, { collect: async () => collected, now, onCollectedCandidates: (items) => { handedOff = items; } });
-  assert.deepEqual(feed.contests.map(({ title }) => title), ["적합한 SW 기획 해커톤"]);
+  assert.deepEqual(feed.contests, [], "the observer alone cannot authorize publication");
+  assert.equal(feed.heldForResearchCount, 6);
   assert.deepEqual(handedOff.map(({ title }) => title), [
     "적합한 SW 기획 해커톤", "마감된 SW 공모전", "마감 임박 SW 해커톤", "마감일 미확인", "제출물 미확인", "출처 간 제출요건 충돌",
   ]);
+});
+
+test("collector feed holds unresearched cards and promotes a completed structured result on the next poll", async () => {
+  const now = () => new Date("2026-12-15T09:00:00.000Z");
+  const candidate = { ...listing("지역 데이터 활용 아이디어 공모전", "https://wevity.com/contest/43"), field: "정책",
+    submissionDetails: "아이디어 제안서 제출", deadlineDate: "2027-01-20" };
+  const digest = "a".repeat(64);
+  const citation = { url: "https://organizer.example/notice", sourceType: "official_notice" as const, section: "공고 본문" };
+  const applicationCitation = { url: "https://organizer.example/apply", sourceType: "official_application" as const, section: "접수 안내" };
+  const verified = (value: string, citations = [citation]) => ({ status: "verified" as const, value, citations });
+  const unknown = { status: "unknown" as const, value: null, citations: [] };
+  const result: OfficialContestResearchResult = {
+    schemaVersion: 1, revisionDigest: digest, outcome: "sources_found", title: candidate.title, organizer: "공공기관",
+    officialNoticeUrl: citation.url, applicationUrl: applicationCitation.url,
+    facts: { eligibility: verified("대한민국 국민"), deadline: verified("2027-01-20"), rubric: unknown,
+      deliverables: verified("아이디어 제안서", [applicationCitation]), specifications: unknown },
+    scope: { decision: "planning_only", rationale: "기획서만 제출", citations: [citation] },
+    unknowns: ["평가기준 확인 필요", "분량·규격 확인 필요"],
+  };
+  let observationCompleted = false;
+  const handoff = (items: readonly Contest[]) => { assert.deepEqual(items, [candidate]); observationCompleted = true; };
+  const held = await loadContestFeedListings({}, { collect: async () => [candidate], now, onCollectedCandidates: handoff,
+    resolveResearchedCandidate: () => { assert.equal(observationCompleted, true); return undefined; } });
+  assert.deepEqual(held.contests, []);
+
+  observationCompleted = false;
+  const promoted = await loadContestFeedListings({}, { collect: async () => [candidate], now, onCollectedCandidates: handoff,
+    resolveResearchedCandidate: (current) => { assert.equal(observationCompleted, true); return promoteResearchedContest(current, { result, revisionDigest: digest }); } });
+  assert.equal(promoted.contests.length, 1);
+  assert.equal(promoted.contests[0]?.homepage, citation.url);
+  assert.equal(promoted.contests[0]?.target, "대한민국 국민");
+  assert.match(promoted.contests[0]?.submissionDetails ?? "", /접수 페이지.*organizer\.example\/apply/u);
+});
+
+test("shared feed gate replays durable Gmail candidates only through current-research resolution", async () => {
+  const emailCandidate = { ...listing("이메일 접수 SW 기획 공모전", "https://mail.example/notice", "이메일"),
+    field: "소프트웨어", submissionDetails: "기획 제안서 제출", deadlineDate: "2027-01-20" };
+  let resolved = 0;
+  configureContestResearchFeedGate({
+    observe: () => undefined,
+    listCandidates: () => [emailCandidate],
+    resolve: (candidate) => { resolved += 1; return { ...candidate, homepage: "https://organizer.example/notice", applicationUrl: "https://organizer.example/apply", researchDigest: "a".repeat(64) }; },
+  });
+  try {
+    const feed = await loadContestFeedListings({}, { collect: async () => [], now: () => new Date("2026-12-15T00:00:00Z") });
+    assert.equal(feed.contests.length, 1);
+    assert.equal(feed.contests[0]?.sources[0], "이메일");
+    assert.equal(feed.contests[0]?.researchDigest, "a".repeat(64));
+    assert.equal(resolved, 1);
+  } finally { configureContestResearchFeedGate(undefined); }
 });
 
 test("contest scope gate publishes idea-only and software deliverables but holds excluded or unclear notices", async () => {
@@ -319,7 +373,7 @@ test("contest scope gate publishes idea-only and software deliverables but holds
       scopeDecision: { kind: "needs_review", reasonCode: "conflicting_source_requirements" } },
     { ...listing("청년 정책 공모전", "https://example.org/unknown"), field: "정책", deadlineDate: "2026-12-20" },
   ];
-  const feed = await loadContestFeedListings({}, { collect: async () => collected });
+  const feed = await loadContestFeedListings({}, { collect: async () => collected, resolveResearchedCandidate: (contest) => contest });
   assert.deepEqual(feed.contests.map((contest) => contest.title), ["지역 복지 아이디어 공모전", "청년 AI 해커톤"]);
   assert.deepEqual(feed.excludedByScope, [
     { reasonCode: "conflicting_source_requirements", count: 1 },
@@ -374,9 +428,13 @@ test("HTTP ledger client sends the bearer token, checks run freshness and fails 
   const view = { ...ledgerExport(), generatedAt: "2026-12-02T09:59:00.000Z", latestRunAt: "2026-12-02T00:00:00.000Z" };
   const ok = await loadContestFeedListings(httpEnv(token), { fetch: reply(200, view), now });
   assert.equal(ok.source, "ledger");
-  assert.deepEqual(ok.contests.map((c) => c.title), ["A 아이디어 공모전"]);
+  assert.deepEqual(ok.contests, [], "ledger rows cannot bypass official research when no resolver is configured");
+  assert.equal(ok.heldForResearchCount, 1);
+  const researched = await loadContestFeedListings(httpEnv(token), { fetch: reply(200, view), now,
+    resolveResearchedCandidate: (contest) => ({ ...contest, researchDigest: "a".repeat(64), submissionDetails: "기획 제안서 제출" }) });
+  assert.deepEqual(researched.contests.map((c) => c.title), ["A 아이디어 공모전"]);
   assert.equal(ok.unknownDeadlineCount, 0);
-  assert.equal(ok.canReportNoNewPostings, true);
+  assert.equal(ok.canReportNoNewPostings, false, "held candidates prevent a clean-no-postings claim");
   assert.deepEqual(calls[0], { url: "http://127.0.0.1:5186/v1/candidates/ledger", auth: "Bearer " + token });
 
   // A fresh view of an old run is stale: the API always answers "now", the collection chain may have stopped.
@@ -449,7 +507,11 @@ test("collector batches → POST /v1 → backend ledger → GET /v1 feed (real H
   assert.equal(resent.headers.get("idempotent-replayed"), "true");
 
   const env = httpEnv(readToken, { CONTEST_LEDGER_API_URL: baseUrl });
-  const feed = await loadContestFeedListings(env, { now: () => new Date(observedAt.getTime() + 60_000) });
+  const unresearched = await loadContestFeedListings(env, { now: () => new Date(observedAt.getTime() + 60_000) });
+  assert.equal(unresearched.contests.length, 0, "the backend ledger is an input source, not proof of official research");
+  assert.equal(unresearched.heldForResearchCount, 2);
+  const feed = await loadContestFeedListings(env, { now: () => new Date(observedAt.getTime() + 60_000),
+    resolveResearchedCandidate: (contest) => ({ ...contest, researchDigest: "a".repeat(64) }) });
   assert.deepEqual(feed.contests.map((c) => c.title), ["고등학생 SW 해커톤", "고등학생 SW 해커톤"]);
   assert.equal(feed.unknownDeadlineCount, 0);
   assert.deepEqual(feed.incompleteSources, ["iseol.collector.allcon"]);

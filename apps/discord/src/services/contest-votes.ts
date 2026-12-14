@@ -29,8 +29,10 @@ export type ContestVote = {
   submissionDetails?: string;
   recommendationReason?: string;
   homepage?: string;
+  applicationUrl?: string;
   attachments?: ContestAttachment[];
   status?: string;
+  researchDigest?: string;
   eligibleVoterIds?: string[];
   majority?: number;
   voterIds: string[];

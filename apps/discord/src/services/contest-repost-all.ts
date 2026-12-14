@@ -99,14 +99,14 @@ async function resolveEligibleVoterIds(channel: TextChannel): Promise<string[]> 
 async function publishContest(channel: TextChannel, contest: Contest, eligibleVoterIds: string[]): Promise<void> {
   const voteId = createContestVoteId();
   const majority = majorityOf(eligibleVoterIds.length);
-  const contestLink = contest.homepage || contest.url;
+  const contestLink = contest.applicationUrl || contest.homepage || contest.url;
   const createdAt = new Date().toISOString();
   const renderedDate = seoulDateKey();
   const contestWithDeadline = resolveContestDeadline({ ...contest, createdAt });
 
   const message = await channel.send({
     embeds: [contestVoteEmbed(contestWithDeadline, 0, majority, false)],
-    components: contestVoteComponents(voteId, contestLink, false),
+    components: contestVoteComponents(voteId, contestLink, false, undefined, false, false, contest.homepage),
   });
 
   await saveContestVote({
@@ -127,6 +127,9 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
     totalPrize: contest.totalPrize,
     firstPrize: contest.firstPrize,
     homepage: contest.homepage,
+    applicationUrl: contest.applicationUrl,
+    submissionDetails: contest.submissionDetails,
+    researchDigest: contest.researchDigest,
     attachments: contest.attachments,
     status: contest.status,
     eligibleVoterIds,

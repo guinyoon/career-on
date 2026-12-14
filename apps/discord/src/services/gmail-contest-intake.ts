@@ -215,13 +215,14 @@ async function saveState(state: IntakeState): Promise<void> {
 
 export async function processGmailContestCandidate(input: {
   contest: Contest | null;
-  publish: (contest: Contest) => Promise<{ published: number; duplicate: number }>;
+  publish: (contest: Contest) => Promise<{ published: number; duplicate: number; held?: boolean }>;
   observePublished?: (contest: Contest) => void;
-}): Promise<"invalid" | "duplicate" | "published"> {
+}): Promise<"invalid" | "queued" | "duplicate" | "published"> {
   if (!input.contest) return "invalid";
-  const result = await input.publish(input.contest);
-  if (result.published <= 0) return "duplicate";
   input.observePublished?.(input.contest);
+  const result = await input.publish(input.contest);
+  if (result.held) return "queued";
+  if (result.published <= 0) return "duplicate";
   return "published";
 }
 
@@ -266,7 +267,11 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
       processed.add(key);
       continue;
     }
-    await processGmailContestCandidate({ contest, publish: (item) => publishManualContestIntake(client, item), observePublished });
+    const outcome = await processGmailContestCandidate({ contest, publish: (item) => publishManualContestIntake(client, item), observePublished });
+    if (outcome === "queued" && !observePublished) {
+      console.warn("Gmail contest intake held · official-research queue unavailable; message remains pending");
+      continue;
+    }
     processed.add(key);
     state.processed = [...processed];
     await saveState(state);

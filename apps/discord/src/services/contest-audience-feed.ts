@@ -205,14 +205,14 @@ async function publishContest(
 ): Promise<void> {
   const majority = majorityOf(eligibleVoterIds.length);
   const voteId = createContestVoteId();
-  const contestLink = contest.homepage || contest.url;
+  const contestLink = contest.applicationUrl || contest.homepage || contest.url;
   const createdAt = new Date().toISOString();
   const renderedDate = seoulDateKey();
   const contestWithDeadline = resolveContestDeadline({ ...contest, createdAt });
 
   const message = await channel.send({
     embeds: [contestVoteEmbed(contestWithDeadline, 0, majority, false)],
-    components: contestVoteComponents(voteId, contestLink, false),
+    components: contestVoteComponents(voteId, contestLink, false, undefined, false, false, contest.homepage),
   });
 
   await saveContestVote({
@@ -233,6 +233,9 @@ async function publishContest(
     totalPrize: contest.totalPrize,
     firstPrize: contest.firstPrize,
     homepage: contest.homepage,
+    applicationUrl: contest.applicationUrl,
+    submissionDetails: contest.submissionDetails,
+    researchDigest: contest.researchDigest,
     attachments: contest.attachments,
     status: contest.status,
     eligibleVoterIds,
@@ -256,7 +259,7 @@ async function refreshContestDeadlineCards(channel: TextChannel): Promise<void> 
       if (!alreadyClosed || !message.embeds[0]?.title?.startsWith("⏰ 마감 · ")) {
         await message.edit({
           embeds: [deadlineReminderEmbed(resolved, majority)],
-          components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true),
+          components: contestVoteComponents(vote.id, vote.applicationUrl || vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true, vote.homepage),
         });
         await updateContestVote(vote.id, { deadlineLastRenderedDate: today });
       }
@@ -269,7 +272,7 @@ async function refreshContestDeadlineCards(channel: TextChannel): Promise<void> 
     const majority = vote.majority ?? majorityOf(vote.eligibleVoterIds?.length ?? 0);
     await message.edit({
       embeds: [contestVoteEmbed(resolved, vote.voterIds.length, majority, vote.finalized, vote.planningStatus)],
-      components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus),
+      components: contestVoteComponents(vote.id, vote.applicationUrl || vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, false, vote.homepage),
     });
 
     if (resolved.deadlineDate && refreshDeadline) await updateContestVote(vote.id, {

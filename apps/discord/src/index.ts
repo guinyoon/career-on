@@ -10,7 +10,7 @@ import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestListCommand } from "./commands/contest-list.js";
 import { ensureContestApplicationButtons, handleContestApplicationButton, handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
 import { handleScheduleCommand } from "./commands/schedule.js";
-import { findContestFeed } from "./services/contest-feed.js";
+import { configureContestResearchFeedGate, findContestFeed, syncAllContestFeeds } from "./services/contest-feed.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { GPTDiscordAdapter } from "./commands/gpt.js";
@@ -90,6 +90,8 @@ import { OctokitProjectGitHubIssueWritePort, ProjectGitHubIssueDraftService, SQL
 import { buildProjectGitHubResearchContext, SQLiteProjectGitHubFindingStore } from "./services/project-github-findings.js";
 import { createRoleTaskCoordinatorIfEnabled, startRoleTaskWorkerIfEnabled } from "./services/role-task-runtime.js";
 import { ContestResearchOutbox } from "./services/contest-research-outbox.js";
+import { promoteResearchedContest } from "./services/contest-research-promotion.js";
+import type { Contest } from "./services/contests.js";
 import { createRoleTaskGptHandlers } from "./services/role-task-gpt-handlers.js";
 import { RoleTaskCodexRouter } from "./services/role-task-codex-router.js";
 import { RoleTaskCodexWorkflowRouter } from "./services/role-task-codex-workflow-router.js";
@@ -117,6 +119,34 @@ const contestResearchOutbox = process.env.CONTEST_CODEX_RESEARCH_ENABLED?.trim()
   && roleTaskCoordinator && iseolCodexWorkflowHandler && modelOwnerIds.size > 0
   ? new ContestResearchOutbox(process.env.CONTEST_RESEARCH_OUTBOX_DATABASE?.trim() || "data/contest-research-outbox.sqlite", roleTaskCoordinator.ledger)
   : undefined;
+const observeContestResearchCandidates = contestResearchOutbox ? (contests: readonly Contest[]) => {
+  contestResearchOutbox.observe(contests, { ownerId: [...modelOwnerIds][0]! });
+} : undefined;
+const resolveResearchedContest = contestResearchOutbox ? (contest: Contest) => {
+  const promotion = contestResearchOutbox.getPromotion(contest.url);
+  return promotion ? promoteResearchedContest(contest, promotion) : undefined;
+} : undefined;
+configureContestResearchFeedGate(contestResearchOutbox && observeContestResearchCandidates && resolveResearchedContest ? {
+  observe: observeContestResearchCandidates,
+  resolve: resolveResearchedContest,
+  listCandidates: () => contestResearchOutbox.listCurrentEmailCandidates(),
+} : undefined);
+if (contestResearchOutbox && modelOwnerIds.size > 0) {
+  try { contestResearchOutbox.observe(contestResearchOutbox.listCurrentEmailCandidates(), { ownerId: [...modelOwnerIds][0]! }); }
+  catch (error) { console.warn("Contest research backlog refresh failed", safeErrorType(error)); }
+}
+let contestFeedRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+const scheduleContestFeedRefresh = () => {
+  if (contestFeedRefreshTimer) return;
+  contestFeedRefreshTimer = setTimeout(() => {
+    contestFeedRefreshTimer = undefined;
+    if (client.isReady() && observeContestResearchCandidates && resolveResearchedContest) {
+      void syncAllContestFeeds(client, observeContestResearchCandidates, resolveResearchedContest)
+        .catch(() => console.error("Contest feed research refresh failed"));
+    }
+  }, 1_000);
+  contestFeedRefreshTimer.unref?.();
+};
 const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_DEBATE_ENABLED === "true" && modelOwnerIds.size > 0
   ? new RoleTaskDebateApplication({ client, botUserIds: { iseol: config.discordClientId, guinyoon: config.guinyoonDiscordClientId },
     ownerIds: modelOwnerIds, resolveOwner: (userId) => modelOwnerIds.has(userId), roleTasks: roleTaskCoordinator.ledger,
@@ -124,12 +154,16 @@ const roleTaskDebateApplication = roleTaskCoordinator && process.env.ROLE_TASK_D
   : undefined;
 if (roleTaskDebateApplication && roleTaskCoordinator) {
   roleTaskCoordinator.apiOptions.onSettled = async (task) => {
-    contestResearchOutbox?.acceptTaskResult(task);
+    const stored = contestResearchOutbox?.acceptTaskResult(task) ?? false;
+    if (stored && task.state === "completed" && task.payload.purpose === "research") scheduleContestFeedRefresh();
     await roleTaskDebateApplication.onRoleTaskSettled(task);
   };
   roleTaskCoordinator.apiOptions.handleDebateCommand = (role, command) => roleTaskDebateApplication.handleRemoteCommand(role, command);
 } else if (roleTaskCoordinator && contestResearchOutbox) {
-  roleTaskCoordinator.apiOptions.onSettled = (task) => { contestResearchOutbox.acceptTaskResult(task); };
+  roleTaskCoordinator.apiOptions.onSettled = (task) => {
+    const stored = contestResearchOutbox.acceptTaskResult(task);
+    if (stored && task.state === "completed" && task.payload.purpose === "research") scheduleContestFeedRefresh();
+  };
 }
 const chatgptProfiles = { iseol: "iseol", guinyoon: "guinyoon" } as const;
 const gptAdapter = new GPTDiscordAdapter(chatgptClient, modelOwnerIds, (interaction) =>
@@ -345,9 +379,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   startWebhookServer(client, mobileOps?.apiOptions, roleTaskCoordinator?.apiOptions);
   if (roleTaskCoordinator) console.log("Role task coordinator enabled · HTTP bind remains loopback by default");
   if (roleTaskWorker.enabled) console.log("Outbound role task worker enabled · role=iseol");
-  startContestFeedPolling(client, undefined, contestResearchOutbox ? (contests) => {
-    contestResearchOutbox.observe(contests, { ownerId: [...modelOwnerIds][0]! });
-  } : undefined);
+  startContestFeedPolling(client, undefined, observeContestResearchCandidates, resolveResearchedContest);
   startGmailContestIntakePolling(client, process.env, contestResearchOutbox ? (contest) => {
     contestResearchOutbox.observe([contest], { ownerId: [...modelOwnerIds][0]! });
   } : undefined);
@@ -637,6 +669,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleContestPlanButton(interaction, projectWorkflowStore ? {
         workflow: { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) },
         schedule: contestScheduleStore,
+        researchPromotionRequired: true,
+        getResearchPromotionDigest: (url: string) => contestResearchOutbox?.getPromotion(url)?.revisionDigest,
         ...(config.projectWorkflowRepository ? { github: { service: projectGitHubReviewService, repository: config.projectWorkflowRepository } } : {}),
       } : undefined);
       return;
