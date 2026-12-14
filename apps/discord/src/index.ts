@@ -328,7 +328,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   }, onError: (code) => console.warn(`Role task worker retry: ${code}`) });
   if (projectWorkflowWorker) {
     const controller = new AbortController();
-    void projectWorkflowWorker.run(controller.signal).catch(() => console.warn("Project workflow worker stopped"));
+  void projectWorkflowWorker.run(controller.signal).catch((error) => console.warn("Project workflow worker stopped", safeErrorType(error)));
     console.log("Project workflow worker enabled · explicit owner plan/development gates remain active");
   }
   startWebhookServer(client, mobileOps?.apiOptions, roleTaskCoordinator?.apiOptions);

@@ -5,6 +5,7 @@ import {
   type ProjectWorkflowStage,
   type ProjectWorkflowStepResult,
 } from "./project-workflow.js";
+import { safeErrorType } from "./safe-error.js";
 
 export type ProjectWorkflowStepHandler = (
   workflow: ProjectWorkflow,
@@ -116,7 +117,15 @@ export class ProjectWorkflowWorker {
 
   async run(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
-      const result = await this.processNext();
+      let result: ProjectWorkflowRunResult;
+      try {
+        result = await this.processNext();
+      } catch (error) {
+        if (signal.aborted) break;
+        console.warn("Project workflow worker iteration failed", safeErrorType(error));
+        await delay(this.idleDelayMs, signal);
+        continue;
+      }
       if (result.status !== "idle") continue;
       await delay(this.idleDelayMs, signal);
     }

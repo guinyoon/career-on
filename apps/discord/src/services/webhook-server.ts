@@ -18,6 +18,7 @@ import { GitHubScheduleSyncService } from "./github-schedule-sync.js";
 import { GitHubDeliveryStore, deliveryRetentionMs, shouldReviewPullRequestAction, verifyGitHubSignature } from "./github-webhook.js";
 import { DEFAULT_DELIVERY_DATABASE, resolveDeliveryRetentionDays } from "./github-webhook-operations.js";
 import { refreshProjectHubForProject } from "./project-experience/project-hub.js";
+import { safeErrorType } from "./safe-error.js";
 import { GeminiReviewProvider } from "./review/gemini-review-provider.js";
 import { GitHubReviewService } from "./review/github-review.js";
 import { createMobileCommandApi, type MobileCommandApiOptions } from "./mobile-command-api.js";
@@ -223,13 +224,13 @@ export async function pollAllProjects(
   for (const project of projects) {
     if (figma) {
       try { await pollProjectVersions(client, figma, project); }
-      catch (error) { console.error(`Figma 버전 확인 실패 (${project.name})`, error); }
+      catch (error) { console.error("Figma version poll failed", safeErrorType(error)); }
       try { await pollProjectComments(client, figma, project); }
-      catch (error) { console.error(`Figma 댓글 확인 실패 (${project.name})`, error); }
+      catch (error) { console.error("Figma comment poll failed", safeErrorType(error)); }
     }
     if (notion) {
       try { await pollProjectNotion(client, notion, project); }
-      catch (error) { console.error(`Notion 수정 확인 실패 (${project.name})`, error); }
+      catch (error) { console.error("Notion poll failed", safeErrorType(error)); }
     }
   }
   return { skipped };
@@ -364,7 +365,7 @@ async function handleGoogleOAuthCallback(client: Client, req: IncomingMessage, r
     console.log(`Google Calendar OAuth 연결 완료 (${project.name}/${session.userId})`);
     htmlResponse(res, 200, "✅ Google Calendar 연결 완료", "Calendar가 프로젝트에 연결되었습니다. Discord로 돌아가면 바로 사용할 수 있습니다.");
   } catch (error) {
-    console.error("Google Calendar OAuth callback 실패", error);
+    console.error("Google Calendar OAuth callback failed", safeErrorType(error));
     htmlResponse(res, 500, "연결 실패", "Google Calendar 연결에 실패했습니다. Discord에서 다시 시도하거나 관리자에게 문의해주세요.");
   }
 }

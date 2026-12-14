@@ -62,6 +62,25 @@ test("project workflow creation is idempotent and starts research automatically"
   assert.equal(first.version, 3);
 }));
 
+test("project workflow worker keeps polling after a transient claim failure", async () => withStore(async (store) => {
+  const originalClaimNext = store.claimNext.bind(store);
+  let attempts = 0;
+  store.claimNext = ((...args: Parameters<typeof store.claimNext>) => {
+    attempts++;
+    if (attempts === 1) throw new Error("transient failure with private details");
+    return originalClaimNext(...args);
+  }) as typeof store.claimNext;
+  const worker = new ProjectWorkflowWorker(store, {}, { idleDelayMs: 50 });
+  const controller = new AbortController();
+  const stop = setTimeout(() => controller.abort(), 125);
+  try {
+    await assert.doesNotReject(worker.run(controller.signal));
+    assert.ok(attempts >= 2, `expected recovery polling, got ${attempts} attempt(s)`);
+  } finally {
+    clearTimeout(stop);
+  }
+}));
+
 test("a legacy plan starts one stable rubric-based run while other workflow states keep their key", () => {
   const legacy = { status: "awaiting_owner", stage: "plan_approval", planningQuality: undefined } as ProjectWorkflow;
   assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
