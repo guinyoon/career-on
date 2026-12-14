@@ -44,6 +44,7 @@ test("final plan publication separates the two attachments and repairs legacy sc
 });
 
 test("discussion checkpoints attribute peer review to each bot without including final plan text", () => {
+  const longReviewEvidence = "공식 근거 확인 필요 ".repeat(60);
   const workflow = {
     id: "workflow", version: 22,
     transitions: [{ eventId: "workflow:debate:v21", from: "debate", to: "debate", outputRef: "checkpoint", digest: "a".repeat(64) }],
@@ -51,14 +52,19 @@ test("discussion checkpoints attribute peer review to each bot without including
       phase: "revise", reviewRound: 4, revisionRounds: 3,
       history: ["## iseol → guinyoon 상호 피드백\nrequired revisions", "## guinyoon → iseol 상호 피드백\nrequired revisions"],
       candidates: [
-        { role: "iseol", requiredRevisions: ["시민 요구를 미확인으로 표시한다."], optionalNotes: [], blockingIssues: [] },
-        { role: "guinyoon", requiredRevisions: ["AI 적용 근거를 명확히 한다."], optionalNotes: [], blockingIssues: [] },
+        { role: "iseol", requiredRevisions: ["시민 요구를 미확인으로 표시한다."], optionalNotes: [], blockingIssues: [], feedback: [] },
+        { role: "guinyoon", requiredRevisions: ["AI 적용 근거를 명확히 한다.", "두 번째 필수 근거를 추가한다.", longReviewEvidence],
+          optionalNotes: ["선택 개선 의견 전체를 토론에 보여준다."], blockingIssues: ["실제 접수 규격을 다시 확인한다."], feedback: [] },
       ],
     },
   } as unknown as ProjectWorkflow;
   const updates = workflowDiscussionUpdates(workflow);
   assert.deepEqual(updates.map((update) => update.role), ["iseol", "guinyoon"]);
   assert.match(updates[0]!.content, /이설 → 구인윤/u);
+  assert.match(updates[0]!.content, /두 번째 필수 근거를 추가한다\./u);
+  assert.match(updates[0]!.content, /선택 개선 의견 전체를 토론에 보여준다\./u);
+  assert.match(updates[0]!.content, /실제 접수 규격을 다시 확인한다\./u);
+  assert.ok(updates[0]!.content.includes(longReviewEvidence));
   assert.match(updates[1]!.content, /구인윤 → 이설/u);
   assert.doesNotMatch(updates.map((update) => update.content).join("\n"), /완성 기획안/u);
 });
