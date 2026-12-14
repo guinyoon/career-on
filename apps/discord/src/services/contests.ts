@@ -6,6 +6,7 @@ import {
   type OpportunityResearchLead,
 } from "./opportunity-candidates.js";
 import { safeErrorType } from "./safe-error.js";
+import { classifyGuinyoonContest, type GuinyoonContestScope } from "./contest-fit.js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const DETAIL_CONCURRENCY = 6;
@@ -51,6 +52,7 @@ export type Contest = {
   status?: string;
   opportunityTopic?: "software" | "needs_review";
   detailStatus?: "available" | "unavailable";
+  scopeDecision?: GuinyoonContestScope;
 };
 
 type Candidate = {
@@ -74,7 +76,8 @@ const SOURCES: SourceDefinition[] = [
     source: "위비티",
     baseUrl: "https://www.wevity.com",
     maxPages: 50,
-    buildListUrl: (page) => `https://www.wevity.com/?c=find&cidx=20&gub=1&mode=ing&gp=${page}`,
+    // Collect across categories; the common scope gate below decides fit so non-IT idea contests survive.
+    buildListUrl: (page) => `https://www.wevity.com/?c=find&gub=1&mode=ing&gp=${page}`,
     detailUrlPattern: /[?&]ix=\d+/i,
     trustItCategory: true,
   },
@@ -89,7 +92,8 @@ const SOURCES: SourceDefinition[] = [
     source: "콘테스트코리아",
     baseUrl: "https://www.contestkorea.com",
     maxPages: 30,
-    buildListUrl: (page) => `https://www.contestkorea.com/sub/list.php?Txt_bcode=030310001&int_gbn=1&page=${page}`,
+    // Omitting category code requests the platform-wide contest list; scope is filtered after detail extraction.
+    buildListUrl: (page) => `https://www.contestkorea.com/sub/list.php?int_gbn=1&page=${page}`,
     detailUrlPattern: /\/sub\/view\.php\?.*str_no=/i,
   },
   {
@@ -117,7 +121,8 @@ const SOURCES: SourceDefinition[] = [
     source: "스펙토리",
     baseUrl: "https://www.spectory.net",
     maxPages: 50,
-    buildListUrl: (page) => `https://www.spectory.net/contest/lists?filter=all&cat=${encodeURIComponent("IT/웹/모바일/게임")}&prefix=info-category&page=${page}&searchDate=all`,
+    // Platform-wide collection; game/music and non-software deliverables are excluded by the shared classifier.
+    buildListUrl: (page) => `https://www.spectory.net/contest/lists?filter=all&prefix=info-category&page=${page}&searchDate=all`,
     detailUrlPattern: /\/contest\/(?:share|detail)\?.*(?:uid|pid)=\d+/i,
     trustItCategory: true,
   },
@@ -243,18 +248,38 @@ function extractCandidates(html: string, source: SourceDefinition, discovery: bo
 }
 
 async function fetchHtml(url: string, discovery: boolean): Promise<string> {
-  const response = await fetch(url, {
-    headers: {
-      Accept: "text/html,application/xhtml+xml",
-      "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.7",
-      "User-Agent": "Mozilla/5.0 (compatible; IseolBot/1.0; +Discord contest aggregator)",
-    },
-    redirect: discovery ? "error" : "follow",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.text();
+  const initial = new URL(url);
+  const headers = {
+    Accept: "text/html,application/xhtml+xml",
+    "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.7",
+    "User-Agent": "Mozilla/5.0 (compatible; IseolBot/1.0; +Discord contest aggregator)",
+  };
+  const visited = new Set<string>();
+  let current = url;
+  for (let redirects = 0; ; redirects += 1) {
+    if (visited.has(current)) throw new Error("contest_redirect_loop");
+    visited.add(current);
+    const response = await fetch(current, {
+      headers,
+      redirect: discovery ? "manual" : "follow",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (discovery && response.status >= 300 && response.status < 400) {
+      if (redirects >= 5) throw new Error("contest_redirect_limit");
+      const location = response.headers.get("location");
+      if (!location) throw new Error("contest_redirect_missing_location");
+      const target = new URL(location, current);
+      // Keep untrusted aggregator links on the exact source origin while still following
+      // canonical same-site redirects needed by real listing/detail pages.
+      if (target.protocol !== "https:" || target.origin !== initial.origin || target.username || target.password) {
+        throw new Error("contest_redirect_outside_source");
+      }
+      current = target.href;
+      continue;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.text();
+  }
 }
 
 async function collectSourceCandidates(source: SourceDefinition, discovery: boolean) {
@@ -472,6 +497,8 @@ function parseDetail(candidate: Candidate, html: string, discovery: boolean): Co
   const periodRaw = extractPeriod(lines);
   const period = formatPeriodWithDday(periodRaw);
   const status = findValue(lines, ["진행상황", "진행사항", "진행상태", "상태"]);
+  const submissionDetails = findValue(lines, ["제출내용", "제출물", "제출서류", "제출작", "결과물", "제출방법", "작품제출"])
+    ?? findValueNear(lines, ["제출내용", "제출물", "제출서류", "제출작", "결과물", "제출방법", "작품제출"], 5);
 
   if (!isOpenContest(periodRaw, status)) return null;
 
@@ -494,6 +521,8 @@ function parseDetail(candidate: Candidate, html: string, discovery: boolean): Co
     totalPrize,
     firstPrize,
     homepage,
+    ...(field ? { scopeDecision: classifyGuinyoonContest({ title, field, submissionDetails }) } : {}),
+    ...(submissionDetails ? { submissionDetails } : {}),
     attachments,
     status,
     ...(discovery ? { opportunityTopic: software ? "software" : "needs_review", detailStatus: "available" } : {}),
@@ -554,27 +583,48 @@ function richerValue(current?: string, incoming?: string): string | undefined {
   return incoming.length > current.length ? incoming : current;
 }
 
-function mergeContest(current: Contest, incoming: Contest): Contest {
+function mergeEvidenceText(current?: string, incoming?: string): string | undefined {
+  const values = [current, incoming].filter((value): value is string => Boolean(value?.trim()));
+  const unique = [...new Map(values.map((value) => [value.normalize("NFKC").replace(/\s+/g, " ").trim(), value.trim()])).values()];
+  return unique.length > 0 ? unique.join("\n") : undefined;
+}
+
+export function mergeContest(current: Contest, incoming: Contest): Contest {
   const attachmentMap = new Map<string, ContestAttachment>();
   for (const attachment of [...current.attachments, ...incoming.attachments]) {
     attachmentMap.set(`${attachment.name}|${attachment.url ?? ""}`, attachment);
   }
 
-  return {
+  const merged = {
     ...current,
     title: richerValue(current.title, incoming.title) ?? current.title,
     sources: [...new Set([...current.sources, ...incoming.sources])],
-    field: richerValue(current.field, incoming.field) ?? current.field,
+    // Preserve conflicting source evidence: a shorter explicit game/music requirement
+    // must not be erased by a longer software description from another aggregator.
+    field: mergeEvidenceText(current.field, incoming.field) ?? current.field,
     target: richerValue(current.target, incoming.target),
     host: richerValue(current.host, incoming.host),
     sponsor: richerValue(current.sponsor, incoming.sponsor),
     period: richerValue(current.period, incoming.period),
     totalPrize: richerValue(current.totalPrize, incoming.totalPrize),
     firstPrize: richerValue(current.firstPrize, incoming.firstPrize),
+    submissionDetails: mergeEvidenceText(current.submissionDetails, incoming.submissionDetails),
     homepage: current.homepage ?? incoming.homepage,
     attachments: [...attachmentMap.values()].slice(0, 5),
     status: richerValue(current.status, incoming.status),
   };
+  const currentScope = classifyGuinyoonContest(current);
+  const incomingScope = classifyGuinyoonContest(incoming);
+  const sourceScopes = [currentScope, incomingScope];
+  const hasSoftwareEvidence = sourceScopes.some((scope) => scope.kind === "software_deliverable");
+  const hasNonSoftwareArtifactEvidence = sourceScopes.some((scope) => scope.kind === "excluded" && scope.reasonCode === "nonsoftware_artifact_required");
+  const mergedScope = classifyGuinyoonContest(merged);
+  const scopeDecision = mergedScope.reasonCode === "excluded_game" || mergedScope.reasonCode === "excluded_music"
+    ? mergedScope
+    : hasSoftwareEvidence && hasNonSoftwareArtifactEvidence
+      ? { kind: "needs_review" as const, reasonCode: "conflicting_source_requirements" as const }
+      : mergedScope;
+  return { ...merged, scopeDecision };
 }
 
 /** P1-E: per-source run metrics (REQ-OPP-005), keyed by the same producer id as the v1 candidate batches. */
@@ -625,7 +675,8 @@ export async function collectOpportunityCandidateBatch(researchLeads: readonly O
 }
 
 export async function listActiveItContests(): Promise<Contest[]> {
-  const { listings } = await collectActiveItContestListings(false);
+  // The source pages can contain non-IT idea competitions too; retain them for the common scope gate.
+  const { listings } = await collectActiveItContestListings(true);
   const merged = new Map<string, Contest>();
   for (const contest of listings) {
     const key = normalizeTitle(contest.title);
@@ -633,5 +684,8 @@ export async function listActiveItContests(): Promise<Contest[]> {
     const current = merged.get(key);
     merged.set(key, current ? mergeContest(current, contest) : contest);
   }
-  return [...merged.values()].sort((a, b) => a.title.localeCompare(b.title, "ko"));
+  return [...merged.values()].map((contest) => ({
+    ...contest,
+    scopeDecision: contest.scopeDecision ?? classifyGuinyoonContest(contest),
+  })).sort((a, b) => a.title.localeCompare(b.title, "ko"));
 }

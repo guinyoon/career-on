@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Contest, ContestSource } from "./contests.js";
+import { classifyGuinyoonContest, type GuinyoonContestScope } from "./contest-fit.js";
 
 type OpportunityCandidate = {
   listingId: string;
@@ -15,6 +16,9 @@ type OpportunityCandidate = {
   detailStatus: "available" | "unavailable" | "not_fetched";
   attachments: { name: string; url: string }[];
   verification: "unverified";
+  field: string | null;
+  submissionDetails: string | null;
+  scopeDecision: GuinyoonContestScope;
 };
 
 export type OpportunityResearchLead = { title: string; sourceUrl: string; organizerUrlHint?: string };
@@ -59,6 +63,9 @@ export function buildOpportunityCandidateBatch(
       detailStatus: listing.detailStatus ?? "available",
       attachments,
       verification: "unverified",
+      field: listing.field ?? null,
+      submissionDetails: listing.submissionDetails ?? null,
+      scopeDecision: listing.scopeDecision ?? classifyGuinyoonContest(listing),
     });
   }
   for (const lead of researchLeads) {
@@ -72,6 +79,8 @@ export function buildOpportunityCandidateBatch(
       listingId, source, listingUrl, title, organizerUrlHint: httpsLink(lead.organizerUrlHint),
       reportedOrganizer: null, reportedEligibility: null, reportedPeriod: null, reportedStatus: null,
       topic: "needs_review", detailStatus: "not_fetched", attachments: [], verification: "unverified",
+      field: null, submissionDetails: null,
+      scopeDecision: { kind: "needs_review", reasonCode: "submission_requirements_unknown" },
     });
   }
   const rows = [...candidates.values()].sort((a, b) => a.listingId.localeCompare(b.listingId));
@@ -127,6 +136,9 @@ export type ContractCandidate = {
   organizerUrlHint: string | null;
   attachments: { name: string; url: string; sha256: null }[];
   evidenceRefs: string[];
+  field?: string;
+  submissionDetails?: string;
+  scopeDecision?: GuinyoonContestScope;
 };
 
 export type ContractCandidateBatch = {
@@ -208,6 +220,9 @@ export function toCandidateContractBatches(exported: CollectorExport): {
     list.push({
       listingId: "iseol:" + row.listingId, title: row.title, sourceUrl,
       organizerUrlHint: contractWebUrl(row.organizerUrlHint), attachments, evidenceRefs: [],
+      ...(row.field ? { field: row.field } : {}),
+      ...(row.submissionDetails ? { submissionDetails: row.submissionDetails } : {}),
+      scopeDecision: row.scopeDecision,
     });
     bySource.set(row.source, list);
   }
@@ -262,6 +277,15 @@ export type CandidateLedgerExport = {
 };
 
 const HEALTH_VALUES: readonly string[] = ["complete", "partial", "failed", "not_run"];
+const SCOPE_KINDS = ["planning_only", "software_deliverable", "excluded", "needs_review"] as const;
+const SCOPE_REASONS = ["idea_plan_without_artifact", "software_artifact_required", "excluded_game", "excluded_music",
+  "nonsoftware_artifact_required", "submission_requirements_unknown", "conflicting_source_requirements"] as const;
+const SCOPE_REASON_BY_KIND: Record<typeof SCOPE_KINDS[number], readonly typeof SCOPE_REASONS[number][]> = {
+  planning_only: ["idea_plan_without_artifact"],
+  software_deliverable: ["software_artifact_required"],
+  excluded: ["excluded_game", "excluded_music", "nonsoftware_artifact_required"],
+  needs_review: ["submission_requirements_unknown", "conflicting_source_requirements"],
+};
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -288,6 +312,13 @@ export function parseCandidateLedgerExport(input: unknown): CandidateLedgerExpor
     if (!isRecord(candidate) || !isText(candidate.producer) || !isText(candidate.listingId) ||
         !isText(candidate.title) || !isText(candidate.sourceUrl) || contractWebUrl(candidate.sourceUrl) === null ||
         !(candidate.organizerUrlHint === null || isText(candidate.organizerUrlHint)) ||
+        (candidate.field !== undefined && !isText(candidate.field)) ||
+        (candidate.submissionDetails !== undefined && !isText(candidate.submissionDetails)) ||
+        (candidate.scopeDecision !== undefined && (!isRecord(candidate.scopeDecision)
+          || !SCOPE_KINDS.includes(candidate.scopeDecision.kind as typeof SCOPE_KINDS[number])
+          || !SCOPE_REASONS.includes(candidate.scopeDecision.reasonCode as typeof SCOPE_REASONS[number])
+          || !SCOPE_REASON_BY_KIND[candidate.scopeDecision.kind as typeof SCOPE_KINDS[number]]
+            .includes(candidate.scopeDecision.reasonCode as typeof SCOPE_REASONS[number]))) ||
         !Array.isArray(candidate.attachments) || typeof candidate.seenInLatestRun !== "boolean" ||
         !isText(candidate.lastSeenAt)) return fail(`candidates[${index}]`);
     return candidate as unknown as LedgerCandidate;
@@ -333,8 +364,10 @@ export function ledgerFeedListings(exported: CandidateLedgerExport, now: Date, m
       title: candidate.title,
       url: candidate.sourceUrl,
       sources: [source],
-      field: "",
       homepage: candidate.organizerUrlHint ?? undefined,
+      field: candidate.field ?? "",
+      submissionDetails: candidate.submissionDetails,
+      scopeDecision: candidate.scopeDecision,
       attachments: candidate.attachments.map(({ name, url }) => ({ name, url })),
     });
   }

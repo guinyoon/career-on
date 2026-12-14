@@ -82,7 +82,9 @@ test("candidate collection retains partial results and listings awaiting classif
   assert.deepEqual(batch.partialSources, [{ source: "위비티", listComplete: false, detailFailures: 1 }]);
   assert.equal(batch.candidates.find((x) => x.source === "위비티")?.detailStatus, "unavailable");
   assert.equal(batch.candidates.find((x) => x.source === "링커리어")?.topic, "needs_review");
-  assert.deepEqual(await listActiveItContests(), []);
+  const retained = await listActiveItContests();
+  assert.equal(retained[0]?.title, "접수 상태 미확인 공고");
+  assert.deepEqual(retained[0]?.scopeDecision, { kind: "needs_review", reasonCode: "submission_requirements_unknown" });
 });
 
 test("GPT leads join only matching notice hints and preserve official deep links", () => {

@@ -11,8 +11,10 @@ const PORTAL_PRODUCERS = [
 
 test("a 503 on a detail page keeps the already-found candidate and marks only that source partial", async (t) => {
   t.mock.method(console, "warn", () => {});
+  const listRequests: URL[] = [];
   t.mock.method(globalThis, "fetch", async (input: string) => {
     const url = new URL(input);
+    if (url.searchParams.has("gp") || url.searchParams.has("page")) listRequests.push(url);
     if (url.hostname !== "www.wevity.com") return new Response("<html></html>");
     if (url.searchParams.get("ix") === "41") return new Response("<h1>합성 SW 공모전 A</h1>");
     if (url.searchParams.get("ix") === "42") return new Response("", { status: 503 });
@@ -23,6 +25,10 @@ test("a 503 on a detail page keeps the already-found candidate and marks only th
   });
 
   const run = await collectOpportunityCandidateBatch();
+  const listUrl = (host: string) => listRequests.find((url) => url.hostname === host);
+  assert.equal(listUrl("www.wevity.com")?.searchParams.has("cidx"), false, "Wevity reads all categories");
+  assert.equal(listUrl("www.spectory.net")?.searchParams.has("cat"), false, "Spectory reads all categories");
+  assert.equal(listUrl("www.contestkorea.com")?.searchParams.has("Txt_bcode"), false, "Contest Korea reads all categories");
   assert.deepEqual(run.failedSources, []);
   assert.deepEqual(run.partialSources, [{ source: "위비티", listComplete: true, detailFailures: 1 }]);
   const wevity = run.candidates.filter((c) => c.source === "위비티");
@@ -64,6 +70,28 @@ test("a 503 on the first list page fails only that source, with zero pages fetch
   assert.equal(run.sourceStats.filter((s) => s.sourceHealth === "complete").length, 6);
   const { batches } = toCandidateContractBatches({ ...run, collectionRan: true });
   assert.equal(batches.find((b) => b.producer === "iseol.collector.thinkcontest")?.sourceHealth, "failed");
+});
+
+test("unrelated navigation and related-contest keywords do not change the parsed notice scope", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== "www.wevity.com") return new Response("<html></html>");
+    if (url.searchParams.has("ix")) {
+      if (url.searchParams.get("ix") === "44") return new Response(null, { status: 302, headers: { location: "https://outside.example/notice" } });
+      if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/notice/?ix=43" } });
+      return new Response("<nav>게임 공모전 · 음악 경연</nav><h1>지역 복지 아이디어 공모전</h1><div>분야</div><div>복지</div><div>제출물</div><div>아이디어 제안서 제출</div>");
+    }
+    if (url.searchParams.get("gp") === "1") return new Response('<a href="/?ix=43">지역 복지 아이디어 공모전</a><a href="/?ix=44">외부로 이동하는 공고</a>');
+    return new Response("<html></html>");
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  const candidate = run.candidates.find((item) => item.title === "지역 복지 아이디어 공모전");
+  assert.equal(candidate?.detailStatus, "available", "same-origin canonical redirect is followed");
+  assert.deepEqual(candidate?.scopeDecision, { kind: "planning_only", reasonCode: "idea_plan_without_artifact" });
+  assert.equal(run.candidates.find((item) => item.title === "외부로 이동하는 공고")?.detailStatus, "unavailable",
+    "cross-origin redirects are blocked and stay unclassified");
 });
 
 test("a 503 on a later list page keeps earlier candidates and marks the list incomplete", async (t) => {

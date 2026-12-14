@@ -20,6 +20,7 @@ import {
   type ContestVote,
 } from "./contest-votes.js";
 import { listActiveItContests, type Contest, type ContestAttachment } from "./contests.js";
+import { classifyGuinyoonContest, isGuinyoonContestEligible, type GuinyoonContestScope } from "./contest-fit.js";
 import { safeErrorType } from "./safe-error.js";
 import {
   ledgerFeedListings,
@@ -135,6 +136,7 @@ export async function fetchCandidateLedgerView(
 export type ContestFeedListings = {
   source: "collector" | "ledger";
   contests: Contest[];
+  excludedByScope: Array<{ reasonCode: GuinyoonContestScope["reasonCode"]; count: number }>;
   /** Feed state keys for a listing; the first is written, any of them counts as already handled. */
   keysOf: (contest: ContestCardData & { sources?: string[] }) => string[];
   /** Ledger mode: producers whose latest run did not complete. Collector mode reports none (unchanged behavior). */
@@ -142,14 +144,33 @@ export type ContestFeedListings = {
   canReportNoNewPostings: boolean;
 };
 
+function applyGuinyoonContestScope(contests: readonly Contest[]): Pick<ContestFeedListings, "contests" | "excludedByScope"> {
+  const eligible: Contest[] = [];
+  const excluded = new Map<GuinyoonContestScope["reasonCode"], number>();
+  for (const contest of contests) {
+      // Persisted decisions are a useful audit snapshot, never an eligibility override:
+      // recompute from the current structured title/field/submission evidence each time.
+      const computed = classifyGuinyoonContest(contest);
+      // A typed merge conflict is an explicit conservative hold, not a persisted eligibility override.
+      const scope = contest.scopeDecision?.reasonCode === "conflicting_source_requirements"
+        ? contest.scopeDecision : computed;
+    if (isGuinyoonContestEligible(scope)) eligible.push({ ...contest, scopeDecision: scope });
+    else excluded.set(scope.reasonCode, (excluded.get(scope.reasonCode) ?? 0) + 1);
+  }
+  return {
+    contests: eligible,
+    excludedByScope: [...excluded].map(([reasonCode, count]) => ({ reasonCode, count })).sort((a, b) => a.reasonCode.localeCompare(b.reasonCode)),
+  };
+}
+
 export async function loadContestFeedListings(
   env: Record<string, string | undefined> = process.env,
   deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
   if (source.mode === "collector") {
-    const contests = await (deps.collect ?? listActiveItContests)();
-    return { source: "collector", contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
+    const contests = applyGuinyoonContestScope(await (deps.collect ?? listActiveItContests)());
+    return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
   const now = (deps.now ?? (() => new Date()))();
   let view: ReturnType<typeof parseCandidateLedgerExport>;
@@ -175,9 +196,10 @@ export async function loadContestFeedListings(
     view = parseCandidateLedgerExport(parsed);
   }
   const feed = ledgerFeedListings(view, now, source.maxAgeMs);
+  const contests = applyGuinyoonContestScope(feed.contests);
   return {
     source: "ledger",
-    contests: feed.contests,
+    ...contests,
     // Listing identity first; the legacy title key only prevents reposting what collector mode already posted.
     keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
     incompleteSources: feed.incompleteSources,
@@ -186,13 +208,19 @@ export async function loadContestFeedListings(
 }
 
 /** Log line for a sync: an incomplete run is reported as such, never as "no new postings". */
-export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings">): string | null {
+export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings"> & Partial<Pick<ContestFeedListings, "excludedByScope">>): string | null {
   const incomplete = listings.incompleteSources.length > 0
     ? `일부 출처를 확인하지 못했어요 (${listings.incompleteSources.join(", ")})`
     : null;
   if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${incomplete ? ` · ${incomplete}` : ""}`;
-  if (incomplete) return incomplete;
-  if (listings.source === "ledger" && listings.canReportNoNewPostings) return "모든 출처 확인 완료 · 새 공모전 없음";
+    const excludedByScope = listings.excludedByScope ?? [];
+    const excluded = excludedByScope.length > 0
+      ? `범위 제외 ${excludedByScope.map((item) => `${item.reasonCode}:${item.count}`).join(",")}` : "";
+  if (incomplete) return [incomplete, excluded].filter(Boolean).join(" · ");
+  if (listings.source === "ledger" && listings.canReportNoNewPostings) {
+    return ["모든 출처 확인 완료 · 새 적합 공모전 없음", excluded].filter(Boolean).join(" · ");
+  }
+  if (excluded) return excluded;
   return null;
 }
 const DEADLINE_REMINDER_DAYS = 10;

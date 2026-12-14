@@ -97,6 +97,47 @@
             "items": {
               "$ref": "./common.schema.json#/$defs/id"
             }
+          },
+          "field": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "submissionDetails": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "scopeDecision": {
+            "type": "object",
+            "required": [
+              "kind",
+              "reasonCode"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "planning_only",
+                  "software_deliverable",
+                  "excluded",
+                  "needs_review"
+                ]
+              },
+              "reasonCode": {
+                "enum": [
+                  "idea_plan_without_artifact",
+                  "software_artifact_required",
+                  "excluded_game",
+                  "excluded_music",
+                  "nonsoftware_artifact_required",
+                  "submission_requirements_unknown",
+                  "conflicting_source_requirements"
+                ]
+              }
+            },
+            "oneOf": [
+              { "properties": { "kind": { "const": "planning_only" }, "reasonCode": { "const": "idea_plan_without_artifact" } } },
+              { "properties": { "kind": { "const": "software_deliverable" }, "reasonCode": { "const": "software_artifact_required" } } },
+              { "properties": { "kind": { "const": "excluded" }, "reasonCode": { "enum": ["excluded_game", "excluded_music", "nonsoftware_artifact_required"] } } },
+              { "properties": { "kind": { "const": "needs_review" }, "reasonCode": { "enum": ["submission_requirements_unknown", "conflicting_source_requirements"] } } }
+            ],
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

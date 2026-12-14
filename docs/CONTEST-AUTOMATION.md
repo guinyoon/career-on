@@ -23,8 +23,18 @@ GUINYOON에는 서로 다른 Discord 애플리케이션으로 로그인하는 �
 - 기본 경로는 공고 collector다. `CONTEST_FEED_SOURCE=ledger`이면 설정된 후보 원장을 읽는다. ledger는 기본 최근성 한도가 3회의 수집 간격이며, HTTP는 loopback에만 허용한다. 잘못된 모드·stale/잘못된 응답은 조용히 collector로 대체하지 않고 오류로 처리한다.
 - 제목만으로 합치지 않는다. 정규화된 공식 URL/출처 식별자를 중심으로 기존 항목과 비교하고, 갱신·중복 억제 키를 사용한다.
 - 공고 후보 수집은 공식 요건 확인을 대신하지 않는다. 공식 원문·정정·질의응답·원본 양식과 실제 접수 화면에서 확인할 항목은 프로젝트 조사와 창업자 검토에서 각각 증거를 남긴다.
+- 플랫폼 목록은 범주 파라미터를 두지 않고 가능한 넓게 읽지만 출처별 페이지 상한(최대 50, 대티즌 1페이지), 사이트 접근/파서 오류, 게시 플랫폼의 노출 범위가 남아 있어 전체 웹의 모든 공모전 수집을 보장하지 않는다. 실패 출처는 별도 상태로 표시한다.
+- 상세 주소가 원천 사이트 내부의 HTTPS canonical 주소로 이동할 때만 최대 5회 리다이렉트를 따라간다. 외부 도메인 이동, 비HTTPS, 순환 및 횟수 초과는 보류 후보로 남기고 안전 경계를 넘지 않는다.
 
 주요 구현: [`contest-feed.ts`](../apps/discord/src/services/contest-feed.ts), [`contest-audience-feed.ts`](../apps/discord/src/services/contest-audience-feed.ts), [`contests.ts`](../apps/discord/src/services/contests.ts).
+
+### GUINYOON 대상 공모전 범위 필터
+
+수집 후보를 공고 채널에 보내기 전에 `contest-fit.ts`가 제목·분야·제출요건을 보수적으로 분류한다. 게임/게임잼과 음악 분야는 제외한다. 제출 결과물 없이 아이디어·기획·제안서만 내는 공모전은 분야와 관계없이 포함한다. 결과물 제작이 요구되면 앱·코드·소프트웨어 서비스처럼 소프트웨어 결과물인 경우만 포함한다. 서로 다른 출처가 소프트웨어 결과물과 비소프트웨어 제작물을 상충되게 말하면 `conflicting_source_requirements`로 보류한다. 제출요건을 확인하지 못했거나 문구만으로 판단할 수 없는 후보도 `needs_review`로 집계하고 공개 피드에서 보류한다. 수집 세부정보는 완전한 공식요강 검증을 뜻하지 않는다.
+
+분류의 `kind/reasonCode`, 분야, 제출 세부사항은 후보 원장 계약에 선택 필드로 보존되며, 잘못 조합된 판정은 거부한다. 실제 collector와 ledger가 함께 쓰는 피드 경계에서 동일한 규칙을 적용한다. 원문 분류를 대신하는 정규식이므로 오분류 가능성은 남아 있고, 공식 자료 확인 뒤 수정할 수 있어야 한다. 회귀 테스트는 기획형(비소프트웨어 분야), 소프트웨어 해커톤, 게임, 음악, 비소프트웨어 제작물, 미확인 요건을 포함한다.
+
+구현/테스트: [`contest-fit.ts`](../apps/discord/src/services/contest-fit.ts), [`contest-fit.test.ts`](../apps/discord/tests/contest-fit.test.ts), [`opportunity-ledger.test.ts`](../apps/discord/tests/opportunity-ledger.test.ts), [`candidate.schema.json`](../contracts/v1/candidate.schema.json).
 
 ### Gmail 인입
 
@@ -39,6 +49,8 @@ GUINYOON에는 서로 다른 Discord 애플리케이션으로 로그인하는 �
 공고 카드의 `기획`/`기획 시작` 동작은 공고 ID·공식 URL과 창업자·Discord 서버에 묶인 workflow를 열고 전용 Discord 카테고리를 준비한다. 다시 실행할 때 동일한 workflow를 재사용하며 저장된 채널 ID와 workflow 표식을 확인해 누락 채널만 복구한다. 다른 사람이 소유한 workflow, 다른 서버의 채널, 표식이 맞지 않는 방은 재사용하지 않는다.
 
 새 공모전은 workflow ID, SQLite workflow 원장, artifact reference/digest, 계획 버전으로 분리된다. 개발 단계의 Codex/역할 작업 ledger는 별도 원장이다. 각 서비스가 같은 DB를 공유한다고 가정하지 않는다.
+
+수집기는 후보 발견·중복 제거·초기 범위 분류를 담당할 뿐, 공식 공고 조사 완료를 뜻하지 않는다. 창업자가 공고 카드에서 `기획 시작`을 누르면 workflow의 `research` 단계가 이설과 구인윤 역할별 Codex 작업자를 통해 각각 live web search를 수행한다. 공식 주최기관 공고·정정·질의응답·신청 양식·기존 서비스 원문을 찾고, 확인한 URL·날짜·주장·한계·미확인 정보를 독립 자료로 저장한다. 원문을 찾지 못하거나 역할별 worker/API 인증이 실패하면 확인 필요/실패로 멈추며 스크랩 요약을 공식 사실로 승격하지 않는다. Codex CLI 계정 인증은 각 서버의 비공개 런타임 설정이며, 이 문서와 로컬 테스트만으로 현재 두 계정의 로그인/검색 가능 상태를 보증하지 않는다.
 
 전용 카테고리에는 6개 채널을 둔다.
 
