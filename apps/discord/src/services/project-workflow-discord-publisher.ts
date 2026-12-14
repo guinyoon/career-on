@@ -248,14 +248,19 @@ export function normalizeFinalPlanDocument(text: string): string {
 
 function putPlanSummaryFirst(text: string): string {
   const title = /^# (?!#)([^\n]+)$/mu.exec(text);
-  const basic = /^## 기본 정보\n([\s\S]*?)(?=\n## |$)/mu.exec(text);
-  if (!title || basic?.index === undefined) return text;
-  if (!basic[1]?.trim()) return text;
+  const basicMarker = "\n## 기본 정보\n";
+  const markerIndex = text.indexOf(basicMarker);
+  if (!title || markerIndex < 0) return text;
+  const basicIndex = markerIndex + 1;
+  const contentStart = basicIndex + "## 기본 정보\n".length;
+  const content = text.slice(contentStart);
+  const nextHeading = /\n## [^\n]+/u.exec(content);
+  const basicInfo = content.slice(0, nextHeading?.index ?? content.length).trim();
+  if (!basicInfo) return text;
   const titleIndex = title.index!;
-  const basicIndex = basic.index;
   const beforeTitle = text.slice(0, titleIndex).replace(/^## (?:완성|검토 중) 기획안 ·[^\n]*\n*/mu, "").trim();
-  const body = `${text.slice(titleIndex, basicIndex)}${text.slice(basicIndex + basic[0].length)}`.trim();
-  const onePageSummary = `## 한눈에 보는 제안\n${basic[1]!.trim()}`;
+  const body = `${text.slice(titleIndex, basicIndex)}${nextHeading ? content.slice(nextHeading.index) : ""}`.trim();
+  const onePageSummary = `## 한눈에 보는 제안\n${basicInfo}`;
   return [title[0]!, onePageSummary, body, beforeTitle ? `## 심사·상호 검토 기록\n\n${beforeTitle}` : ""].filter(Boolean).join("\n\n");
 }
 
