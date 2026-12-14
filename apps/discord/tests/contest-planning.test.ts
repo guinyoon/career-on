@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contestVoteComponents, hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
+import { contestPublicationHoldReason, contestVoteComponents, hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
 import { executeContestPlanning, type ContestPlanningDependencies } from "../src/services/contest-planning.js";
 import { startContestAudienceFeedPolling } from "../src/services/contest-audience-feed.js";
 import { safeErrorType } from "../src/services/safe-error.js";
@@ -85,6 +85,38 @@ test("expired contest buttons are rejected server-side before vote, workflow, or
   assert.ok(calls.some((call) => call.startsWith("follow-up:") && call.includes("마감일이 지났거나")));
   assert.ok(calls.some((call) => call.includes("workflow를 시작하지 않았습니다")));
   assert.ok(calls.some((call) => call.includes("contest_action_held:deadline_passed")));
+});
+
+test("stale out-of-scope cards cannot start planning after the policy changes", async () => {
+  const blockedContests = [
+    { title: "BAGELJAM AI 게임잼", field: "AI·게임 개발", submissionDetails: "게임 프로토타입 제출" },
+    { title: "AI 작곡 해커톤", field: "AI·음악", submissionDetails: "음원 파일 제출" },
+    { title: "친환경 제품 디자인 공모전", field: "산업디자인", submissionDetails: "시제품 제작과 실물 제출" },
+  ];
+  const calls: string[] = [];
+  const interaction = (customId: string) => ({
+    customId, guildId: "guild-1", guild: { channels: { fetch: async () => { calls.push("channel-fetch"); return null; } } },
+    user: { id: "owner-1" }, message: { id: "message-1", edit: async () => { calls.push("message-edit"); } },
+    inGuild: () => true, deferUpdate: async () => undefined,
+    followUp: async (message: { content: string }) => { calls.push(`follow-up:${message.content}`); },
+  }) as never;
+
+  for (const [index, details] of blockedContests.entries()) {
+    const vote = { id: `old-scope-${index}`, guildId: "guild-1", channelId: "source-1", messageId: "message-1",
+      ...details, url: "https://example.org/notice", deadlineDate: "2099-01-01", voterIds: [], finalized: false,
+      createdAt: "2026-12-01T00:00:00.000Z" } as const;
+    await handleContestPlanButton(interaction(`contest_plan:${vote.id}`), {
+      workflow: { store: {} as never, enabled: true, isOwner: () => true }, findVote: async () => vote as never,
+    });
+  }
+
+  assert.equal(calls.filter((call) => call === "channel-fetch").length, 0, "blocked cards must stop before workspace lookup");
+  assert.equal(calls.filter((call) => call === "message-edit").length, 0);
+  assert.equal(calls.filter((call) => call.includes("현재 GUINYOON 공모전 범위에 맞지 않아")).length, 3);
+});
+
+test("in-scope planning-only ideas pass the contest card scope gate", () => {
+  assert.equal(contestPublicationHoldReason({ ...contest, submissionDetails: "아이디어 제안서와 운영 기획서 제출" }, new Date("2026-12-15T00:00:00.000Z")), null);
 });
 
 test("safe error diagnostics expose only the error class, never request details", () => {
