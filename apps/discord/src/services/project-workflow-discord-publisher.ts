@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { ChannelType, type Client, type TextChannel } from "discord.js";
 import { projectWorkflowCard } from "./project-workflow-discord-controls.js";
+import { readableScoreEvidence } from "./project-workflow-planning.js";
 import type { ProjectWorkflow, ProjectWorkflowStage, SQLiteProjectWorkflowStore } from "./project-workflow.js";
 import type { SQLiteRoleTaskLedger } from "./role-task-ledger.js";
 
@@ -21,7 +22,8 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
     if (!guild) return;
     const transition = workflow.transitions.at(-1);
     const artifact = transition ? workflow.artifacts?.find((item) => item.ref === transition.outputRef && item.digest === transition.digest) : undefined;
-    const targetKey = artifact ? outputChannelByStage[artifact.stage] : undefined;
+    const finalPlanTransition = transition?.to === "plan_approval" && artifact?.stage === "debate";
+    const targetKey = artifact && !finalPlanTransition ? outputChannelByStage[artifact.stage] : undefined;
     if (targetKey) {
       const channel = await guild.channels.fetch(workflow.channels[targetKey]!).catch(() => null);
       if (channel?.type === ChannelType.GuildText) {
@@ -29,14 +31,25 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
         else await publishOnce(channel, transition!.eventId, artifact!.text);
       }
     }
+    if (transition?.to === "debate" && workflow.planningSession && workflow.channels.discussion) {
+      const updates = workflowDiscussionUpdates(workflow);
+      if (updates.length) {
+        if (roleTasks) enqueueDiscussionUpdates(roleTasks, workflow, workflow.channels.discussion, transition.eventId, updates);
+        else {
+          const channel = await guild.channels.fetch(workflow.channels.discussion).catch(() => null);
+          if (channel?.type === ChannelType.GuildText) {
+            for (const update of updates) await channel.send({ content: update.content.slice(0, 1_900), allowedMentions: { parse: [] } });
+          }
+        }
+      }
+    }
     if (transition?.to === "plan_approval" && artifact?.stage === "debate") {
       const specificationId = workflow.channels.specification;
       const channel = specificationId ? await guild.channels.fetch(specificationId).catch(() => null) : null;
       const finalPlans = extractFinalPlans(artifact.text);
       if (channel?.type === ChannelType.GuildText && finalPlans.length) {
-        if (roleTasks) {
-          for (const plan of finalPlans) enqueueRoleContributions(roleTasks, workflow, specificationId!, `${transition.eventId}:plan:${plan.role}`, "plan_approval", plan.text);
-        } else await publishOnce(channel, `${transition.eventId}:plan`, finalPlans.map((plan) => plan.text).join("\n\n---\n\n"));
+        if (roleTasks) enqueueFinalPlanAttachments(roleTasks, workflow, specificationId!, transition.eventId, finalPlans);
+        else await publishPlanAttachments(channel, workflow, `${transition.eventId}:plan`, finalPlans);
       }
     }
     if (workflow.controlMessageId) {
@@ -51,6 +64,35 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
       }
     }
   };
+}
+
+export function workflowDiscussionUpdates(workflow: ProjectWorkflow): Array<{ role: "iseol" | "guinyoon"; content: string }> {
+  const session = workflow.planningSession;
+  const transition = workflow.transitions.at(-1);
+  if (!session || transition?.to !== "debate") return [];
+  const history = session.history.slice(-2);
+  const updates: Array<{ role: "iseol" | "guinyoon"; content: string }> = [];
+  for (const item of history) {
+    const review = /^## (iseol|guinyoon) → (iseol|guinyoon) 상호 피드백/u.exec(item);
+    if (review) {
+      const role = review[1] as "iseol" | "guinyoon";
+      const candidate = session.candidates.find((entry) => entry.role === review[2]);
+      if (!candidate) continue;
+      const lines = [`## ${role === "iseol" ? "이설" : "구인윤"} → ${review[2] === "iseol" ? "이설" : "구인윤"} · 상호 검토 ${session.reviewRound}회차`];
+      lines.push(`필수 수정 ${candidate.requiredRevisions.length}건 · 차단 이슈 ${candidate.blockingIssues.length}건`);
+      for (const issue of candidate.requiredRevisions.slice(0, 3)) lines.push(`- 필수: ${issue.slice(0, 420)}`);
+      for (const issue of candidate.blockingIssues.slice(0, 2)) lines.push(`- 차단: ${issue.slice(0, 420)}`);
+      if (candidate.requiredRevisions.length > 3 || candidate.blockingIssues.length > 2) lines.push("그 외 항목은 프로젝트 검토 기록에 보관했습니다.");
+      updates.push({ role, content: lines.join("\n").slice(0, 1_850) });
+      continue;
+    }
+    const revision = /^## (iseol|guinyoon) 반박 반영 재작성/u.exec(item);
+    if (revision) {
+      const role = revision[1] as "iseol" | "guinyoon";
+      updates.push({ role, content: `## ${role === "iseol" ? "이설" : "구인윤"} · 기획안 수정 반영\n필수 수정과 반론을 검토해 최신 초안을 반영했습니다. 다음 상호 검토를 진행합니다.` });
+    }
+  }
+  return updates;
 }
 
 export async function syncProjectWorkflowControlCard(input: {
@@ -105,6 +147,55 @@ function enqueueRoleContributions(ledger: SQLiteRoleTaskLedger, workflow: Projec
   }
 }
 
+function enqueueDiscussionUpdates(ledger: SQLiteRoleTaskLedger, workflow: ProjectWorkflow, channelId: string,
+  eventId: string, updates: Array<{ role: "iseol" | "guinyoon"; content: string }>): void {
+  const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
+  const now = Date.now();
+  for (const update of updates) {
+    const marker = `workflow:${eventDigest}:${update.role}:discussion-v1`;
+    const key = createHash("sha256").update(`${eventId}\0${update.role}\0discussion-v1`).digest("hex");
+    ledger.enqueue({ role: update.role, kind: "discord.publish", workflowId: workflow.id, workflowVersion: workflow.version,
+      idempotencyKey: key, payload: { channelId, eventMarker: marker, content: update.content.slice(0, 1_850) }, expiresAt: now + 10 * 60_000, now });
+  }
+}
+
+export function enqueueFinalPlanAttachments(ledger: SQLiteRoleTaskLedger, workflow: ProjectWorkflow, channelId: string,
+  eventId: string, plans: Array<{ role: "iseol" | "guinyoon"; text: string }>, now = Date.now()): void {
+  const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
+  for (const plan of plans) {
+    const document = normalizeFinalPlanDocument(plan.text);
+    const title = /^# (.+)$/mu.exec(document)?.[1]?.slice(0, 140) ?? workflow.title;
+    const quality = workflow.planningQuality?.candidates.find((candidate) => candidate.role === plan.role);
+    const content = [
+      `## ${plan.role === "iseol" ? "이설" : "구인윤"} · 최종 기획안`,
+      `**${title}**`,
+      quality ? `최종 자체 ${quality.selfScore}점 · 상대 ${quality.peerScore}점 · 필수 차단 ${quality.blockingIssues}건` : "최종 품질 평가 정보는 첨부 문서를 확인하세요.",
+      "완성된 Markdown 문서를 첨부했습니다. 현장 검증·실제 구현·제출은 진행하지 않았습니다.",
+    ].join("\n");
+    const suffix = "readable-markdown-v1";
+    const marker = `workflow:${eventDigest}:${plan.role}:${suffix}`;
+    const key = createHash("sha256").update(`${eventId}\0${plan.role}\0${suffix}`).digest("hex");
+    ledger.enqueue({ role: plan.role, kind: "discord.publish", workflowId: workflow.id, workflowVersion: workflow.version,
+      idempotencyKey: key, payload: { channelId, eventMarker: marker, content,
+        attachmentName: `${plan.role}-final-plan.md`, attachmentText: document }, expiresAt: now + 24 * 60 * 60_000, now });
+  }
+}
+
+async function publishPlanAttachments(channel: TextChannel, workflow: ProjectWorkflow, eventId: string,
+  plans: Array<{ role: "iseol" | "guinyoon"; text: string }>): Promise<void> {
+  const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
+  for (const plan of plans) {
+    const document = normalizeFinalPlanDocument(plan.text);
+    const title = /^# (.+)$/mu.exec(document)?.[1]?.slice(0, 140) ?? workflow.title;
+    const quality = workflow.planningQuality?.candidates.find((candidate) => candidate.role === plan.role);
+    const marker = `||workflow:${eventDigest}:${plan.role}:readable-markdown-v1||`;
+    const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+    if ([...(recent?.values() ?? [])].some((message) => message.content.startsWith(marker))) continue;
+    await channel.send({ content: `${marker}\n## ${plan.role === "iseol" ? "이설" : "구인윤"} · 최종 기획안\n**${title}**\n자체 ${quality?.selfScore ?? "—"}점 · 상대 ${quality?.peerScore ?? "—"}점 · 현장 검증·구현·제출은 미실행.\nMarkdown 첨부를 확인하세요.`,
+      files: [{ attachment: Buffer.from(document, "utf8"), name: `${plan.role}-final-plan.md` }], allowedMentions: { parse: [] } });
+  }
+}
+
 function splitDebateByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
   const sections = text.split(/\n\n---\n\n/u);
   const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
@@ -128,9 +219,52 @@ export function splitPlanApprovalByRole(text: string): Array<{ role: "iseol" | "
   const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
   for (const section of text.split(/\n\n---\n\n/u)) {
     const match = /^## (?:완성|검토 중) 기획안 · (이설|구인윤) ·[^\n]*\n\n([\s\S]*)$/u.exec(section.trim());
-    if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: section.trim() });
+    if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: normalizeFinalPlanDocument(section.trim()) });
   }
   return result;
+}
+
+export function normalizeFinalPlanDocument(text: string): string {
+  const selfStart = text.indexOf("### 최종 자체 평가 기준표");
+  const peerStart = text.indexOf("### 최종 상대 평가 기준표", selfStart + 1);
+  const reviewStart = text.indexOf("### 상호 검토 · 반드시 반영", peerStart + 1);
+  if (selfStart < 0 || peerStart < 0 || reviewStart < 0) return text;
+  const selfRows = parseFinalScoreRows(text.slice(selfStart, peerStart));
+  const peerRows = parseFinalScoreRows(text.slice(peerStart, reviewStart));
+  if (!selfRows.length || selfRows.length !== peerRows.length) return text;
+  const peerByName = new Map(peerRows.map((row) => [row.name, row]));
+  if (selfRows.some((row) => !peerByName.has(row.name))) return text;
+  const rows = selfRows.map((row) => {
+    const peer = peerByName.get(row.name)!;
+    return `| ${row.name} | ${row.weight} | ${row.score}/100 | ${peer.score}/100 |`;
+  });
+  const selfEvidence = selfRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
+  const peerEvidence = peerRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
+  const replacement = [
+    "### 최종 자체·상대 평가 기준표",
+    "| 공식 심사기준 | 배점 | 자체 평가 | 상대 평가 |",
+    "|---|---:|---:|---:|",
+    ...rows,
+    "",
+    "#### 자체 평가 근거",
+    selfEvidence,
+    "",
+    "#### 상대 평가 근거",
+    peerEvidence,
+    "",
+  ].join("\n");
+  return `${text.slice(0, selfStart)}${replacement}${text.slice(reviewStart)}`;
+}
+
+function parseFinalScoreRows(section: string): Array<{ name: string; weight: number; score: number; evidence: string }> {
+  const rows: Array<{ name: string; weight: number; score: number; evidence: string }> = [];
+  for (const line of section.split("\n")) {
+    const match = /^\|\s*([^|]+?)\s*\|\s*(\d+)\s*\|\s*(\d+)\/100\s*\|(.*)\|\s*$/u.exec(line);
+    if (!match) continue;
+    rows.push({ name: match[1]!.trim(), weight: Number(match[2]), score: Number(match[3]),
+      evidence: readableScoreEvidence(match[4]!.trim()) });
+  }
+  return rows;
 }
 
 function splitReviewByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
