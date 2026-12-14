@@ -13,6 +13,8 @@ Career On은 AI·자동화 기반 회사 운영 플랫폼의 제품/회사명이
 
 공모전 자동화의 실제 단계 전이, 두 Discord 봇의 합의 규칙, 자료·토론 채널 게시, Gmail 게이트, 공식 접수와의 경계는 [공모전 자동화 시스템 로직](docs/CONTEST-AUTOMATION.md)에 정리되어 있습니다.
 
+기획 품질 기준과 비공개 사례에서 추린 교훈은 [공모전 기획 지식](docs/CONTEST-PLANNING-KNOWLEDGE.md), 브라우저 자동화 비교와 오프라인 Playwright PoC는 [공모전 브라우저 자동화](docs/CONTEST-BROWSER-AUTOMATION.md)에 있습니다. PoC는 로컬 모의 양식 입력까지만 하며 실제 접수 기능은 제공하지 않습니다.
+
 향후 4단계 확장에는 사용자 근거를 바탕으로 한 포트폴리오·채용공고별 지원 자료 준비와 결과 추적이 포함됩니다. 현재는 미구현이며 [시스템 안내의 단계 4](docs/GUINYOON-MAP.md#v1에-포함)에 범위와 사용자 승인 경계를 기록했습니다.
 
 ---
@@ -638,6 +640,9 @@ company:auto:install과 무인 스케줄러 경로는 현재 정책상 비활성
 - docs/DEV-v1-release-gate-status-2026-11-30.md
 
 ### 공모전·공식 자료
+- docs/CONTEST-AUTOMATION.md
+- docs/CONTEST-PLANNING-KNOWLEDGE.md
+- docs/CONTEST-BROWSER-AUTOMATION.md
 - docs/DEV-v1-official-opportunity-discovery-2026-11-30.md
 - docs/DEV-v1-contest-discovery-expansion-backlog-2026-11-29.md
 - docs/contest-discovery-regression-seeds-2026-11-29.json

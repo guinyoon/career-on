@@ -152,5 +152,7 @@ flowchart LR
 - [최신 진행 기록](program/PROGRESS.md)
 - [공모전 workflow 구현](../apps/discord/src/services/project-workflow-planning.ts)
 - [공모전 자동화 상세 시스템 안내](CONTEST-AUTOMATION.md)
+- [공모전 기획 지식과 품질 기준](CONTEST-PLANNING-KNOWLEDGE.md)
+- [공모전 브라우저 자동화 비교와 PoC](CONTEST-BROWSER-AUTOMATION.md)
 - [이설 Discord 앱 안내](../apps/discord/README.md)
 - [루트 프로젝트 README](../README.md)
