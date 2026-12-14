@@ -213,7 +213,19 @@ async function saveState(state: IntakeState): Promise<void> {
   await writeJsonAtomic(STATE_FILE, { enabledAt: state.enabledAt, processed: state.processed.slice(-5000) });
 }
 
-async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeConfig): Promise<void> {
+export async function processGmailContestCandidate(input: {
+  contest: Contest | null;
+  publish: (contest: Contest) => Promise<{ published: number; duplicate: number }>;
+  observePublished?: (contest: Contest) => void;
+}): Promise<"invalid" | "duplicate" | "published"> {
+  if (!input.contest) return "invalid";
+  const result = await input.publish(input.contest);
+  if (result.published <= 0) return "duplicate";
+  input.observePublished?.(input.contest);
+  return "published";
+}
+
+async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeConfig, observePublished?: (contest: Contest) => void): Promise<void> {
   const state = await loadState();
   const profile = await gmail.users.getProfile({ userId: "me" });
   if ((profile.data.emailAddress ?? "").toLowerCase() !== INBOX) throw new Error("gmail_account_mismatch");
@@ -254,7 +266,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
       processed.add(key);
       continue;
     }
-    await publishManualContestIntake(client, contest);
+    await processGmailContestCandidate({ contest, publish: (item) => publishManualContestIntake(client, item), observePublished });
     processed.add(key);
     state.processed = [...processed];
     await saveState(state);
@@ -265,7 +277,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
   }
 }
 
-export function startGmailContestIntakePolling(client: Client, env = process.env): void {
+export function startGmailContestIntakePolling(client: Client, env = process.env, observePublished?: (contest: Contest) => void): void {
   const config = configuration(env);
   if (!config) {
     if (env === process.env) runtimePollStatus = gmailContestIntakeStatus(env);
@@ -286,7 +298,7 @@ export function startGmailContestIntakePolling(client: Client, env = process.env
       }
       const auth = new google.auth.OAuth2(config.clientId, config.clientSecret);
       auth.setCredentials({ refresh_token: refreshToken });
-      await poll(client, google.gmail({ version: "v1", auth }), config);
+      await poll(client, google.gmail({ version: "v1", auth }), config, observePublished);
       if (env === process.env) runtimePollStatus = `정상 · 마지막 확인 ${new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} KST`;
     } catch (error) {
       const code = error instanceof Error ? error.message.replace(/[^a-z0-9_:-]/giu, "_").slice(0, 80) : "unknown";
