@@ -18,6 +18,8 @@ jobs:
           node-version: '22.x'
       - name: install (lockfile, no scripts)
         run: npm ci --ignore-scripts
+      - name: install Playwright Chromium for offline form PoC
+        run: npx playwright install chromium
       - name: verify
         run: npm run verify
       - name: typecheck Discord workspace

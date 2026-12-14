@@ -15,6 +15,17 @@ function finalApprovalOutput(requestText: string): string {
   return JSON.stringify({ planVersion: match[1], planDigest: match[2], decision: "approve", blockers: [], rationale: "동일한 최종 기획안을 검토했고 실질적 차단 문제가 없습니다." });
 }
 
+test("internal planning rubric covers stakeholder value, operation sustainability, validation, and form compliance", () => {
+  const rubric = resolvePlanningRubric("", false);
+  assert.equal(rubric.kind, "internal");
+  assert.equal(rubric.verified, true);
+  assert.deepEqual(rubric.criteria.map(({ name }) => name), [
+    "문제의 실재성과 근거", "공모·주최기관 목적 적합성", "이해관계자 가치·부담", "독창성과 현행·비AI 대안 대비",
+    "기술·데이터·법·비용 실현성", "사용자 흐름·전달력", "운영·지속 가능성", "실증 계획·성과지표", "공식 제출 규격 준수",
+  ]);
+  assert.equal(rubric.criteria.reduce((total, item) => total + item.weight, 0), 100);
+});
+
 test("final rubric evidence stays readable when legacy escaping inserted pipes between characters", () => {
   const corrupted = "\\|시\\|민\\|의\\| \\|필\\|요\\|성\\|은\\| \\|미\\|확\\|인\\|이\\|다\\|. \\|근\\|거\\|가\\| \\|아\\|직\\| \\|없\\|다\\|.";
   assert.equal(readableScoreEvidence(corrupted), "시민의 필요성은 미확인이다. 근거가 아직 없다.");

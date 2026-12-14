@@ -1,3 +1,13 @@
+### 2026-12-14 · BOT-03 기획 품질 기준·브라우저 입력 PoC · 로컬 검증 완료, 운영 미배포
+
+- [자료 확인] 개발 패키지 00–07, private reference ZIP의 사례/작성 기록, 제출 초안, DOCX 사례 두 건을 읽었다. 원문 proposal과 개인 자료는 저장소에 복사하지 않았고 공개 채널에도 게시하지 않았다. 공유 ChatGPT 링크는 본문 접근이 안 됐고, 신청서 PDF는 image-only여서 한국어 OCR을 수행하지 못했다. 이 두 자료를 읽었다고 간주하지 않는다.
+- [재사용 지식] 사례에서 추린 source/claim/evidence 상태, 대안 기각 근거, 이해관계자 욕구·부담, 운영·안전 하드 조건, 실증 가설과 실제 수치 분리, 공식 양식 매핑 교훈을 개인정보 없는 일반 규칙으로 `docs/CONTEST-PLANNING-KNOWLEDGE.md`에 작성했다. Golden regression과 미관찰 공모전 holdout을 분리했다.
+- [기획 품질 수정] 내부 rubric을 문제 근거, 공모/주최 적합성, 이해관계자, 대안 대비, 실현성, 사용자 흐름, 지속성, 검증, 제출 규격 9축(합계 100)으로 바꿨다. 점수 합계/통과를 완료 근거로 쓰지 않는다. 새 회귀 테스트는 기존 6축 rubric에서 RED, 수정 후 GREEN(29/29).
+- [Playwright PoC] 별도 `apps/contest-browser-agent` package에 Apache-2.0 Playwright 1.66.0을 고정했다. 제공된 외부 mock HTML/합성 JSON은 저장소에 추가하지 않고 실행 인자로 읽었다. 19개 값 입력·되읽기 일치, UTF-16 및 필드 옵션 검사, 중복 참고설명 거부, required file 동의 사람 이관, 승인 digest 불일치 거부, 외부 네트워크 차단 0회, 실제 제출 0회를 확인했다. PoC 4/4 및 제공된 `validate_fixture.py` 6/6 통과. 페이지에 파일 byte limit이 없어 JSON의 25 MB와 일치 여부는 확인할 수 없다.
+- [피드백 구현] 새 checkpoint schema에 안정 `PF-…` ID와 기준/관점/위치/심각도/문제/원인/영향/evidenceRefs/수정 요청/수용 조건/상태/작성자 답변/해결 증거를 저장한다. 이전 미해결 ID는 유지 또는 실제 변경 본문·근거를 인용해 해결해야 한다. 리뷰어 해결 보고는 기존 수용 조건 전체를 대응시킨 인용을 제출하고, 위치·인용·근거 ref가 지정한 동일 Markdown heading section에 있어야 한다. 다른 section의 인용을 사용한 해결 시도를 거부한다. 이 인용 검사는 의미 판단을 완전 자동 증명하는 것은 아니다. 작성자가 수용·부분수용했다고 주장할 때도 위치와 인용이 수정 본문에 있어야 한다. 포맷만 다른 반복 수정 2회는 정체 오류로 멈춘다. 집중 33/33, Discord 전체 567/567 통과.
+- [검증] `npm run verify` 전체 성공(구문/아키텍처/루트·모바일·MCP·CLI·확장·브라우저 PoC), Discord 테스트 567/567, 집중 planning 33/33, Discord typecheck/build, `program:check`, `git diff --check`, 외부 fixture validator 6/6, 실제 로컬 fixture PoC를 통과했다. 신규 AI 피드백의 장기 실운영 라운드와 미관찰 공모전 holdout 품질은 테스트하지 않았다. 독립 현재 diff 재리뷰는 해결 증거 bypass 차단을 확인했고 추가 차단 이슈는 없었다. PR #125의 GitHub CI는 2분 41초에 통과했다. Node.js 20 deprecation annotation만 남았다. PR은 창업자 최종 검토를 위해 draft로 열어 두었고 운영 배포는 보류했다.
+- [운영 경계] 브랜치 `feat/BOT-03-quality-browser-poc`, 최신 커밋 `05b9317`, PR #125 draft. 창업자 최종 검토/승인 전이므로 merge와 서버 배포는 하지 않았다. 이후 읽기 전용 SSH 접속을 재확인했으나 구성된 공개키가 서버에서 거부됐고 Remote Desktop 장치는 모두 offline이었다. 운영 명령은 실행하지 않았다. 배포를 이어가려면 소유자가 관리하는 유효한 SSH 인증 세션과 PR 최종 승인이 필요하다. Discord DB/버튼/서버 프로세스는 이번 변경에서 건드리지 않았다. 공식 제출·동의·외부 게시·Gmail 발송·테스트 fixture 내용의 공개 저장은 없었다.
+
 ### 2026-12-14 · BOT-03 토론 게시 기준선·재시도 안전성 보완 · PR #124 갱신
 
 - [독립 리뷰] 초기 기준선 평가가 `초기 기준선 · 점수/100` 형식으로 저장되어 기존 토론 게시 파서가 건너뛴다는 점과, 직접 게시 fallback의 긴 글/재시도 멱등성이 role-task 게시와 다르다는 점을 확인했다.

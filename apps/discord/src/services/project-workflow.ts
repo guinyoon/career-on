@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { planningFindingSchema } from "./project-workflow-findings.js";
 
 export const projectWorkflowStageSchema = z.enum([
   "research", "debate", "plan_approval", "development_approval", "development",
@@ -81,6 +82,9 @@ const planningCandidateSchema = z.preprocess((input) => {
     // Legacy persisted sessions used feedback as a required revision list.
     requiredRevisions: candidate.requiredRevisions ?? candidate.feedback ?? [],
     optionalNotes: candidate.optionalNotes ?? [],
+    findings: candidate.findings ?? [],
+    revisionFingerprints: candidate.revisionFingerprints ?? [],
+    stagnantRevisionRounds: candidate.stagnantRevisionRounds ?? 0,
   };
 }, z.object({ role: z.enum(["iseol", "guinyoon"]), markdown: z.string().min(200).max(18_000),
   criteria: z.array(planningCriterionSchema).min(2).max(12), selfScore: z.number().int().min(0).max(100), peerScore: z.number().int().min(0).max(100),
@@ -89,7 +93,10 @@ const planningCandidateSchema = z.preprocess((input) => {
   finalSelfCriteria: z.array(planningCriterionSchema).min(2).max(12).optional(), finalPeerCriteria: z.array(planningCriterionSchema).min(2).max(12).optional(),
   feedback: z.array(z.string().max(1_500)).max(24), requiredRevisions: z.array(z.string().max(1_500)).max(12),
   optionalNotes: z.array(z.string().max(1_500)).max(12), blockingIssues: z.array(z.string().max(1_500)).max(20),
-  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(12).default([]) }).strict());
+  repeatedBlockingIssues: z.array(z.string().max(1_500)).max(20).default([]), repeatedFeedback: z.array(z.string().max(1_500)).max(12).default([]),
+  findings: z.array(planningFindingSchema).max(24).default([]),
+  revisionFingerprints: z.array(z.string().regex(/^[a-f0-9]{64}$/u)).max(8).default([]),
+  stagnantRevisionRounds: z.number().int().min(0).max(10).default(0) }).strict());
 export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["review", "revise", "final_evaluation"]), rubric: planningRubricSchema,
   candidates: z.array(planningCandidateSchema).length(2), revisionRounds: z.number().int().min(0).max(10_000), reviewRound: z.number().int().min(0).max(10_000),
   history: z.array(z.string().max(700)).max(40) }).strict().superRefine((session, ctx) => {
@@ -100,7 +107,7 @@ export const projectWorkflowPlanningSessionSchema = z.object({ phase: z.enum(["r
 export type ProjectWorkflowPlanningSession = z.infer<typeof projectWorkflowPlanningSessionSchema>;
 
 export function digestProjectWorkflowPlanningSession(session: ProjectWorkflowPlanningSession): string {
-  return sha256(canonicalJson(session));
+  return sha256(canonicalJson(projectWorkflowPlanningSessionSchema.parse(session)));
 }
 
 /** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */

@@ -120,7 +120,7 @@ CODEX_MODEL_WORKSPACE=career-on
 
 ## 공모전·기획서 프로젝트 workflow (BOT-03)
 
-공모전 자동화 시스템의 상세 안내는 저장소 [공모전 자동화 문서](../../docs/CONTEST-AUTOMATION.md)를 기준으로 본다. 이 문서는 collector/Gmail intake, 전용 방 생성·SQLite 원장, 양 봇 독립 조사·기획·상호 검토, 같은 버전 digest 합의, 최종 메일 gate, 공식 접수와의 상태 구분을 코드와 연결해 설명한다.
+공모전 자동화 시스템의 상세 안내는 저장소 [공모전 자동화 문서](../../docs/CONTEST-AUTOMATION.md)를 기준으로 본다. 기획 품질의 재사용 원칙은 [공모전 기획 지식](../../docs/CONTEST-PLANNING-KNOWLEDGE.md), 로컬 신청 양식 자동화 PoC와 오픈소스 검토는 [브라우저 자동화 안내](../../docs/CONTEST-BROWSER-AUTOMATION.md)를 본다. PoC는 mock form 준비까지만 하며 실제 사이트 입력·제출 경로와 연결되지 않는다.
 
 `PROJECT_WORKFLOW_ENABLED=true`로 켠 뒤 `/project brief title:<이름> file:<.md/.txt> repository:<선택>`을 실행하거나 공모전 카드의 `기획 시작`을 누르면, 출처가 기록된 프로젝트 카테고리와 조사·아이디어·토론·개발·보안·리뷰 채널을 만들고 durable SQLite 원장에 작업을 저장한다. 업로드는 Discord CDN의 UTF-8 Markdown/plain text만 받고 최대 300 KB다. 같은 첨부로 재실행하면 저장된 workflow와 누락된 채널만 복구한다. 선택한 repository는 `PROJECT_GITHUB_REPOSITORIES` 허용목록 안에서만 연결하며, research stage가 SQLite cache/rate budget을 거쳐 공개 GET 또는 별도 read-only token으로 issue·PR·CI·security 요약을 가져온다. 저장소를 선택하지 않으면 GitHub API를 호출하지 않는다.
 

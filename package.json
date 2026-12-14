@@ -12,13 +12,14 @@
     "init": "node src/init.mjs",
     "import:intake": "node src/import-intake.mjs",
     "import:observations": "node src/import-observations.mjs",
-    "verify": "node scripts/verify-project.mjs && node scripts/check-command-catalog.mjs && npm test && npm run test:mobile-entry && npm run test:mcp && npm run test:cli && npm run test:browser-extension",
+    "verify": "node scripts/verify-project.mjs && node scripts/check-command-catalog.mjs && npm test && npm run test:mobile-entry && npm run test:mcp && npm run test:cli && npm run test:browser-extension && npm run test:contest-browser-agent",
     "test:mobile-entry": "node --test apps/mobile-entry/client.test.mjs",
     "test:discord": "npm test --workspace apps/discord",
     "typecheck:discord": "npm run typecheck --workspace apps/discord",
     "test:mcp": "npm test --workspace apps/mcp",
     "test:cli": "npm test --workspace apps/cli",
     "test:browser-extension": "npm test --workspace apps/browser-extension",
+    "test:contest-browser-agent": "npm test --workspace apps/contest-browser-agent",
     "docs:departments": "node scripts/generate-department-operating-model.mjs",
     "docs:erd": "node scripts/generate-erd.mjs",
     "program:check": "node scripts/check-feature-list.mjs",
@@ -87,6 +88,7 @@
     "apps/browser-extension",
     "apps/cli",
     "apps/discord",
-    "apps/mcp"
+    "apps/mcp",
+    "apps/contest-browser-agent"
   ]
 }
