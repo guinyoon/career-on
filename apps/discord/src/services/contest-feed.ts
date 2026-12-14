@@ -40,6 +40,7 @@ export const CONTEST_LEDGER_EXPORT_ENV = "CONTEST_LEDGER_EXPORT_PATH";
 export const CONTEST_LEDGER_MAX_AGE_ENV = "CONTEST_LEDGER_MAX_AGE_MINUTES";
 export const CONTEST_LEDGER_API_URL_ENV = "CONTEST_LEDGER_API_URL";
 export const CONTEST_LEDGER_API_TOKEN_ENV = "CONTEST_LEDGER_API_TOKEN";
+export const CONTEST_AUTO_COLLECTOR_ENABLED_ENV = "CONTEST_AUTO_COLLECTOR_ENABLED";
 export const DEFAULT_CONTEST_LEDGER_API_URL = "http://127.0.0.1:5186";
 const DEFAULT_LEDGER_MAX_AGE_MS = 3 * CONTEST_POLL_INTERVAL_MS;
 const LEDGER_HTTP_TIMEOUT_MS = 15_000;
@@ -49,6 +50,12 @@ export type ContestFeedSource =
   | { mode: "collector" }
   | { mode: "ledger"; transport: "file"; exportPath: string; maxAgeMs: number }
   | { mode: "ledger"; transport: "http"; baseUrl: string; token: string; maxAgeMs: number };
+
+/** Portal crawling is on by default; an explicit false/0/off keeps deployments able to pause it. */
+export function isContestAutoCollectorEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const value = env[CONTEST_AUTO_COLLECTOR_ENABLED_ENV]?.trim().toLowerCase();
+  return value !== "false" && value !== "0" && value !== "off";
+}
 
 /** The backend /v1 API only answers loopback hosts; refuse anything else instead of sending the token there. */
 function loopbackBaseUrl(raw: string): string {
@@ -207,6 +214,7 @@ export type ContestFeedState = {
   audienceFilter?: ContestAudienceFilter;
   createdAt: string;
   lastSyncedAt?: string;
+  lastSyncError?: string;
 };
 
 export type ContestCardData = {
@@ -1085,6 +1093,9 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
   for (const state of states) {
     try {
       const { added, listings } = await syncContestFeedDetailed(client, state);
+      if (!listings) throw new Error("contest_channel_unavailable");
+      state.lastSyncError = undefined;
+      await saveContestFeed(state);
       const message = listings ? describeContestSyncOutcome(added, listings) : null;
       if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
       else if (message) console.log(message);
@@ -1094,12 +1105,20 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
   }
 }
 
-export function startContestFeedPolling(client: Client, enabled = process.env.CONTEST_AUTO_COLLECTOR_ENABLED?.trim() === "true"): void {
+export function startContestFeedPolling(client: Client, enabled = isContestAutoCollectorEnabled()): void {
   if (!enabled) {
     console.log("Automatic contest portal collection disabled · founder-submitted intake only");
     return;
   }
-  void syncAllContestFeeds(client);
-  setInterval(() => void syncAllContestFeeds(client), CONTEST_POLL_INTERVAL_MS);
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try { await syncAllContestFeeds(client); }
+    catch (error) { console.error("공모전 자동 수집 상태 조회 실패", error instanceof Error ? error.message : "unknown"); }
+    finally { running = false; }
+  };
+  void run();
+  setInterval(() => void run(), CONTEST_POLL_INTERVAL_MS);
   console.log("IT 공모전 자동 수집 시작: 1시간 간격");
 }

@@ -5,7 +5,12 @@ import {
   EmbedBuilder,
   type ButtonInteraction,
 } from "discord.js";
-import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
+import {
+  hasCurrentPlanningConsensus,
+  projectWorkflowPlanningQualitySchema,
+  SQLiteProjectWorkflowStore,
+  type ProjectWorkflow,
+} from "./project-workflow.js";
 import type { ProjectWorkflowWorker } from "./project-workflow-worker.js";
 
 const ACTIONS = ["stop", "resume", "refresh-research", "approve-plan", "start-development", "more-plans"] as const;
@@ -24,6 +29,7 @@ export function parseProjectWorkflowButtonId(value: string): { workflowId: strin
 }
 
 export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[] } {
+  const consensusPassed = hasCurrentPlanningConsensus(workflow);
   const stageName: Record<ProjectWorkflow["stage"], string> = {
     research: "자료 조사", debate: "상호 검토·반박", plan_approval: "기획 승인 대기",
     development_approval: "개발 시작 승인 대기", development: "개발", security_review: "보안 검토",
@@ -51,7 +57,7 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
         : workflow.planningSession?.phase === "revise"
           ? `교차 검토 완료 · 서로 받은 근거 기반 피드백을 반영 중 (수정 ${workflow.planningSession.revisionRounds}회차)`
           : workflow.planningSession?.phase === "final_evaluation"
-            ? "양쪽 수정안의 최종 기준표 평가 중입니다. 완료되면 기획안 채널에 게시하고 창업자 검토를 요청합니다."
+        ? "양쪽 수정안을 평가하고 단일 통합안을 만든 뒤, 같은 버전을 두 봇이 각각 승인해야 창업자 검토를 요청합니다."
             : "두 봇이 서로 다른 관점의 기획안을 작성하고 교차 검토를 이어갑니다. 피드백 반영과 최종 평가 후 결과를 기획안 채널에 게시합니다."
       : workflow.stage === "plan_approval"
         ? `두 기획안 작성과 상호 평가를 완료했습니다. ${workflow.channels?.specification ? `<#${workflow.channels.specification}>` : "기획안 채널"}에서 결과를 확인해 주세요.`
@@ -62,14 +68,14 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
     `**작업 ID:** \`${workflow.id}\` · 버전 ${workflow.version}`,
     planningProgress ? `\n**진행 상황:** ${planningProgress}` : "",
     workflow.lastErrorCode ? `\n**오류 코드:** \`${workflow.lastErrorCode}\`` : "",
-    workflow.planningQuality ? `\n**최종 평가 (최소선 ${workflow.planningQuality.minimumScore} · 기준표 최초/최종 1회 · ${workflow.planningQuality.rubricKind === "official" && workflow.planningQuality.rubricVerified ? "공식 심사표" : "내부 보조기준"}):** ${workflow.planningQuality.candidates.map((item) =>
+    workflow.planningQuality ? `\n**검토 상태 (점수는 완료 기준 아님 · ${workflow.planningQuality.rubricKind === "official" && workflow.planningQuality.rubricVerified ? "공식 심사표" : "내부 보조기준"}):** ${workflow.planningQuality.candidates.map((item) =>
       `${item.role === "iseol" ? "이설" : "구인윤"} 초기 ${item.initialSelfScore}/${item.initialPeerScore} → 최종 ${item.selfScore}/${item.peerScore}${item.blockingIssues ? ` · 지적 ${item.blockingIssues}` : ""}`
-    ).join(" / ")} · ${workflow.planningQuality.passed ? "최소 기준 통과" : "수정 필요 · 개발 승인 불가"}` : "",
+    ).join(" / ")} · ${consensusPassed ? "동일 버전 양 봇 승인" : "동일 버전 상호 승인 확인 필요"}` : "",
   ].filter(Boolean).join("\n");
   const embed = new EmbedBuilder().setTitle(`🗂️ ${workflow.title}`).setDescription(description).setFooter({ text: "오너 전용 제어 · 버튼은 현재 작업 버전에만 유효" });
   const buttons: ButtonBuilder[] = [];
   if (workflow.stage === "plan_approval" && workflow.status === "awaiting_owner") {
-    if (workflow.planningQuality?.passed) {
+    if (consensusPassed) {
       buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "approve-plan")).setLabel("기획 승인").setStyle(ButtonStyle.Primary));
     }
     buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "more-plans")).setLabel("더 작성하기").setStyle(ButtonStyle.Secondary));
@@ -114,6 +120,7 @@ export function applyProjectWorkflowButton(input: {
     case "resume": return input.store.resume(input.actorId, workflow.id, parsed.version, now);
     case "refresh-research": return input.store.restartResearch(input.actorId, workflow.id, parsed.version, now);
     case "approve-plan":
+      if (!hasCurrentPlanningConsensus(workflow)) throw new Error("planning_consensus_not_reached");
       if (!workflow.planVersion || !workflow.planDigest) throw new Error("plan_digest_missing");
       return input.store.approvePlan(input.actorId, workflow.id, parsed.version, workflow.planVersion, workflow.planDigest, now);
     case "more-plans": return input.store.startMorePlanning(input.actorId, workflow.id, parsed.version, now);

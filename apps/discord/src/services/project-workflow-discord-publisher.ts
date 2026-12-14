@@ -216,6 +216,11 @@ export function splitResearchByRole(text: string): Array<{ role: "iseol" | "guin
 }
 
 export function splitPlanApprovalByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
+  const integrated = /^## 최종 통합 기획안\n\n([\s\S]*?)(?=\n\n## (?:내부 평가 대응|최종 동일 버전 상호 승인)|$)/mu.exec(text);
+  if (integrated?.[1]?.trim()) {
+    const shared = integrated[1].trim();
+    return [{ role: "iseol", text: shared }, { role: "guinyoon", text: shared }];
+  }
   const headings = [...text.matchAll(/^## (?:완성|검토 중) 기획안 · (이설|구인윤) ·[^\n]*\n\n/gmu)];
   return headings.map((heading, index) => {
     const start = heading.index!;

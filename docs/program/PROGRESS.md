@@ -1348,3 +1348,11 @@
 - [수정] 계획 수정 프롬프트가 공식 심사기준 네 항목(`창의성·독창성`, `시민 체감도·필요성`, `실현가능성`, `국가시범도시 적용성`)을 각각 제목으로 둔 `공식 심사기준별 대응` 절을 작성하도록 한다. 각 항목은 설계/사용 흐름, 본문 근거, 검증되지 않은 사실·효과를 연결하며 점수는 넣지 않는다.
 - [검증] 테스트 우선으로 회귀 assertion을 추가해 수정 전 실패를 확인한 뒤 프롬프트를 보강했다. `apps/discord` 전체 테스트 537/537, typecheck/build, `git diff --check` 통과. 독립 읽기 전용 리뷰에서 문제 없음.
 - [다음/경계] PR·CI·Iseol 배포와 기존 workflow 이어서 실행 후 실제 양쪽 계획안 및 최종 평가를 검수한다. 현재 최종 점수·결과물은 아직 확인되지 않았다. BOT-03=`in_progress`; 승인 대기까지만 진행하며 승인 버튼, 개발, 외부 게시·제출은 실행하지 않는다.
+### 2026-12-14 · GUINYOON contest automation integration
+
+- 최신 `origin/develop`의 BOT-03 planning 변경 위에 공모전 intake/status, 일정 추적, dual-consensus, 최종안 Gmail 전달 기능을 이식했다. 점수 threshold는 완료 조건에서 제거했다. 완료는 검증된 동일 planVersion/digest에 대한 이설·구인윤의 명시적 approve, 양쪽 blocker 없음, rubric 검증으로 판정한다. 구형 score-only `passed=true`는 consensus가 없는 한 유효하지 않으며 Discord 버튼·저장소·Gmail 경로 모두 fail-closed다.
+- 최종 문서는 두 독립안과 교차 검토를 단일 통합 기획안으로 합성한다. 양 봇은 같은 package를 digest와 함께 각각 검토한다. 통합안을 Discord에서 양 역할에 보일 때도 같은 본문을 전달한다. 의견이 남으면 `plan_approval`에서 승인 버튼을 숨기고 추가 작성만 제공한다.
+- 검증: Discord 전체 548/548, 공모전·workflow·상호승인·Gmail 집중 테스트 통과, typecheck/build, `program:check`, `git diff --check` 통과.
+- 공식 공고 재확인: 2026 국가시범도시 공모전은 2026-12-14 18:00 KST 마감이며 공식 사이트 온라인 접수만 허용한다. 실제 접수·메일 발송은 실행하지 않았다.
+- 배포는 별도 SSH release 절차, GitHub CI, runtime DB 복구 및 status slash 명령 확인 전이다. 현재 운영 서비스와 데이터는 변경하지 않았다.
+

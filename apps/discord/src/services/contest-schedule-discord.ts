@@ -128,7 +128,13 @@ export function findScheduleEntries(entries: ContestApplicationSchedule[], query
 export function formatScheduleEntry(entry: ContestApplicationSchedule): string {
   const deadline = entry.deadlineDate ? `마감 **${entry.deadlineDate}**` : "마감 날짜 **확인 필요**";
   const exact = entry.deadlineAt ? ` · 시각 ${entry.deadlineAt}` : "";
-  return `**[${safeTitle(entry.title)}](${entry.url})**\n${deadline}${exact} · 신청 등록 ${new Date(entry.appliedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}${entry.host ? ` · 주최 ${safeTitle(entry.host)}` : ""}`;
+  const result = entry.outcome
+    ? `\n내가 기록한 결과: ${entry.outcome.status === "waiting" ? "심사 결과 대기" : entry.outcome.status === "awarded" ? "수상" : "미선정"}${entry.outcome.evidenceUrl ? ` · 근거 ${entry.outcome.evidenceUrl}` : ""}`
+    : "\n심사 결과: 아직 기록되지 않음";
+  const submission = entry.submission?.status === "receipt_linked"
+    ? `\n접수 증빙 링크: 사용자가 입력 (${entry.submission.receiptUrl}; 접수 여부 미검증)`
+    : "\n접수 상태: 사용자가 지원 완료로 표시; 접수증빙은 아직 연결되지 않음";
+  return `**[${safeTitle(entry.title)}](${entry.url})**\n${deadline}${exact} · 신청 등록 ${new Date(entry.appliedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}${entry.host ? ` · 주최 ${safeTitle(entry.host)}` : ""}${submission}${result}`;
 }
 
 export function seoulMonthKey(date: Date): string {

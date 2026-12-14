@@ -7,8 +7,11 @@ import {
 import {
   contestAudienceFilterLabel,
   formatContestPeriod,
+  findContestFeed,
+  isContestAutoCollectorEnabled,
   type ContestAudienceFilter,
 } from "../services/contest-feed.js";
+import { gmailContestIntakeStatus } from "../services/gmail-contest-intake.js";
 import { repostAllContests } from "../services/contest-repost-all.js";
 import { resolveContestDeadline } from "../services/contest-time.js";
 import { fetchPreparationPreview } from "../services/preparation-preview.js";
@@ -23,6 +26,9 @@ export const contestCommandV2 = new SlashCommandBuilder()
   .addSubcommand((subcommand) => subcommand
     .setName("setup")
     .setDescription("공모전 카테고리와 자동 수집 채널을 생성합니다."))
+  .addSubcommand((subcommand) => subcommand
+    .setName("status")
+    .setDescription("공모전 자동 수집과 접수 상태를 확인합니다."))
   .addSubcommand((subcommand) => subcommand
     .setName("filter")
     .setDescription("참가대상 전용 새 공모전 채널을 만들고 현재 공모전을 가져옵니다.")
@@ -116,6 +122,28 @@ export async function handleContestCommandV2(
   loadPreparationPreview = fetchPreparationPreview,
 ): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
+
+  if (subcommand === "status") {
+    if (!interaction.inGuild() || !interaction.guild) {
+      await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
+      return;
+    }
+    const [feed] = await Promise.all([findContestFeed(interaction.guild.id)]);
+    const portal = !isContestAutoCollectorEnabled()
+      ? "꺼짐 (CONTEST_AUTO_COLLECTOR_ENABLED=false)"
+      : feed ? feed.lastSyncError
+        ? `오류 · ${feed.lastSyncError}`
+        : feed.lastSyncedAt ? `정상 · 마지막 확인 ${new Date(feed.lastSyncedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} KST`
+          : "실행 대기 · 아직 성공한 수집 기록 없음"
+        : "채널 미설정 · /contest setup 필요";
+    const channel = feed ? `\n공고 채널: <#${feed.channelId}>` : "";
+    await interaction.reply({
+      content: `**공모전 자동화 상태**\n포털 수집: ${portal}${channel}\nGmail 접수: ${gmailContestIntakeStatus()}\n기획 요청: 공고 카드의 **기획** 버튼으로 시작 (창업자 계정 필요)`,
+      ephemeral: true,
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
 
   if (subcommand === "prep-plan") {
     await interaction.deferReply({ ephemeral: true });

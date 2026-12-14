@@ -79,5 +79,6 @@ test("the contest command uses a private reply with the selected opportunity and
     return preview;
   });
   assert.ok(contestCommandV2.toJSON().options?.some(option => option.name === "prep-plan"));
+  assert.ok(contestCommandV2.toJSON().options?.some(option => option.name === "status"));
   assert.deepEqual(replies, [{ ephemeral: true }, preview]);
 });
