@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
+import { contestVoteComponents, hasLegacyContestVoteButton } from "../src/services/contest-feed.js";
 import { executeContestPlanning, type ContestPlanningDependencies } from "../src/services/contest-planning.js";
 import { startContestAudienceFeedPolling } from "../src/services/contest-audience-feed.js";
 import { safeErrorType } from "../src/services/safe-error.js";
+import { handleContestApplicationButton, handleContestPlanButton, handleContestVoteButton } from "../src/commands/contest.js";
 
 const contest = {
   id: "contest-1",
@@ -34,6 +35,56 @@ test("manual founder-submitted contest intake leaves audience crawler polling di
     if (previousFlag === undefined) delete process.env.CONTEST_AUTO_COLLECTOR_ENABLED;
     else process.env.CONTEST_AUTO_COLLECTOR_ENABLED = previousFlag;
   }
+});
+
+test("expired contest cards disable planning and application actions but keep the official link", () => {
+  const buttons = contestVoteComponents("vote-1", "https://example.org/apply", false, undefined, false, true)
+    .flatMap((row) => row.toJSON().components);
+  assert.equal(buttons.length, 3);
+  assert.equal(buttons[0]?.disabled, true);
+  assert.equal(buttons[1]?.disabled, true);
+  assert.equal(buttons[2]?.style, 5, "the link to the original notice stays available");
+});
+
+test("expired contest buttons are rejected server-side before vote, workflow, or schedule side effects", async () => {
+  const expiredVote = {
+    id: "expired-action-regression", guildId: "guild-1", channelId: "source-1", messageId: "message-1",
+    title: "마감된 공모전", url: "https://example.org/notice", deadlineDate: "2000-01-01",
+    voterIds: [], finalized: false, createdAt: "2000-01-01T00:00:00.000Z",
+  } as const;
+  const calls: string[] = [];
+  const interaction = (customId: string) => ({
+    customId,
+    guildId: "guild-1",
+    guild: { channels: { fetch: async () => { calls.push("channel-fetch"); return null; } } },
+    user: { id: "owner-1" },
+    message: { id: "message-1", edit: async () => { calls.push("message-edit"); } },
+    inGuild: () => true,
+    deferUpdate: async () => { calls.push("defer-update"); },
+    deferReply: async () => { calls.push("defer-reply"); },
+    followUp: async (message: { content: string }) => { calls.push(`follow-up:${message.content}`); },
+    editReply: async (message: string) => { calls.push(`edit-reply:${message}`); },
+    reply: async () => { calls.push("reply"); },
+  }) as never;
+  const findVote = async () => expiredVote as never;
+
+  await handleContestVoteButton(interaction("contest_vote:expired-action-regression"), { findVote });
+  await handleContestPlanButton(interaction("contest_plan:expired-action-regression"), {
+    workflow: { store: {} as never, enabled: true, isOwner: () => true }, findVote,
+  });
+  let registerCalls = 0;
+  await handleContestApplicationButton(interaction("contest_apply:expired-action-regression"), {
+    store: { register: () => { registerCalls += 1; throw new Error("must not register"); } } as never,
+    isOwner: () => true,
+    findVote,
+  });
+
+  assert.equal(registerCalls, 0);
+  assert.equal(calls.includes("channel-fetch"), false);
+  assert.equal(calls.includes("message-edit"), false);
+  assert.ok(calls.some((call) => call.startsWith("follow-up:") && call.includes("마감일이 지났거나")));
+  assert.ok(calls.some((call) => call.includes("workflow를 시작하지 않았습니다")));
+  assert.ok(calls.some((call) => call.includes("contest_action_held:deadline_passed")));
 });
 
 test("safe error diagnostics expose only the error class, never request details", () => {

@@ -22,6 +22,7 @@ import {
 import { listActiveItContests, type Contest, type ContestAttachment } from "./contests.js";
 import { classifyGuinyoonContest, isGuinyoonContestEligible, type GuinyoonContestScope } from "./contest-fit.js";
 import { safeErrorType } from "./safe-error.js";
+import { CONTEST_MINIMUM_REMAINING_TIME_MS, hasKnownContestDeadline, isContestDeadlinePassed, isContestDeadlineTooClose } from "./contest-time.js";
 import {
   ledgerFeedListings,
   ledgerListingKey,
@@ -137,6 +138,9 @@ export type ContestFeedListings = {
   source: "collector" | "ledger";
   contests: Contest[];
   excludedByScope: Array<{ reasonCode: GuinyoonContestScope["reasonCode"]; count: number }>;
+  expiredCount: number;
+  unknownDeadlineCount: number;
+  tooCloseDeadlineCount: number;
   /** Feed state keys for a listing; the first is written, any of them counts as already handled. */
   keysOf: (contest: ContestCardData & { sources?: string[] }) => string[];
   /** Ledger mode: producers whose latest run did not complete. Collector mode reports none (unchanged behavior). */
@@ -144,10 +148,27 @@ export type ContestFeedListings = {
   canReportNoNewPostings: boolean;
 };
 
-function applyGuinyoonContestScope(contests: readonly Contest[]): Pick<ContestFeedListings, "contests" | "excludedByScope"> {
+function applyGuinyoonContestScope(
+  contests: readonly Contest[], now = new Date(),
+): Pick<ContestFeedListings, "contests" | "excludedByScope" | "expiredCount" | "unknownDeadlineCount" | "tooCloseDeadlineCount"> {
   const eligible: Contest[] = [];
   const excluded = new Map<GuinyoonContestScope["reasonCode"], number>();
+  let expiredCount = 0;
+  let unknownDeadlineCount = 0;
+  let tooCloseDeadlineCount = 0;
   for (const contest of contests) {
+    if (!hasKnownContestDeadline(contest)) {
+      unknownDeadlineCount += 1;
+      continue;
+    }
+    if (isContestDeadlinePassed(contest, now)) {
+      expiredCount += 1;
+      continue;
+    }
+    if (isContestDeadlineTooClose(contest, now, CONTEST_MINIMUM_REMAINING_TIME_MS)) {
+      tooCloseDeadlineCount += 1;
+      continue;
+    }
       // Persisted decisions are a useful audit snapshot, never an eligibility override:
       // recompute from the current structured title/field/submission evidence each time.
       const computed = classifyGuinyoonContest(contest);
@@ -159,8 +180,19 @@ function applyGuinyoonContestScope(contests: readonly Contest[]): Pick<ContestFe
   }
   return {
     contests: eligible,
+    expiredCount,
+    unknownDeadlineCount,
+    tooCloseDeadlineCount,
     excludedByScope: [...excluded].map(([reasonCode, count]) => ({ reasonCode, count })).sort((a, b) => a.reasonCode.localeCompare(b.reasonCode)),
   };
+}
+
+export function contestPublicationHoldReason(contest: Contest, now = new Date()): string | null {
+  if (!hasKnownContestDeadline(contest)) return "deadline_unverified";
+  if (isContestDeadlinePassed(contest, now)) return "deadline_passed";
+  if (isContestDeadlineTooClose(contest, now, CONTEST_MINIMUM_REMAINING_TIME_MS)) return "deadline_too_close";
+  const scope = classifyGuinyoonContest(contest);
+  return isGuinyoonContestEligible(scope) ? null : `scope:${scope.reasonCode}`;
 }
 
 export async function loadContestFeedListings(
@@ -168,11 +200,11 @@ export async function loadContestFeedListings(
   deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]> } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
+  const now = (deps.now ?? (() => new Date()))();
   if (source.mode === "collector") {
-    const contests = applyGuinyoonContestScope(await (deps.collect ?? listActiveItContests)());
+    const contests = applyGuinyoonContestScope(await (deps.collect ?? listActiveItContests)(), now);
     return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
-  const now = (deps.now ?? (() => new Date()))();
   let view: ReturnType<typeof parseCandidateLedgerExport>;
   if (source.transport === "http") {
     const raw = await fetchCandidateLedgerView(source, deps.fetch);
@@ -196,7 +228,7 @@ export async function loadContestFeedListings(
     view = parseCandidateLedgerExport(parsed);
   }
   const feed = ledgerFeedListings(view, now, source.maxAgeMs);
-  const contests = applyGuinyoonContestScope(feed.contests);
+  const contests = applyGuinyoonContestScope(feed.contests, now);
   return {
     source: "ledger",
     ...contests,
@@ -208,15 +240,21 @@ export async function loadContestFeedListings(
 }
 
 /** Log line for a sync: an incomplete run is reported as such, never as "no new postings". */
-export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings"> & Partial<Pick<ContestFeedListings, "excludedByScope">>): string | null {
+export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings"> & Partial<Pick<ContestFeedListings, "excludedByScope" | "expiredCount" | "unknownDeadlineCount" | "tooCloseDeadlineCount">>): string | null {
   const incomplete = listings.incompleteSources.length > 0
     ? `일부 출처를 확인하지 못했어요 (${listings.incompleteSources.join(", ")})`
     : null;
-  if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${incomplete ? ` · ${incomplete}` : ""}`;
+  const expired = "expiredCount" in listings && listings.expiredCount
+    ? `마감된 공고 제외: ${listings.expiredCount}개` : null;
+  const unknownDeadline = "unknownDeadlineCount" in listings && listings.unknownDeadlineCount
+    ? `마감일 확인 필요로 보류: ${listings.unknownDeadlineCount}개` : null;
+  const tooClose = "tooCloseDeadlineCount" in listings && listings.tooCloseDeadlineCount
+    ? `마감까지 24시간 미만이라 제외: ${listings.tooCloseDeadlineCount}개` : null;
+  if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${[incomplete, expired, unknownDeadline, tooClose].filter(Boolean).length ? ` · ${[incomplete, expired, unknownDeadline, tooClose].filter(Boolean).join(" · ")}` : ""}`;
     const excludedByScope = listings.excludedByScope ?? [];
     const excluded = excludedByScope.length > 0
       ? `범위 제외 ${excludedByScope.map((item) => `${item.reasonCode}:${item.count}`).join(",")}` : "";
-  if (incomplete) return [incomplete, excluded].filter(Boolean).join(" · ");
+  if (incomplete || expired || unknownDeadline || tooClose) return [incomplete, expired, unknownDeadline, tooClose, excluded].filter(Boolean).join(" · ");
   if (listings.source === "ledger" && listings.canReportNoNewPostings) {
     return ["모든 출처 확인 완료 · 새 적합 공모전 없음", excluded].filter(Boolean).join(" · ");
   }
@@ -753,6 +791,7 @@ export function contestVoteComponents(
   _finalized: boolean,
   planningStatus?: "in_progress" | "complete" | "failed",
   applicationRegistered = false,
+  submissionClosed = false,
 ) {
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -761,13 +800,13 @@ export function contestVoteComponents(
         .setLabel(planningStatus === "complete" ? "기획 완료" : planningStatus === "in_progress" ? "기획 중" : planningStatus === "failed" ? "기획 다시 시도" : "기획 시작")
         .setEmoji(planningStatus === "complete" ? "📝" : "🚀")
         .setStyle(planningStatus === "complete" ? ButtonStyle.Success : ButtonStyle.Primary)
-        .setDisabled(planningStatus === "complete" || planningStatus === "in_progress"),
+        .setDisabled(submissionClosed || planningStatus === "complete" || planningStatus === "in_progress"),
       new ButtonBuilder()
         .setCustomId(`contest_apply:${voteId}`)
         .setLabel(applicationRegistered ? "지원 일정 등록됨" : "지원 등록")
         .setEmoji(applicationRegistered ? "📅" : "✅")
         .setStyle(applicationRegistered ? ButtonStyle.Success : ButtonStyle.Secondary)
-        .setDisabled(applicationRegistered),
+        .setDisabled(submissionClosed || applicationRegistered),
       new ButtonBuilder()
         .setLabel("공모전 보기")
         .setStyle(ButtonStyle.Link)
@@ -786,7 +825,7 @@ export function hasLegacyContestVoteButton(rows: readonly unknown[]): boolean {
   });
 }
 
-function deadlineReminderEmbed(vote: ContestVote, majority: number): EmbedBuilder {
+export function deadlineReminderEmbed(vote: ContestVote, majority: number): EmbedBuilder {
   const daysLeft = getDeadlineDaysLeft(vote);
   const label = daysLeft === null
     ? "마감 임박"
@@ -914,6 +953,8 @@ export async function publishManualContestIntake(
   client: Client,
   contest: Contest,
 ): Promise<{ published: number; duplicate: number }> {
+  const holdReason = contestPublicationHoldReason(contest);
+  if (holdReason) throw new Error(`contest_publication_held:${holdReason}`);
   let published = 0;
   let duplicate = 0;
   for (const guild of client.guilds.cache.values()) {
@@ -1012,6 +1053,20 @@ async function refreshDeadlineCard(
     : null;
   current = updated ?? current;
   return current;
+}
+
+async function closeExpiredStoredVoteCard(channel: TextChannel, vote: ContestVote): Promise<void> {
+  if (!isContestDeadlinePassed(vote)) return;
+  const message = await channel.messages.fetch(vote.messageId).catch(() => null);
+  if (!message) return;
+  if (message.embeds[0]?.title?.startsWith("⏰ 마감 · ")) return;
+
+  const majority = vote.majority ?? majorityOf(vote.eligibleVoterIds?.length ?? 0);
+  await message.edit({
+    embeds: [deadlineReminderEmbed(vote, majority)],
+    components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true),
+  });
+  await updateContestVote(vote.id, { deadlineLastRenderedDate: seoulDateKey() });
 }
 
 async function publishDeadlineReminder(
@@ -1153,6 +1208,10 @@ async function syncContestFeedDetailed(
       await saveContestFeed(state);
     }
   }
+
+  // Cards stay in Discord after their source drops them at the deadline. Reconcile durable cards
+  // separately so expired opportunities are no longer presented as open or actionable.
+  for (const vote of storedVotes) await closeExpiredStoredVoteCard(textChannel, vote);
 
   state.postedKeys = [...posted];
   state.remindedKeys = [...reminded];

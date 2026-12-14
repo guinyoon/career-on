@@ -12,6 +12,7 @@ import {
   contestAudienceFilterLabel,
   contestVoteComponents,
   contestVoteEmbed,
+  deadlineReminderEmbed,
   hasLegacyContestVoteButton,
   describeContestSyncOutcome,
   findContestFeed,
@@ -28,7 +29,7 @@ import {
   saveContestVote,
   updateContestVote,
 } from "./contest-votes.js";
-import { resolveContestDeadline, seoulDateKey } from "./contest-time.js";
+import { isContestDeadlinePassed, resolveContestDeadline, seoulDateKey } from "./contest-time.js";
 import { type Contest } from "./contests.js";
 import { safeErrorType } from "./safe-error.js";
 
@@ -249,6 +250,18 @@ async function refreshContestDeadlineCards(channel: TextChannel): Promise<void> 
     const resolved = resolveContestDeadline(vote);
     const message = await channel.messages.fetch(vote.messageId).catch(() => null);
     if (!message) continue;
+    if (isContestDeadlinePassed(resolved)) {
+      const majority = vote.majority ?? majorityOf(vote.eligibleVoterIds?.length ?? 0);
+      const alreadyClosed = message.embeds[0]?.title?.startsWith("⏰ 마감 · ") === true;
+      if (!alreadyClosed || !message.embeds[0]?.title?.startsWith("⏰ 마감 · ")) {
+        await message.edit({
+          embeds: [deadlineReminderEmbed(resolved, majority)],
+          components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true),
+        });
+        await updateContestVote(vote.id, { deadlineLastRenderedDate: today });
+      }
+      continue;
+    }
     const refreshDeadline = vote.deadlineLastRenderedDate !== today;
     const migrateButton = hasLegacyContestVoteButton(message.components);
     if ((!refreshDeadline || !resolved.deadlineDate) && !migrateButton) continue;

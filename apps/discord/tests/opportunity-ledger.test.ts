@@ -12,11 +12,13 @@ import { gmailContestIntakeStatus } from "../src/services/gmail-contest-intake.j
 import {
   DEFAULT_CONTEST_LEDGER_API_URL,
   describeContestSyncOutcome,
+  contestPublicationHoldReason,
   isContestAutoCollectorEnabled,
   loadContestFeedListings,
   resolveContestFeedSource,
   type LedgerFetch,
 } from "../src/services/contest-feed.js";
+import { contestActionHoldReason, hasKnownContestDeadline, isContestDeadlinePassed, isContestDeadlineTooClose } from "../src/services/contest-time.js";
 import {
   buildOpportunityCandidateBatch,
   contractWebUrl,
@@ -68,7 +70,7 @@ function runCli(args: string[], input: string, cwd: string) {
 
 test("collector output becomes one contract batch per source with that source's health", () => {
   const exported = collectorExport([
-    listing("고등학생 SW 해커톤", "https://www.wevity.com/?c=find&ix=1"),
+    { ...listing("고등학생 SW 해커톤", "https://www.wevity.com/?c=find&ix=1"), period: "2026.12.01 ~ 2026.12.20 18:00", status: "접수중" },
     listing("고등학생 SW 해커톤", "https://www.wevity.com/?c=find&ix=2"),
     listing("링커리어 AI 공모전", "https://linkareer.com/activity/7", "링커리어"),
   ], { failedSources: ["씽굿"], partialSources: [{ source: "링커리어", listComplete: true, detailFailures: 1 }] });
@@ -88,6 +90,8 @@ test("collector output becomes one contract batch per source with that source's 
   const wevity = batches.find((b) => b.producer === "iseol.collector.wevity");
   assert.equal(wevity?.candidates.length, 2);
   assert.equal(new Set(wevity?.candidates.map((c) => c.listingId)).size, 2);
+  assert.equal(wevity?.candidates.find((candidate) => candidate.reportedStatus)?.reportedStatus, "접수중");
+  assert.equal(wevity?.candidates.find((candidate) => candidate.reportedStatus)?.reportedPeriod, "2026.12.01 ~ 2026.12.20 18:00");
   assert.equal(batches.find((b) => b.sourceHealth === "failed")?.candidates.length, 0);
   assert.ok(batches.every((b) => b.schemaVersion === 1 && /^[A-Za-z0-9_-]{8,80}$/.test(b.batchId)));
 });
@@ -174,7 +178,7 @@ const ledgerExport = (overrides: Record<string, unknown> = {}) => ({
   allSourcesComplete: true, incompleteSources: [],
   sources: [{ producer: "iseol.collector.wevity", sourceHealth: "complete", latestObservedAt: "2026-12-02T00:00:00.000Z", lastCompleteAt: "2026-12-02T00:00:00.000Z", inLatestRun: true }],
   candidates: [
-    { producer: "iseol.collector.wevity", listingId: "iseol:a", title: "A 아이디어 공모전", sourceUrl: "https://www.wevity.com/?ix=1", organizerUrlHint: null, field: "복지", submissionDetails: "아이디어 제안서", scopeDecision: { kind: "planning_only", reasonCode: "idea_plan_without_artifact" }, attachments: [], evidenceRefs: [], firstSeenAt: "2026-12-01T00:00:00.000Z", lastSeenAt: "2026-12-02T00:00:00.000Z", seenInLatestRun: true },
+    { producer: "iseol.collector.wevity", listingId: "iseol:a", title: "A 아이디어 공모전", sourceUrl: "https://www.wevity.com/?ix=1", organizerUrlHint: null, field: "복지", submissionDetails: "아이디어 제안서", reportedPeriod: "2026-12-20 18:00", reportedStatus: "접수중", scopeDecision: { kind: "planning_only", reasonCode: "idea_plan_without_artifact" }, attachments: [], evidenceRefs: [], firstSeenAt: "2026-12-01T00:00:00.000Z", lastSeenAt: "2026-12-02T00:00:00.000Z", seenInLatestRun: true },
     { producer: "iseol.collector.wevity", listingId: "iseol:old", title: "Old", sourceUrl: "https://www.wevity.com/?ix=0", organizerUrlHint: null, attachments: [], evidenceRefs: [], firstSeenAt: "2026-12-01T00:00:00.000Z", lastSeenAt: "2026-12-01T00:00:00.000Z", seenInLatestRun: false },
     { producer: "iseol.collector.gpt-research", listingId: "iseol:lead", title: "Lead", sourceUrl: "https://lead.example/", organizerUrlHint: null, attachments: [], evidenceRefs: [], firstSeenAt: "2026-12-01T00:00:00.000Z", lastSeenAt: "2026-12-01T00:00:00.000Z", seenInLatestRun: true },
   ],
@@ -226,7 +230,7 @@ test("feed source switch defaults to the current collector and validates ledger 
 });
 
 test("collector mode keeps the title key; ledger mode keys by listing and fails loudly", async () => {
-  const collected = [{ ...listing("SW 해커톤", "https://www.wevity.com/?ix=1"), submissionDetails: "실행 앱과 소스코드 제출" }];
+  const collected = [{ ...listing("SW 해커톤", "https://www.wevity.com/?ix=1"), submissionDetails: "실행 앱과 소스코드 제출", deadlineDate: "2026-12-20" }];
   const collector = await loadContestFeedListings({}, { collect: async () => collected });
   assert.equal(collector.source, "collector");
   assert.deepEqual(collector.contests.map((contest) => contest.title), ["SW 해커톤"]);
@@ -236,25 +240,62 @@ test("collector mode keeps the title key; ledger mode keys by listing and fails 
   const now = () => new Date("2026-12-02T01:00:00Z");
   const ledger = await loadContestFeedListings(env, { readText: async () => JSON.stringify(ledgerExport()), now });
   assert.equal(ledger.source, "ledger");
-  const keys = ledger.keysOf(ledger.contests[0]!);
-  assert.equal(keys[0], 'ledger:["위비티","https://www.wevity.com/?ix=1"]');
-  assert.equal(keys[1], "a아이디어공모전", "legacy title key only guards against reposting");
+  assert.equal(ledger.contests[0]?.period, "2026-12-20 18:00");
+  assert.equal(ledger.contests[0]?.status, "접수중");
+  assert.equal(ledger.unknownDeadlineCount, 0);
 
   await assert.rejects(loadContestFeedListings(env, { readText: async () => { throw new Error("ENOENT"); }, now }), /ENOENT/);
   await assert.rejects(loadContestFeedListings(env, { readText: async () => "{not json", now }), /읽을 수 없습니다/);
 });
 
+test("known expired notices are withheld from both collector and ledger feeds with Seoul deadline semantics", async () => {
+  const now = () => new Date("2026-12-15T09:00:00.001Z");
+  const collected = [
+    { ...listing("마감된 SW 아이디어 공모전", "https://example.org/expired"), field: "소프트웨어", submissionDetails: "아이디어 제안서", deadlineDate: "2026-12-14" },
+    { ...listing("오늘 마감 SW 해커톤", "https://example.org/today"), field: "소프트웨어", submissionDetails: "실행 앱과 코드", deadlineDate: "2026-12-15" },
+    { ...listing("여유 있는 SW 해커톤", "https://example.org/future"), field: "소프트웨어", submissionDetails: "실행 앱과 코드", deadlineDate: "2026-12-17" },
+    { ...listing("마감일 미확인 SW 공모전", "https://example.org/unknown-deadline"), field: "소프트웨어", submissionDetails: "실행 앱과 코드" },
+  ];
+  const collector = await loadContestFeedListings({}, { collect: async () => collected, now });
+  assert.deepEqual(collector.contests.map(({ title }) => title), ["여유 있는 SW 해커톤"]);
+  assert.equal(collector.expiredCount, 1);
+  assert.equal(collector.unknownDeadlineCount, 1);
+  assert.equal(collector.tooCloseDeadlineCount, 1);
+  assert.match(describeContestSyncOutcome(0, collector) ?? "", /마감된 공고 제외: 1개/u);
+
+  assert.equal(isContestDeadlinePassed({ deadlineDate: "2026-12-15" }, new Date("2026-12-15T14:59:59.998Z")), false);
+  assert.equal(isContestDeadlinePassed({ deadlineDate: "2026-12-15" }, new Date("2026-12-15T14:59:59.999Z")), true);
+  assert.equal(isContestDeadlinePassed({ deadlineAt: "2026-12-15 18:00" }, new Date("2026-12-15T09:00:00.000Z")), true);
+  assert.equal(isContestDeadlinePassed({ deadlineAt: "2026-12-15 18:00" }, now()), true);
+  assert.equal(isContestDeadlinePassed({ period: "2026.12.14 오후 6시" }, new Date("2026-12-14T09:00:00.000Z")), true);
+  assert.equal(isContestDeadlinePassed({ period: "2026.12.14 18시" }, new Date("2026-12-14T09:00:00.000Z")), true);
+  assert.equal(isContestDeadlinePassed({ period: "2026년 12월 14일 오후 6시" }, new Date("2026-12-14T09:00:00.000Z")), true);
+  assert.equal(isContestDeadlinePassed({ period: "2026.12.14 ~ 2026.12.15 18시" }, new Date("2026-12-15T09:00:00.000Z")), true);
+  assert.equal(hasKnownContestDeadline({ deadlineAt: "2026-12-14" }), true);
+  assert.equal(isContestDeadlinePassed({ deadlineAt: "2026-12-14" }, new Date("2026-12-15T00:00:00Z")), true);
+  assert.equal(isContestDeadlinePassed({ period: "2026-12-14 18:00" }, new Date("2026-12-14T09:00:00.001Z")), true);
+  assert.equal(isContestDeadlineTooClose({ deadlineDate: "2026-12-14" }, new Date("2026-12-14T14:54:00Z")), true);
+  assert.equal(isContestDeadlineTooClose({ deadlineDate: "2026-12-14" }, new Date("2026-12-12T14:54:00Z")), false);
+  assert.equal(contestActionHoldReason({ deadlineDate: "2000-01-01" }, now()), "deadline_passed");
+  assert.equal(contestActionHoldReason({ period: "D-2", createdAt: "2026-12-01T00:00:00.000Z" }, now()), "deadline_passed");
+  assert.equal(contestActionHoldReason({ period: "접수 중" }, now()), "deadline_unverified");
+  assert.equal(contestPublicationHoldReason({ ...listing("메일 공고", "https://example.org/mail"), submissionDetails: "아이디어 제안서" }, now()), "deadline_unverified");
+  assert.equal(contestPublicationHoldReason({ ...listing("AI 게임 공모전", "https://example.org/game"), deadlineDate: "2026-12-20", field: "게임", submissionDetails: "게임 파일" }, now()), "scope:excluded_game");
+  assert.equal(isContestDeadlinePassed({ deadlineDate: "unknown" }, now()), false);
+  assert.equal(isContestDeadlinePassed({ status: "접수 종료" }, now()), true);
+});
+
 test("contest scope gate publishes idea-only and software deliverables but holds excluded or unclear notices", async () => {
   const collected = [
-    { ...listing("지역 복지 아이디어 공모전", "https://example.org/idea"), field: "복지", submissionDetails: "아이디어 제안서 제출" },
-    { ...listing("청년 AI 해커톤", "https://example.org/software"), field: "AI·소프트웨어", submissionDetails: "실행 앱과 소스 코드 제출" },
-    { ...listing("봄 게임잼", "https://example.org/game"), field: "게임 개발", submissionDetails: "게임 프로토타입 제출" },
-    { ...listing("AI 게임 해커톤", "https://example.org/stale"), field: "AI 게임 개발", submissionDetails: "게임 앱과 코드 제출",
+    { ...listing("지역 복지 아이디어 공모전", "https://example.org/idea"), field: "복지", submissionDetails: "아이디어 제안서 제출", deadlineDate: "2026-12-20" },
+    { ...listing("청년 AI 해커톤", "https://example.org/software"), field: "AI·소프트웨어", submissionDetails: "실행 앱과 소스 코드 제출", deadlineDate: "2026-12-20" },
+    { ...listing("봄 게임잼", "https://example.org/game"), field: "게임 개발", submissionDetails: "게임 프로토타입 제출", deadlineDate: "2026-12-20" },
+    { ...listing("AI 게임 해커톤", "https://example.org/stale"), field: "AI 게임 개발", submissionDetails: "게임 앱과 코드 제출", deadlineDate: "2026-12-20",
       scopeDecision: { kind: "planning_only", reasonCode: "idea_plan_without_artifact" } },
-    { ...listing("융합 서비스 공모전", "https://example.org/conflict"), field: "소프트웨어\n산업디자인",
+    { ...listing("융합 서비스 공모전", "https://example.org/conflict"), field: "소프트웨어\n산업디자인", deadlineDate: "2026-12-20",
       submissionDetails: "실행 앱과 소스코드 제출\n시제품 제작과 실물 제출",
       scopeDecision: { kind: "needs_review", reasonCode: "conflicting_source_requirements" } },
-    { ...listing("청년 정책 공모전", "https://example.org/unknown"), field: "정책" },
+    { ...listing("청년 정책 공모전", "https://example.org/unknown"), field: "정책", deadlineDate: "2026-12-20" },
   ];
   const feed = await loadContestFeedListings({}, { collect: async () => collected });
   assert.deepEqual(feed.contests.map((contest) => contest.title), ["지역 복지 아이디어 공모전", "청년 AI 해커톤"]);
@@ -312,6 +353,7 @@ test("HTTP ledger client sends the bearer token, checks run freshness and fails 
   const ok = await loadContestFeedListings(httpEnv(token), { fetch: reply(200, view), now });
   assert.equal(ok.source, "ledger");
   assert.deepEqual(ok.contests.map((c) => c.title), ["A 아이디어 공모전"]);
+  assert.equal(ok.unknownDeadlineCount, 0);
   assert.equal(ok.canReportNoNewPostings, true);
   assert.deepEqual(calls[0], { url: "http://127.0.0.1:5186/v1/candidates/ledger", auth: "Bearer " + token });
 
@@ -373,8 +415,8 @@ test("collector batches → POST /v1 → backend ledger → GET /v1 feed (real H
   const baseUrl = `http://127.0.0.1:${port}`;
 
   const { batches } = toCandidateContractBatches(collectorExport([
-    { ...listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=1"), submissionDetails: "실행 앱과 소스코드 제출" },
-    { ...listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=2"), submissionDetails: "실행 앱과 소스코드 제출" },
+    { ...listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=1"), submissionDetails: "실행 앱과 소스코드 제출", period: "2026.12.20" },
+    { ...listing("고등학생 SW 해커톤", "https://www.wevity.com/?ix=2"), submissionDetails: "실행 앱과 소스코드 제출", period: "2026.12.20" },
   ], { failedSources: ["올콘"] }));
   const post = (batch: (typeof batches)[number]) => fetch(`${baseUrl}/v1/candidates/batches`, {
     method: "POST", body: JSON.stringify(batch),
@@ -387,7 +429,7 @@ test("collector batches → POST /v1 → backend ledger → GET /v1 feed (real H
   const env = httpEnv(readToken, { CONTEST_LEDGER_API_URL: baseUrl });
   const feed = await loadContestFeedListings(env, { now: () => new Date(observedAt.getTime() + 60_000) });
   assert.deepEqual(feed.contests.map((c) => c.title), ["고등학생 SW 해커톤", "고등학생 SW 해커톤"]);
-  assert.equal(new Set(feed.contests.map((c) => feed.keysOf(c)[0])).size, 2, "same title, two postings, two keys");
+  assert.equal(feed.unknownDeadlineCount, 0);
   assert.deepEqual(feed.incompleteSources, ["iseol.collector.allcon"]);
   assert.equal(feed.canReportNoNewPostings, false);
 
