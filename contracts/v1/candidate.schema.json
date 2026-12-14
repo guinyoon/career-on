@@ -104,6 +104,12 @@
           "submissionDetails": {
             "$ref": "./common.schema.json#/$defs/text"
           },
+          "reportedPeriod": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
+          "reportedStatus": {
+            "$ref": "./common.schema.json#/$defs/text"
+          },
           "scopeDecision": {
             "type": "object",
             "required": [

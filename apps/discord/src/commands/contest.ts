@@ -32,7 +32,7 @@ import {
 import { contestPlanningRunKey, SQLiteProjectWorkflowStore } from "../services/project-workflow.js";
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, projectWorkflowCategoryName, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
-import { resolveContestDeadline } from "../services/contest-time.js";
+import { contestActionHoldReason, resolveContestDeadline } from "../services/contest-time.js";
 import { SQLiteContestScheduleStore } from "../services/contest-schedule-store.js";
 import { ensureSharedScheduleChannel, refreshSharedSchedulePanel } from "../services/contest-schedule-discord.js";
 import type { ProjectGitHubSnapshotService } from "../services/project-github-review.js";
@@ -286,7 +286,10 @@ export async function handleContestCommand(interaction: ChatInputCommandInteract
   }
 }
 
-export async function handleContestVoteButton(interaction: ButtonInteraction): Promise<void> {
+export async function handleContestVoteButton(
+  interaction: ButtonInteraction,
+  deps: { findVote?: typeof findContestVote } = {},
+): Promise<void> {
   if (!interaction.customId.startsWith("contest_vote:")) return;
 
   const voteId = interaction.customId.split(":")[1];
@@ -301,9 +304,14 @@ export async function handleContestVoteButton(interaction: ButtonInteraction): P
   await interaction.deferUpdate();
 
   try {
-    const vote = await findContestVote(voteId);
+    const vote = await (deps.findVote ?? findContestVote)(voteId);
     if (!vote || !interaction.guild || interaction.guildId !== vote.guildId) {
       await interaction.followUp({ content: "투표 정보를 찾을 수 없습니다.", ephemeral: true });
+      return;
+    }
+    const holdReason = contestActionHoldReason(vote);
+    if (holdReason) {
+      await interaction.followUp({ content: "공고 마감일이 지났거나 확인되지 않아 투표와 준비 작업을 시작하지 않았습니다. 원문 공고를 확인해 주세요.", ephemeral: true });
       return;
     }
 
@@ -409,6 +417,7 @@ export async function handleContestPlanButton(
     workflow: { store: SQLiteProjectWorkflowStore; enabled: boolean; isOwner: (userId: string) => boolean };
     schedule?: SQLiteContestScheduleStore;
     github?: { service?: ProjectGitHubSnapshotService; repository: string };
+    findVote?: typeof findContestVote;
   },
 ): Promise<void> {
   if (!interaction.customId.startsWith("contest_plan:")) return;
@@ -422,10 +431,15 @@ export async function handleContestPlanButton(
   processingPlans.add(voteId);
   await interaction.deferUpdate();
   try {
-    const vote = await findContestVote(voteId);
+    const vote = await (deps?.findVote ?? findContestVote)(voteId);
     if (!vote || !interaction.guild || interaction.guildId !== vote.guildId
       || (interaction.message.id !== vote.messageId && interaction.message.id !== vote.deadlineReminderMessageId)) {
       await interaction.followUp({ content: "이 공고 카드의 기획 정보를 찾을 수 없습니다.", ephemeral: true });
+      return;
+    }
+    const holdReason = contestActionHoldReason(vote);
+    if (holdReason) {
+      await interaction.followUp({ content: "공고 마감일이 지났거나 확인되지 않아 기획 workflow를 시작하지 않았습니다. 원문 공고를 확인해 주세요.", ephemeral: true });
       return;
     }
     if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id) && !deps?.workflow?.isOwner(interaction.user.id)) {
@@ -552,7 +566,7 @@ export async function ensureContestApplicationButtons(
 
 export async function handleContestApplicationButton(
   interaction: ButtonInteraction,
-  deps: { store: SQLiteContestScheduleStore; isOwner: (userId: string) => boolean },
+  deps: { store: SQLiteContestScheduleStore; isOwner: (userId: string) => boolean; findVote?: typeof findContestVote },
 ): Promise<boolean> {
   if (!interaction.customId.startsWith("contest_apply:")) return false;
   const contestId = interaction.customId.slice("contest_apply:".length);
@@ -566,8 +580,10 @@ export async function handleContestApplicationButton(
   }
   await interaction.deferReply({ ephemeral: true });
   try {
-    const contest = await findContestVote(contestId);
+    const contest = await (deps.findVote ?? findContestVote)(contestId);
     if (!contest || contest.guildId !== interaction.guildId) throw new Error("contest_not_found");
+    const holdReason = contestActionHoldReason(contest);
+    if (holdReason) throw new Error(`contest_action_held:${holdReason}`);
     const resolved = resolveContestDeadline(contest);
     const dateFromTimestamp = contest.deadlineAt ? new Date(contest.deadlineAt) : undefined;
     const deadlineDate = resolved.deadlineDate

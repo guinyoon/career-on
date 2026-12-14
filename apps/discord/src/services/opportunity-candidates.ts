@@ -138,6 +138,8 @@ export type ContractCandidate = {
   evidenceRefs: string[];
   field?: string;
   submissionDetails?: string;
+  reportedPeriod?: string;
+  reportedStatus?: string;
   scopeDecision?: GuinyoonContestScope;
 };
 
@@ -222,6 +224,8 @@ export function toCandidateContractBatches(exported: CollectorExport): {
       organizerUrlHint: contractWebUrl(row.organizerUrlHint), attachments, evidenceRefs: [],
       ...(row.field ? { field: row.field } : {}),
       ...(row.submissionDetails ? { submissionDetails: row.submissionDetails } : {}),
+      ...(row.reportedPeriod ? { reportedPeriod: row.reportedPeriod } : {}),
+      ...(row.reportedStatus ? { reportedStatus: row.reportedStatus } : {}),
       scopeDecision: row.scopeDecision,
     });
     bySource.set(row.source, list);
@@ -314,6 +318,8 @@ export function parseCandidateLedgerExport(input: unknown): CandidateLedgerExpor
         !(candidate.organizerUrlHint === null || isText(candidate.organizerUrlHint)) ||
         (candidate.field !== undefined && !isText(candidate.field)) ||
         (candidate.submissionDetails !== undefined && !isText(candidate.submissionDetails)) ||
+        (candidate.reportedPeriod !== undefined && !isText(candidate.reportedPeriod)) ||
+        (candidate.reportedStatus !== undefined && !isText(candidate.reportedStatus)) ||
         (candidate.scopeDecision !== undefined && (!isRecord(candidate.scopeDecision)
           || !SCOPE_KINDS.includes(candidate.scopeDecision.kind as typeof SCOPE_KINDS[number])
           || !SCOPE_REASONS.includes(candidate.scopeDecision.reasonCode as typeof SCOPE_REASONS[number])
@@ -347,8 +353,8 @@ export type LedgerFeed = {
 
 /**
  * Turns the ledger export into feed listings. One listing per (producer, listingId): never merged by
- * title or domain. Fields the v1 candidate contract does not carry (period, target, host, prizes) stay
- * undefined, so the card shows "정보없음" rather than a guess. A stale export throws.
+ * title or domain. Reported period/status and scope evidence survive the contract; target, host, and
+ * prizes remain undefined rather than guessed. A stale export throws.
  */
 export function ledgerFeedListings(exported: CandidateLedgerExport, now: Date, maxAgeMs: number): LedgerFeed {
   const age = now.getTime() - Date.parse(exported.generatedAt);
@@ -366,6 +372,8 @@ export function ledgerFeedListings(exported: CandidateLedgerExport, now: Date, m
       sources: [source],
       homepage: candidate.organizerUrlHint ?? undefined,
       field: candidate.field ?? "",
+      period: candidate.reportedPeriod,
+      status: candidate.reportedStatus,
       submissionDetails: candidate.submissionDetails,
       scopeDecision: candidate.scopeDecision,
       attachments: candidate.attachments.map(({ name, url }) => ({ name, url })),
