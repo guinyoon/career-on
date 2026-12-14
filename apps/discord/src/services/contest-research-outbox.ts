@@ -164,8 +164,40 @@ export class ContestResearchOutbox {
   getPromotion(url: string, now = Date.now()): { result: OfficialContestResearchResult; revisionDigest: string } | undefined {
     const status = this.getStatus(url, now);
     if (status?.state !== "completed" || !status.dossier || status.dossier.revisionDigest !== status.revisionDigest) return undefined;
+    let lookupKey: string;
+    try { lookupKey = sha256(canonicalUrl(url)); } catch { return undefined; }
+    const head = this.db.prepare("SELECT candidate_key, snapshot, revision_digest FROM contest_research_candidate_heads WHERE lookup_key=?")
+      .get(lookupKey) as { candidate_key: string; snapshot: string; revision_digest: string } | undefined;
+    if (!head) return undefined;
+    try {
+      const current = this.db.prepare("SELECT revision_digest FROM contest_research_candidate_heads WHERE lookup_key=?")
+        .get(head.candidate_key) as { revision_digest: string } | undefined;
+      if (!current || current.revision_digest !== head.revision_digest) return undefined;
+      const snapshot = JSON.parse(head.snapshot) as Snapshot;
+      if (sha256(`${PROMPT_VERSION}\n${JSON.stringify(snapshot)}`) !== head.revision_digest) return undefined;
+    } catch { return undefined; }
     const parsed = parseOfficialContestResearchResult(status.dossier.text, status.revisionDigest);
     return parsed.ok && parsed.promotionReady ? { result: parsed.result, revisionDigest: status.revisionDigest } : undefined;
+  }
+
+  /** Latest persisted listing snapshots feed non-collector inputs such as founder-forwarded email notices. */
+  listCurrentEmailCandidates(): Contest[] {
+    const rows = this.db.prepare(`SELECT head.candidate_key, head.revision_digest, head.snapshot, MAX(head.seen_at) AS seen_at
+      FROM contest_research_candidate_heads head
+      WHERE EXISTS (SELECT 1 FROM contest_research_candidate_heads current
+        WHERE current.lookup_key=head.candidate_key AND current.revision_digest=head.revision_digest)
+      GROUP BY head.candidate_key, head.revision_digest ORDER BY seen_at DESC LIMIT 5000`).all() as Array<Record<string, unknown>>;
+    const candidates: Contest[] = [];
+    for (const row of rows) {
+      try {
+        const snapshot = JSON.parse(String(row.snapshot)) as Snapshot;
+        const { sourceIdentityUrl: _sourceIdentityUrl, ...candidate } = snapshot;
+        if (!candidate.sources.includes("이메일")) continue;
+        candidates.push({ ...candidate, attachments: candidate.attachments.map((item) => ({ ...item })),
+          researchDigest: String(row.revision_digest) });
+      } catch { /* Corrupt snapshot is skipped and never becomes publishable. */ }
+    }
+    return candidates;
   }
 
   /** One explicit retry for known failed/expired work; uncertain external inference is never replayed. */

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { SQLiteRoleTaskLedger } from "../src/services/role-task-ledger.js";
 import { ContestResearchOutbox, type ResearchContest } from "../src/services/contest-research-outbox.js";
 import { createProjectWorkflowHandlers } from "../src/services/project-workflow-planning.js";
@@ -23,10 +24,13 @@ const contest = (overrides: Partial<ResearchContest> = {}): ResearchContest => (
 test("outbox creates one durable official-research task for a new candidate and dedupes polling", () => {
   const f = fixture();
   try {
-    const first = f.outbox.observe([contest()], { ownerId: "owner-12345678901234567", now: 1_800_000_000_000 });
-    const second = f.outbox.observe([contest()], { ownerId: "owner-12345678901234567", now: 1_800_000_000_100 });
+    const emailLead = contest({ sources: ["이메일"] });
+    const first = f.outbox.observe([emailLead], { ownerId: "owner-12345678901234567", now: 1_800_000_000_000 });
+    const second = f.outbox.observe([emailLead], { ownerId: "owner-12345678901234567", now: 1_800_000_000_100 });
     assert.deepEqual(first, { observed: 1, enqueued: 1, deferred: 0 });
     assert.deepEqual(second, { observed: 0, enqueued: 0, deferred: 0 });
+    assert.equal(f.outbox.listCurrentEmailCandidates().length, 1, "latest email snapshots remain available to shared feeds after intake");
+    assert.equal(f.outbox.listCurrentEmailCandidates()[0]?.url, "https://listing.example/contest/1");
     const task = f.roleTasks.claimNext("iseol", "fixture-worker", 1_800_000_000_200, 60_000);
     assert.equal(task?.kind, "codex.workflow");
     assert.equal(task?.payload.persona, "iseol");
@@ -111,7 +115,7 @@ test("promotion requires a structured, revision-matched dossier with required fa
   const f = fixture();
   try {
     const now = 1_800_000_000_000;
-    const item = contest();
+    const item = contest({ sources: ["이메일"], homepage: "https://organizer.example/notice" });
     f.outbox.observe([item], { ownerId: "owner-12345678901234567", now });
     const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const digest = /Lead revision SHA-256: ([a-f0-9]{64})/u.exec(String(lease.payload.prompt))?.[1];
@@ -136,9 +140,25 @@ test("promotion requires a structured, revision-matched dossier with required fa
     f.outbox.acceptTaskResult(completed);
     assert.equal(f.outbox.getPromotion(item.url, now + 3)?.result.title, item.title);
     assert.equal(f.outbox.getPromotion(item.homepage ?? item.url, now + 3)?.revisionDigest, digest);
-    const changed = contest({ ...item, submissionDetails: "개정 양식" });
+    // Simulate a completed dossier still bound to the prior prompt version. Rewriting all rows
+    // keeps its internal identifiers consistent; current contract verification must reject it.
+    const oldDigest = "b".repeat(64);
+    const rawDb = new DatabaseSync(join(f.dir, "outbox.sqlite"));
+    try {
+      const prior = rawDb.prepare("SELECT candidate_key FROM contest_research_outbox LIMIT 1").get() as { candidate_key: string };
+      const row = rawDb.prepare("SELECT text FROM contest_research_dossiers WHERE candidate_key=?").get(prior.candidate_key) as { text: string };
+      const priorText = JSON.parse(row.text) as { revisionDigest: string };
+      priorText.revisionDigest = oldDigest;
+      rawDb.prepare("UPDATE contest_research_outbox SET revision_digest=? WHERE candidate_key=?").run(oldDigest, prior.candidate_key);
+      rawDb.prepare("UPDATE contest_research_candidate_heads SET revision_digest=? WHERE candidate_key=?").run(oldDigest, prior.candidate_key);
+      rawDb.prepare("UPDATE contest_research_dossiers SET revision_digest=?,text=? WHERE candidate_key=?")
+        .run(oldDigest, JSON.stringify(priorText), prior.candidate_key);
+    } finally { rawDb.close(); }
+    assert.equal(f.outbox.getPromotion(item.url, now + 3), undefined, "obsolete prompt-revision dossiers cannot promote");
+    const changed = contest({ ...item, url: "https://listing.example/contest/2", submissionDetails: "개정 양식" });
     f.outbox.observe([changed], { ownerId: "owner-12345678901234567", now: now + 4, maxPerHour: 1 });
-    assert.equal(f.outbox.getPromotion(item.url, now + 5), undefined);
+    assert.equal(f.outbox.getPromotion(item.url, now + 5), undefined, "an old listing alias cannot reuse the prior revision");
+    assert.deepEqual(f.outbox.listCurrentEmailCandidates().map((candidate) => candidate.url), [changed.url]);
   } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
 });
 
@@ -275,16 +295,19 @@ test("a changed listing revision suppresses the old dossier even when queue capa
   } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
 });
 
-test("Gmail intake observes only a newly published contest, never invalid, held, or duplicate-only mail", async () => {
+test("Gmail intake durably observes a candidate before holding publication for official research", async () => {
   const item = contest();
   let observed = 0;
   const observePublished = () => { observed += 1; };
   assert.equal(await processGmailContestCandidate({ contest: null, publish: async () => ({ published: 1, duplicate: 0 }), observePublished }), "invalid");
-  assert.equal(await processGmailContestCandidate({ contest: item, publish: async () => ({ published: 0, duplicate: 1 }), observePublished }), "duplicate");
-  await assert.rejects(processGmailContestCandidate({ contest: item, publish: async () => { throw new Error("contest_publication_held:deadline_unverified"); }, observePublished }), /contest_publication_held/u);
-  assert.equal(observed, 0);
-  assert.equal(await processGmailContestCandidate({ contest: item, publish: async () => ({ published: 1, duplicate: 0 }), observePublished }), "published");
+  assert.equal(await processGmailContestCandidate({ contest: item, publish: async () => ({ published: 0, duplicate: 0, held: true }), observePublished }), "queued");
   assert.equal(observed, 1);
+  assert.equal(await processGmailContestCandidate({ contest: item, publish: async () => ({ published: 0, duplicate: 1 }), observePublished }), "duplicate");
+  assert.equal(observed, 2, "duplicate intake is still revision-checked/observed before the publish decision");
+  await assert.rejects(processGmailContestCandidate({ contest: item, publish: async () => { throw new Error("contest_publication_held:deadline_unverified"); }, observePublished }), /contest_publication_held/u);
+  assert.equal(observed, 3);
+  assert.equal(await processGmailContestCandidate({ contest: item, publish: async () => ({ published: 1, duplicate: 0 }), observePublished }), "published");
+  assert.equal(observed, 4);
 });
 
 test("research snapshots strip fragments/tracking params and never persist sensitive URL query content", () => {

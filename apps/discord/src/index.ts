@@ -10,7 +10,7 @@ import { handleContestCommandV2 } from "./commands/contest-v2.js";
 import { handleContestListCommand } from "./commands/contest-list.js";
 import { ensureContestApplicationButtons, handleContestApplicationButton, handleContestPlanButton, handleContestVoteButton } from "./commands/contest.js";
 import { handleScheduleCommand } from "./commands/schedule.js";
-import { findContestFeed, syncAllContestFeeds } from "./services/contest-feed.js";
+import { configureContestResearchFeedGate, findContestFeed, syncAllContestFeeds } from "./services/contest-feed.js";
 import { handleGitHubCommand } from "./commands/github.js";
 import { handleJobCommand } from "./commands/job.js";
 import { GPTDiscordAdapter } from "./commands/gpt.js";
@@ -126,6 +126,15 @@ const resolveResearchedContest = contestResearchOutbox ? (contest: Contest) => {
   const promotion = contestResearchOutbox.getPromotion(contest.url);
   return promotion ? promoteResearchedContest(contest, promotion) : undefined;
 } : undefined;
+configureContestResearchFeedGate(contestResearchOutbox && observeContestResearchCandidates && resolveResearchedContest ? {
+  observe: observeContestResearchCandidates,
+  resolve: resolveResearchedContest,
+  listCandidates: () => contestResearchOutbox.listCurrentEmailCandidates(),
+} : undefined);
+if (contestResearchOutbox && modelOwnerIds.size > 0) {
+  try { contestResearchOutbox.observe(contestResearchOutbox.listCurrentEmailCandidates(), { ownerId: [...modelOwnerIds][0]! }); }
+  catch (error) { console.warn("Contest research backlog refresh failed", safeErrorType(error)); }
+}
 let contestFeedRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 const scheduleContestFeedRefresh = () => {
   if (contestFeedRefreshTimer) return;
@@ -660,8 +669,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleContestPlanButton(interaction, projectWorkflowStore ? {
         workflow: { store: projectWorkflowStore, enabled: Boolean(projectWorkflowWorker), isOwner: (userId) => modelOwnerIds.has(userId) },
         schedule: contestScheduleStore,
-        ...(contestResearchOutbox ? { researchPromotionRequired: true,
-          getResearchPromotionDigest: (url: string) => contestResearchOutbox.getPromotion(url)?.revisionDigest } : {}),
+        researchPromotionRequired: true,
+        getResearchPromotionDigest: (url: string) => contestResearchOutbox?.getPromotion(url)?.revisionDigest,
         ...(config.projectWorkflowRepository ? { github: { service: projectGitHubReviewService, repository: config.projectWorkflowRepository } } : {}),
       } : undefined);
       return;

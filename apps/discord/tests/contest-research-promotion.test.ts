@@ -34,6 +34,7 @@ test("research promotion maps cited fields and direct source links onto a review
   const promoted = promoteResearchedContest(listing, { result: makeResult(), revisionDigest: "a".repeat(64) });
   assert.ok(promoted);
   assert.equal(promoted.homepage, notice);
+  assert.equal(promoted.applicationUrl, application);
   assert.equal(promoted.deadlineAt, "2027-01-20 18:00");
   assert.equal(promoted.target, "대한민국 국민");
   assert.equal(promoted.host, undefined, "model-reported organizer is not asserted as a verified organizer on the card");

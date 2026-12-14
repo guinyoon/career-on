@@ -54,6 +54,16 @@ export type ContestFeedSource =
   | { mode: "ledger"; transport: "http"; baseUrl: string; token: string; maxAgeMs: number };
 
 export type ContestResearchResolver = (contest: Contest) => Contest | undefined;
+export type ContestResearchFeedGate = {
+  observe: (contests: readonly Contest[]) => void;
+  resolve: ContestResearchResolver;
+  listCandidates: () => readonly Contest[];
+};
+let contestResearchFeedGate: ContestResearchFeedGate | undefined;
+
+export function configureContestResearchFeedGate(gate: ContestResearchFeedGate | undefined): void {
+  contestResearchFeedGate = gate;
+}
 
 /** Portal crawling is on by default; an explicit false/0/off keeps deployments able to pause it. */
 export function isContestAutoCollectorEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -220,23 +230,33 @@ export async function loadContestFeedListings(
     let observerSucceeded = true;
     // The feed requires known, non-imminent deadlines and fully resolved scope. Official research
     // resolves uncertainty. When a resolver is configured, never fall back to unresearched scrape data.
-    try { deps.onCollectedCandidates?.(researchCandidates); }
+    try { (deps.onCollectedCandidates ?? (contestResearchFeedGate ? (items: readonly Contest[]) => contestResearchFeedGate!.observe(items) : undefined))?.(researchCandidates); }
     catch (error) { observerSucceeded = false; console.error("Contest official-research enqueue failed", safeErrorType(error)); }
-    let publicationCandidates = collected;
+    const extraCandidates = [...(contestResearchFeedGate?.listCandidates() ?? [])];
+    const candidateByUrl = new Map<string, Contest>();
+    for (const candidate of [...collected, ...extraCandidates]) candidateByUrl.set(canonicalNoticeUrl(candidate.url), candidate);
+    const allCandidateValues = [...candidateByUrl.values()];
+    const preExcludedCandidates = allCandidateValues.filter(isDefinitelyOutOfScopeForResearch);
+    const allResearchCandidates = allCandidateValues.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest));
+    let publicationCandidates: Contest[] = [];
     let heldForResearchCount: number | undefined;
-    if (deps.resolveResearchedCandidate) {
+    const resolver = deps.resolveResearchedCandidate ?? contestResearchFeedGate?.resolve;
+    if (resolver) {
       try {
-        publicationCandidates = observerSucceeded ? researchCandidates.flatMap((contest) => {
-          const resolved = deps.resolveResearchedCandidate!(contest);
+        publicationCandidates = observerSucceeded ? allResearchCandidates.flatMap((contest) => {
+          const resolved = resolver(contest);
           return resolved ? [resolved] : [];
         }) : [];
       } catch (error) {
         publicationCandidates = [];
         console.error("Contest official-research promotion failed", safeErrorType(error));
       }
-      heldForResearchCount = Math.max(0, researchCandidates.length - publicationCandidates.length);
+      heldForResearchCount = Math.max(0, allResearchCandidates.length - publicationCandidates.length);
+    } else {
+      // Research is a publication prerequisite. Configuration loss must not restore raw scraping.
+      heldForResearchCount = allResearchCandidates.length;
     }
-    const contests = applyGuinyoonContestScope(publicationCandidates, now);
+    const contests = applyGuinyoonContestScope([...publicationCandidates, ...preExcludedCandidates], now);
     return { source: "collector", ...contests, ...(heldForResearchCount !== undefined ? { heldForResearchCount } : {}),
       keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
       incompleteSources: [], canReportNoNewPostings: false };
@@ -264,14 +284,31 @@ export async function loadContestFeedListings(
     view = parseCandidateLedgerExport(parsed);
   }
   const feed = ledgerFeedListings(view, now, source.maxAgeMs);
-  const contests = applyGuinyoonContestScope(feed.contests, now);
+  const researchCandidates = feed.contests.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest));
+  let observerSucceeded = true;
+  try { (deps.onCollectedCandidates ?? (contestResearchFeedGate ? (items: readonly Contest[]) => contestResearchFeedGate!.observe(items) : undefined))?.(researchCandidates); }
+  catch (error) { observerSucceeded = false; console.error("Contest official-research enqueue failed", safeErrorType(error)); }
+  const extras = [...(contestResearchFeedGate?.listCandidates() ?? [])];
+  const byUrl = new Map<string, Contest>();
+  for (const candidate of [...feed.contests, ...extras]) byUrl.set(canonicalNoticeUrl(candidate.url), candidate);
+  const allCandidates = [...byUrl.values()];
+  const preExcludedCandidates = allCandidates.filter(isDefinitelyOutOfScopeForResearch);
+  const allResearchCandidates = allCandidates.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest));
+  const resolver = deps.resolveResearchedCandidate ?? contestResearchFeedGate?.resolve;
+  let publicationCandidates: Contest[] = [];
+  if (resolver && observerSucceeded) {
+    try { publicationCandidates = allResearchCandidates.flatMap((contest) => { const resolved = resolver(contest); return resolved ? [resolved] : []; }); }
+    catch (error) { console.error("Contest official-research promotion failed", safeErrorType(error)); }
+  }
+  const contests = applyGuinyoonContestScope([...publicationCandidates, ...preExcludedCandidates], now);
   return {
     source: "ledger",
     ...contests,
+    heldForResearchCount: Math.max(0, allResearchCandidates.length - publicationCandidates.length),
     // Listing identity first; the legacy title key only prevents reposting what collector mode already posted.
     keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
     incompleteSources: feed.incompleteSources,
-    canReportNoNewPostings: feed.canReportNoNewPostings,
+    canReportNoNewPostings: feed.canReportNoNewPostings && allResearchCandidates.length === 0,
   };
 }
 
@@ -356,6 +393,7 @@ export type ContestCardData = {
   submissionDetails?: string;
   recommendationReason?: string;
   homepage?: string;
+  applicationUrl?: string;
   attachments?: ContestAttachment[];
   status?: string;
   researchDigest?: string;
@@ -755,7 +793,9 @@ function formatExactDeadline(value?: string): string {
 function homepageValue(contest: ContestCardData): string {
   const source = safeValue(contest.sources?.join(" · "), "수집된 공고");
   if (!contest.homepage) return `[${source} · 공식 원문 확인 필요](${contest.url})`;
-  return `[공고 출처: ${source}](${contest.url})\n[홈페이지/접수 링크 · 공식 여부 확인 필요](${contest.homepage})`;
+  return contest.researchDigest
+    ? `[공고 원문 (AI 조사 결과 · 직접 확인 필요)](${contest.homepage})\n[수집처: ${source}](${contest.url})`
+    : `[수집처: ${source}](${contest.url})\n[홈페이지 링크 · 공식 여부 확인 필요](${contest.homepage})`;
 }
 
 function attachmentValue(attachments?: ContestAttachment[]): string {
@@ -784,9 +824,10 @@ export function contestInfoEmbed(contest: ContestCardData): EmbedBuilder {
       ...(contest.firstPrize ? [{ name: "1등 상금", value: safeValue(contest.firstPrize), inline: true }] : []),
       ...(contest.topic ? [{ name: "공모 주제", value: safeValue(contest.topic), inline: false }] : []),
       ...(contest.participationConditions ? [{ name: "개인·팀 참가 조건", value: safeValue(contest.participationConditions), inline: false }] : []),
+      { name: "공고 출처 / 원문 링크", value: homepageValue(contest), inline: false },
+      ...(contest.applicationUrl ? [{ name: "접수 페이지 (조사 결과 · 직접 확인 필요)", value: `<${contest.applicationUrl}>`, inline: false }] : []),
       ...(contest.submissionDetails ? [{ name: "제출 방법 및 제출물", value: safeValue(contest.submissionDetails), inline: false }] : []),
       ...(contest.recommendationReason ? [{ name: "추천 이유", value: safeValue(contest.recommendationReason), inline: false }] : []),
-      { name: "공고 출처 / 접수 링크", value: homepageValue(contest), inline: false },
       { name: "첨부파일", value: attachmentValue(contest.attachments), inline: false },
       { name: "출처", value: sources.slice(0, 1024), inline: false },
       ...(contest.sponsor ? [{ name: "후원/협찬", value: safeValue(contest.sponsor), inline: false }] : []),
@@ -832,7 +873,15 @@ export function contestVoteComponents(
   planningStatus?: "in_progress" | "complete" | "failed",
   applicationRegistered = false,
   submissionClosed = false,
+  noticeUrl?: string,
 ) {
+  const safeLinkButton = (label: string, url: string): ButtonBuilder | undefined => {
+    if (url.length > 512 || !url.startsWith("https://")) return undefined;
+    return new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
+  };
+  const links = [safeLinkButton("관련 링크", contestUrl),
+    ...(noticeUrl && noticeUrl !== contestUrl ? [safeLinkButton("공고 원문", noticeUrl)] : [])]
+    .filter((button): button is ButtonBuilder => Boolean(button));
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
@@ -847,10 +896,7 @@ export function contestVoteComponents(
         .setEmoji(applicationRegistered ? "📅" : "✅")
         .setStyle(applicationRegistered ? ButtonStyle.Success : ButtonStyle.Secondary)
         .setDisabled(submissionClosed || applicationRegistered),
-      new ButtonBuilder()
-        .setLabel("공모전 보기")
-        .setStyle(ButtonStyle.Link)
-        .setURL(contestUrl),
+      ...links,
     ),
   ];
 }
@@ -927,7 +973,7 @@ export async function createContestFeed(guild: Guild): Promise<ContestFeedState>
 async function publishContest(channel: TextChannel, contest: Contest, eligibleVoterIds: string[]): Promise<ContestVote> {
   const voteId = createContestVoteId();
   const majority = majorityOf(eligibleVoterIds.length);
-  const contestLink = contest.homepage || contest.url;
+  const contestLink = contest.applicationUrl || contest.homepage || contest.url;
   const deadlineSnapshot = contest.deadlineDate
     ? { deadlineDate: contest.deadlineDate, initialDeadlineDays: daysBetweenDateKeys(seoulDateKey(), contest.deadlineDate) ?? undefined }
     : createDeadlineSnapshot(contest.period);
@@ -940,7 +986,7 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
 
   const message = await channel.send({
     embeds: [contestVoteEmbed(contestWithDeadline, 0, majority, false)],
-    components: contestVoteComponents(voteId, contestLink, false),
+    components: contestVoteComponents(voteId, contestLink, false, undefined, false, false, contest.homepage),
     allowedMentions: { parse: [] },
   });
 
@@ -968,6 +1014,7 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
     submissionDetails: contest.submissionDetails,
     recommendationReason: contest.recommendationReason,
     homepage: contest.homepage,
+    applicationUrl: contest.applicationUrl,
     attachments: contest.attachments,
     status: contest.status,
     ...(contest.researchDigest ? { researchDigest: contest.researchDigest } : {}),
@@ -993,8 +1040,13 @@ function canonicalNoticeUrl(raw: string): string {
 export async function publishManualContestIntake(
   client: Client,
   contest: Contest,
-): Promise<{ published: number; duplicate: number }> {
-  const holdReason = contestPublicationHoldReason(contest);
+): Promise<{ published: number; duplicate: number; held?: boolean }> {
+  const promoted = contestResearchFeedGate?.resolve(contest);
+  if (!contest.researchDigest || !promoted || promoted.researchDigest !== contest.researchDigest) {
+    return { published: 0, duplicate: 0, held: true };
+  }
+  const candidate = promoted;
+  const holdReason = contestPublicationHoldReason(candidate);
   if (holdReason) throw new Error(`contest_publication_held:${holdReason}`);
   let published = 0;
   let duplicate = 0;
@@ -1004,13 +1056,13 @@ export async function publishManualContestIntake(
     const channel = await guild.channels.fetch(state.channelId).catch(() => null);
     if (!(channel instanceof TextChannel)) continue;
     const existing = await listContestVotesForChannel(guild.id, channel.id);
-    if (existing.some((vote) => canonicalNoticeUrl(vote.url) === canonicalNoticeUrl(contest.url))) {
+    if (existing.some((vote) => canonicalNoticeUrl(vote.url) === canonicalNoticeUrl(candidate.url))) {
       duplicate += 1;
       continue;
     }
     const eligibleHumans = await getEligibleHumans(channel);
-    await publishContest(channel, contest, [...eligibleHumans.keys()]);
-    const key = canonicalNoticeUrl(contest.url);
+    await publishContest(channel, candidate, [...eligibleHumans.keys()]);
+    const key = canonicalNoticeUrl(candidate.url);
     await saveContestFeed({ ...state, postedKeys: [...new Set([...state.postedKeys, key])] });
     published += 1;
   }
@@ -1055,7 +1107,7 @@ async function updateVoteFromResearch(channel: TextChannel, vote: ContestVote, c
     sponsor: undefined, period: contest.period, deadlineAt: contest.deadlineAt, deadlineDate: contest.deadlineDate,
     totalPrize: contest.totalPrize, firstPrize: contest.firstPrize, topic: contest.topic,
     participationConditions: contest.participationConditions, submissionDetails: contest.submissionDetails,
-    recommendationReason: contest.recommendationReason, homepage: contest.homepage, attachments: contest.attachments,
+    recommendationReason: contest.recommendationReason, homepage: contest.homepage, applicationUrl: contest.applicationUrl, attachments: contest.attachments,
     status: contest.status, researchDigest: contest.researchDigest,
   };
   const updated: ContestVote = { ...vote, ...fields };
@@ -1064,7 +1116,7 @@ async function updateVoteFromResearch(channel: TextChannel, vote: ContestVote, c
   const majority = updated.majority ?? majorityOf(updated.eligibleVoterIds?.length ?? 0);
   await message.edit({
     embeds: [contestVoteEmbed(updated, updated.voterIds.length, majority, updated.finalized, updated.planningStatus)],
-    components: contestVoteComponents(updated.id, updated.homepage || updated.url, updated.finalized, updated.planningStatus),
+    components: contestVoteComponents(updated.id, updated.applicationUrl || updated.homepage || updated.url, updated.finalized, updated.planningStatus, false, false, updated.homepage),
     allowedMentions: { parse: [] },
   });
   const persisted = await updateContestVote(vote.id, fields);
@@ -1099,7 +1151,7 @@ async function refreshDeadlineCard(
   if (message) {
     await message.edit({
       embeds: [contestVoteEmbed(current, current.voterIds.length, majority, current.finalized, current.planningStatus)],
-      components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized, current.planningStatus),
+      components: contestVoteComponents(current.id, current.applicationUrl || current.homepage || current.url, current.finalized, current.planningStatus, false, false, current.homepage),
     });
   }
 
@@ -1108,7 +1160,7 @@ async function refreshDeadlineCard(
     if (reminderMessage && (refreshDeadline || hasLegacyContestVoteButton(reminderMessage.components))) {
       await reminderMessage.edit({
         embeds: [deadlineReminderEmbed(current, majority)],
-        components: contestVoteComponents(current.id, current.homepage || current.url, current.finalized, current.planningStatus),
+        components: contestVoteComponents(current.id, current.applicationUrl || current.homepage || current.url, current.finalized, current.planningStatus, false, false, current.homepage),
       });
     }
   }
@@ -1129,7 +1181,7 @@ async function closeExpiredStoredVoteCard(channel: TextChannel, vote: ContestVot
   const majority = vote.majority ?? majorityOf(vote.eligibleVoterIds?.length ?? 0);
   await message.edit({
     embeds: [deadlineReminderEmbed(vote, majority)],
-    components: contestVoteComponents(vote.id, vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true),
+    components: contestVoteComponents(vote.id, vote.applicationUrl || vote.homepage || vote.url, vote.finalized, vote.planningStatus, false, true, vote.homepage),
   });
   await updateContestVote(vote.id, { deadlineLastRenderedDate: seoulDateKey() });
 }
@@ -1151,7 +1203,7 @@ async function publishDeadlineReminder(
   const contestLink = vote.homepage || vote.url;
   const reminderMessage = await channel.send({
     embeds: [deadlineReminderEmbed(vote, vote.majority ?? fallbackMajority)],
-    components: contestVoteComponents(vote.id, contestLink, vote.finalized, vote.planningStatus),
+    components: contestVoteComponents(vote.id, contestLink, vote.finalized, vote.planningStatus, false, false, vote.homepage),
   });
 
   await updateContestVote(vote.id, {

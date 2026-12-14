@@ -46,6 +46,7 @@ export function promoteResearchedContest(contest: Contest, promotion: ContestRes
     deadlineDate,
     ...(deadlineAt ? { deadlineAt } : {}),
     homepage: result.officialNoticeUrl,
+    applicationUrl: result.applicationUrl,
     submissionDetails: details,
     attachments,
     status: "AI 조사 결과 · 원문 확인 필요",
