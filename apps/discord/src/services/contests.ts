@@ -5,12 +5,24 @@ import {
   type CandidateSourceHealth,
   type OpportunityResearchLead,
 } from "./opportunity-candidates.js";
+import { safeErrorType } from "./safe-error.js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const DETAIL_CONCURRENCY = 6;
 
 export type ContestSource = "위비티" | "씽굿" | "콘테스트코리아" | "올콘" | "링커리어" | "대티즌" | "스펙토리";
 export type ContestOrigin = ContestSource | "이메일";
+
+export function formatContestDetailFailureSummary(
+  source: ContestSource,
+  failuresByType: ReadonlyMap<string, number>,
+): string {
+  const entries = [...failuresByType]
+    .filter(([type, count]) => /^[A-Za-z][A-Za-z0-9_-]{0,79}$/u.test(type) && Number.isSafeInteger(count) && count > 0)
+    .sort(([left], [right]) => left.localeCompare(right));
+  const count = entries.reduce((total, [, value]) => total + value, 0);
+  return `Contest detail lookup failed · source=${source} · count=${count} · types=${entries.map(([type, value]) => `${type}:${value}`).join(",")}`;
+}
 
 export type ContestAttachment = {
   name: string;
@@ -503,19 +515,22 @@ async function mapWithConcurrency<T, R>(
 async function loadSource(source: SourceDefinition, discovery: boolean) {
   const { candidates, listComplete, pagesFetched } = await collectSourceCandidates(source, discovery);
   const unique = [...new Map(candidates.map((candidate) => [candidate.url, candidate])).values()];
-  let detailFailures = 0;
+  const detailFailureTypes = new Map<string, number>();
 
   const details = await mapWithConcurrency(unique, DETAIL_CONCURRENCY, async (candidate) => {
     try {
       return parseDetail(candidate, await fetchHtml(candidate.url, discovery), discovery);
     } catch (error) {
-      console.warn(`공모전 상세 조회 실패 (${candidate.source} - ${candidate.title})`, error);
-      detailFailures++;
+      const type = safeErrorType(error);
+      detailFailureTypes.set(type, (detailFailureTypes.get(type) ?? 0) + 1);
       if (!discovery) return null;
       return { title: candidate.title, url: candidate.url, sources: [candidate.source], field: "",
         attachments: [], detailStatus: "unavailable" } satisfies Contest;
     }
   });
+
+  const detailFailures = [...detailFailureTypes.values()].reduce((total, value) => total + value, 0);
+  if (detailFailures > 0) console.warn(formatContestDetailFailureSummary(source.source, detailFailureTypes));
 
   return {
     listings: details.filter((contest): contest is Contest => contest !== null), listComplete, detailFailures,
