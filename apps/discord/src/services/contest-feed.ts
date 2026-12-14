@@ -187,6 +187,14 @@ function applyGuinyoonContestScope(
   };
 }
 
+/** Research may resolve uncertainty; only definitely excluded scope is omitted from the outbox. */
+function isDefinitelyOutOfScopeForResearch(contest: Contest): boolean {
+  const computed = classifyGuinyoonContest(contest);
+  if (computed.reasonCode === "excluded_game" || computed.reasonCode === "excluded_music") return true;
+  if (contest.scopeDecision?.reasonCode === "conflicting_source_requirements") return false;
+  return computed.reasonCode === "nonsoftware_artifact_required";
+}
+
 export function contestPublicationHoldReason(contest: Contest, now = new Date()): string | null {
   if (!hasKnownContestDeadline(contest)) return "deadline_unverified";
   if (isContestDeadlinePassed(contest, now)) return "deadline_passed";
@@ -204,9 +212,9 @@ export async function loadContestFeedListings(
   if (source.mode === "collector") {
     const collected = await (deps.collect ?? listActiveItContests)();
     const contests = applyGuinyoonContestScope(collected, now);
-    // The official-research handoff must obey the same scope and deadline gates as the
-    // visible feed. Otherwise excluded, expired, or unverifiable leads consume research quota.
-    try { deps.onCollectedCandidates?.(contests.contests); }
+    // The feed requires known, non-imminent deadlines and fully resolved scope. Official research
+    // exists to resolve those uncertainties, so only definitely out-of-scope leads are dropped here.
+    try { deps.onCollectedCandidates?.(collected.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest))); }
     catch (error) { console.error("Contest official-research enqueue failed", safeErrorType(error)); }
     return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
