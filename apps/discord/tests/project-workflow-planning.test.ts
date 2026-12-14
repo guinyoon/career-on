@@ -435,7 +435,9 @@ test("peer review stops after three malformed schema repairs with distinct idemp
       planningGuide: async () => "보정 검사 가이드",
       codex: { request: async (request) => {
         if (request.requestKey.includes("-review-0-guinyoon")) {
-          if (request.requestKey.includes("-schema-repair-")) repairKeys.push(request.requestKey);
+        if (request.requestKey.includes("-schema-repair-")) {
+          repairKeys.push(request.requestKey);
+        }
           const missingBlockers = JSON.stringify({ criteria, feedback: ["문제의 표본 가정을 명시한다."] });
           return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: missingBlockers };
         }

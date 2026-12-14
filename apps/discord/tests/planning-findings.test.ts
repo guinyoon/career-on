@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parsePlanningReviewFindings } from "../src/services/project-workflow-findings.js";
+import { parseConstructivePlanReview, requestConstructivePlanReview } from "../src/services/project-workflow-planning.js";
 
 const finding = (overrides = {}) => ({
   criterion: "문제 근거",
@@ -55,5 +56,41 @@ test("keeps every open prior issue until the reviewer supplies changed-plan evid
   }] }, prior, revisedPlan);
   assert.equal(resolved.findings[0]!.status, "resolved");
   assert.deepEqual(resolved.findings[0]!.resolutionEvidence, ["모집 대상과 측정 기간을 명시했다."]);
+});
+
+test("preserves a safe finding validation code for targeted peer review repair", () => {
+  const prior = parsePlanningReviewFindings({ findings: [finding()], resolvedFindings: [] }, []).findings;
+  const raw = JSON.stringify({ feedback: [], blockingIssues: [], findings: [], resolvedFindings: [] });
+  assert.throws(() => parseConstructivePlanReview(raw, prior, "## 문제 정의\n수정된 본문"), (error: unknown) => {
+    assert.equal((error as { code?: string }).code, "planning_peer_review_invalid");
+    assert.equal((error as { validationCode?: string }).validationCode, "planning_finding_resolution_missing");
+    return true;
+  });
+});
+
+test("repairs a missing finding resolution using only the safe validation code and explicit evidence contract", async () => {
+  const prior = parsePlanningReviewFindings({ findings: [finding()], resolvedFindings: [] }, []).findings;
+  const id = prior[0]!.id;
+  const recovered = JSON.stringify({ requiredRevisions: [], optionalNotes: [], blockingIssues: [],
+    findings: [{ ...finding(), findingId: id }], resolvedFindings: [] });
+  parsePlanningReviewFindings(JSON.parse(recovered), prior, "## 문제 근거\n수정 전 본문");
+  assert.doesNotThrow(() => parseConstructivePlanReview(recovered, prior, "## 문제 근거\n수정 전 본문"));
+  const repairPrompts: string[] = [];
+  let calls = 0;
+  const codex = { request: async (request: { text: string }) => {
+    calls += 1;
+    if (calls > 1) repairPrompts.push(request.text);
+    return { model: { slug: "fixture", display_name: "fixture" },
+      text: calls === 1 ? JSON.stringify({ feedback: [], blockingIssues: [], findings: [], resolvedFindings: [] }) : recovered };
+  } };
+  const request = { purpose: "review", persona: "iseol", requestKey: "fixture-review", text: "fixture review",
+    signal: new AbortController().signal } as Parameters<typeof requestConstructivePlanReview>[1];
+  const result = await requestConstructivePlanReview(codex, request, prior, "## 문제 근거\n수정 전 본문");
+  assert.equal(calls, 2);
+  assert.equal(repairPrompts.length, 1);
+  assert.ok(repairPrompts[0]!.includes("검증 실패 코드: planning_finding_resolution_missing"));
+  assert.ok(repairPrompts[0]!.includes("acceptanceEvidence"));
+  assert.equal(result.text.includes("planning_finding_resolution_missing"), false);
+  assert.equal(JSON.parse(result.text).findings[0].status, "open");
 });
 

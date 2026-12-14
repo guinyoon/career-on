@@ -56,8 +56,9 @@ export function parsePlanningReviewFindings(
     const existing = priorById.get(id);
     if (draft.findingId && !existing) throw new Error("planning_finding_unknown_id");
     if (existing && (existing.target !== draft.target || existing.criterion !== draft.criterion)) throw new Error("planning_finding_identity_changed");
+    const { findingId: _findingId, ...fields } = draft;
     return planningFindingSchema.parse({
-      ...draft,
+      ...fields,
       id,
       status: draft.evidenceRefs.length ? "open" : "needs_evidence",
       resolutionEvidence: existing?.resolutionEvidence ?? [],
