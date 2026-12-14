@@ -26,6 +26,13 @@
 - [회귀/독립 검토] 통합 테스트는 필수 `blockingIssues` 누락, 첫 보정도 누락된 상황, 두 번째 보정의 고유 키 및 성공, 세 번 모두 실패하면 중단하는 경계를 재현한다. 독립 리뷰에서 같은 idempotency 키 충돌 가능성을 찾아 재시도 번호를 추가했고, 재검토에서 수정 및 fail-closed를 확인했다. 점수·출처 검증·버전 결속은 그대로 적용한다.
 - [검증/상태] `apps/discord`에서 집중 테스트 13/13, 전체 테스트 527/527, typecheck/build, diff 검사 통과. PR/CI·이설 배포·오너 버튼 재개가 남아 있다. 새 코드가 실제 계획 리뷰에 적용됐는지는 미검증이다. 90점 미달 상태이므로 승인·개발·제출 단계로 넘기지 않으며 BOT-03=`in_progress`.
 
+### 2026-12-14 · BOT-03 공공 인용 URL의 빈 검색키 예외 수정 · 로컬 검증
+
+- [원인] 운영 workflow가 공식 부산 공개자료 URL을 인용했지만, `srchKey=`가 비어 있어도 민감 파라미터 이름 규칙에 걸려 근거 URL을 제거했다. 이에 최종 rubric 출처 검사에서 `planning_rubric_source_missing`으로 중지할 수 있었다.
+- [수정/회귀] 정확히 빈 값인 정규화 `srch_key`만 허용하고, 값이 있으면 기존 비밀값 차단을 유지한다. 실제 부산 기사 URL이 peer evidence로 인정되는 사례와 populated `srchKey` 차단 회귀를 추가했다. 독립 리뷰에서 중복 파라미터·query/fragment 경계 및 인코딩 동작까지 확인했고 구체적 보안 우회는 발견하지 못했다.
+- [검증] `node --import tsx --test tests/project-workflow-planning.test.ts` 21/21, `npm run typecheck`, `npm run build`, `npm test --workspace apps/discord` 551/551 통과.
+- [운영 경계] 공식 공고 재확인 결과 마감은 2026-12-14 18:00 KST, 홈페이지 Track 01 직접 입력만 허용된다. 디스코드 최신 글은 서로 다른 1-1/1-2 문서이며 현재 통합본 동일 digest에 대한 양측 승인 기록을 확인하지 못했다. GUI 전환은 앱이 사용자 입력 충돌 후 접근 불가로 끝나 실제 재개 버튼을 누르지 않았다. 이 수정은 `fix/BOT-03-busan-empty-srchkey`에 있고 아직 PR/배포/운영 workflow 재개 전이다. 외부 제출·공개 게시·Gmail 전송 없음. BOT-03=`in_progress`.
+
 # 진행 기록
 
 ### 2026-12-13 · BOT-03 리뷰 저장 상한 수정 · PR 준비
