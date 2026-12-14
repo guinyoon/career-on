@@ -38,7 +38,7 @@ export function createProjectWorkflowDiscordPublisher(client: Client, store: SQL
         else {
           const channel = await guild.channels.fetch(workflow.channels.discussion).catch(() => null);
           if (channel?.type === ChannelType.GuildText) {
-            for (const update of updates) await channel.send({ content: update.content.slice(0, 1_900), allowedMentions: { parse: [] } });
+            await publishDiscussionUpdatesOnce(channel, transition.eventId, updates, client.user?.id ?? null);
           }
         }
       }
@@ -73,17 +73,43 @@ export function workflowDiscussionUpdates(workflow: ProjectWorkflow): Array<{ ro
   const history = session.history.slice(-2);
   const updates: Array<{ role: "iseol" | "guinyoon"; content: string }> = [];
   for (const item of history) {
-    const review = /^## (iseol|guinyoon) → (iseol|guinyoon) 상호 피드백/u.exec(item);
+    const review = /^## (iseol|guinyoon) → (iseol|guinyoon) (?:상호 피드백|초기 기준선 · (\d+)\/100)/u.exec(item);
     if (review) {
       const role = review[1] as "iseol" | "guinyoon";
       const candidate = session.candidates.find((entry) => entry.role === review[2]);
       if (!candidate) continue;
-      const lines = [`## ${role === "iseol" ? "이설" : "구인윤"} → ${review[2] === "iseol" ? "이설" : "구인윤"} · 상호 검토 ${session.reviewRound}회차`];
+      const baseline = Boolean(review[3]);
+      const lines = [`## ${role === "iseol" ? "이설" : "구인윤"} → ${review[2] === "iseol" ? "이설" : "구인윤"} · ${baseline ? `초기 기준선 ${review[3]}/100` : `상호 검토 ${session.reviewRound}회차`}`];
+      if (baseline) {
+        const criteria = candidate.initialPeerCriteria ?? [];
+        lines.push(`초기 기준선 점수 ${review[3]}/100`);
+        if (criteria.length) {
+          lines.push("", "### 기준별 근거");
+          for (const criterion of criteria) lines.push(`- ${criterion.name}: ${criterion.score}/100 — ${criterion.evidence}`);
+        }
+        if (candidate.feedback.length) lines.push("", "### 기준선 검토 의견", ...candidate.feedback.map((note) => `- ${note}`));
+        if (candidate.blockingIssues.length) lines.push("", "### 차단 이슈", ...candidate.blockingIssues.map((issue) => `- ${issue}`));
+        updates.push({ role, content: lines.join("\n") });
+        continue;
+      }
       lines.push(`필수 수정 ${candidate.requiredRevisions.length}건 · 차단 이슈 ${candidate.blockingIssues.length}건`);
-      for (const issue of candidate.requiredRevisions.slice(0, 3)) lines.push(`- 필수: ${issue.slice(0, 420)}`);
-      for (const issue of candidate.blockingIssues.slice(0, 2)) lines.push(`- 차단: ${issue.slice(0, 420)}`);
-      if (candidate.requiredRevisions.length > 3 || candidate.blockingIssues.length > 2) lines.push("그 외 항목은 프로젝트 검토 기록에 보관했습니다.");
-      updates.push({ role, content: lines.join("\n").slice(0, 1_850) });
+      if (candidate.requiredRevisions.length) {
+        lines.push("", "### 반드시 수정할 항목");
+        for (const issue of candidate.requiredRevisions) lines.push(`- ${issue}`);
+      }
+      if (candidate.optionalNotes.length) {
+        lines.push("", "### 선택 개선 의견");
+        for (const note of candidate.optionalNotes) lines.push(`- ${note}`);
+      }
+      if (candidate.blockingIssues.length) {
+        lines.push("", "### 차단 이슈");
+        for (const issue of candidate.blockingIssues) lines.push(`- ${issue}`);
+      }
+      if (!candidate.requiredRevisions.length && !candidate.optionalNotes.length && !candidate.blockingIssues.length
+        && candidate.feedback.length) {
+        lines.push("", "### 기준선 검토 의견", ...candidate.feedback.map((note) => `- ${note}`));
+      }
+      updates.push({ role, content: lines.join("\n") });
       continue;
     }
     const revision = /^## (iseol|guinyoon) 반박 반영 재작성/u.exec(item);
@@ -152,10 +178,37 @@ function enqueueDiscussionUpdates(ledger: SQLiteRoleTaskLedger, workflow: Projec
   const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
   const now = Date.now();
   for (const update of updates) {
-    const marker = `workflow:${eventDigest}:${update.role}:discussion-v1`;
-    const key = createHash("sha256").update(`${eventId}\0${update.role}\0discussion-v1`).digest("hex");
-    ledger.enqueue({ role: update.role, kind: "discord.publish", workflowId: workflow.id, workflowVersion: workflow.version,
-      idempotencyKey: key, payload: { channelId, eventMarker: marker, content: update.content.slice(0, 1_850) }, expiresAt: now + 10 * 60_000, now });
+    const chunks = split(update.content, 1_650);
+    for (const [index, chunk] of chunks.entries()) {
+      const part = `${index + 1}-of-${chunks.length}`;
+      const marker = `workflow:${eventDigest}:${update.role}:discussion-v2:${part}`;
+      const key = createHash("sha256").update(`${eventId}\0${update.role}\0discussion-v2\0${part}`).digest("hex");
+      ledger.enqueue({ role: update.role, kind: "discord.publish", workflowId: workflow.id, workflowVersion: workflow.version,
+        idempotencyKey: key, payload: { channelId, eventMarker: marker, content: `${chunks.length > 1 ? `[${part}]\n` : ""}${chunk}` },
+        expiresAt: now + 10 * 60_000, now });
+    }
+  }
+}
+
+/** Idempotent direct-channel fallback matching the durable role-task marker format. */
+export async function publishDiscussionUpdatesOnce(channel: TextChannel, eventId: string,
+  updates: Array<{ role: "iseol" | "guinyoon"; content: string }>, botUserId: string | null): Promise<void> {
+  if (!botUserId) return;
+  const eventDigest = createHash("sha256").update(eventId).digest("hex").slice(0, 24);
+  const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+  if (!recent) return;
+  const existing = new Set([...(recent.values() ?? [])].filter((message) => message.author.id === botUserId)
+    .map((message) => message.content.match(/\|\|workflow:([^|]+):([^|]+):discussion-v2:([^|]+)\|\|/u)?.[0]).filter(Boolean));
+  for (const update of updates) {
+    const chunks = split(update.content, 1_650);
+    for (const [index, chunk] of chunks.entries()) {
+      const part = `${index + 1}-of-${chunks.length}`;
+      const marker = `||workflow:${eventDigest}:${update.role}:discussion-v2:${part}||`;
+      if (existing.has(marker)) continue;
+      await channel.send({ content: `${marker}\n${chunks.length > 1 ? `[${part}]\n` : ""}${chunk}`,
+        allowedMentions: { parse: [] } });
+      existing.add(marker);
+    }
   }
 }
 

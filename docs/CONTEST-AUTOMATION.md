@@ -1,0 +1,142 @@
+# GUINYOON 공모전 자동화: 시스템 로직과 운영 안내
+
+이 문서는 공모전 하나의 기획서가 아니라 **여러 공모전을 접수부터 제출 준비·결과 관리까지 별도 프로젝트로 처리하는 시스템**의 실제 구현을 설명한다. 저장소를 처음 읽는 사람은 [GUINYOON V1 시스템 안내](GUINYOON-MAP.md)를 먼저 보고, 이 문서에서 공모전 세부 흐름과 코드 위치를 확인한다.
+
+> 구현 설명은 현재 소스 기준이다. 서버 환경변수·Discord 권한·OAuth 연결·최신 프로세스가 이 문서에 쓰인 기본값과 다를 수 있으므로 `/contest status`, 보호된 운영 설정, 런타임 로그로 현재 상태를 확인한다. 이 문서는 실제 접수 완료나 특정 공모전의 최신 공고를 보증하지 않는다.
+
+## 1. 시스템 구성
+
+GUINYOON에는 서로 다른 Discord 애플리케이션으로 로그인하는 봇이 정확히 둘 있다.
+
+| 봇/프로세스 | 수행 역할 | 코드 진입점 |
+|---|---|---|
+| 이설 | 공고 자동 수집, Gmail 공고 인입, 프로젝트 workflow 조정, 이설 역할 조사·기획·검토 및 Discord 게시 | [`apps/discord/src/index.ts`](../apps/discord/src/index.ts) |
+| 구인윤 | 구인윤 역할 조사·기획·검토, 역할 작업 수신 및 자기 Discord 계정으로 게시 | [`apps/discord/src/guinyoon.ts`](../apps/discord/src/guinyoon.ts) |
+
+두 역할은 조사 전용·개발 전용으로 나뉘지 않는다. 공모전 workflow에서는 각자 독립 조사와 완성 기획안을 만들고, 상대 안을 검토하고, 받은 근거 있는 지적을 반영한다. 별도 개발 단계는 기획 승인 후 별도 창업자 승인과 실행 환경 조건을 검사한다.
+
+## 2. 공고가 들어오는 경로
+
+### 자동 수집
+
+- 이설 프로세스는 활성화되면 시작 시 한 번 실행하고 이후 60분마다 공고 feed를 동기화한다. 여러 source 중 실패·부분 실패한 곳은 상태와 안전한 로그에 실패로 남긴다. 실패를 “새 공고 없음”으로 바꾸지 않는다.
+- 기본 경로는 공고 collector다. `CONTEST_FEED_SOURCE=ledger`이면 설정된 후보 원장을 읽는다. ledger는 기본 최근성 한도가 3회의 수집 간격이며, HTTP는 loopback에만 허용한다. 잘못된 모드·stale/잘못된 응답은 조용히 collector로 대체하지 않고 오류로 처리한다.
+- 제목만으로 합치지 않는다. 정규화된 공식 URL/출처 식별자를 중심으로 기존 항목과 비교하고, 갱신·중복 억제 키를 사용한다.
+- 공고 후보 수집은 공식 요건 확인을 대신하지 않는다. 공식 원문·정정·질의응답·원본 양식과 실제 접수 화면에서 확인할 항목은 프로젝트 조사와 창업자 검토에서 각각 증거를 남긴다.
+
+주요 구현: [`contest-feed.ts`](../apps/discord/src/services/contest-feed.ts), [`contest-audience-feed.ts`](../apps/discord/src/services/contest-audience-feed.ts), [`contests.ts`](../apps/discord/src/services/contests.ts).
+
+### Gmail 인입
+
+- Gmail intake는 명시적 `CONTEST_GMAIL_INTAKE_ENABLED=true`, OAuth 설정, 허용 발신자 목록, 유효한 refresh token이 모두 있어야 켜진다. 60초마다 새 메시지를 읽고, 허용 주소·제목 접두어·공식 HTTPS 공고 URL을 확인한다.
+- 지원하는 라벨을 파싱해 공고 카드 후보로 만들고, 기존 URL 중복을 확인해 Discord 공고 채널에 게시한다. 미지원·잘못된 형식은 안전한 코드로 기록하고 공고로 만들지 않는다. Gmail message ID는 해시된 키로 중복 처리를 추적한다.
+- 이 경로는 인입 편의 기능이다. 이메일의 주장만으로 공식 자격·마감·제출 규격을 검증 완료 처리하지 않는다.
+
+주요 구현: [`gmail-contest-intake.ts`](../apps/discord/src/services/gmail-contest-intake.ts), [`gmail-contest-token-store.ts`](../apps/discord/src/services/gmail-contest-token-store.ts).
+
+## 3. 공고 카드에서 별도 프로젝트까지
+
+공고 카드의 `기획`/`기획 시작` 동작은 공고 ID·공식 URL과 창업자·Discord 서버에 묶인 workflow를 열고 전용 Discord 카테고리를 준비한다. 다시 실행할 때 동일한 workflow를 재사용하며 저장된 채널 ID와 workflow 표식을 확인해 누락 채널만 복구한다. 다른 사람이 소유한 workflow, 다른 서버의 채널, 표식이 맞지 않는 방은 재사용하지 않는다.
+
+새 공모전은 workflow ID, SQLite workflow 원장, artifact reference/digest, 계획 버전으로 분리된다. 개발 단계의 Codex/역할 작업 ledger는 별도 원장이다. 각 서비스가 같은 DB를 공유한다고 가정하지 않는다.
+
+전용 카테고리에는 6개 채널을 둔다.
+
+| 채널 | 용도 |
+|---|---|
+| `📌・프로젝트` | 현재 상태·버전·오류와 창업자 전용 이어하기/중지/승인 버튼 |
+| `📄・기획안` | 기획 결과 Markdown 문서와 최종 기획안 첨부 |
+| `🔎・자료` | 이설·구인윤으로 귀속한 독립 조사 산출물. 긴 내용은 순서가 있는 여러 Discord 메시지로 나눈다. |
+| `💬・토론` | 양쪽 독립안의 게시, 상호 검토의 필수 수정·선택 개선·차단 의견 전체, 반박 반영 상태. 원문 프롬프트/모델 내부 추론은 게시 대상이 아니다. |
+| `🛠・개발` | 승인된 기획에 연결된 개발/트러블슈팅 결과 |
+| `🛡️・검수` | 보안·코드 검토 결과 |
+
+게시물은 workflow event와 역할별 idempotency marker를 사용한다. 본문이 Discord 길이 제한을 넘으면 여러 조각으로 나눈다. 자료와 토론의 원본 artifact·검토 session은 workflow 원장에도 보존되므로 Discord 채널이 감사 원장의 대체품은 아니다.
+
+채널 상수: [`project-workflow-discord.ts`](../apps/discord/src/services/project-workflow-discord.ts). 상태 카드와 버튼: [`project-workflow-discord-controls.ts`](../apps/discord/src/services/project-workflow-discord-controls.ts). 게시·분할·역할 귀속: [`project-workflow-discord-publisher.ts`](../apps/discord/src/services/project-workflow-discord-publisher.ts).
+
+## 4. 자동 workflow와 두 봇의 합의
+
+| 단계/상태 | 실제 동작 |
+|---|---|
+| `research` | 양 역할의 독립 조사 요청을 병렬 수행하고, 각 결과를 출처 포함 research artifact로 저장한다. 둘 중 한쪽의 실패를 성공처럼 숨기지 않는다. |
+| `debate` / `review` | 이설과 구인윤이 각각 두 개의 완성안을 만들고, 매 검토 라운드에 각자 상대 안을 검토한다. 최초 공식/내부 기준선 평가 뒤에는 점수 목표 반복 대신 반드시 고칠 사항·선택 개선·실제 차단 문제를 구조화한다. |
+| `debate` / `revise` | 두 봇이 받은 근거 피드백을 검토해 자기 안을 각각 다시 작성한다. 취향 차이·근거 없는 지적은 이유를 들어 보류할 수 있다. 다음 라운드에서 이전 지적의 해결 여부를 다시 본다. |
+| `final_evaluation` | 개선이 끝난 두 안에 최종 검토를 수행한다. 점수는 정보일 뿐 통과 기준이 아니다. 사실 오류·안전/법 문제·필수 제출 요건 누락은 점수로 상쇄되지 않는다. |
+| `plan_approval` / `awaiting_owner` | workflow는 멈추고, 최신 동일 `planVersion`과 SHA-256 digest를 승인한 양쪽 봇의 결정을 검사한다. 양쪽 명시 승인, 양쪽 blocker 없음, 합의 blocker 없음, rubric/근거 검증이 충족되어야 기획 검토 합의로 확정된다. 그 뒤에도 창업자 검토가 남는다. |
+| `development_approval` | 계획 승인은 개발 승인이 아니다. 별도 창업자 `개발 시작` 및 Codex 실행 설정/허용 workspace가 필요하다. |
+
+합의 조건은 횟수나 임의 점수로 종료하지 않는다. 같은 버전·digest를 명시 승인하지 않았거나 blocker가 남았거나 두 안이 합의되지 않으면 “완료”로 꾸미지 않고 상태·오류/차이를 보존해 멈춘다. 운영자가 `이어하기` 또는 `조사부터 다시`를 선택할 수 있고, stale 버전 버튼은 거부된다.
+
+점수·consensus schema 및 digest binding: [`project-workflow.ts`](../apps/discord/src/services/project-workflow.ts). 조사·검토·수정·최종 합의: [`project-workflow-planning.ts`](../apps/discord/src/services/project-workflow-planning.ts). workflow worker/lease와 재개: [`project-workflow-worker.ts`](../apps/discord/src/services/project-workflow-worker.ts). 역할별 분산 작업자: [`role-task-runtime.ts`](../apps/discord/src/services/role-task-runtime.ts), [`role-task-worker.ts`](../apps/discord/src/services/role-task-worker.ts).
+
+### 진행 표시
+
+현재 `📌・프로젝트` 카드가 workflow 전이와 검토 회차에 따라 상태를 갱신하는 영속적인 진행 표시다. Discord의 일시적 “입력 중…”은 네트워크 지연·재시작 때 작업 상태를 정확히 대변하지 않으므로 완료 신호로 쓰지 않는다. 역할별 실시간 세부 단계 heartbeat는 이 카드에서 보장되지 않는다. 운영 판단은 상태 카드와 workflow ledger, worker/Discord 로그를 대조한다.
+
+## 5. 자료와 제출물 관리
+
+- 조사 본문에서 출처 URL·관찰 시점·공식 근거와 가정을 구분한다. 공고 자격, 마감 시간대, 평가기준, 제출 항목, 원본 양식, 글자/페이지 수, 파일 형식·용량 중 못 확인한 항목은 확인 필요로 둔다.
+- 루브릭이 공식 심사표를 충분한 근거로 확인하지 못하면 내부 보조기준으로 표시한다. 공식 기준 확인을 필수로 요구하는 최종 합의 게이트를 통과하지 못하면 기획 완료로 표시하지 않는다.
+- 각자 전체 기획안을 만들고, 상대 검토를 반영한 뒤 최종 통합안을 만든다. Markdown 정리, 요약 순서와 기준별 근거 등은 문서 생성 로직에 포함된다.
+- 현재 자동 산출물은 텍스트/Markdown 및 Discord 첨부에 초점이 있다. 공고가 배너·포스터·발표자료·프로토타입·코드 파일을 요구한다고 해서 실제 이미지/영상/코드가 자동 생성되었다고 간주하지 않는다. 요구물별 제작 작업과 검수 증거가 추가되어야 한다.
+- 미실시 현장 인터뷰·MVP 시험·사용자 검증·기관 연계는 수행한 것처럼 쓰지 않고 계획/가정으로 표시한다. 별도 외부 웹 조사 기능이나 승인된 개발 작업이 없으면 해당 작업을 완료로 주장할 수 없다.
+
+## 6. Gmail 최종본과 공식 제출은 다른 상태
+
+최종 Gmail 전달은 `CONTEST_GMAIL_FINAL_DELIVERY_ENABLED=true` 및 Gmail OAuth가 있을 때만 시도한다. 발송 함수는 `plan_approval` 상태, 양쪽의 같은 digest 명시 승인, blocker 없음, quality pass, 문서 추출 조건을 다시 검사하며, 계정 주소와 digest별 중복 발송 기록도 확인한다. 메일 제목은 공모전 제목 뒤에 `기획안`을 붙이고 Markdown을 첨부하며 본문에 **검토용이며 공식 접수가 아님**을 쓴다. 불확실한 발송 결과를 임의로 자동 재발송하지 않는다.
+
+발송 hook: [`index.ts`](../apps/discord/src/index.ts). 메일 gate/outbox: [`gmail-contest-final-delivery.ts`](../apps/discord/src/services/gmail-contest-final-delivery.ts).
+
+이 메일은 공모전 포털의 제출이 아니다. 공식 홈페이지 접수·약관/개인정보 동의·외부 게시·결제는 별도 경로와 창업자 승인 대상이며 자동으로 수행·완료 처리하지 않는다. 지원 등록 후 `/schedule`(한국어 `/일정`)에서 행사명으로 결과 대기/수상/미선정과 공개 결과 URL 또는 접수 증빙 URL을 기록한다. 자료는 Discord 사용자별 비공개로 저장된다. 접수 증빙 URL은 링크 자체와 실제 접수 여부를 시스템이 검증하지 않으므로 owner-reported/증빙 링크 연결 상태를 실제 접수 완료로 과장하지 않는다.
+
+## 7. 데이터 원장과 개인정보
+
+| 데이터 | 기본 저장 위치/설정 |
+|---|---|
+| 공고 feed 상태 | `data/contest-feed.json` 계열 상태 파일 (환경/서비스 인스턴스별 확인) |
+| workflow/전이/artifact | `PROJECT_WORKFLOW_DATABASE`, 기본 `data/project-workflows.sqlite` |
+| 역할 작업 ledger | `ROLE_TASK_DATABASE`, 기본 `data/role-tasks.sqlite` |
+| 지원 일정·사용자 접수/결과 기록 | 기본 `data/contest-schedule.sqlite` |
+| Gmail intake 중복 처리 | `data/gmail-contest-intake.json` |
+| Gmail 최종발송 기록 | `data/gmail-contest-final-outbox.json` |
+| Gmail OAuth token | 암호화 token store. 저장 키와 실제 token 값은 문서/로그/Git에 복사하지 않는다. |
+
+서버별 데이터 경로와 두 봇의 원장 공유 여부는 실제 protected env와 배포 구성을 확인해야 한다. `.env`, 토큰, refresh token, OAuth client secret, 실제 메일 본문, 개인 식별정보, 운영 SQLite를 Git·공개 Discord·이 문서에 넣지 않는다. Discord 프로젝트 방은 시작 채널 권한을 복사한다. 방 접근권한을 확인하기 전 민감한 개인 자격/수상 자료를 업로드하지 않는다.
+
+## 8. 운영자가 확인할 것
+
+1. 이설에서 `/contest status`를 실행해 수집 마지막 성공/오류와 Gmail intake 설정/실행 상태를 본다. 구성 상태와 실제 최근 polling 성공은 구분한다.
+2. 공고 카드에서 공식 사이트·첨부 원본·정정 여부를 직접 열어 project source reference가 맞는지 확인한다.
+3. 프로젝트 상태 카드의 workflow ID, stage, version, 상태, 오류 코드를 확인한다. 멈춘 상태는 오류 코드를 조사한 뒤 owner-only `이어하기`나 `조사부터 다시`를 사용한다.
+4. `🔎・자료`에서 두 역할의 조사 결과와 출처를, `💬・토론`에서 라운드별 양측의 모든 구조화된 필수 수정·선택 개선·차단 의견을, `📄・기획안`에서 각 안/통합본을 대조한다. 검토 기록 원본은 workflow artifact/session에도 남는다.
+5. 양 봇 승인과 별개로 창업자가 분량·개인 자격·실제 제출 폼을 최종 확인한다. 공식 제출/접수증이 없다면 미접수다.
+6. 지원 등록 후 `/schedule`(한국어 `/일정`)에서 행사명과 함께 결과 상태·공개 근거 링크 또는 접수 증빙 URL을 입력한다. 시스템은 URL 형식/소유자 기록을 저장하지만 실제 접수와 결과의 진위를 자동 확인하지 않는다.
+
+### 개발자 검증 명령
+
+앱 디렉터리에서 실제 `package.json` scripts를 확인한다. 개발 회귀 검증은 아래와 같이 수행한다.
+
+```powershell
+node --import tsx --test tests/project-workflow-planning.test.ts
+npm run typecheck
+npm run build
+```
+
+테스트는 합성 fixture를 사용한다. 운영 Discord/Gmail 접속, 수집 결과의 최신성, 실제 제출, 운영 배포까지 검증하는 것은 아니다.
+
+## 9. 구현 지도
+
+| 목적 | 파일 |
+|---|---|
+| 공고 수집 주기·source 선택·중복 | [`contest-feed.ts`](../apps/discord/src/services/contest-feed.ts), [`contests.ts`](../apps/discord/src/services/contests.ts) |
+| Gmail intake | [`gmail-contest-intake.ts`](../apps/discord/src/services/gmail-contest-intake.ts) |
+| workflow 스키마·상태 전이·SQLite | [`project-workflow.ts`](../apps/discord/src/services/project-workflow.ts) |
+| Discord 방 생성·복구·이름 | [`project-workflow-discord.ts`](../apps/discord/src/services/project-workflow-discord.ts) |
+| 조사·양안 작성·상호검토·합의 | [`project-workflow-planning.ts`](../apps/discord/src/services/project-workflow-planning.ts) |
+| Discord 채널 게시·토론 분할·최종 첨부 | [`project-workflow-discord-publisher.ts`](../apps/discord/src/services/project-workflow-discord-publisher.ts) |
+| owner 버튼과 상태 표시 | [`project-workflow-discord-controls.ts`](../apps/discord/src/services/project-workflow-discord-controls.ts) |
+| 양 봇 분산 작업 | [`role-task-ledger.ts`](../apps/discord/src/services/role-task-ledger.ts), [`role-task-runtime.ts`](../apps/discord/src/services/role-task-runtime.ts), [`role-task-discord-publisher.ts`](../apps/discord/src/services/role-task-discord-publisher.ts) |
+| 최종 검토안 이메일 | [`gmail-contest-final-delivery.ts`](../apps/discord/src/services/gmail-contest-final-delivery.ts) |
+| 개인별 지원 일정·접수 링크·결과 상태 | [`schedule.ts`](../apps/discord/src/commands/schedule.ts), [`contest-schedule-store.ts`](../apps/discord/src/services/contest-schedule-store.ts) |
+| 회귀 검증 | [`project-workflow-planning.test.ts`](../apps/discord/tests/project-workflow-planning.test.ts), [`gmail-contest-final-delivery.test.ts`](../apps/discord/tests/gmail-contest-final-delivery.test.ts) |

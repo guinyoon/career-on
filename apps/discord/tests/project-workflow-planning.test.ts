@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createProjectWorkflowHandlers, formatScoreTable, isRepeatedPlanningFinding, planningFailureCode, readableScoreEvidence, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
-import { normalizeFinalPlanDocument, splitPlanApprovalByRole, splitResearchByRole, workflowDiscussionUpdates } from "../src/services/project-workflow-discord-publisher.js";
+import { normalizeFinalPlanDocument, publishDiscussionUpdatesOnce, splitPlanApprovalByRole, splitResearchByRole, workflowDiscussionUpdates } from "../src/services/project-workflow-discord-publisher.js";
 import { digestProjectWorkflowPlanningSession, SQLiteProjectWorkflowStore, type ProjectWorkflow, type ProjectWorkflowPlanningSession } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
@@ -44,6 +44,7 @@ test("final plan publication separates the two attachments and repairs legacy sc
 });
 
 test("discussion checkpoints attribute peer review to each bot without including final plan text", () => {
+  const longReviewEvidence = "공식 근거 확인 필요 ".repeat(60);
   const workflow = {
     id: "workflow", version: 22,
     transitions: [{ eventId: "workflow:debate:v21", from: "debate", to: "debate", outputRef: "checkpoint", digest: "a".repeat(64) }],
@@ -51,16 +52,67 @@ test("discussion checkpoints attribute peer review to each bot without including
       phase: "revise", reviewRound: 4, revisionRounds: 3,
       history: ["## iseol → guinyoon 상호 피드백\nrequired revisions", "## guinyoon → iseol 상호 피드백\nrequired revisions"],
       candidates: [
-        { role: "iseol", requiredRevisions: ["시민 요구를 미확인으로 표시한다."], optionalNotes: [], blockingIssues: [] },
-        { role: "guinyoon", requiredRevisions: ["AI 적용 근거를 명확히 한다."], optionalNotes: [], blockingIssues: [] },
+        { role: "iseol", requiredRevisions: ["시민 요구를 미확인으로 표시한다."], optionalNotes: [], blockingIssues: [], feedback: [] },
+        { role: "guinyoon", requiredRevisions: ["AI 적용 근거를 명확히 한다.", "두 번째 필수 근거를 추가한다.", longReviewEvidence],
+          optionalNotes: ["선택 개선 의견 전체를 토론에 보여준다."], blockingIssues: ["실제 접수 규격을 다시 확인한다."], feedback: [] },
       ],
     },
   } as unknown as ProjectWorkflow;
   const updates = workflowDiscussionUpdates(workflow);
   assert.deepEqual(updates.map((update) => update.role), ["iseol", "guinyoon"]);
   assert.match(updates[0]!.content, /이설 → 구인윤/u);
+  assert.match(updates[0]!.content, /두 번째 필수 근거를 추가한다\./u);
+  assert.match(updates[0]!.content, /선택 개선 의견 전체를 토론에 보여준다\./u);
+  assert.match(updates[0]!.content, /실제 접수 규격을 다시 확인한다\./u);
+  assert.ok(updates[0]!.content.includes(longReviewEvidence));
   assert.match(updates[1]!.content, /구인윤 → 이설/u);
   assert.doesNotMatch(updates.map((update) => update.content).join("\n"), /완성 기획안/u);
+});
+
+test("discussion publishes stored initial baseline reviews with score and criterion evidence", () => {
+  const workflow = {
+    transitions: [{ eventId: "baseline-event", from: "planning", to: "debate" }],
+    planningSession: {
+      phase: "revise", reviewRound: 0, history: ["## iseol → guinyoon 초기 기준선 · 63/100\\n{review}", "## guinyoon → iseol 초기 기준선 · 71/100\\n{review}"],
+      candidates: ["iseol", "guinyoon"].map((role) => ({
+        role, requiredRevisions: [], optionalNotes: [], blockingIssues: [], feedback: ["핵심 사용자 수요는 미확인입니다."],
+        initialPeerCriteria: [{ name: "시민 체감도", weight: 30, score: 63, evidence: "수요 조사 근거 URL을 확인하지 못했습니다." }],
+      })),
+    },
+  } as unknown as ProjectWorkflow;
+  const updates = workflowDiscussionUpdates(workflow);
+  assert.deepEqual(updates.map(({ role }) => role), ["iseol", "guinyoon"]);
+  assert.match(updates[0]!.content, /초기 기준선 63\/100/u);
+  assert.match(updates[0]!.content, /시민 체감도: 63\/100 — 수요 조사 근거 URL을 확인하지 못했습니다/u);
+  assert.match(updates[1]!.content, /초기 기준선 71\/100/u);
+  assert.match(updates[1]!.content, /핵심 사용자 수요는 미확인입니다/u);
+});
+
+test("direct discussion publishing chunks in order and deduplicates replay per marker", async () => {
+  const sent: Array<{ content: string; author: { id: string } }> = [];
+  const eventDigest = createHash("sha256").update("event-123").digest("hex").slice(0, 24);
+  sent.push({ content: `||workflow:${eventDigest}:guinyoon:discussion-v2:1-of-2|| forged`, author: { id: "human-user" } });
+  const channel = {
+    messages: { fetch: async () => new Map(sent.map((message, index) => [String(index), message])) },
+    send: async (payload: { content: string }) => { sent.push({ ...payload, author: { id: "bot-user" } }); },
+  } as never;
+  const updates = [{ role: "guinyoon" as const, content: "검토 항목 ".repeat(400) }];
+  await publishDiscussionUpdatesOnce(channel, "event-123", updates, "bot-user");
+  assert.ok(sent.length >= 3);
+  assert.match(sent[1]!.content, /:discussion-v2:1-of-\d+\|\|/u);
+  assert.match(sent.at(-1)!.content, /:discussion-v2:\d+-of-\d+\|\|/u);
+  const count = sent.length;
+  await publishDiscussionUpdatesOnce(channel, "event-123", updates, "bot-user");
+  assert.equal(sent.length, count);
+  assert.ok(sent.slice(1).every((message) => message.content.length <= 2_000));
+});
+
+test("direct discussion publishing skips when history cannot be read or bot identity is unknown", async () => {
+  let sendCount = 0;
+  const channel = { messages: { fetch: async () => { throw new Error("fetch failed"); } }, send: async () => { sendCount += 1; } } as never;
+  await publishDiscussionUpdatesOnce(channel, "event-123", [{ role: "iseol", content: "검토" }], "bot-user");
+  await publishDiscussionUpdatesOnce(channel, "event-123", [{ role: "iseol", content: "검토" }], null);
+  assert.equal(sendCount, 0);
 });
 
 test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {

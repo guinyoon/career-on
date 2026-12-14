@@ -120,9 +120,11 @@ CODEX_MODEL_WORKSPACE=career-on
 
 ## 공모전·기획서 프로젝트 workflow (BOT-03)
 
+공모전 자동화 시스템의 상세 안내는 저장소 [공모전 자동화 문서](../../docs/CONTEST-AUTOMATION.md)를 기준으로 본다. 이 문서는 collector/Gmail intake, 전용 방 생성·SQLite 원장, 양 봇 독립 조사·기획·상호 검토, 같은 버전 digest 합의, 최종 메일 gate, 공식 접수와의 상태 구분을 코드와 연결해 설명한다.
+
 `PROJECT_WORKFLOW_ENABLED=true`로 켠 뒤 `/project brief title:<이름> file:<.md/.txt> repository:<선택>`을 실행하거나 공모전 카드의 `기획 시작`을 누르면, 출처가 기록된 프로젝트 카테고리와 조사·아이디어·토론·개발·보안·리뷰 채널을 만들고 durable SQLite 원장에 작업을 저장한다. 업로드는 Discord CDN의 UTF-8 Markdown/plain text만 받고 최대 300 KB다. 같은 첨부로 재실행하면 저장된 workflow와 누락된 채널만 복구한다. 선택한 repository는 `PROJECT_GITHUB_REPOSITORIES` 허용목록 안에서만 연결하며, research stage가 SQLite cache/rate budget을 거쳐 공개 GET 또는 별도 read-only token으로 issue·PR·CI·security 요약을 가져온다. 저장소를 선택하지 않으면 GitHub API를 호출하지 않는다.
 
-창업자 ID는 `MODEL_OWNER_DISCORD_IDS`에, 두 GPT 계정은 서버에서 각각 `guinyoon`과 `iseol` profile로 연결해야 한다. 자동 worker는 조사 1회와 두 계정의 제한된 4턴 기획 토론을 진행하고 기획 승인 버튼에서 멈춘다. 개발 시작도 별도 owner 버튼이 필요하며, 코딩·보안 검토는 Codex, 독립 코드 검토는 Codex와 두 GPT profile이 맡는다. Codex는 `CODEX_EXECUTION_ENABLED=true`, allowlisted `CODEX_MODEL_WORKSPACE`, Codex 로그인 설정이 있을 때만 실행된다. 리뷰 수정 루프는 최대 3회이고 작업 카드의 `자동 진행 중지` 버튼은 활성 GPT/Codex 요청을 취소한다. 승인되지 않은 merge, deploy, submission, GitHub write는 자동으로 실행하지 않는다.
+창업자 ID는 `MODEL_OWNER_DISCORD_IDS`로 제한한다. 이설·구인윤은 역할 작업 ledger를 통해 독립 조사, 각자 전체 기획, 교차 검토, 반박 반영을 수행한다. 종료 조건은 라운드 수나 점수가 아니라 같은 최신 plan version/digest에 대한 양쪽의 명시 승인, blocker 해소, rubric 검증이다. 불일치가 남으면 멈추고 차이를 상태에 보존한다. 기획 승인 뒤에도 개발은 별도 owner 버튼과 Codex 실행 설정, 허용 workspace가 필요하다. 작업 카드의 `자동 진행 중지` 버튼은 활성 작업 취소를 요청한다. 승인되지 않은 merge, deploy, 공식 제출, 외부 게시, GitHub write를 자동으로 완료하지 않는다.
 
 이 플래그는 기본 `false`이며 실제 명령 등록·서버 환경 변경은 별도 승인 없이는 하지 않는다. 프로젝트 채널 권한은 시작 버튼을 누른 텍스트 채널의 권한을 복사한다.
 
