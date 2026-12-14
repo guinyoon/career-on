@@ -56,6 +56,16 @@ test("discussion checkpoints attribute peer review to each bot without including
   assert.doesNotMatch(updates.map((update) => update.content).join("\n"), /완성 기획안/u);
 });
 
+test("different official service selections cannot be marked as one agreed contest plan", () => {
+  const candidates = [
+    { role: "iseol", markdown: "공식 서비스 추천: 1-2 | 로봇 연계 | 부산" },
+    { role: "guinyoon", markdown: "공식 서비스 추천: 1-1 | 모빌리티 | 부산" },
+  ];
+  assert.equal(planningAlignmentBlockers(candidates, true).length, 1);
+  assert.deepEqual(planningAlignmentBlockers(candidates.map((item) => ({ ...item, markdown: item.markdown.replace(/1-[12]/u, "1-1") })), true), []);
+  assert.deepEqual(planningAlignmentBlockers(candidates, false), []);
+});
+
 test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {
   const previous = "제안의 핵심 개입 대상인 로봇-모빌리티 인계 및 상태 충돌이 공개 근거로 확인되지 않았습니다. 공식 자료는 교통약자의 혼잡·환승·접근성 문제를 뒷받침하지만, 잇길이 전제하는 정보 불일치 문제까지 입증하지는 않습니다.";
   const paraphrase = "공식 자료는 부산에서 로봇과 모빌리티가 실제 연결되거나 교통약자 인계 과정의 상태 충돌이 발생한다는 근거를 보여주지 않습니다. 따라서 공개 근거가 부족한 핵심 문제를 바꾸거나 입증해야 합니다.";

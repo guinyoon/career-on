@@ -37,6 +37,7 @@ export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
   consensus: z.object({
     planVersion: z.string().min(1).max(120),
     planDigest: z.string().regex(/^[a-f0-9]{64}$/u),
+    blockingIssues: z.array(z.string().max(1_500)).max(20),
     approvals: z.array(z.object({
       role: z.enum(["iseol", "guinyoon"]),
       decision: z.enum(["approve", "revise"]),

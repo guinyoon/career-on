@@ -430,6 +430,7 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
   if (packageText.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
   const digest = sha256(packageText);
   const planVersion = `plan-${digest.slice(0, 16)}`;
+  const sharedBlockers = planningAlignmentBlockers(session.candidates as PlanningCandidate[], serviceCatalog !== undefined);
   const approvals = await settledMap((['iseol', 'guinyoon'] as const).map(async (role) => {
     const response = await codex.request({ workflow, purpose: "review", persona: role,
       requestKey: `plan-run-${workflow.planningRun}-final-approval-${digest}-${role}`,
@@ -437,17 +438,18 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
         "두 봇의 독립 조사·기획·상호 검토를 마친 동일한 최종 기획 패키지를 검토한다. 채점이나 목표 점수는 완료 기준이 아니다.",
         `이 검토의 고정 버전은 ${planVersion}, SHA-256은 ${digest}다. 정확히 이 패키지 전체를 검토하고 JSON 필드 planVersion/planDigest를 그대로 되돌린다.`,
         "실질적 차단 문제가 남지 않고 이 정확한 버전을 승인할 때만 decision=approve로 답한다. 수정 가능한 실질적 문제가 남으면 decision=revise와 근거·출처가 있는 blockers를 적는다. 동의하지 않는 아이디어 선택, 공식 요건/출처 불일치, 자격·마감·제출 형식 오류, 근거 없는 사실, 개인정보·안전·권리 문제는 숨기지 않는다. 불확실성 자체는 정직하게 표시되고 실행 전 검증 계획이 있으면 차단 문제로 취급하지 않는다.",
+        serviceCatalog ? "두 독립 완성안의 공식 서비스 번호가 다르면 이 공모전용 동일 최종안이 아니므로 반드시 decision=revise로 답하고 차이를 blockers에 기록한다." : "",
         `JSON만 반환: {"planVersion":${JSON.stringify(planVersion)},"planDigest":${JSON.stringify(digest)},"decision":"approve"|"revise","blockers":[{"issue":"구체적 문제","evidence":"근거 또는 출처"}],"rationale":"이 버전 자체에 대한 판단 근거"}`,
         packageText.slice(packageText.indexOf("## 기획안 채널 게시\n\n")),
       ].join("\n\n"), planningGuide, signal });
     return parseFinalApproval(response.text, planVersion, digest, role);
   }), "planning_final_approval_failed");
-  const blockers = approvals.flatMap((approval) => approval.blockers);
+  const blockers = [...sharedBlockers, ...approvals.flatMap((approval) => approval.blockers)];
   const quality: ProjectWorkflowPlanningQuality = {
     revisionRounds: session.revisionRounds,
     rubricKind: session.rubric.kind,
     rubricVerified: session.rubric.verified,
-    consensus: { planVersion, planDigest: digest, approvals },
+    consensus: { planVersion, planDigest: digest, blockingIssues: sharedBlockers, approvals },
     passed: approvals.every((approval) => approval.decision === "approve" && approval.blockers.length === 0)
       && session.candidates.every((candidate) => candidate.blockingIssues.length === 0
         && planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length === 0) && session.rubric.verified,
@@ -464,6 +466,17 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
     planningQuality: quality,
     planningSession: null,
   };
+}
+
+export function planningAlignmentBlockers(candidates: Array<{ role: string; markdown: string }>, isSmartCityContest: boolean): string[] {
+  if (!isSmartCityContest) return [];
+  const selections = candidates.map((candidate) => {
+    const match = /공식 서비스 추천\s*:\s*(\d-\d)\s*\|/u.exec(candidate.markdown);
+    return { role: candidate.role, serviceId: match?.[1] };
+  });
+  if (selections.length !== 2 || !selections[0]?.serviceId || !selections[1]?.serviceId
+    || selections[0].serviceId === selections[1].serviceId) return [];
+  return [`두 봇의 공식 서비스 선택이 다름: 이설 ${selections[0].serviceId}, 구인윤 ${selections[1].serviceId}. 단일 공모전 최종안으로 합의되지 않음.`];
 }
 
 export function parseFinalApproval(raw: string, planVersion: string, planDigest: string,
