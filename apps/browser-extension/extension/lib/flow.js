@@ -50,9 +50,6 @@ export function readFormStructure() {
       if (associated.length) return associated.join(' · ').slice(0, maxLabelLength);
       const aria = cleanText(field.getAttribute?.('aria-label'));
       if (aria) return aria;
-      const ids = cleanText(field.getAttribute?.('aria-labelledby')).split(' ').filter(Boolean).slice(0, 4);
-      const labelled = ids.map(id => cleanText(doc.getElementById?.(id)?.textContent)).filter(Boolean);
-      if (labelled.length) return labelled.join(' · ').slice(0, maxLabelLength);
       return cleanText(field.closest?.('label')?.textContent);
     } catch {
       return '';
@@ -135,6 +132,14 @@ export function readFormStructure() {
           remainingOptions -= fieldResult.options.length;
           fieldResult.optionCount = optionCount;
           fieldResult.optionsTruncated = optionCount > optionLimit;
+        }
+        if (tag === 'input' && type === 'file') {
+          const rawAccept = cleanText(field.getAttribute?.('accept'));
+          const acceptedTypes = rawAccept.split(',').map(item => item.trim()).filter(item =>
+            item.length <= 80 && /^(?:\.[a-z0-9][a-z0-9+_-]*|[a-z0-9][a-z0-9!#$&^_.+-]*\/(?:\*|[a-z0-9][a-z0-9!#$&^_.+-]*))$/iu.test(item),
+          );
+          fieldResult.accept = [...new Set(acceptedTypes)].slice(0, 12);
+          fieldResult.multiple = Boolean(field.multiple);
         }
         return fieldResult;
       }),

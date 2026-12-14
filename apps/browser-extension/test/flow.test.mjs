@@ -58,35 +58,39 @@ test('form inspection injects only into the explicitly selected active tab and s
 
 test('form structure extraction excludes entered values, secrets, hidden/password fields, and URL paths', () => {
   const valueForbidden = () => { throw new Error('value must never be read'); };
-  const makeField = ({tagName = 'INPUT', type, label, required = false, maxLength = -1, attrs = {}, options = []}) => ({
-    tagName, type, required, maxLength, labels: [{textContent: label}], options,
+  const makeField = ({tagName = 'INPUT', type, label, required = false, maxLength = -1, attrs = {}, options = [], multiple = false}) => ({
+    tagName, type, required, maxLength, labels: [{textContent: label}], options, multiple,
     getAttribute: key => attrs[key] ?? null,
     get value() { return valueForbidden(); },
   });
+  const fileField = makeField({type: 'file', label: '첨부 파일', attrs: {type: 'file', accept: 'image/*,.jpg,application/zip,../bad'}, multiple: true});
+  Object.defineProperty(fileField, 'files', {get() { return valueForbidden(); }});
   const fields = [
     makeField({type: 'email', label: '이메일', required: true, maxLength: 120, attrs: {type: 'email'}}),
     makeField({tagName: 'SELECT', type: 'select-one', label: '분야', options: [
       {textContent: '소프트웨어', get value() { return valueForbidden(); }},
       {textContent: '기획', get value() { return valueForbidden(); }},
     ]}),
+    makeField({tagName: 'TEXTAREA', type: 'textarea', label: '', attrs: {'aria-label': '요약'}}),
+    fileField,
     makeField({type: 'password', label: '비밀번호', attrs: {type: 'password'}}),
     makeField({type: 'text', label: '숨김', attrs: {type: 'hidden'}}),
   ];
   const form = {
     getAttribute: () => '/apply?access_token=DO_NOT_COPY',
-    querySelectorAll: () => fields,
+    querySelectorAll: () => [fields[0], fields[1], fields[2], fields[3], fields[5]],
     querySelector: () => null,
   };
   const passwordForm = {
     getAttribute: () => '/login',
-    querySelector: () => fields[2],
-    querySelectorAll: () => [fields[2]],
+    querySelector: () => fields[4],
+    querySelectorAll: () => [fields[4]],
   };
   const previousDocument = globalThis.document;
   globalThis.document = {
     location: {href: 'https://apply.example.org/form?session=DO_NOT_COPY'},
     querySelectorAll: selector => selector === 'form' ? [form, passwordForm] : [],
-    getElementById: () => null,
+    getElementById: () => { throw new Error('field IDs must never be read'); },
   };
   try {
     const result = readFormStructure();
@@ -95,10 +99,15 @@ test('form structure extraction excludes entered values, secrets, hidden/passwor
     assert.deepEqual(result.forms[0].fields.map(({label, type, required, maxLength}) => ({label, type, required, maxLength})), [
       {label: '이메일', type: 'email', required: true, maxLength: 120},
       {label: '분야', type: 'select', required: false, maxLength: null},
+      {label: '요약', type: 'textarea', required: false, maxLength: null},
+      {label: '첨부 파일', type: 'file', required: false, maxLength: null},
     ]);
     assert.equal(result.sensitiveFormsSkipped, 1);
     assert.equal(result.forms.length, 1);
     assert.deepEqual(result.forms[0].fields[1].options, ['소프트웨어', '기획']);
+    assert.deepEqual(result.forms[0].fields[3].accept, ['image/*', '.jpg', 'application/zip']);
+    assert.equal(result.forms[0].fields[3].multiple, true);
+    assert.equal('files' in result.forms[0].fields[3], false);
     assert.doesNotMatch(JSON.stringify(result), /DO_NOT_COPY|access_token|session|비밀번호|숨김/u);
     assert.doesNotMatch(String(readFormStructure), /fetch\s*\(|chrome\./u);
   } finally {
