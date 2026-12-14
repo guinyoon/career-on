@@ -21,11 +21,15 @@ test("final plan publication separates the two attachments and repairs legacy sc
   const makeRows = (score: number, evidence: string) => `| 창의성·독창성 | 30 | ${score}/100 | ${[...evidence].join("\\|")} |\n| 시민 체감도·필요성 | 30 | 55/100 | 시민 수요는 미확인이다. |`;
   const artifact = [
     "## 양 봇 기획·검토 이력\n\n## iseol → guinyoon 상호 피드백\n기획 초안",
-    `## 완성 기획안 · 이설 · 최종 평가 통과\n\n### 최종 자체 평가 기준표\n${makeRows(55, "근거와 설명은 읽을 수 있어야 한다.")}\n\n### 최종 상대 평가 기준표\n${makeRows(60, "다른 근거 문장도 읽을 수 있다.")}\n\n### 상호 검토 · 반드시 반영\n- 수정 완료\n\n# 이어봄\n제안 본문`,
+    `## 완성 기획안 · 이설 · 최종 평가 통과\n\n### 최종 자체 평가 기준표\n${makeRows(55, "근거와 설명은 읽을 수 있어야 한다.")}\n\n### 최종 상대 평가 기준표\n${makeRows(60, "다른 근거 문장도 읽을 수 있다.")}\n\n### 상호 검토 · 반드시 반영\n- 수정 완료\n\n# 이어봄\n\n## 기본 정보\n- **공모 분야·도입 희망 서비스:** 모빌리티·교통 / 1-2\n- **적용 도시 추천:** 부산. 창업자가 최종 선택한다.\n- **제안 요약:** 상태와 조건을 확인해 담당자가 인계를 검토하도록 돕는다.\n- **개발·검증 현황:** 오프라인 MVP는 미구현·미검증이다.\n- **AI 활용:** 공개 조사와 제안서 작성에 활용했다.\n\n## 도시 문제\n문제 본문`,
     "## 완성 기획안 · 구인윤 · 최종 평가 통과\n\n# 이동 지원 대안\n본문",
   ].join("\n\n");
   const plans = splitPlanApprovalByRole(artifact);
   assert.deepEqual(plans.map((plan) => plan.role), ["iseol", "guinyoon"]);
+  assert.ok(plans[0]!.text.indexOf("# 이어봄") < plans[0]!.text.indexOf("## 한눈에 보는 제안"), plans[0]!.text.slice(0, 600));
+  assert.match(plans[0]!.text, /\*\*제안 요약:\*\* 상태와 조건을 확인해 담당자가 인계를 검토하도록 돕는다\./u);
+  assert.ok(plans[0]!.text.indexOf("## 도시 문제") < plans[0]!.text.indexOf("## 심사·상호 검토 기록"));
+  assert.match(plans[0]!.text, /## 심사·상호 검토 기록\n\n### 최종 자체·상대 평가 기준표/u);
   assert.match(plans[0]!.text, /\| 공식 심사기준 \| 배점 \| 자체 평가 \| 상대 평가 \|/u);
   assert.match(plans[0]!.text, /근거와 설명은 읽을 수 있어야 한다\./u);
   assert.doesNotMatch(plans[0]!.text, /\\\|근\\\|거/u);
