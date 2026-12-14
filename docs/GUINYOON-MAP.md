@@ -68,6 +68,9 @@ flowchart LR
 | Discord 비즈니스 로직 | `apps/discord/src/services/` | 공고, 이메일, workflow, GitHub, 일정, Discord 표현 |
 | 봇 설정 | `apps/discord/src/config.ts`, `apps/discord/.env.example` (있는 경우) | 환경변수 이름·기본값. 실제 `.env` 값을 문서나 로그에 복사하지 않는다 |
 | 봇 프로세스 운영 설정 | `apps/discord/ecosystem*.cjs`, `apps/discord/Dockerfile*` | PM2/Docker의 프로세스 정의. 운영 활성 여부는 서버에서 별도 확인 |
+| 서비스 간 계약 | `contracts/v1/` | 앱 간 API/event 데이터 모양과 공유 fixture |
+| CLI·MCP·브라우저 확장 | `apps/cli/`, `apps/mcp/`, `apps/browser-extension/`, `apps/vscode/` | 백엔드 기능을 다른 입구에서 호출하는 클라이언트. 각 앱 README와 feature-list에서 활성 범위를 확인 |
+| 검증·개발 도구 | `scripts/`, 루트 `package.json` | 저장소 구조 검사, 전체 테스트, feature-list 상태 검사 등 |
 | 통합 프로그램 결정·설계 | `docs/program/` | 아키텍처, 요구사항, API, 계획, 진행 기록, 상태 원장 |
 | Portfolio Studio 연결 설계 | `docs/program/PORTFOLIO-STUDIO.md` | 별도 저장소·데이터 경계와 단계별 연결 계획 |
 
