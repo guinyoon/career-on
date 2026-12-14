@@ -1354,5 +1354,13 @@
 - 최종 문서는 두 독립안과 교차 검토를 단일 통합 기획안으로 합성한다. 양 봇은 같은 package를 digest와 함께 각각 검토한다. 통합안을 Discord에서 양 역할에 보일 때도 같은 본문을 전달한다. 의견이 남으면 `plan_approval`에서 승인 버튼을 숨기고 추가 작성만 제공한다.
 - 검증: Discord 전체 548/548, 공모전·workflow·상호승인·Gmail 집중 테스트 통과, typecheck/build, `program:check`, `git diff --check` 통과.
 - 공식 공고 재확인: 2026 국가시범도시 공모전은 2026-12-14 18:00 KST 마감이며 공식 사이트 온라인 접수만 허용한다. 실제 접수·메일 발송은 실행하지 않았다.
-- 배포는 별도 SSH release 절차, GitHub CI, runtime DB 복구 및 status slash 명령 확인 전이다. 현재 운영 서비스와 데이터는 변경하지 않았다.
+- 초판 통합은 아래 release d946fe8로 양 서버에 배포했다. status slash 명령 API 등록은 성공했으나 실제 Discord UI 검수 및 stale feed의 원인 확인은 남았다.
+
+### 2026-12-14 · 공모전 자동화 live release d946fe8 · 피드 오류 상태 보강 진행
+
+- PR #117 (`d946fe8`) CI 성공 후 양 서버를 격리된 새 release로 교체했다. Iseol·GUINYOON PM2 모두 정확한 release 경로에서 `online`, 데이터·환경 파일은 각 외부 영속 디렉터리 symlink로 유지했다. 두 서버 원격 `npm ci`, moderate 이상 audit(0 vulnerabilities), typecheck/build 통과.
+- Iseol global `/contest` 명령만 기존 명령을 보관하고 부분 수정했다. 개인 서버의 `/contest`는 없어서 테스트 guild용으로 새 등록했다. 전체 slash command 목록을 PUT 교체하지 않았다. `/contest status`를 실제 클라이언트 화면에서 확인하려 했으나 앱 창 핸들 오류가 두 차례 나서 UI 검수는 미완료.
+- Iseol `.env`를 비밀 출력 없이 백업하고 `CONTEST_GMAIL_FINAL_DELIVERY_ENABLED=true`를 설정했다. OAuth 설정 키 존재와 암호화 토큰 파일 존재만 확인했다. 운영 workflow 3건 중 동일 버전 상호 승인 0건, 이메일 적격 0건이라 지금 보낼 후보는 없었다. Gmail 발송은 이후 current-digest 양 봇 승인 때만 가능하다.
+- 실수집 상태는 feed 설정 2개 중 최근 성공 1개(약 1분 전), 오래된 기록 1개(약 115일)였다. 오너 설정 길드에 등록된 공고 채널을 Discord API에서 확인해 보니 삭제된 channel(Unknown Channel)이었다. 예전 polling catch가 오류를 로그에만 쓰고 상태 파일에 저장하지 않아 오류 상태가 비어 있었다. `contestFeedSyncFailure`로 오류 종류만 저장하고, 삭제가 확인된 채널은 카테고리 하위 새 텍스트 채널로 복구한 뒤 그 채널에 현재 공고를 다시 수집하도록 보강 중이다. 권한 오류는 자동으로 새 채널을 만들지 않고 상태에 안전한 코드만 남긴다.
+- 공식 공고는 2026-12-14 18:00 KST 마감, 온라인 홈페이지 접수만 허용. 포털 제출·메일 발송은 하지 않았다. 기존 두 공모전 workflow는 `awaiting_owner/plan_approval`이며 하나는 score-only legacy 기록, 다른 하나는 품질 자료 없음으로 둘 다 미승인 상태다. Discord 창에서 이어하기 검증은 UI 핸들 실패로 대기 중이며 workflow DB에 직접 쓰지 않았다.
 
