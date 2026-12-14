@@ -9,6 +9,8 @@ Career On은 AI·자동화 기반 회사 운영 플랫폼의 제품/회사명이
 
 이 README는 현재 확인된 구현, 실제 검증 결과, 아직 연결되지 않은 기능, 출시 차단 조건과 Codex 인수인계 순서를 정리한다. 구현된 코드, 로컬 rehearsal, 실제 운영 권한, 모델 실행 승인을 서로 혼동하지 않는다.
 
+> **처음 보는 사람은 [GUINYOON 프로젝트 안내](docs/GUINYOON-MAP.md)부터 읽으세요.** 이 README의 인수인계·상태 부분에는 2026-12-01의 과거 스냅샷이 남아 있습니다. 현재 구현·기능 상태는 프로젝트 안내가 가리키는 코드, `docs/program/feature-list.json`, `docs/program/HANDOVER.md`, `docs/program/PROGRESS.md`와 대조하세요.
+
 ---
 
 ## 0. Codex 인수인계 — 가장 먼저 읽을 것

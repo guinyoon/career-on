@@ -2,6 +2,8 @@
 
 Discord 안에서 프로젝트 생성부터 작업, Scrum, GitHub, Calendar, 코드리뷰까지 이어주는 프로젝트 자동화 봇입니다.
 
+> 이 앱에는 이설 실행 진입점(`src/index.ts`)과 별도 구인윤 실행 진입점(`src/guinyoon.ts`)이 함께 있습니다. 전체 시스템 지도와 두 봇의 연결은 [GUINYOON 프로젝트 안내](../../docs/GUINYOON-MAP.md)를 참고하세요.
+
 프로젝트를 만들고 나면 팀원은 대부분 Slash Command 대신 `📌・프로젝트` 허브의 버튼만 사용하면 됩니다.
 
 ```text
