@@ -4,16 +4,21 @@
 
 > **한 줄 설명:** GUINYOON은 공고·팀 프로젝트·업무·일정·검토 기록을 관리하는 회사 운영 워크스페이스다. Discord의 이설/구인윤 봇은 이 워크스페이스에 연결되는 두 개의 별도 실행 프로그램이다.
 
-## 1. 이 저장소가 다루는 것
+## 1. 제품 전체와 이 저장소의 경계
+
+프로그램 전체는 **두 제품**으로 정의돼 있다. ① 제브리스는 워크스페이스가 꺼져도 동작하는 학생 개인 비서다. ② 워크스페이스는 창업자가 직접 쓰는 구인윤·이설·Portfolio Studio 도구 묶음이다. 공통 비전은 `docs/program/PLAN.md`에 있다.
+
+이 저장소는 주로 두 번째 제품 중 **구인윤 백엔드/포털과 Discord 봇 코드**를 포함한다. Portfolio Studio는 개인정보 때문에 별도 로컬 저장소에 있고, 제브리스도 별도 앱/저장소다. 문서상 연결 설계가 있다고 해서 실제 운영 연동이 완성됐다는 뜻은 아니다.
 
 현재 저장소는 `career-on` 저장소이며, GitHub에서 `career-on`이라고 부르는 코드와 사용자가 GUINYOON이라고 부르는 운영 도구가 함께 있다. 예전 문서에는 두 이름이 섞여 있으므로 제품 이름과 저장소 이름을 구분한다.
 
-| 이름 | 뜻 | 코드 위치 |
+| 프로그램 | 뜻 | 코드 위치 |
 |---|---|---|
-| **GUINYOON 워크스페이스** | 회사 운영 백엔드와 창업자 웹 포털 | 루트 `src/`, `web/` |
-| **이설 봇 (Iseol)** | 공고 수집·Discord 공고 알림 및 목록·프로젝트/공모전 명령의 주 실행 프로세스 | `apps/discord/src/index.ts` |
-| **구인윤 봇 (Guinyoon)** | `GUINYOON_DISCORD_TOKEN`으로 별도 Discord 로그인하는 구인윤 역할 작업자와 상태/작업 명령 프로세스 | `apps/discord/src/guinyoon.ts` |
-| **제브리스 (Jebris)** | 학생 개인 비서. 이 저장소 밖의 별도 애플리케이션이며 이곳과 API 계약으로 연결하는 제품 | `docs/program/PLAN.md`, 별도 `jebris` 저장소 |
+| **GUINYOON** | 회사 운영 백엔드와 창업자 웹 포털 | 이 저장소의 `src/`, `web/` |
+| **이설 봇 (Iseol)** | 공고 수집·Discord 공고 알림 및 목록·프로젝트/공모전 명령 | 이 저장소의 `apps/discord/src/index.ts` |
+| **구인윤 봇 (Guinyoon)** | `GUINYOON_DISCORD_TOKEN`으로 별도 Discord 로그인과 구인윤 역할 작업자/상태 명령 | 이 저장소의 `apps/discord/src/guinyoon.ts` |
+| **Portfolio Studio** | 실제 경험·증빙으로 이력서와 포트폴리오를 만드는 웹 앱 | 별도 비공개 로컬 저장소 (`portfolio-studio`) |
+| **제브리스 (Jebris)** | 일정·대화·알림 등을 제공하는 학생 개인 비서 | 별도 `jebris` 저장소 |
 
 두 봇은 두 개의 Discord 애플리케이션/프로세스다. 이설 프로세스는 공고 수집기이면서 공모전·프로젝트 워크플로 조정자와 이설 역할 작업자를 포함한다. 구인윤 프로세스는 구인윤 역할의 별도 작업자다. 둘을 하나의 봇 이름이나 하나의 프로세스로 취급하지 않는다.
 
@@ -32,6 +37,8 @@ flowchart LR
   Router --> Guinyoon[구인윤 Discord 프로세스<br/>apps/discord/src/guinyoon.ts]
   Iseol --> Backend[GUINYOON 백엔드<br/>src/server.mjs]
   Portal[창업자 포털 · web/] --> Backend
+  Backend -. 계획된 계약 연결 .-> Studio[Portfolio Studio<br/>별도 로컬 저장소]
+  Jebris[제브리스<br/>별도 제품/저장소] -. 명령 카탈로그 기반 연동 설계 .-> Backend
   Iseol --> Output[Discord 결과 · 검토 가능한 초안]
   Guinyoon --> Output
 ```
@@ -62,6 +69,7 @@ flowchart LR
 | 봇 설정 | `apps/discord/src/config.ts`, `apps/discord/.env.example` (있는 경우) | 환경변수 이름·기본값. 실제 `.env` 값을 문서나 로그에 복사하지 않는다 |
 | 봇 프로세스 운영 설정 | `apps/discord/ecosystem*.cjs`, `apps/discord/Dockerfile*` | PM2/Docker의 프로세스 정의. 운영 활성 여부는 서버에서 별도 확인 |
 | 통합 프로그램 결정·설계 | `docs/program/` | 아키텍처, 요구사항, API, 계획, 진행 기록, 상태 원장 |
+| Portfolio Studio 연결 설계 | `docs/program/PORTFOLIO-STUDIO.md` | 별도 저장소·데이터 경계와 단계별 연결 계획 |
 
 ### 저장 데이터의 경계
 
