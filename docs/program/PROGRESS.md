@@ -1,3 +1,11 @@
+### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
+
+- [저장소/변경 보호] 원본 저장소의 기존 사용자 변경사항은 건드리지 않고 clean worktree에서 작업했다. PR #129(연구 outbox 실패·미확인 공고 보류), #130(오래된 범위 이탈 카드의 기획 버튼 재검사), #131(구조화 조사 결과 schema), #132(프롬프트 revision binding 및 승격 적격성 parser)를 `develop`에 반영했다. 각 PR CI 통과를 확인했다.
+- [실제 확인] Iseol 운영 서버에서 collector가 1,191개 후보를 내고 7개 출처 중 0 실패·2 부분 오류를 기록한 것을 확인했다. 조사 outbox 3건이 모두 Codex workflow를 거쳐 dossier를 만들었고, 연구 outbox/role-task SQLite `quick_check`는 `ok`였다. 실제 결과 텍스트나 개인정보는 출력하지 않았다. live Discord의 만료 공고는 `마감`으로 갱신되고 기획/지원 버튼이 비활성화되는 것도 확인했다.
+- [최신 반영] PR #132 merge `b3087d84eb92ecc26661cd3d687ce7e0cb34d7e6`의 archive를 별도 release에 구성했다. 서버에서 `npm ci`/production audit(취약점 0)/Discord typecheck/build 및 조사 outbox·공식 결과·계획 테스트를 통과시킨 뒤 Iseol PM2를 해당 release로 교체했다. PM2 `online`, restart 0, script/cwd 확인. 운영 `.env`와 `data` symlink는 종전 외부 저장 위치를 유지했다.
+- [남은 차단/완료 판단] PR #132의 `getPromotion()`은 구조화 결과를 revision과 필수 사실 기준으로 읽는 적격성 판정이며 피드 게시 경로에는 아직 연결하지 않았다. parser는 HTTPS/인용 구조만 검사하고 주최기관 도메인 소유나 주장 진실성을 증명하지 못하므로 공식성 교차검증·공식 근거가 표시된 피드 카드·새 후보가 양 봇의 동일 최종 digest 승인에 이르는 실운영 검증은 남았다. 구인윤 SSH(24136)는 설정 키를 거부해 새 release를 확인·배포하지 못했다. 현재 두 봇의 완전한 end-to-end 운영 자동화가 끝났다고 볼 수 없다.
+- [외부 효과] 공식 공모전 접수, 공개 게시, 두 봇 공통 승인 전 Gmail 발송은 실행하지 않았다. 제출 완료를 주장하지 않는다.
+
 ### 2026-12-14 · BOT-03 기획 품질 기준·브라우저 입력 PoC · 로컬 검증 완료, 운영 미배포
 
 - [자료 확인] 개발 패키지 00–07, private reference ZIP의 사례/작성 기록, 제출 초안, DOCX 사례 두 건을 읽었다. 원문 proposal과 개인 자료는 저장소에 복사하지 않았고 공개 채널에도 게시하지 않았다. 공유 ChatGPT 링크는 본문 접근이 안 됐고, 신청서 PDF는 image-only여서 한국어 OCR을 수행하지 못했다. 이 두 자료를 읽었다고 간주하지 않는다.
