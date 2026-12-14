@@ -400,7 +400,8 @@ function planningCheckpoint(workflow: ProjectWorkflow, planningSession: ProjectW
   };
 }
 
-function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlanningSession, contest: boolean) {
+async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlanningSession, contest: boolean,
+  codex: ProjectWorkflowCodex, signal: AbortSignal, planningGuide: string) {
   const serviceCatalog = smartcityCatalogFor(workflow);
   const quality: ProjectWorkflowPlanningQuality = {
     minimumScore: MINIMUM_ACCEPTABLE_SCORE,
@@ -425,16 +426,64 @@ function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflowPlann
     return `## 완성 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · ${label}\n\n> 공식 기준표: 최초 1회 + 최종 1회 · ${rubricStatus} · 최소선 ${MINIMUM_ACCEPTABLE_SCORE}/100 · 상호 수정 ${session.revisionRounds}회 · 초기 자체/상대 ${candidate.initialSelfScore ?? candidate.selfScore}/${candidate.initialPeerScore ?? candidate.peerScore} · 최종 자체/상대 ${candidate.selfScore}/${candidate.peerScore} · 구조 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 차단 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n### 최종 자체 평가 기준표\n${formatScoreTable(candidate.finalSelfCriteria ?? candidate.criteria)}\n\n### 최종 상대 평가 기준표\n${formatScoreTable(candidate.finalPeerCriteria ?? candidate.criteria)}\n\n### 상호 검토 · 반드시 반영\n${candidate.requiredRevisions.map((item) => `- ${item}`).join("\n") || "- 미해결 필수 수정 없음"}\n\n### 상호 검토 · 선택 개선 메모\n${candidate.optionalNotes.map((item) => `- ${item}`).join("\n") || "- 남은 선택 제안 없음"}\n\n### 반영 및 이견 이력\n${candidate.feedback.map((item) => `- ${item}`).join("\n") || "- 개선 의견 없음"}\n\n${candidate.markdown}`;
   });
   const transcript = session.history.map((item) => item.slice(0, 700)).join("\n\n---\n\n");
-  const text = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlans.join("\n\n---\n\n")}`;
-  if (text.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
-  const digest = sha256(text);
+  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlans.join("\n\n---\n\n")}`;
+  if (packageText.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
+  const digest = sha256(packageText);
+  const planVersion = `plan-${digest.slice(0, 16)}`;
+  const approvals = await settledMap((['iseol', 'guinyoon'] as const).map(async (role) => {
+    const response = await codex.request({ workflow, purpose: "review", persona: role,
+      requestKey: `plan-run-${workflow.planningRun}-final-approval-${digest}-${role}`,
+      text: [
+        "두 봇의 독립 조사·기획·상호 검토를 마친 동일한 최종 기획 패키지를 검토한다. 채점이나 목표 점수는 완료 기준이 아니다.",
+        `이 검토의 고정 버전은 ${planVersion}, SHA-256은 ${digest}다. 정확히 이 패키지 전체를 검토하고 JSON 필드 planVersion/planDigest를 그대로 되돌린다.`,
+        "실질적 차단 문제가 남지 않고 이 정확한 버전을 승인할 때만 decision=approve로 답한다. 수정 가능한 실질적 문제가 남으면 decision=revise와 근거·출처가 있는 blockers를 적는다. 동의하지 않는 아이디어 선택, 공식 요건/출처 불일치, 자격·마감·제출 형식 오류, 근거 없는 사실, 개인정보·안전·권리 문제는 숨기지 않는다. 불확실성 자체는 정직하게 표시되고 실행 전 검증 계획이 있으면 차단 문제로 취급하지 않는다.",
+        `JSON만 반환: {"planVersion":${JSON.stringify(planVersion)},"planDigest":${JSON.stringify(digest)},"decision":"approve"|"revise","blockers":[{"issue":"구체적 문제","evidence":"근거 또는 출처"}],"rationale":"이 버전 자체에 대한 판단 근거"}`,
+        packageText.slice(packageText.indexOf("## 기획안 채널 게시\n\n")),
+      ].join("\n\n"), planningGuide, signal });
+    return parseFinalApproval(response.text, planVersion, digest, role);
+  }), "planning_final_approval_failed");
+  const blockers = approvals.flatMap((approval) => approval.blockers);
+  const quality: ProjectWorkflowPlanningQuality = {
+    revisionRounds: session.revisionRounds,
+    rubricKind: session.rubric.kind,
+    rubricVerified: session.rubric.verified,
+    consensus: { planVersion, planDigest: digest, approvals },
+    passed: approvals.every((approval) => approval.decision === "approve" && approval.blockers.length === 0)
+      && session.candidates.every((candidate) => candidate.blockingIssues.length === 0
+        && planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length === 0) && session.rubric.verified,
+    candidates: session.candidates.map((candidate) => ({ role: candidate.role, selfScore: candidate.selfScore,
+      peerScore: candidate.peerScore, blockingIssues: Math.min(20, candidate.blockingIssues.length
+        + planningArtifactGaps(candidate.markdown, contest, serviceCatalog).length) })),
+  };
+  const consensusSummary = approvals.map((approval) => `- ${approval.role}: ${approval.decision} (${approval.rationale})`).join("\n");
+  const finalText = `${packageText}\n\n## 최종 동일 버전 상호 승인\n\n- 버전: ${planVersion}\n- SHA-256: ${digest}\n- 합의 상태: ${quality.passed ? "양 봇 승인" : "미합의 · 창업자 검토 필요"}\n${consensusSummary}\n${blockers.length ? `\n### 미해결 차단 문제\n${blockers.map((issue) => `- ${issue}`).join("\n")}` : "\n미해결 차단 문제: 없음"}\n\n점수는 참고 기록이며 완료 판정에 사용하지 않습니다.`;
+  if (finalText.length > 100_000) throw new WorkflowStepError("planning_artifact_too_large", false);
   return {
-    ...stageResult(workflow, "plan_approval", text),
-    outputDigest: digest,
-    planVersion: `plan-${digest.slice(0, 16)}`,
+    ...stageResult(workflow, "plan_approval", finalText),
+    planVersion,
     planningQuality: quality,
     planningSession: null,
   };
+}
+
+export function parseFinalApproval(raw: string, planVersion: string, planDigest: string,
+  role: "iseol" | "guinyoon"): ProjectWorkflowPlanningQuality["consensus"]["approvals"][number] {
+  const value = parseJsonObject(raw) as Record<string, unknown>;
+  if (value.planVersion !== planVersion || value.planDigest !== planDigest
+    || !["approve", "revise"].includes(String(value.decision))
+    || !Array.isArray(value.blockers) || value.blockers.length > 20
+    || typeof value.rationale !== "string" || !value.rationale.trim()) {
+    throw new WorkflowStepError("planning_final_approval_invalid", false);
+  }
+  const blockers = value.blockers.map((item) => {
+    if (!item || typeof item !== "object" || typeof (item as Record<string, unknown>).issue !== "string"
+      || typeof (item as Record<string, unknown>).evidence !== "string") {
+      throw new WorkflowStepError("planning_final_approval_invalid", false);
+    }
+    const row = item as { issue: string; evidence: string };
+    return `${row.issue.slice(0, 1_000)} · 근거: ${row.evidence.slice(0, 400)}`;
+  });
+  return { role, decision: value.decision as "approve" | "revise", blockers, rationale: value.rationale.slice(0, 2_000) };
 }
 
 function latestText(workflow: ProjectWorkflow, stage: ProjectWorkflowStage): string | undefined {

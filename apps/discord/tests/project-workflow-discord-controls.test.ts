@@ -34,7 +34,7 @@ function advanceToPlan(store: SQLiteProjectWorkflowStore, quality = {
     const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
     assert.equal(workflow.stage, stage);
     store.completeStep(workflow.id, claim.claimToken, workflow.version, {
-      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputText: "## 기획안 두 개\n이설 / 구인윤", planningQuality: quality } : {}), now: workflow.updatedAt + 2,
+      nextStage: next, eventId: event, outputRef: event, ...(next === "plan_approval" ? { planVersion: "p1", outputText: `## 기획안 두 개\n이설 / 구인윤\n- SHA-256: ${quality.consensus.planDigest}`, planningQuality: quality } : {}), now: workflow.updatedAt + 2,
     });
     workflow = store.get(workflow.id)!;
   }
@@ -75,7 +75,7 @@ test("owner can request another planning pair from review, and approval stays hi
   });
   const card = projectWorkflowCard(workflow);
   assert.deepEqual(card.components[0]?.components.map((button) => button.data.label), ["더 작성하기"]);
-  assert.throws(() => applyProjectWorkflowButton({ store, customId: projectWorkflowButtonId(workflow, "approve-plan"), actorId: "owner", guildId: "guild", now: 300 }), /planning_quality_below_threshold/u);
+  assert.throws(() => applyProjectWorkflowButton({ store, customId: projectWorkflowButtonId(workflow, "approve-plan"), actorId: "owner", guildId: "guild", now: 300 }), /planning_consensus_not_reached/u);
   const priorArtifacts = workflow.artifacts?.length ?? 0;
   const id = projectWorkflowButtonId(workflow, "more-plans");
   assert.deepEqual(parseProjectWorkflowButtonId(id), { workflowId: workflow.id, version: workflow.version, action: "more-plans" });

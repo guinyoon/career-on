@@ -34,6 +34,16 @@ export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
   revisionRounds: z.number().int().min(0),
   rubricKind: z.enum(["official", "internal"]),
   rubricVerified: z.boolean(),
+  consensus: z.object({
+    planVersion: z.string().min(1).max(120),
+    planDigest: z.string().regex(/^[a-f0-9]{64}$/u),
+    approvals: z.array(z.object({
+      role: z.enum(["iseol", "guinyoon"]),
+      decision: z.enum(["approve", "revise"]),
+      blockers: z.array(z.string().max(1_500)).max(20),
+      rationale: z.string().min(1).max(2_000),
+    }).strict()).length(2),
+  }).strict(),
   passed: z.boolean(),
   candidates: z.array(z.object({
     role: z.enum(["iseol", "guinyoon"]), initialSelfScore: z.number().int().min(0).max(100),
@@ -49,6 +59,13 @@ export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
   if (quality.passed !== (scoresPass && quality.rubricVerified)) ctx.addIssue({ code: "custom", path: ["passed"], message: "planning_quality_pass_mismatch" });
 }));
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
+
+function hasCurrentPlanningConsensus(workflow: ProjectWorkflow): boolean {
+  const parsed = projectWorkflowPlanningQualitySchema.safeParse(workflow.planningQuality);
+  if (!parsed.success || !parsed.data.passed || parsed.data.consensus.planVersion !== workflow.planVersion || !workflow.planDigest) return false;
+  const artifact = workflow.artifacts?.find((item) => item.digest === workflow.planDigest);
+  return Boolean(artifact?.text.includes(`- SHA-256: ${parsed.data.consensus.planDigest}`));
+}
 
 const planningCriterionSchema = z.object({ name: z.string().min(1).max(180), weight: z.number().int().min(1).max(200),
   description: z.string().max(1_000), score: z.number().int().min(0).max(100), evidence: z.string().min(1).max(4_000) }).strict();
@@ -378,6 +395,11 @@ export class SQLiteProjectWorkflowStore {
     if (parsed.planningSession && parsed.outputDigest !== digestProjectWorkflowPlanningSession(parsed.planningSession)) {
       throw new Error("workflow_planning_session_digest_mismatch");
     }
+      if (parsed.nextStage === "plan_approval" && parsed.planningQuality
+        && (parsed.planningQuality.consensus.planVersion !== parsed.planVersion
+          || !parsed.outputText?.includes(`- SHA-256: ${parsed.planningQuality.consensus.planDigest}`))) {
+        throw new Error("workflow_planning_consensus_binding_mismatch");
+      }
     return this.exclusive(() => {
       const workflow = this.get(id);
       if (!workflow) throw new Error("workflow_not_found");
@@ -495,7 +517,7 @@ export class SQLiteProjectWorkflowStore {
       const workflow = this.requireCurrent(id, ownerId, expectedVersion);
       if (workflow.status !== "awaiting_owner" || workflow.stage !== "plan_approval") throw new Error("plan_not_awaiting_approval");
       if (workflow.planVersion !== planVersion || workflow.planDigest !== planDigest) throw new Error("plan_digest_mismatch");
-      if (!workflow.planningQuality?.passed) throw new Error("planning_quality_below_threshold");
+      if (!hasCurrentPlanningConsensus(workflow)) throw new Error("planning_consensus_not_reached");
       const next = { ...workflow, stage: "development_approval" as const, status: "awaiting_owner" as const,
         approvedPlanVersion: planVersion, approvedPlanDigest: planDigest, approvedPlanAt: now,
         autoMode: false, version: workflow.version + 1, updatedAt: now };

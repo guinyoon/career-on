@@ -167,7 +167,7 @@ test("plan approval is bound to exact version and digest, and development needs 
   workflow = store.get(workflow.id)!;
   const debate = store.claimNext("worker", 1_030, 10_000)!;
   assert.equal(store.completeStep(workflow.id, debate.claimToken, workflow.version, {
-    nextStage: "plan_approval", eventId: "debate-done", outputRef: "plan-v1", outputDigest: planDigest, planVersion: "plan-v1", planningQuality: passingPlanningQuality, now: 1_040,
+    nextStage: "plan_approval", eventId: "debate-done", outputRef: "plan-v1", outputText: planArtifactText, outputDigest: planDigest, planVersion: "plan-v1", planningQuality: passingPlanningQuality, now: 1_040,
   }), true);
   workflow = store.get(workflow.id)!;
   assert.equal(workflow.status, "awaiting_owner");
@@ -239,7 +239,7 @@ test("automatic worker advances research and debate, then stops at the plan appr
   const calls: string[] = [];
   const worker = new ProjectWorkflowWorker(store, {
     research: async () => { calls.push("research"); return { nextStage: "debate", eventId: "research-e", outputRef: "research-1", now: 2_000 }; },
-    debate: async () => { calls.push("debate"); return { nextStage: "plan_approval", eventId: "debate-e", outputRef: "plan-v1", planVersion: "plan-v1", planningQuality: passingPlanningQuality, now: 3_000 }; },
+    debate: async () => { calls.push("debate"); return { nextStage: "plan_approval", eventId: "debate-e", outputRef: "plan-v1", outputText: planArtifactText, planVersion: "plan-v1", planningQuality: passingPlanningQuality, now: 3_000 }; },
   }, { workerId: "worker-auto", leaseMs: 10_000, stepTimeoutMs: 500 });
   assert.equal((await worker.processNext(1_010)).status, "completed");
   assert.equal((await worker.processNext(2_010)).status, "awaiting_owner");
@@ -362,7 +362,7 @@ test("automatic troubleshooting is capped at three fix passes and then pauses fo
   for (const [nextStage, eventId] of [["debate", "r"], ["plan_approval", "p"]] as const) {
     const claim = store.claimNext("worker", workflow.updatedAt + 1, 10_000)!;
     store.completeStep(workflow.id, claim.claimToken, workflow.version, {
-      nextStage, eventId, outputRef: eventId, ...(nextStage === "plan_approval" ? { planVersion: "p1", outputDigest: "a".repeat(64), planningQuality: passingPlanningQuality } : {}),
+      nextStage, eventId, outputRef: eventId, ...(nextStage === "plan_approval" ? { planVersion: "plan-v1", outputText: planArtifactText, planningQuality: passingPlanningQuality } : {}),
       now: workflow.updatedAt + 2,
     });
     workflow = store.get(workflow.id)!;

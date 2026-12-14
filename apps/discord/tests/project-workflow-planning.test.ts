@@ -131,7 +131,7 @@ test("workflow planning routes research, debate, code, and review entirely throu
       { name: "기대효과·확장성", weight: 15, description: "Track 02 only" },
     ] })}\n\`\`\`\nEND_OFFICIAL_RUBRIC_JSON`;
     const authorOutput = (role: string, score: number) => JSON.stringify({ planMarkdown: completePlan(role), criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `공모 자료 근거 https://smartcity-ai.kr/notice (${name})` })) });
-    const peerOutput = (score: number) => JSON.stringify({ criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: [] });
+    const peerOutput = (score: number, blocked = true) => JSON.stringify({ criteria: rubric.map(({ name, weight }) => ({ name, weight, score, evidence: `문서 근거와 검토 ${name} https://smartcity-ai.kr/notice` })), feedback: ["사용자 근거의 한계를 더 명시하고 운영 주체를 확인 대기로 둔다."], blockingIssues: blocked ? ["핵심 문제를 뒷받침하는 공개 근거가 없어 차단한다."] : [] });
     const handlers = createProjectWorkflowHandlers({
       planningGuide: async () => "# 기획-v4.1 test guide\nG0, Double Diamond, STEP 1~8",
       codex: { request: async (request) => {
@@ -552,6 +552,7 @@ test("planner repairs an invalid author schema and checkpoints both bot drafts",
       codex: { request: async (request) => {
         calls.push(request.requestKey);
         if (request.purpose === "research") return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사\n브리프와 사용자 관점 ${"명함 저장·찾기·공유의 실패 조건. ".repeat(20)} https://www.w3.org/TR/WCAG22/` };
+        if (request.requestKey.includes("-final-approval-")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: finalApprovalOutput(request.text) };
         if (request.requestKey.endsWith("-draft-iseol")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: JSON.stringify({ planMarkdown: "짧음", criteria: [] }) };
         if (request.requestKey.endsWith("-schema-repair")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: authorOutput("이설") };
         if (request.requestKey.endsWith("-draft-guinyoon")) return { model: { slug: "gpt-6-luna", display_name: "Codex gpt-6-luna" }, text: authorOutput("구인윤") };
@@ -743,6 +744,9 @@ test("planning repairs model criteria that substitute an unverified official rub
       codex: { request: async (request) => {
         calls.push({ key: request.requestKey, persona: request.persona });
         const scores = expected.map((item) => ({ ...item, score: 95, evidence: `근거 확인 ${item.name} https://smartcity-ai.kr/notice` }));
+        if (request.requestKey.includes("-final-approval-")) {
+          return { model: { slug: "gpt-6-luna", display_name: "fixture" }, text: finalApprovalOutput(request.text) };
+        }
         if (request.requestKey.endsWith("-json-repair")) {
           const repaired = request.requestKey.includes("-review-")
             ? JSON.stringify({ criteria: scores, feedback: ["근거와 책임 조건을 유지한다."], blockingIssues: [] })
