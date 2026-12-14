@@ -875,6 +875,17 @@ test("author and peer scores preserve the official contest weights and link scor
   const querySourceResearch = `${researchWithEvidence}\n${sourceWithEmptyTrackingParameter}`;
   assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: querySourceEvidence, feedback: ["동일 출처 확인"], blockingIssues: [] }),
     rubric.criteria, querySourceDocument, querySourceResearch).criteria.length, 4);
+  const busanSourceWithEmptySearchFields = "https://www.busan.go.kr/nbtnewsBU/1721444?curPage=&srchBeginDt=&srchEndDt=&srchKey=&srchText=";
+  const busanSourceEvidence = criteria.map((item) => ({ ...item, score: 80,
+    evidence: `${item.name} 기준에서 확인한 내용 ${busanSourceWithEmptySearchFields}` }));
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: busanSourceEvidence, feedback: ["공식 부산 자료 확인"], blockingIssues: [] }),
+    rubric.criteria, `${planMarkdown}\n${busanSourceWithEmptySearchFields}`, `${researchWithEvidence}\n${busanSourceWithEmptySearchFields}`).criteria.length, 4);
+  const busanSourceWithPrivateSearchKey = busanSourceWithEmptySearchFields.replace("srchKey=", "srchKey=privatevalue");
+  const privateBusanEvidence = busanSourceEvidence.map((item) => ({ ...item,
+    evidence: item.evidence.replace(busanSourceWithEmptySearchFields, busanSourceWithPrivateSearchKey) }));
+  assert.throws(() => parsePeerPlanReview(JSON.stringify({ criteria: privateBusanEvidence, feedback: ["민감 검색값 차단"], blockingIssues: [] }),
+    rubric.criteria, `${planMarkdown}\n${busanSourceWithPrivateSearchKey}`, `${researchWithEvidence}\n${busanSourceWithPrivateSearchKey}`, false, true),
+  /planning_rubric_source_missing/u);
   const unsupported = scored.map((item) => ({ ...item, evidence: "근거는 충분함 https://unrelated.test/source" }));
   assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsupported }), rubric.criteria, researchWithEvidence), /planning_rubric_source_missing/u);
   const iseolOnlyResearch = research.replace("END_OFFICIAL_RUBRIC_JSON", "END_OFFICIAL_RUBRIC_JSON\nhttps://smartcity-ai.kr/evidence");

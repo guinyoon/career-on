@@ -1192,6 +1192,9 @@ function isPublicHttpsSource(url: URL): boolean {
 function hasSecretLikeParameters(parameters: URLSearchParams): boolean {
   return [...parameters].some(([key, value]) => {
     const normalizedKey = key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toLocaleLowerCase("en-US");
+    // Busan's public news pages include this empty search-form field. Empty values
+    // cannot carry credentials; keep rejecting the same field when it is populated.
+    if (normalizedKey === "srch_key" && value === "") return false;
     const sensitiveKey = /(?:token|secret|password|passwd|credential|authorization|signature|jwt|bearer|cookie|api[_-]?key|(?:^|[_-])auth(?:$|[_-])|(?:^|[_-])session(?:$|[_-])|(?:^|[_-])key(?:$|[_-])|^code$)/u;
     return sensitiveKey.test(normalizedKey) || looksLikeCredential(value);
   });
