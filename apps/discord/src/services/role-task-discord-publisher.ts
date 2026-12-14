@@ -2,7 +2,16 @@ import { z } from "zod";
 import { ChannelType, type Client } from "discord.js";
 import type { RoleTaskHandler } from "./role-task-worker.js";
 
-const payloadSchema = z.object({ channelId: z.string().regex(/^\d{17,20}$/u), eventMarker: z.string().min(8).max(160), content: z.string().trim().min(1).max(1_900), replyToMessageId: z.string().regex(/^\d{17,20}$/u).optional() }).strict();
+const payloadSchema = z.object({
+  channelId: z.string().regex(/^\d{17,20}$/u), eventMarker: z.string().min(8).max(160),
+  content: z.string().trim().min(1).max(1_900), replyToMessageId: z.string().regex(/^\d{17,20}$/u).optional(),
+  attachmentName: z.string().regex(/^[a-z0-9._-]{1,120}$/iu).optional(),
+  attachmentText: z.string().min(1).max(100_000).optional(),
+}).strict().superRefine((value, context) => {
+  if (Boolean(value.attachmentName) !== Boolean(value.attachmentText)) {
+    context.addIssue({ code: "custom", path: ["attachmentText"], message: "discord_publish_attachment_incomplete" });
+  }
+});
 
 /** Publishes only bounded project-workflow output through this role's own Discord client. */
 export function createRoleTaskDiscordPublisher(client: Client): RoleTaskHandler {
@@ -17,6 +26,7 @@ export function createRoleTaskDiscordPublisher(client: Client): RoleTaskHandler 
     if (prior) return { messageId: prior.id, duplicate: true };
     try {
       const message = await channel.send({ content: `${marker}\n${payload.data.content}`.slice(0, 1_990), allowedMentions: { parse: [] },
+        ...(payload.data.attachmentName && payload.data.attachmentText ? { files: [{ attachment: Buffer.from(payload.data.attachmentText, "utf8"), name: payload.data.attachmentName }] } : {}),
         ...(payload.data.replyToMessageId ? { reply: { messageReference: payload.data.replyToMessageId, failIfNotExists: false } } : {}) });
       return { messageId: message.id, duplicate: false };
     } catch {

@@ -1015,9 +1015,21 @@ function planningFindingTerms(value: string): Set<string> {
 
 function normalizeFinding(value: string): string { return value.trim().toLocaleLowerCase("ko-KR").replace(/[\s\p{P}]+/gu, ""); }
 
-function formatScoreTable(criteria: PlanningCriterion[]): string {
-  return ["### 항목별 모의 채점", "| 평가 항목 | 배점 | 모의 점수 | 근거 URL 및 반영 내용 |", "|---|---:|---:|---|"]
-    .concat(criteria.map((item) => `| ${item.name} | ${item.weight} | ${item.score}/100 | ${item.evidence.replace(/\\|/gu, "\\|")} |`)).join("\n");
+export function formatScoreTable(criteria: PlanningCriterion[]): string {
+  const scores = ["| 공식 기준 | 배점 | 점수 |", "|---|---:|---:|",
+    ...criteria.map((item) => `| ${item.name.replace(/\|/gu, "／")} | ${item.weight} | ${item.score}/100 |`)].join("\n");
+  const evidence = criteria.map((item) => `**${item.name}:** ${readableScoreEvidence(item.evidence)}`).join("\n\n");
+  return ["### 기준별 최종 평가", scores, "#### 점수 근거", evidence].join("\n\n");
+}
+
+export function readableScoreEvidence(value: string): string {
+  const plain = value.replaceAll("\\|", "|");
+  const fragments = plain.split("|");
+  const tinyFragments = fragments.filter((part) => [...part.trim()].length <= 1).length;
+  if (fragments.length >= 8 && tinyFragments / fragments.length >= 0.85) {
+    return fragments.join("").replace(/\s+/gu, " ").trim();
+  }
+  return plain.replace(/\|/gu, "／").replace(/\s+/gu, " ").trim();
 }
 
 function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string,

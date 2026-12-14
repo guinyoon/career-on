@@ -3,10 +3,54 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createProjectWorkflowHandlers, isRepeatedPlanningFinding, planningFailureCode, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
-import { splitPlanApprovalByRole, splitResearchByRole } from "../src/services/project-workflow-discord-publisher.js";
+import { createProjectWorkflowHandlers, formatScoreTable, isRepeatedPlanningFinding, planningFailureCode, readableScoreEvidence, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
+import { normalizeFinalPlanDocument, splitPlanApprovalByRole, splitResearchByRole, workflowDiscussionUpdates } from "../src/services/project-workflow-discord-publisher.js";
 import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
+
+test("final rubric evidence stays readable when legacy escaping inserted pipes between characters", () => {
+  const corrupted = "\\|시\\|민\\|의\\| \\|필\\|요\\|성\\|은\\| \\|미\\|확\\|인\\|이\\|다\\|. \\|근\\|거\\|가\\| \\|아\\|직\\| \\|없\\|다\\|.";
+  assert.equal(readableScoreEvidence(corrupted), "시민의 필요성은 미확인이다. 근거가 아직 없다.");
+  const table = formatScoreTable([{ name: "시민 체감도·필요성", weight: 30, score: 58, evidence: corrupted }]);
+  assert.match(table, /\| 시민 체감도·필요성 \| 30 \| 58\/100 \|/u);
+  assert.match(table, /시민의 필요성은 미확인이다\. 근거가 아직 없다\./u);
+  assert.doesNotMatch(table, /\\\|시\\\|/u);
+});
+
+test("final plan publication separates the two attachments and repairs legacy score-table readability", () => {
+  const makeRows = (score: number, evidence: string) => `| 창의성·독창성 | 30 | ${score}/100 | ${[...evidence].join("\\|")} |\n| 시민 체감도·필요성 | 30 | 55/100 | 시민 수요는 미확인이다. |`;
+  const artifact = [
+    "## 양 봇 기획·검토 이력\n\n## iseol → guinyoon 상호 피드백\n기획 초안",
+    `## 완성 기획안 · 이설 · 최종 평가 통과\n\n### 최종 자체 평가 기준표\n${makeRows(55, "근거와 설명은 읽을 수 있어야 한다.")}\n\n### 최종 상대 평가 기준표\n${makeRows(60, "다른 근거 문장도 읽을 수 있다.")}\n\n### 상호 검토 · 반드시 반영\n- 수정 완료\n\n# 이어봄\n제안 본문`,
+    "## 완성 기획안 · 구인윤 · 최종 평가 통과\n\n# 이동 지원 대안\n본문",
+  ].join("\n\n---\n\n");
+  const plans = splitPlanApprovalByRole(artifact);
+  assert.deepEqual(plans.map((plan) => plan.role), ["iseol", "guinyoon"]);
+  assert.match(plans[0]!.text, /\| 공식 심사기준 \| 배점 \| 자체 평가 \| 상대 평가 \|/u);
+  assert.match(plans[0]!.text, /근거와 설명은 읽을 수 있어야 한다\./u);
+  assert.doesNotMatch(plans[0]!.text, /\\\|근\\\|거/u);
+  assert.doesNotMatch(plans[1]!.text, /양 봇 기획·검토 이력/u);
+});
+
+test("discussion checkpoints attribute peer review to each bot without including final plan text", () => {
+  const workflow = {
+    id: "workflow", version: 22,
+    transitions: [{ eventId: "workflow:debate:v21", from: "debate", to: "debate", outputRef: "checkpoint", digest: "a".repeat(64) }],
+    planningSession: {
+      phase: "revise", reviewRound: 4, revisionRounds: 3,
+      history: ["## iseol → guinyoon 상호 피드백\nrequired revisions", "## guinyoon → iseol 상호 피드백\nrequired revisions"],
+      candidates: [
+        { role: "iseol", requiredRevisions: ["시민 요구를 미확인으로 표시한다."], optionalNotes: [], blockingIssues: [] },
+        { role: "guinyoon", requiredRevisions: ["AI 적용 근거를 명확히 한다."], optionalNotes: [], blockingIssues: [] },
+      ],
+    },
+  } as unknown as ProjectWorkflow;
+  const updates = workflowDiscussionUpdates(workflow);
+  assert.deepEqual(updates.map((update) => update.role), ["iseol", "guinyoon"]);
+  assert.match(updates[0]!.content, /이설 → 구인윤/u);
+  assert.match(updates[1]!.content, /구인윤 → 이설/u);
+  assert.doesNotMatch(updates.map((update) => update.content).join("\n"), /완성 기획안/u);
+});
 
 test("recognizes a repeated planning blocker when reviewers paraphrase the same evidence gap", () => {
   const previous = "제안의 핵심 개입 대상인 로봇-모빌리티 인계 및 상태 충돌이 공개 근거로 확인되지 않았습니다. 공식 자료는 교통약자의 혼잡·환승·접근성 문제를 뒷받침하지만, 잇길이 전제하는 정보 불일치 문제까지 입증하지는 않습니다.";
