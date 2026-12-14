@@ -19,16 +19,16 @@ const authUrl = oauth.generateAuthUrl({
   access_type: "offline",
   prompt: "consent",
   login_hint: ACCOUNT,
-  scope: ["https://www.googleapis.com/auth/gmail.readonly"],
+  scope: ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send"],
   state,
 });
 
-console.log("Gmail 접수 연동 동의 안내:");
+console.log("Gmail 공고 접수·최종안 전달 연동 동의 안내:");
 console.log(`- 요청 계정: ${ACCOUNT}`);
 console.log("- Gmail OAuth scope는 기술적으로 이 계정의 메일 전체를 읽을 수 있습니다. 이 서비스 코드는 대상 주소·제목·허용 발신자 조건에 맞는 메일만 조회합니다.");
 console.log("- 서버는 [공고 접수] 제목으로 이 계정에 도착한 메일만 읽고, 허용된 발신자의 제목과 HTTPS 공고 URL만 공모전 채널에 기록합니다.");
 console.log("- 메일 본문·첨부 원본은 서버에 저장하지 않습니다. 첨부는 읽지 않으며 공식 공고 페이지에서 확인합니다.");
-console.log("- Google 권한은 Gmail 읽기 전용이며, OAuth 토큰은 서버의 암호화 저장소에 보관합니다.");
+console.log("- Gmail 권한은 받은 공고 메일을 읽고, 양 봇이 동일 버전을 승인한 경우 검토용 최종안 메일 한 건을 보내는 데 사용합니다. OAuth 토큰은 서버의 암호화 저장소에 보관합니다.");
 console.log("- OAuth 동의 화면에서 접근 권한을 직접 확인한 뒤 승인하세요. 취소하려면 이 프로세스를 종료하면 됩니다.");
 console.log(`승인 URL: ${authUrl}`);
 

@@ -26,6 +26,7 @@ import { startContestAudienceFeedPolling } from "./services/contest-audience-fee
 import { safeErrorType } from "./services/safe-error.js";
 import { startContestFeedPolling } from "./services/contest-feed.js";
 import { startGmailContestIntakePolling } from "./services/gmail-contest-intake.js";
+import { createConfiguredGmailContestFinalDelivery } from "./services/gmail-contest-final-delivery.js";
 import { ensureContestPrepAnnouncementChannels } from "./services/contest-prep-announcement.js";
 import { startDailyScrumReminderScheduler } from "./services/daily-scrum.js";
 import { handleProjectScrumButton, handleProjectScrumModal, handleProjectScrumSelect } from "./services/daily-scrum-discord.js";
@@ -297,7 +298,20 @@ const projectWorkflowWorker = projectWorkflowStore && modelOwnerIds.size > 0
   }), {
     workerId: `discord-${process.pid}`,
     stepTimeoutMs: 15 * 60_000,
-    onUpdate: createProjectWorkflowDiscordPublisher(client, projectWorkflowStore, roleTaskCoordinator?.ledger),
+    onUpdate: async (workflow) => {
+      await createProjectWorkflowDiscordPublisher(client, projectWorkflowStore, roleTaskCoordinator?.ledger)(workflow);
+      if (workflow.planningQuality?.passed && process.env.CONTEST_GMAIL_FINAL_DELIVERY_ENABLED === "true") {
+        try {
+          const deliver = createConfiguredGmailContestFinalDelivery();
+          const result = deliver ? await deliver(workflow) : "not-ready";
+          if (result === "sent") console.log(`Approved contest plan emailed for workflow ${workflow.id}`);
+          else if (result === "not-ready") console.warn(`Approved contest plan email skipped · incomplete approval record · ${workflow.id}`);
+        } catch (error) {
+          const code = error instanceof Error ? error.message.replace(/[^a-z0-9_:-]/giu, "_").slice(0, 80) : "unknown";
+          console.warn(`Approved contest plan email failed · ${code}`);
+        }
+      }
+    },
   })
   : undefined;
 

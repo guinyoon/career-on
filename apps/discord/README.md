@@ -410,13 +410,14 @@ docker compose up -d --build
 
 ```env
 CONTEST_GMAIL_INTAKE_ENABLED=false
+CONTEST_GMAIL_FINAL_DELIVERY_ENABLED=false
 CONTEST_GMAIL_ALLOWED_SENDERS=창업자가_메일을_보내는_주소@example.com
 CONTEST_GMAIL_CLIENT_ID=...
 CONTEST_GMAIL_CLIENT_SECRET=...
 CONTEST_GMAIL_REDIRECT_URI=http://127.0.0.1:53682/oauth2/callback
 ```
 
-Gmail은 `gmail.readonly` scope만 요청합니다. 이 scope 자체는 계정의 전체 메일을 읽을 권한입니다. 앱은 수신 주소·제목·허용 발신자 검색 조건에 맞는 최대 5,000개 메시지만 가져옵니다. 허용된 메일에서 라벨이 붙은 공고 요약과 공식 HTTPS URL을 추출해 기존 공고 카드로 기록합니다. 본문·첨부 원본은 저장하거나 모델로 전달하지 않습니다. 5,000개를 넘는 미처리 메일이 있으면 로그에 backlog 경고를 남깁니다. 지원 제목은 `[커리온] [D-n] 공고명 | 마감 YYYY-MM-DD`와 `[공고 접수] 공고명 | 마감 YYYY-MM-DD`입니다. 본문에는 주최기관, 접수 기간, 마감 날짜 및 정확한 시각, 참가 자격, 개인·팀 참가 조건, 시상 및 상금, 공모 주제, 제출 방법 및 제출물, 추천 이유, 공식 공고 링크를 라벨과 함께 적습니다. 정확한 시각은 `YYYY-MM-DD HH:mm KST`로 작성합니다.
+Gmail 연동은 `gmail.readonly`와 `gmail.send` scope를 요청합니다. 읽기 권한 자체는 계정의 전체 메일에 접근할 수 있고, 발송 scope는 메일을 보낼 수 있습니다. intake 앱은 허용 주소와 제목 조건의 공고만 가져옵니다. 최종 발송은 `CONTEST_GMAIL_FINAL_DELIVERY_ENABLED=true`일 때만 활성화되며, 양 봇이 같은 `planVersion`과 SHA-256을 승인하고 차단 문제가 없는 새 최종 통합안만 `공모전 이름 기획안` 제목으로 본인 계정에 보냅니다. 본문에 검토용이며 공식 접수가 아님을 밝히고 통합 기획안 Markdown만 첨부합니다. 발송 이력은 버전 digest로 중복 억제합니다. 발송 결과가 불확실하게 끊긴 경우 자동 재발송하지 않으므로 outbox를 확인해야 합니다. scope 동의와 Gmail 앱 검수 요건을 확인하고, 토큰을 다시 발급한 후에만 발송 flag를 켭니다.
 
 Discord 게시와 로컬 공고 원장 기록은 한 트랜잭션이 아닙니다. 게시 직후 프로세스가 종료되면 다음 재시도에서 같은 URL 카드가 다시 게시될 수 있습니다. 정상 재시도는 공고 URL과 Gmail 메시지 ID로 중복을 억제합니다.
 

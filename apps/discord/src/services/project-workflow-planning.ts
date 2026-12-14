@@ -426,8 +426,8 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
     return `## 완성 기획안 · ${candidate.role === "iseol" ? "이설" : "구인윤"} · ${label}\n\n> 공식 기준표: 최초 1회 + 최종 1회 · ${rubricStatus} · 최소선 ${MINIMUM_ACCEPTABLE_SCORE}/100 · 상호 수정 ${session.revisionRounds}회 · 초기 자체/상대 ${candidate.initialSelfScore ?? candidate.selfScore}/${candidate.initialPeerScore ?? candidate.peerScore} · 최종 자체/상대 ${candidate.selfScore}/${candidate.peerScore} · 구조 누락: ${gaps.length ? gaps.join(", ") : "없음"} · 미해결 차단 지적: ${candidate.blockingIssues.join("; ") || "없음"}\n\n### 최종 자체 평가 기준표\n${formatScoreTable(candidate.finalSelfCriteria ?? candidate.criteria)}\n\n### 최종 상대 평가 기준표\n${formatScoreTable(candidate.finalPeerCriteria ?? candidate.criteria)}\n\n### 상호 검토 · 반드시 반영\n${candidate.requiredRevisions.map((item) => `- ${item}`).join("\n") || "- 미해결 필수 수정 없음"}\n\n### 상호 검토 · 선택 개선 메모\n${candidate.optionalNotes.map((item) => `- ${item}`).join("\n") || "- 남은 선택 제안 없음"}\n\n### 반영 및 이견 이력\n${candidate.feedback.map((item) => `- ${item}`).join("\n") || "- 개선 의견 없음"}\n\n${candidate.markdown}`;
   });
   const transcript = session.history.map((item) => item.slice(0, 700)).join("\n\n---\n\n");
-  const finalPlan = `## 최종 통합 기획안\n\n> 공식 기준: ${rubricStatus} · 이설·구인윤 독립 검토와 수정 완료 · 구조/근거 누락 없음\n\n${synthesis.planMarkdown}\n\n### 평가 기준 대응 · 내부 참고\n\n${formatScoreTable(synthesis.criteria)}`;
-  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}`;
+  const finalPlan = `## 최종 통합 기획안\n\n> 공식 기준: ${rubricStatus} · 이설·구인윤 독립 검토와 수정 완료 · 구조/근거 누락 없음\n\n${synthesis.planMarkdown}`;
+  const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}\n\n## 내부 평가 대응\n\n${formatScoreTable(synthesis.criteria)}`;
   if (packageText.length > 90_000) throw new WorkflowStepError("planning_artifact_too_large", false);
   const digest = sha256(packageText);
   const planVersion = `plan-${digest.slice(0, 16)}`;
