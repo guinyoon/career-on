@@ -285,18 +285,26 @@ test("known expired notices are withheld from both collector and ledger feeds wi
   assert.equal(isContestDeadlinePassed({ status: "접수 종료" }, now()), true);
 });
 
-test("official research handoff receives only in-scope notices with verified non-imminent deadlines", async () => {
+test("official research handoff queues uncertain deadlines and requirements but excludes definite out-of-scope notices", async () => {
   const now = () => new Date("2026-12-15T09:00:00.000Z");
   const collected = [
     { ...listing("적합한 SW 기획 해커톤", "https://example.org/future"), field: "소프트웨어", submissionDetails: "앱과 코드 제출", deadlineDate: "2026-12-18" },
     { ...listing("마감된 SW 공모전", "https://example.org/expired"), field: "소프트웨어", submissionDetails: "아이디어 제안서", deadlineDate: "2026-12-14" },
+    { ...listing("마감 임박 SW 해커톤", "https://example.org/soon"), field: "소프트웨어", submissionDetails: "앱과 코드 제출", deadlineDate: "2026-12-15" },
+    { ...listing("마감일 미확인", "https://example.org/unknown-deadline"), field: "소프트웨어", submissionDetails: "아이디어 제안서" },
+    { ...listing("제출물 미확인", "https://example.org/unknown-requirements"), field: "정책", deadlineDate: "2026-12-18" },
+    { ...listing("출처 간 제출요건 충돌", "https://example.org/conflict"), field: "소프트웨어", submissionDetails: "실행 앱과 코드 제출 · 실물 시제품 제작",
+      deadlineDate: "2026-12-18", scopeDecision: { kind: "needs_review" as const, reasonCode: "conflicting_source_requirements" as const } },
     { ...listing("게임잼", "https://example.org/game"), field: "게임", submissionDetails: "게임 프로토타입", deadlineDate: "2026-12-18" },
-    { ...listing("마감일 미확인", "https://example.org/unknown"), field: "소프트웨어", submissionDetails: "아이디어 제안서" },
+    { ...listing("음악 공모전", "https://example.org/music"), field: "음악", submissionDetails: "노래 제출", deadlineDate: "2026-12-18" },
+    { ...listing("실물 포스터 제작 공모전", "https://example.org/nonsoftware"), field: "포스터", submissionDetails: "포스터 제작물 제출", deadlineDate: "2026-12-18" },
   ];
   let handedOff: readonly typeof collected[number][] = [];
   const feed = await loadContestFeedListings({}, { collect: async () => collected, now, onCollectedCandidates: (items) => { handedOff = items; } });
   assert.deepEqual(feed.contests.map(({ title }) => title), ["적합한 SW 기획 해커톤"]);
-  assert.deepEqual(handedOff.map(({ title }) => title), ["적합한 SW 기획 해커톤"]);
+  assert.deepEqual(handedOff.map(({ title }) => title), [
+    "적합한 SW 기획 해커톤", "마감된 SW 공모전", "마감 임박 SW 해커톤", "마감일 미확인", "제출물 미확인", "출처 간 제출요건 충돌",
+  ]);
 });
 
 test("contest scope gate publishes idea-only and software deliverables but holds excluded or unclear notices", async () => {
