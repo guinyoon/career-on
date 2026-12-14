@@ -203,9 +203,11 @@ export async function loadContestFeedListings(
   const now = (deps.now ?? (() => new Date()))();
   if (source.mode === "collector") {
     const collected = await (deps.collect ?? listActiveItContests)();
-    try { deps.onCollectedCandidates?.(collected); }
-    catch (error) { console.error("Contest official-research enqueue failed", safeErrorType(error)); }
     const contests = applyGuinyoonContestScope(collected, now);
+    // The official-research handoff must obey the same scope and deadline gates as the
+    // visible feed. Otherwise excluded, expired, or unverifiable leads consume research quota.
+    try { deps.onCollectedCandidates?.(contests.contests); }
+    catch (error) { console.error("Contest official-research enqueue failed", safeErrorType(error)); }
     return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
   }
   let view: ReturnType<typeof parseCandidateLedgerExport>;
