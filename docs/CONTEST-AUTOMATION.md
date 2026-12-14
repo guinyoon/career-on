@@ -59,6 +59,8 @@ GUINYOON에는 서로 다른 Discord 애플리케이션으로 로그인하는 �
 
 새 공모전은 workflow ID, SQLite workflow 원장, artifact reference/digest, 계획 버전으로 분리된다. 개발 단계의 Codex/역할 작업 ledger는 별도 원장이다. 각 서비스가 같은 DB를 공유한다고 가정하지 않는다.
 
+카드에서 기획을 시작할 때 저장된 공고 필드를 JSON snapshot으로 만들고 SHA-256을 workflow source와 idempotency key에 묶는다. 같은 snapshot은 재사용하고, 카드 facts가 달라지면 새 workflow revision을 만든다. 현재 collector/Gmail intake는 원문 HTML이나 원천별 revision ID/hash를 후보 카드까지 전달하지 않으므로 이 digest는 **저장된 intake card snapshot**의 digest이며 공식 원문 revision 증명은 아니다. Intake source-revision을 끝까지 연결하려면 producer contract에 `sourceUrl`, `observedAt`, `revisionId`/`contentDigest`, 보존 가능한 snapshot reference를 추가해야 한다.
+
 수집기는 후보 발견·중복 제거·초기 범위 분류를 담당할 뿐, 공식 공고 조사 완료를 뜻하지 않는다. 창업자가 공고 카드에서 `기획 시작`을 누르면 workflow의 `research` 단계가 이설과 구인윤 역할별 Codex 작업자를 통해 각각 live web search를 수행한다. 공식 주최기관 공고·정정·질의응답·신청 양식·기존 서비스 원문을 찾고, 확인한 URL·날짜·주장·한계·미확인 정보를 독립 자료로 저장한다. 원문을 찾지 못하거나 역할별 worker/API 인증이 실패하면 확인 필요/실패로 멈추며 스크랩 요약을 공식 사실로 승격하지 않는다. Codex CLI 계정 인증은 각 서버의 비공개 런타임 설정이며, 이 문서와 로컬 테스트만으로 현재 두 계정의 로그인/검색 가능 상태를 보증하지 않는다.
 
 전용 카테고리에는 6개 채널을 둔다.
@@ -168,4 +170,4 @@ npm run build
 | 양 봇 분산 작업 | [`role-task-ledger.ts`](../apps/discord/src/services/role-task-ledger.ts), [`role-task-runtime.ts`](../apps/discord/src/services/role-task-runtime.ts), [`role-task-discord-publisher.ts`](../apps/discord/src/services/role-task-discord-publisher.ts) |
 | 최종 검토안 이메일 | [`gmail-contest-final-delivery.ts`](../apps/discord/src/services/gmail-contest-final-delivery.ts) |
 | 개인별 지원 일정·접수 링크·결과 상태 | [`schedule.ts`](../apps/discord/src/commands/schedule.ts), [`contest-schedule-store.ts`](../apps/discord/src/services/contest-schedule-store.ts) |
-| 회귀 검증 | [`project-workflow-planning.test.ts`](../apps/discord/tests/project-workflow-planning.test.ts), [`gmail-contest-final-delivery.test.ts`](../apps/discord/tests/gmail-contest-final-delivery.test.ts) |
+| 회귀 검증 | [`project-workflow-planning.test.ts`](../apps/discord/tests/project-workflow-planning.test.ts), [`contest-workflow-e2e.test.ts`](../apps/discord/tests/contest-workflow-e2e.test.ts), [`gmail-contest-final-delivery.test.ts`](../apps/discord/tests/gmail-contest-final-delivery.test.ts) |
