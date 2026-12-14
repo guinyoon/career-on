@@ -1,5 +1,5 @@
 // In-memory stand-ins for the chrome.* APIs the extension uses. No browser, no network.
-export function fakeChrome({tab = null, selection = '', selectionThrows = false, grant = true, granted = []} = {}) {
+export function fakeChrome({tab = null, selection = '', formStructure = null, selectionThrows = false, grant = true, granted = []} = {}) {
   const store = new Map();
   const origins = new Set(granted);
   const calls = {requests: [], removes: [], scripts: []};
@@ -10,6 +10,7 @@ export function fakeChrome({tab = null, selection = '', selectionThrows = false,
       executeScript: async ({target, func}) => {
         calls.scripts.push({target, func});
         if (selectionThrows) throw new Error('Cannot access contents of the page');
+        if (func?.name === 'readFormStructure') return [{result: structuredClone(formStructure)}];
         return [{result: selection}];
       },
     },

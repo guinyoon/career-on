@@ -1,6 +1,6 @@
 // X-7 popup: show the confirm form for the active tab and submit one candidate on click.
 // All page-derived values are written with textContent / value only, never as HTML.
-import {readActivePage, submitConfirmed} from './lib/flow.js';
+import {inspectActiveForm, readActivePage, submitConfirmed} from './lib/flow.js';
 import {PENDING_STATE} from './lib/candidate.js';
 import {loadConfig, loadPending, savePending, clearPending} from './lib/storage.js';
 
@@ -16,9 +16,30 @@ function show(kind, text) {
 
 async function init() {
   $('open-options').addEventListener('click', () => chrome.runtime.openOptionsPage());
-  if (!await loadConfig()) { $('setup').hidden = false; return; }
   const page = await readActivePage(chrome);
   if (!page.sourceUrl) { $('unsupported').hidden = false; return; }
+
+  $('form-inspector').hidden = false;
+  $('inspect-form').addEventListener('click', async () => {
+    const button = $('inspect-form');
+    const output = $('form-structure');
+    button.disabled = true;
+    output.hidden = false;
+    output.textContent = '현재 탭에서 입력 항목 구조를 읽는 중…';
+    try {
+      const structure = await inspectActiveForm(chrome);
+      if (!structure) throw new Error('unsupported_page');
+      output.textContent = JSON.stringify(structure, null, 2);
+      show('ok', '양식 항목 구조를 확인했습니다. 입력값은 읽거나 전송하지 않았습니다.');
+    } catch {
+      output.textContent = '';
+      show('err', '현재 탭의 양식 구조를 읽지 못했습니다. 브라우저가 제한한 페이지이거나 접근할 수 없는 탭일 수 있습니다.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  if (!await loadConfig()) { $('setup').hidden = false; return; }
   $('source-url').textContent = page.sourceUrl;
   $('title').value = page.title;
   if (page.selection) {

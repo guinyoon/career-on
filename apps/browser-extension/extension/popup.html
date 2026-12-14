@@ -13,6 +13,11 @@
   <button id="open-options" type="button">옵션 열기</button>
 </div>
 <div id="unsupported" class="state err" hidden>이 페이지는 접수할 수 없습니다. http/https 공고 페이지에서 다시 여세요.</div>
+<section id="form-inspector" hidden>
+  <p class="note">현재 탭의 양식 구조만 로컬에서 확인합니다. 입력된 값·비밀번호·쿠키는 읽거나 전송하지 않습니다.</p>
+  <button id="inspect-form" type="button">양식 항목 구조 확인</button>
+  <pre id="form-structure" class="structure" hidden></pre>
+</section>
 <form id="form" hidden>
   <label>원문 주소</label>
   <div id="source-url" class="url"></div>
