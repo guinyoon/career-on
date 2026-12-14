@@ -107,6 +107,41 @@ test("completed source research is revision-bound, shared, and expires after sev
   } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
 });
 
+test("promotion requires a structured, revision-matched dossier with required facts", () => {
+  const f = fixture();
+  try {
+    const now = 1_800_000_000_000;
+    const item = contest();
+    f.outbox.observe([item], { ownerId: "owner-12345678901234567", now });
+    const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
+    const digest = /Lead revision SHA-256: ([a-f0-9]{64})/u.exec(String(lease.payload.prompt))?.[1];
+    assert.ok(digest);
+    const citation = (url: string, sourceType: string) => ({ url, sourceType, section: "공고 본문" });
+    const fact = (value: string, url: string, sourceType = "official_notice") => ({ status: "verified", value, citations: [citation(url, sourceType)] });
+    const result = {
+      schemaVersion: 1, revisionDigest: digest, outcome: "sources_found", title: item.title, organizer: "주최기관",
+      officialNoticeUrl: "https://organizer.example/notice", applicationUrl: "https://organizer.example/apply",
+      facts: {
+        eligibility: fact("대한민국 국민", "https://organizer.example/notice"),
+        deadline: fact("2027-01-20", "https://organizer.example/notice"),
+        rubric: { status: "unknown", value: null, citations: [] },
+        deliverables: fact("기획서 제출", "https://organizer.example/apply", "official_application"),
+        specifications: { status: "unknown", value: null, citations: [] },
+      },
+      scope: { decision: "planning_only", rationale: "기획형 공모전", citations: [citation("https://organizer.example/notice", "official_notice")] },
+      unknowns: ["평가기준 확인 필요", "파일 규격 확인 필요"],
+    };
+    const completed = f.roleTasks.settle({ id: lease.id, role: lease.role, workerId: "fixture-worker", leaseToken: lease.leaseToken,
+      state: "completed", now: now + 2, result: { text: JSON.stringify(result) } });
+    f.outbox.acceptTaskResult(completed);
+    assert.equal(f.outbox.getPromotion(item.url, now + 3)?.result.title, item.title);
+    assert.equal(f.outbox.getPromotion(item.homepage ?? item.url, now + 3)?.revisionDigest, digest);
+    const changed = contest({ ...item, submissionDetails: "개정 양식" });
+    f.outbox.observe([changed], { ownerId: "owner-12345678901234567", now: now + 4, maxPerHour: 1 });
+    assert.equal(f.outbox.getPromotion(item.url, now + 5), undefined);
+  } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
+});
+
 test("failed official research is exposed as failed status and never promoted as evidence", () => {
   const f = fixture();
   try {
