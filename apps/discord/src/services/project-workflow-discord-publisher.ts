@@ -229,32 +229,34 @@ export function normalizeFinalPlanDocument(text: string): string {
   const selfStart = text.indexOf("### 최종 자체 평가 기준표");
   const peerStart = text.indexOf("### 최종 상대 평가 기준표", selfStart + 1);
   const reviewStart = text.indexOf("### 상호 검토 · 반드시 반영", peerStart + 1);
-  if (selfStart < 0 || peerStart < 0 || reviewStart < 0) return text;
-  const selfRows = parseFinalScoreRows(text.slice(selfStart, peerStart));
-  const peerRows = parseFinalScoreRows(text.slice(peerStart, reviewStart));
-  if (!selfRows.length || selfRows.length !== peerRows.length) return text;
-  const peerByName = new Map(peerRows.map((row) => [row.name, row]));
-  if (selfRows.some((row) => !peerByName.has(row.name))) return text;
-  const rows = selfRows.map((row) => {
-    const peer = peerByName.get(row.name)!;
-    return `| ${row.name} | ${row.weight} | ${row.score}/100 | ${peer.score}/100 |`;
-  });
-  const selfEvidence = selfRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
-  const peerEvidence = peerRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
-  const replacement = [
-    "### 최종 자체·상대 평가 기준표",
-    "| 공식 심사기준 | 배점 | 자체 평가 | 상대 평가 |",
-    "|---|---:|---:|---:|",
-    ...rows,
-    "",
-    "#### 자체 평가 근거",
-    selfEvidence,
-    "",
-    "#### 상대 평가 근거",
-    peerEvidence,
-    "",
-  ].join("\n");
-  return `${text.slice(0, selfStart)}${replacement}${text.slice(reviewStart)}`;
+  let normalized = text;
+  if (selfStart >= 0 && peerStart > selfStart && reviewStart > peerStart) {
+    const selfRows = parseFinalScoreRows(text.slice(selfStart, peerStart));
+    const peerRows = parseFinalScoreRows(text.slice(peerStart, reviewStart));
+    const peerByName = new Map(peerRows.map((row) => [row.name, row]));
+    if (selfRows.length && selfRows.length === peerRows.length && selfRows.every((row) => peerByName.has(row.name))) {
+      const rows = selfRows.map((row) => `| ${row.name} | ${row.weight} | ${row.score}/100 | ${peerByName.get(row.name)!.score}/100 |`);
+      const selfEvidence = selfRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
+      const peerEvidence = peerRows.map((row) => `**${row.name}:** ${row.evidence}`).join("\n\n");
+      const replacement = ["### 최종 자체·상대 평가 기준표", "| 공식 심사기준 | 배점 | 자체 평가 | 상대 평가 |", "|---|---:|---:|---:|",
+        ...rows, "", "#### 자체 평가 근거", selfEvidence, "", "#### 상대 평가 근거", peerEvidence, ""].join("\n");
+      normalized = `${text.slice(0, selfStart)}${replacement}${text.slice(reviewStart)}`;
+    }
+  }
+  return putPlanSummaryFirst(normalized);
+}
+
+function putPlanSummaryFirst(text: string): string {
+  const title = /^# (?!#)([^\n]+)$/mu.exec(text);
+  const basic = /^## 기본 정보\n([\s\S]*?)(?=\n## |$)/mu.exec(text);
+  if (!title || basic?.index === undefined) return text;
+  if (!basic[1]?.trim()) return text;
+  const titleIndex = title.index!;
+  const basicIndex = basic.index;
+  const beforeTitle = text.slice(0, titleIndex).replace(/^## (?:완성|검토 중) 기획안 ·[^\n]*\n*/mu, "").trim();
+  const body = `${text.slice(titleIndex, basicIndex)}${text.slice(basicIndex + basic[0].length)}`.trim();
+  const onePageSummary = `## 한눈에 보는 제안\n${basic[1]!.trim()}`;
+  return [title[0]!, onePageSummary, body, beforeTitle ? `## 심사·상호 검토 기록\n\n${beforeTitle}` : ""].filter(Boolean).join("\n\n");
 }
 
 function parseFinalScoreRows(section: string): Array<{ name: string; weight: number; score: number; evidence: string }> {
