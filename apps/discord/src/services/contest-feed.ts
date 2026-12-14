@@ -647,8 +647,9 @@ function formatExactDeadline(value?: string): string {
 }
 
 function homepageValue(contest: ContestCardData): string {
-  const url = contest.homepage || contest.url;
-  return `[바로가기](${url})`;
+  const source = safeValue(contest.sources?.join(" · "), "수집된 공고");
+  if (!contest.homepage) return `[${source} · 공식 원문 확인 필요](${contest.url})`;
+  return `[공고 출처: ${source}](${contest.url})\n[홈페이지/접수 링크 · 공식 여부 확인 필요](${contest.homepage})`;
 }
 
 function attachmentValue(attachments?: ContestAttachment[]): string {
@@ -679,7 +680,7 @@ export function contestInfoEmbed(contest: ContestCardData): EmbedBuilder {
       ...(contest.participationConditions ? [{ name: "개인·팀 참가 조건", value: safeValue(contest.participationConditions), inline: false }] : []),
       ...(contest.submissionDetails ? [{ name: "제출 방법 및 제출물", value: safeValue(contest.submissionDetails), inline: false }] : []),
       ...(contest.recommendationReason ? [{ name: "추천 이유", value: safeValue(contest.recommendationReason), inline: false }] : []),
-      { name: "공식 공고 링크", value: homepageValue(contest), inline: false },
+      { name: "공고 출처 / 접수 링크", value: homepageValue(contest), inline: false },
       { name: "첨부파일", value: attachmentValue(contest.attachments), inline: false },
       { name: "출처", value: sources.slice(0, 1024), inline: false },
       ...(contest.sponsor ? [{ name: "후원/협찬", value: safeValue(contest.sponsor), inline: false }] : []),

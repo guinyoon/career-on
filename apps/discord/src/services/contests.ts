@@ -347,14 +347,24 @@ function extractField(lines: string[]): string | undefined {
 }
 
 function findLabeledLink(html: string, labels: string[], baseUrl: string): string | undefined {
+  let baseOrigin: string;
+  try { baseOrigin = new URL(baseUrl).origin; }
+  catch { return undefined; }
+  const anchorPattern = /<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi;
   for (const label of labels) {
     const index = html.indexOf(label);
     if (index < 0) continue;
     const segment = html.slice(index, index + 3000);
-    const href = segment.match(/<a\b[^>]*href=["']([^"']+)["']/i)?.[1];
-    if (!href) continue;
-    const url = normalizeUrl(href, baseUrl);
-    if (url) return url;
+    for (const match of segment.matchAll(anchorPattern)) {
+      const href = match[1];
+      if (!href) continue;
+      const url = normalizeUrl(href, baseUrl);
+      if (!url) continue;
+      try {
+        if (new URL(url).origin === baseOrigin) continue;
+      } catch { continue; }
+      return url;
+    }
   }
   return undefined;
 }
