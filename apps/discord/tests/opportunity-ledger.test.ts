@@ -285,6 +285,20 @@ test("known expired notices are withheld from both collector and ledger feeds wi
   assert.equal(isContestDeadlinePassed({ status: "접수 종료" }, now()), true);
 });
 
+test("official research handoff receives only in-scope notices with verified non-imminent deadlines", async () => {
+  const now = () => new Date("2026-12-15T09:00:00.000Z");
+  const collected = [
+    { ...listing("적합한 SW 기획 해커톤", "https://example.org/future"), field: "소프트웨어", submissionDetails: "앱과 코드 제출", deadlineDate: "2026-12-18" },
+    { ...listing("마감된 SW 공모전", "https://example.org/expired"), field: "소프트웨어", submissionDetails: "아이디어 제안서", deadlineDate: "2026-12-14" },
+    { ...listing("게임잼", "https://example.org/game"), field: "게임", submissionDetails: "게임 프로토타입", deadlineDate: "2026-12-18" },
+    { ...listing("마감일 미확인", "https://example.org/unknown"), field: "소프트웨어", submissionDetails: "아이디어 제안서" },
+  ];
+  let handedOff: readonly typeof collected[number][] = [];
+  const feed = await loadContestFeedListings({}, { collect: async () => collected, now, onCollectedCandidates: (items) => { handedOff = items; } });
+  assert.deepEqual(feed.contests.map(({ title }) => title), ["적합한 SW 기획 해커톤"]);
+  assert.deepEqual(handedOff.map(({ title }) => title), ["적합한 SW 기획 해커톤"]);
+});
+
 test("contest scope gate publishes idea-only and software deliverables but holds excluded or unclear notices", async () => {
   const collected = [
     { ...listing("지역 복지 아이디어 공모전", "https://example.org/idea"), field: "복지", submissionDetails: "아이디어 제안서 제출", deadlineDate: "2026-12-20" },
