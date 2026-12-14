@@ -7,6 +7,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Contest } from "../src/services/contests.js";
+import { promoteResearchedContest } from "../src/services/contest-research-promotion.js";
+import type { OfficialContestResearchResult } from "../src/services/official-contest-research-result.js";
 import { contestAudienceFeedKeys } from "../src/services/contest-audience-feed.js";
 import { gmailContestIntakeStatus } from "../src/services/gmail-contest-intake.js";
 import {
@@ -234,7 +236,7 @@ test("collector mode keeps the title key; ledger mode keys by listing and fails 
   const collector = await loadContestFeedListings({}, { collect: async () => collected });
   assert.equal(collector.source, "collector");
   assert.deepEqual(collector.contests.map((contest) => contest.title), ["SW 해커톤"]);
-  assert.deepEqual(collector.keysOf(collector.contests[0]!), ["sw해커톤"]);
+  assert.deepEqual(collector.keysOf(collector.contests[0]!), ["ledger:[\"위비티\",\"https://www.wevity.com/?ix=1\"]", "sw해커톤"]);
 
   const env = { CONTEST_FEED_SOURCE: "ledger", CONTEST_LEDGER_EXPORT_PATH: "ledger.json" };
   const now = () => new Date("2026-12-02T01:00:00Z");
@@ -305,6 +307,38 @@ test("official research handoff queues uncertain deadlines and requirements but 
   assert.deepEqual(handedOff.map(({ title }) => title), [
     "적합한 SW 기획 해커톤", "마감된 SW 공모전", "마감 임박 SW 해커톤", "마감일 미확인", "제출물 미확인", "출처 간 제출요건 충돌",
   ]);
+});
+
+test("collector feed holds unresearched cards and promotes a completed structured result on the next poll", async () => {
+  const now = () => new Date("2026-12-15T09:00:00.000Z");
+  const candidate = { ...listing("지역 데이터 활용 아이디어 공모전", "https://wevity.com/contest/43"), field: "정책",
+    submissionDetails: "아이디어 제안서 제출", deadlineDate: "2027-01-20" };
+  const digest = "a".repeat(64);
+  const citation = { url: "https://organizer.example/notice", sourceType: "official_notice" as const, section: "공고 본문" };
+  const applicationCitation = { url: "https://organizer.example/apply", sourceType: "official_application" as const, section: "접수 안내" };
+  const verified = (value: string, citations = [citation]) => ({ status: "verified" as const, value, citations });
+  const unknown = { status: "unknown" as const, value: null, citations: [] };
+  const result: OfficialContestResearchResult = {
+    schemaVersion: 1, revisionDigest: digest, outcome: "sources_found", title: candidate.title, organizer: "공공기관",
+    officialNoticeUrl: citation.url, applicationUrl: applicationCitation.url,
+    facts: { eligibility: verified("대한민국 국민"), deadline: verified("2027-01-20"), rubric: unknown,
+      deliverables: verified("아이디어 제안서", [applicationCitation]), specifications: unknown },
+    scope: { decision: "planning_only", rationale: "기획서만 제출", citations: [citation] },
+    unknowns: ["평가기준 확인 필요", "분량·규격 확인 필요"],
+  };
+  let observationCompleted = false;
+  const handoff = (items: readonly Contest[]) => { assert.deepEqual(items, [candidate]); observationCompleted = true; };
+  const held = await loadContestFeedListings({}, { collect: async () => [candidate], now, onCollectedCandidates: handoff,
+    resolveResearchedCandidate: () => { assert.equal(observationCompleted, true); return undefined; } });
+  assert.deepEqual(held.contests, []);
+
+  observationCompleted = false;
+  const promoted = await loadContestFeedListings({}, { collect: async () => [candidate], now, onCollectedCandidates: handoff,
+    resolveResearchedCandidate: (current) => { assert.equal(observationCompleted, true); return promoteResearchedContest(current, { result, revisionDigest: digest }); } });
+  assert.equal(promoted.contests.length, 1);
+  assert.equal(promoted.contests[0]?.homepage, citation.url);
+  assert.equal(promoted.contests[0]?.target, "대한민국 국민");
+  assert.match(promoted.contests[0]?.submissionDetails ?? "", /접수 페이지.*organizer\.example\/apply/u);
 });
 
 test("contest scope gate publishes idea-only and software deliverables but holds excluded or unclear notices", async () => {

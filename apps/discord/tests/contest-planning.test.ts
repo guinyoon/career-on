@@ -46,6 +46,24 @@ test("expired contest cards disable planning and application actions but keep th
   assert.equal(buttons[2]?.style, 5, "the link to the original notice stays available");
 });
 
+test("old collector cards cannot start a project without the current research revision digest", async () => {
+  const calls: string[] = [];
+  const vote = { ...contest, id: "unresearched-old-card", guildId: "guild-1", channelId: "feed-1", messageId: "message-1",
+    deadlineDate: "2099-01-01", submissionDetails: "아이디어 제안서 제출", voterIds: [], finalized: false,
+    createdAt: "2026-12-01T00:00:00.000Z" } as const;
+  const interaction = {
+    customId: `contest_plan:${vote.id}`, guildId: "guild-1", guild: { channels: { fetch: async () => { calls.push("channel-fetch"); return null; } } },
+    user: { id: "owner-1" }, message: { id: "message-1", edit: async () => { calls.push("message-edit"); } }, inGuild: () => true,
+    deferUpdate: async () => undefined, followUp: async (message: { content: string }) => { calls.push(message.content); },
+  } as never;
+  await handleContestPlanButton(interaction, {
+    workflow: { store: {} as never, enabled: true, isOwner: () => true }, findVote: async () => vote as never,
+    researchPromotionRequired: true, getResearchPromotionDigest: () => "a".repeat(64),
+  });
+  assert.equal(calls.includes("channel-fetch"), false);
+  assert.ok(calls.some((message) => message.includes("revision의 공식자료 조사 결과가 없어")));
+});
+
 test("expired contest buttons are rejected server-side before vote, workflow, or schedule side effects", async () => {
   const expiredVote = {
     id: "expired-action-regression", guildId: "guild-1", channelId: "source-1", messageId: "message-1",

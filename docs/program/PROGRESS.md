@@ -1,5 +1,10 @@
 ### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
 
+- [피드 조사 연동 · 로컬 후보] 새 수집 후보를 먼저 구조화 조사 outbox에 넣고 현재 revision digest의 조사 결과가 승격 조건을 통과할 때만 피드에 게시하도록 `contest-feed` 경로를 연결했다. 마감은 KST canonical date/time만 허용하고, 알 수 없거나 지난 공고·범위 제외·stale digest·조사 enqueue/resolver 실패는 fail closed로 보류한다. 조사 완료 후 피드를 즉시 새로고침하며, 기존 카드도 같은 listing identity로 조사 digest·직접 링크·근거를 반영해 갱신한다. 조사 전 카드와 현재 조사 revision이 다른 카드는 기획 workflow 시작을 거부한다. 모델이 보고한 주최기관 이름은 확인된 host로 주장하지 않는다.
+- [표시·한계] 카드에 조사된 공고·접수 링크, 인용된 사실, 확인 필요 항목을 표시하고, 사이트 소유 및 사실 진위가 자동 증명된 것이 아니므로 원문을 사람이 확인해야 한다고 명시한다. aggregator 첨부파일은 그대로 공식 첨부로 승격하지 않는다. 조사 결과와 인용은 여전히 자동 교차 검증되지 않은 AI 보고이며 공식 원문 확증으로 부르지 않는다. prompt v3는 canonical KST 마감을 요구하므로 배포 시 v2 dossier는 stale 처리되어 제한 속도에 따라 재조사될 수 있다.
+- [회귀·검증] 카드 표시 회귀와 승격 매핑 테스트를 추가했다. 관련 집중 검사 9/9, 미조사 후보 보류→구조화 결과 통과 시 승격 integration 1/1, stale/legacy 카드 기획 차단 1/1, Discord 전체 테스트 603/603, typecheck/build 통과. `program:check`(125 items) 및 `git diff --check` 통과. 작업 브랜치 `feat/contest-research-feed-promotion`; 아직 커밋/PR/CI/배포 또는 운영 Discord 동작 검증은 하지 않았다.
+- [운영 차단] 이설 운영 배포 이전에 v3 프롬프트와 feed/card update 동작은 staging 또는 운영 환경에서 별도로 확인해야 한다. 구인윤 SSH(24136) 인증 거부 및 공식 호스트 소유권 증명 부재는 해소되지 않았다. 그러므로 완전 자동 공고 검증, 두 봇 동일 digest 승인, end-to-end 운영 완료로 표현하지 않는다. 공식 공모전 접수·외부 공개 게시·공통 승인 전 Gmail 발송은 실행하지 않았다.
+
 - [저장소/변경 보호] 원본 저장소의 기존 사용자 변경사항은 건드리지 않고 clean worktree에서 작업했다. PR #129(연구 outbox 실패·미확인 공고 보류), #130(오래된 범위 이탈 카드의 기획 버튼 재검사), #131(구조화 조사 결과 schema), #132(프롬프트 revision binding 및 승격 적격성 parser)를 `develop`에 반영했다. 각 PR CI 통과를 확인했다.
 - [실제 확인] Iseol 운영 서버에서 collector가 1,191개 후보를 내고 7개 출처 중 0 실패·2 부분 오류를 기록한 것을 확인했다. 조사 outbox 3건이 모두 Codex workflow를 거쳐 dossier를 만들었고, 연구 outbox/role-task SQLite `quick_check`는 `ok`였다. 실제 결과 텍스트나 개인정보는 출력하지 않았다. live Discord의 만료 공고는 `마감`으로 갱신되고 기획/지원 버튼이 비활성화되는 것도 확인했다.
 - [최신 반영] PR #132 merge `b3087d84eb92ecc26661cd3d687ce7e0cb34d7e6`의 archive를 별도 release에 구성했다. 서버에서 `npm ci`/production audit(취약점 0)/Discord typecheck/build 및 조사 outbox·공식 결과·계획 테스트를 통과시킨 뒤 Iseol PM2를 해당 release로 교체했다. PM2 `online`, restart 0, script/cwd 확인. 운영 `.env`와 `data` symlink는 종전 외부 저장 위치를 유지했다.

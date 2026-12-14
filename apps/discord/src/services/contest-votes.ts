@@ -31,6 +31,7 @@ export type ContestVote = {
   homepage?: string;
   attachments?: ContestAttachment[];
   status?: string;
+  researchDigest?: string;
   eligibleVoterIds?: string[];
   majority?: number;
   voterIds: string[];

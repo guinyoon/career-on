@@ -420,6 +420,8 @@ export async function handleContestPlanButton(
     schedule?: SQLiteContestScheduleStore;
     github?: { service?: ProjectGitHubSnapshotService; repository: string };
     findVote?: typeof findContestVote;
+    researchPromotionRequired?: boolean;
+    getResearchPromotionDigest?: (url: string) => string | undefined;
   },
 ): Promise<void> {
   if (!interaction.customId.startsWith("contest_plan:")) return;
@@ -449,6 +451,10 @@ export async function handleContestPlanButton(
     const scopeDecision = classifyGuinyoonContest(vote);
     if (!isGuinyoonContestEligible(scopeDecision)) {
       await interaction.followUp({ content: "현재 GUINYOON 공모전 범위에 맞지 않아 기획 workflow를 시작하지 않았습니다.", ephemeral: true });
+      return;
+    }
+    if (deps?.researchPromotionRequired && (!vote.researchDigest || deps.getResearchPromotionDigest?.(vote.url) !== vote.researchDigest)) {
+      await interaction.followUp({ content: "현재 공고 revision의 공식자료 조사 결과가 없어 기획 workflow를 시작하지 않았습니다. 조사 완료 뒤 다시 시도해 주세요.", ephemeral: true });
       return;
     }
     if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id) && !deps?.workflow?.isOwner(interaction.user.id)) {

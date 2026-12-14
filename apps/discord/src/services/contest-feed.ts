@@ -53,6 +53,8 @@ export type ContestFeedSource =
   | { mode: "ledger"; transport: "file"; exportPath: string; maxAgeMs: number }
   | { mode: "ledger"; transport: "http"; baseUrl: string; token: string; maxAgeMs: number };
 
+export type ContestResearchResolver = (contest: Contest) => Contest | undefined;
+
 /** Portal crawling is on by default; an explicit false/0/off keeps deployments able to pause it. */
 export function isContestAutoCollectorEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const value = env[CONTEST_AUTO_COLLECTOR_ENABLED_ENV]?.trim().toLowerCase();
@@ -146,6 +148,8 @@ export type ContestFeedListings = {
   /** Ledger mode: producers whose latest run did not complete. Collector mode reports none (unchanged behavior). */
   incompleteSources: string[];
   canReportNoNewPostings: boolean;
+  /** Collector leads withheld because their current official-research result is not promotion eligible. */
+  heldForResearchCount?: number;
 };
 
 function applyGuinyoonContestScope(
@@ -205,18 +209,37 @@ export function contestPublicationHoldReason(contest: Contest, now = new Date())
 
 export async function loadContestFeedListings(
   env: Record<string, string | undefined> = process.env,
-  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]>; onCollectedCandidates?: (contests: readonly Contest[]) => void } = {},
+  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]>;
+    onCollectedCandidates?: (contests: readonly Contest[]) => void; resolveResearchedCandidate?: ContestResearchResolver } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
   const now = (deps.now ?? (() => new Date()))();
   if (source.mode === "collector") {
     const collected = await (deps.collect ?? listActiveItContests)();
-    const contests = applyGuinyoonContestScope(collected, now);
+    const researchCandidates = collected.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest));
+    let observerSucceeded = true;
     // The feed requires known, non-imminent deadlines and fully resolved scope. Official research
-    // exists to resolve those uncertainties, so only definitely out-of-scope leads are dropped here.
-    try { deps.onCollectedCandidates?.(collected.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest))); }
-    catch (error) { console.error("Contest official-research enqueue failed", safeErrorType(error)); }
-    return { source: "collector", ...contests, keysOf: (contest) => [contestKey(contest)], incompleteSources: [], canReportNoNewPostings: false };
+    // resolves uncertainty. When a resolver is configured, never fall back to unresearched scrape data.
+    try { deps.onCollectedCandidates?.(researchCandidates); }
+    catch (error) { observerSucceeded = false; console.error("Contest official-research enqueue failed", safeErrorType(error)); }
+    let publicationCandidates = collected;
+    let heldForResearchCount: number | undefined;
+    if (deps.resolveResearchedCandidate) {
+      try {
+        publicationCandidates = observerSucceeded ? researchCandidates.flatMap((contest) => {
+          const resolved = deps.resolveResearchedCandidate!(contest);
+          return resolved ? [resolved] : [];
+        }) : [];
+      } catch (error) {
+        publicationCandidates = [];
+        console.error("Contest official-research promotion failed", safeErrorType(error));
+      }
+      heldForResearchCount = Math.max(0, researchCandidates.length - publicationCandidates.length);
+    }
+    const contests = applyGuinyoonContestScope(publicationCandidates, now);
+    return { source: "collector", ...contests, ...(heldForResearchCount !== undefined ? { heldForResearchCount } : {}),
+      keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
+      incompleteSources: [], canReportNoNewPostings: false };
   }
   let view: ReturnType<typeof parseCandidateLedgerExport>;
   if (source.transport === "http") {
@@ -253,7 +276,7 @@ export async function loadContestFeedListings(
 }
 
 /** Log line for a sync: an incomplete run is reported as such, never as "no new postings". */
-export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings"> & Partial<Pick<ContestFeedListings, "excludedByScope" | "expiredCount" | "unknownDeadlineCount" | "tooCloseDeadlineCount">>): string | null {
+export function describeContestSyncOutcome(added: number, listings: Pick<ContestFeedListings, "source" | "incompleteSources" | "canReportNoNewPostings"> & Partial<Pick<ContestFeedListings, "excludedByScope" | "expiredCount" | "unknownDeadlineCount" | "tooCloseDeadlineCount" | "heldForResearchCount">>): string | null {
   const incomplete = listings.incompleteSources.length > 0
     ? `일부 출처를 확인하지 못했어요 (${listings.incompleteSources.join(", ")})`
     : null;
@@ -263,11 +286,12 @@ export function describeContestSyncOutcome(added: number, listings: Pick<Contest
     ? `마감일 확인 필요로 보류: ${listings.unknownDeadlineCount}개` : null;
   const tooClose = "tooCloseDeadlineCount" in listings && listings.tooCloseDeadlineCount
     ? `마감까지 24시간 미만이라 제외: ${listings.tooCloseDeadlineCount}개` : null;
-  if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${[incomplete, expired, unknownDeadline, tooClose].filter(Boolean).length ? ` · ${[incomplete, expired, unknownDeadline, tooClose].filter(Boolean).join(" · ")}` : ""}`;
+  const researchHeld = listings.heldForResearchCount ? `공식 조사 필수조건 미충족으로 보류: ${listings.heldForResearchCount}개` : null;
+  if (added > 0) return `새 IT 공모전 게시 완료: ${added}개${[incomplete, expired, unknownDeadline, tooClose, researchHeld].filter(Boolean).length ? ` · ${[incomplete, expired, unknownDeadline, tooClose, researchHeld].filter(Boolean).join(" · ")}` : ""}`;
     const excludedByScope = listings.excludedByScope ?? [];
     const excluded = excludedByScope.length > 0
       ? `범위 제외 ${excludedByScope.map((item) => `${item.reasonCode}:${item.count}`).join(",")}` : "";
-  if (incomplete || expired || unknownDeadline || tooClose) return [incomplete, expired, unknownDeadline, tooClose, excluded].filter(Boolean).join(" · ");
+  if (incomplete || expired || unknownDeadline || tooClose || researchHeld) return [incomplete, expired, unknownDeadline, tooClose, researchHeld, excluded].filter(Boolean).join(" · ");
   if (listings.source === "ledger" && listings.canReportNoNewPostings) {
     return ["모든 출처 확인 완료 · 새 적합 공모전 없음", excluded].filter(Boolean).join(" · ");
   }
@@ -278,6 +302,8 @@ const DEADLINE_REMINDER_DAYS = 10;
 const DAY_MS = 86_400_000;
 const GUILD_MEMBER_CACHE_TTL_MS = 60_000;
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+let contestFeedSyncInProgress = false;
+let contestFeedSyncRequestedAgain = false;
 
 const guildHumanIdsCache = new Map<string, { expiresAt: number; userIds: string[] }>();
 const guildHumanIdsFetches = new Map<string, Promise<string[]>>();
@@ -332,6 +358,7 @@ export type ContestCardData = {
   homepage?: string;
   attachments?: ContestAttachment[];
   status?: string;
+  researchDigest?: string;
 };
 
 type DeadlineSnapshot = {
@@ -943,6 +970,7 @@ async function publishContest(channel: TextChannel, contest: Contest, eligibleVo
     homepage: contest.homepage,
     attachments: contest.attachments,
     status: contest.status,
+    ...(contest.researchDigest ? { researchDigest: contest.researchDigest } : {}),
     eligibleVoterIds,
     majority,
     voterIds: [],
@@ -1020,10 +1048,34 @@ async function findLegacyDeadlineReminderMessageId(channel: TextChannel, vote: C
   return reminder?.id;
 }
 
+async function updateVoteFromResearch(channel: TextChannel, vote: ContestVote, contest: Contest): Promise<{ vote: ContestVote; changed: boolean }> {
+  if (!contest.researchDigest || vote.researchDigest === contest.researchDigest) return { vote, changed: false };
+  const fields: Partial<ContestVote> = {
+    title: contest.title, sources: contest.sources, field: contest.field, target: contest.target, host: contest.host,
+    sponsor: undefined, period: contest.period, deadlineAt: contest.deadlineAt, deadlineDate: contest.deadlineDate,
+    totalPrize: contest.totalPrize, firstPrize: contest.firstPrize, topic: contest.topic,
+    participationConditions: contest.participationConditions, submissionDetails: contest.submissionDetails,
+    recommendationReason: contest.recommendationReason, homepage: contest.homepage, attachments: contest.attachments,
+    status: contest.status, researchDigest: contest.researchDigest,
+  };
+  const updated: ContestVote = { ...vote, ...fields };
+  const message = await channel.messages.fetch(vote.messageId).catch(() => null);
+  if (!message) return { vote, changed: false };
+  const majority = updated.majority ?? majorityOf(updated.eligibleVoterIds?.length ?? 0);
+  await message.edit({
+    embeds: [contestVoteEmbed(updated, updated.voterIds.length, majority, updated.finalized, updated.planningStatus)],
+    components: contestVoteComponents(updated.id, updated.homepage || updated.url, updated.finalized, updated.planningStatus),
+    allowedMentions: { parse: [] },
+  });
+  const persisted = await updateContestVote(vote.id, fields);
+  return persisted ? { vote: persisted, changed: true } : { vote, changed: false };
+}
+
 async function refreshDeadlineCard(
   channel: TextChannel,
   vote: ContestVote,
   hasDeadlineReminder: boolean,
+  forceRefresh = false,
 ): Promise<ContestVote> {
   let current = await ensureDeadlineSnapshot(vote);
 
@@ -1038,7 +1090,7 @@ async function refreshDeadlineCard(
   }
 
   const today = seoulDateKey();
-  const refreshDeadline = current.deadlineLastRenderedDate !== today;
+  const refreshDeadline = forceRefresh || current.deadlineLastRenderedDate !== today;
   const message = await channel.messages.fetch(current.messageId).catch(() => null);
   const migrateButton = message ? hasLegacyContestVoteButton(message.components) : false;
   if ((!refreshDeadline || !current.deadlineDate) && !migrateButton) return current;
@@ -1157,6 +1209,7 @@ async function syncContestFeedDetailed(
   client: Client,
   state: ContestFeedState,
   onCollectedCandidates?: (contests: readonly Contest[]) => void,
+  resolveResearchedCandidate?: ContestResearchResolver,
 ): Promise<{ added: number; listings: ContestFeedListings | null }> {
   const guild = client.guilds.cache.get(state.guildId)
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
@@ -1166,7 +1219,7 @@ async function syncContestFeedDetailed(
   const textChannel = fetched instanceof TextChannel ? fetched : await restoreContestFeedChannel(guild, state);
 
   const [listings, eligibleHumans, storedVotes] = await Promise.all([
-    loadContestFeedListings(process.env, { onCollectedCandidates }),
+    loadContestFeedListings(process.env, { onCollectedCandidates, resolveResearchedCandidate }),
     getEligibleHumans(textChannel),
     listContestVotesForChannel(state.guildId, state.channelId),
   ]);
@@ -1208,7 +1261,8 @@ async function syncContestFeedDetailed(
     const alreadyReminded = keys.some((candidate) => reminded.has(candidate));
     const refreshedVotes: ContestVote[] = [];
     for (const vote of contestVotes) {
-      refreshedVotes.push(await refreshDeadlineCard(textChannel, vote, alreadyReminded));
+      const researchUpdatedVote = await updateVoteFromResearch(textChannel, vote, contest);
+      refreshedVotes.push(await refreshDeadlineCard(textChannel, researchUpdatedVote.vote, alreadyReminded, researchUpdatedVote.changed));
     }
     if (refreshedVotes.length > 0) votesByContest.set(voteKey, refreshedVotes);
 
@@ -1235,26 +1289,38 @@ async function syncContestFeedDetailed(
   return { added: count, listings };
 }
 
-export async function syncAllContestFeeds(client: Client, onCollectedCandidates?: (contests: readonly Contest[]) => void): Promise<void> {
-  const states = await readStates();
-  for (const state of states) {
-    try {
-      const { added, listings } = await syncContestFeedDetailed(client, state, onCollectedCandidates);
-      if (!listings) throw new Error("contest_channel_unavailable");
-      state.lastSyncError = undefined;
-      await saveContestFeed(state);
-      const message = listings ? describeContestSyncOutcome(added, listings) : null;
-      if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
-      else if (message) console.log(message);
-    } catch (error) {
-      Object.assign(state, contestFeedSyncFailure(state, error));
-      await saveContestFeed(state).catch(() => undefined);
-      console.error("Contest feed polling failed", safeErrorType(error));
-    }
+export async function syncAllContestFeeds(client: Client, onCollectedCandidates?: (contests: readonly Contest[]) => void,
+  resolveResearchedCandidate?: ContestResearchResolver): Promise<void> {
+  if (contestFeedSyncInProgress) { contestFeedSyncRequestedAgain = true; return; }
+  contestFeedSyncInProgress = true;
+  try {
+    do {
+      contestFeedSyncRequestedAgain = false;
+      const states = await readStates();
+      for (const state of states) {
+        try {
+          const { added, listings } = await syncContestFeedDetailed(client, state, onCollectedCandidates, resolveResearchedCandidate);
+          if (!listings) throw new Error("contest_channel_unavailable");
+          state.lastSyncError = undefined;
+          await saveContestFeed(state);
+          const message = listings ? describeContestSyncOutcome(added, listings) : null;
+          if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
+          else if (message) console.log(message);
+        } catch (error) {
+          Object.assign(state, contestFeedSyncFailure(state, error));
+          await saveContestFeed(state).catch(() => undefined);
+          console.error("Contest feed polling failed", safeErrorType(error));
+        }
+      }
+    } while (contestFeedSyncRequestedAgain);
+  } finally {
+    contestFeedSyncInProgress = false;
+    contestFeedSyncRequestedAgain = false;
   }
 }
 
-export function startContestFeedPolling(client: Client, enabled = isContestAutoCollectorEnabled(), onCollectedCandidates?: (contests: readonly Contest[]) => void): void {
+export function startContestFeedPolling(client: Client, enabled = isContestAutoCollectorEnabled(),
+  onCollectedCandidates?: (contests: readonly Contest[]) => void, resolveResearchedCandidate?: ContestResearchResolver): void {
   if (!enabled) {
     console.log("Automatic contest portal collection disabled · founder-submitted intake only");
     return;
@@ -1263,7 +1329,7 @@ export function startContestFeedPolling(client: Client, enabled = isContestAutoC
   const run = async () => {
     if (running) return;
     running = true;
-    try { await syncAllContestFeeds(client, onCollectedCandidates); }
+    try { await syncAllContestFeeds(client, onCollectedCandidates, resolveResearchedCandidate); }
     catch (error) { console.error("공모전 자동 수집 상태 조회 실패", error instanceof Error ? error.message : "unknown"); }
     finally { running = false; }
   };

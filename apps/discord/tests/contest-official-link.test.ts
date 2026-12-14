@@ -55,3 +55,29 @@ test("aggregator-only contest cards do not label a third-party listing as an off
   assert.match(linkField.value, /공식 원문 확인 필요/);
   assert.match(linkField.value, /링커리어/);
 });
+
+test("researched contest cards show source caveat, cited facts, unknowns, and both direct URLs", () => {
+  const embed = contestInfoEmbed({
+    title: "지역 공공서비스 개선 아이디어 공모전",
+    url: "https://linkareer.com/activity/123",
+    sources: ["링커리어"],
+    homepage: "https://organizer.example/notice",
+    target: "대한민국 국민 (근거: https://organizer.example/notice § 참가 자격)",
+    deadlineDate: "2027-01-20",
+    submissionDetails: [
+      "AI 공식자료 조사 요약 · 공식 사이트 소유와 주장 진위는 자동 증명되지 않으므로 접수 전 원문을 직접 확인하세요.",
+      "평가기준: 확인 필요",
+      "접수 페이지 (조사 결과): <https://organizer.example/apply>",
+      "공고 링크 (조사 결과): <https://organizer.example/notice>",
+    ].join("\n"),
+    status: "AI 조사 결과 · 원문 확인 필요",
+    researchDigest: "a".repeat(64),
+  });
+  const detailsField = embed.data.fields?.find((field) => field.name === "제출 방법 및 제출물");
+  assert.ok(detailsField);
+  assert.match(detailsField.value, /공식 사이트 소유와 주장 진위는 자동 증명되지 않으므로/u);
+  assert.match(detailsField.value, /평가기준: 확인 필요/u);
+  assert.match(detailsField.value, /https:\/\/organizer\.example\/apply/u);
+  assert.match(detailsField.value, /https:\/\/organizer\.example\/notice/u);
+  assert.match(embed.data.fields?.find((field) => field.name === "참가 자격")?.value ?? "", /근거/u);
+});

@@ -50,6 +50,7 @@ export type Contest = {
   homepage?: string;
   attachments: ContestAttachment[];
   status?: string;
+  researchDigest?: string;
   opportunityTopic?: "software" | "needs_review";
   detailStatus?: "available" | "unavailable";
   scopeDecision?: GuinyoonContestScope;
