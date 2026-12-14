@@ -1128,7 +1128,7 @@ function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: stri
   const researchRoleUrls = researchText === undefined ? undefined : extractRoleResearchUrls(researchText);
   if (criteria.some((criterion) => {
     const urls = extractHttpUrls(criterion.evidence);
-    if (!urls.length) return requireEvidenceLinks;
+    if (!urls.length) return requireEvidenceLinks || /https?:\/\//iu.test(criterion.evidence);
     return !urls.some((url) => {
     if (allowEvidenceSourcesOutsideDocument) return true;
     const canonical = canonicalEvidenceUrl(url);

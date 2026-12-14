@@ -997,6 +997,9 @@ test("unverified internal rubric accepts explicit text evidence without pretendi
   assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), criteria, "", false, false).criteria.length, 2);
   assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["실험 표본 기준을 명시함"], blockingIssues: [] }),
     criteria, planMarkdown, "", false, true, false).criteria.length, 2);
+  const unsafeUrl = scored.map((item) => ({ ...item, evidence: "내부 근거 https://127.0.0.1/private" }));
+  assert.throws(() => parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: unsafeUrl }), criteria, "", false, false),
+    /planning_rubric_source_missing/u);
 });
 
 test("the same integrated final plan is presented to both bots for approval", () => {
