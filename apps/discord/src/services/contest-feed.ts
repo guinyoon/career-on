@@ -217,6 +217,20 @@ export type ContestFeedState = {
   lastSyncError?: string;
 };
 
+export function contestFeedSyncFailure(state: ContestFeedState, error: unknown): ContestFeedState {
+  const code = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+  const discordFailures = new Map<number, string>([
+    [10_003, "discord_unknown_channel"], [10_004, "discord_unknown_guild"],
+    [50_001, "discord_missing_access"], [50_013, "discord_missing_permissions"],
+  ]);
+  const safeCode = typeof code === "number" && Number.isInteger(code) ? discordFailures.get(code) : undefined;
+  return { ...state, lastSyncError: safeCode ?? safeErrorType(error) };
+}
+
+export function moveContestFeed(state: ContestFeedState, categoryId: string, channelId: string): ContestFeedState {
+  return { ...state, categoryId, channelId, postedKeys: [], remindedKeys: [], lastSyncError: undefined };
+}
+
 export type ContestCardData = {
   title: string;
   url: string;
@@ -276,6 +290,37 @@ async function saveContestFeed(state: ContestFeedState): Promise<void> {
   if (index >= 0) states[index] = state;
   else states.push(state);
   await writeStates(states);
+}
+
+async function fetchContestChannel(guild: Guild, id: string | undefined) {
+  if (!id) return null;
+  try { return await guild.channels.fetch(id); }
+  catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+    if (code === 10_003) return null;
+    throw error;
+  }
+}
+
+async function restoreContestFeedChannel(guild: Guild, state: ContestFeedState): Promise<TextChannel> {
+  let category = await fetchContestChannel(guild, state.categoryId);
+  if (!category || category.type !== ChannelType.GuildCategory) {
+    category = await guild.channels.create({
+      name: "🏆・공모전", type: ChannelType.GuildCategory,
+      reason: "기존 IT 공모전 자동 수집 카테고리 복구",
+    });
+  }
+  const channel = await guild.channels.create({
+    name: "📢・공모전", type: ChannelType.GuildText, parent: category.id,
+    reason: "삭제된 IT 공모전 자동 수집 채널 복구",
+  });
+  Object.assign(state, moveContestFeed(state, category.id, channel.id));
+  await saveContestFeed(state);
+  await channel.send({
+    content: "기존 자동 수집 채널이 없어 이 채널을 복구했습니다. 공식 공고와 접수 양식을 확인하고, 실제 제출은 별도 승인 없이 실행하지 않습니다.",
+    allowedMentions: { parse: [] },
+  });
+  return channel;
 }
 
 export function contestAudienceFilterLabel(filter: ContestAudienceFilter): string {
@@ -1019,12 +1064,12 @@ async function syncContestFeedDetailed(
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
   if (!guild) return { added: 0, listings: null };
 
-  const fetched = await guild.channels.fetch(state.channelId).catch(() => null);
-  if (!(fetched instanceof TextChannel)) return { added: 0, listings: null };
+  const fetched = await fetchContestChannel(guild, state.channelId);
+  const textChannel = fetched instanceof TextChannel ? fetched : await restoreContestFeedChannel(guild, state);
 
   const [listings, eligibleHumans, storedVotes] = await Promise.all([
     loadContestFeedListings(),
-    getEligibleHumans(fetched),
+    getEligibleHumans(textChannel),
     listContestVotesForChannel(state.guildId, state.channelId),
   ]);
   const { contests, keysOf } = listings;
@@ -1045,7 +1090,7 @@ async function syncContestFeedDetailed(
     if (!keys.some((candidate) => posted.has(candidate)) && !recordedKey) {
       if (!matchesContestAudience(contest, audienceFilter)) continue;
 
-      const vote = await publishContest(fetched, contest, eligibleVoterIds);
+      const vote = await publishContest(textChannel, contest, eligibleVoterIds);
       votesByContest.set(key, [vote]);
       posted.add(key);
       count += 1;
@@ -1065,14 +1110,14 @@ async function syncContestFeedDetailed(
     const alreadyReminded = keys.some((candidate) => reminded.has(candidate));
     const refreshedVotes: ContestVote[] = [];
     for (const vote of contestVotes) {
-      refreshedVotes.push(await refreshDeadlineCard(fetched, vote, alreadyReminded));
+      refreshedVotes.push(await refreshDeadlineCard(textChannel, vote, alreadyReminded));
     }
     if (refreshedVotes.length > 0) votesByContest.set(voteKey, refreshedVotes);
 
     const latestVote = refreshedVotes[0] ?? contestVotes[0];
     const deadlineSource: ContestCardData = latestVote ?? contest;
     if (!alreadyReminded && shouldSendDeadlineReminder(deadlineSource)) {
-      await publishDeadlineReminder(fetched, contest, eligibleVoterIds, latestVote);
+      await publishDeadlineReminder(textChannel, contest, eligibleVoterIds, latestVote);
       reminded.add(key);
       state.remindedKeys = [...reminded];
       state.lastSyncedAt = new Date().toISOString();
@@ -1100,6 +1145,8 @@ export async function syncAllContestFeeds(client: Client): Promise<void> {
       if (message && listings && listings.incompleteSources.length > 0) console.warn(message);
       else if (message) console.log(message);
     } catch (error) {
+      Object.assign(state, contestFeedSyncFailure(state, error));
+      await saveContestFeed(state).catch(() => undefined);
       console.error("Contest feed polling failed", safeErrorType(error));
     }
   }
