@@ -33,6 +33,7 @@ import { contestPlanningRunKey, SQLiteProjectWorkflowStore } from "../services/p
 import { projectWorkflowCard } from "../services/project-workflow-discord-controls.js";
 import { DiscordGuildProjectWorkflowPort, projectWorkflowCategoryName, provisionProjectWorkflowSpace } from "../services/project-workflow-discord.js";
 import { contestActionHoldReason, resolveContestDeadline } from "../services/contest-time.js";
+import { classifyGuinyoonContest, isGuinyoonContestEligible } from "../services/contest-fit.js";
 import { createContestWorkflowSourceSnapshot } from "../services/contest-workflow-source.js";
 import { SQLiteContestScheduleStore } from "../services/contest-schedule-store.js";
 import { ensureSharedScheduleChannel, refreshSharedSchedulePanel } from "../services/contest-schedule-discord.js";
@@ -441,6 +442,13 @@ export async function handleContestPlanButton(
     const holdReason = contestActionHoldReason(vote);
     if (holdReason) {
       await interaction.followUp({ content: "공고 마감일이 지났거나 확인되지 않아 기획 workflow를 시작하지 않았습니다. 원문 공고를 확인해 주세요.", ephemeral: true });
+      return;
+    }
+    // Historical cards can outlive a scope-policy change. Re-run the same publication gate
+    // at the side-effect boundary so stale game/music/nonsoftware cards cannot create projects.
+    const scopeDecision = classifyGuinyoonContest(vote);
+    if (!isGuinyoonContestEligible(scopeDecision)) {
+      await interaction.followUp({ content: "현재 GUINYOON 공모전 범위에 맞지 않아 기획 workflow를 시작하지 않았습니다.", ephemeral: true });
       return;
     }
     if (vote.eligibleVoterIds && !vote.eligibleVoterIds.includes(interaction.user.id) && !deps?.workflow?.isOwner(interaction.user.id)) {
