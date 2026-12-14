@@ -554,7 +554,8 @@ export function resolvePlanningRubric(research: string, contest: boolean, contes
       const value = parseJsonObject(stripJsonMarkdownFence(match[1])) as Record<string, unknown>;
       if (value.status !== "verified" || typeof value.sourceUrl !== "string" || !Array.isArray(value.criteria)) return undefined;
       const source = new URL(value.sourceUrl);
-      const sourceIsCited = section.includes(source.href) || section.includes(source.href.replace(/\/$/u, ""));
+      const narrative = section.replace(match[0], "");
+      const sourceIsCited = extractHttpUrls(narrative).some((url) => canonicalSourceUrl(new URL(url)) === canonicalSourceUrl(source));
       if (!isPublicHttpsSource(source) || canonicalSourceUrl(source) !== trustedContestSource
         || !sourceIsCited || value.criteria.length < 2 || value.criteria.length > 12) return undefined;
       const criteria = value.criteria.map((raw): PlanningRubricCriterion => {

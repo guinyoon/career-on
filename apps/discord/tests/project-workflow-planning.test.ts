@@ -986,6 +986,19 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(resolvePlanningRubric(unsafeRubric, true, "https://foo..com/notice").verified, false);
 });
 
+test("official rubric URL inside its JSON block alone does not count as an independent citation", () => {
+  const sourceUrl = "https://bageljam-campus.bagelcode.ai/snu-2027";
+  const criteria = [
+    { name: "문제 적합성", weight: 60, description: "공고가 제시한 문제와 제안의 적합성" },
+    { name: "실현 가능성", weight: 40, description: "제안 범위의 구현 가능성" },
+  ];
+  const block = `OFFICIAL_RUBRIC_JSON\n${JSON.stringify({ status: "verified", sourceUrl, criteria })}\nEND_OFFICIAL_RUBRIC_JSON`;
+  const jsonOnlyCitation = `## 이설 독립 조사\n${block}\n\n---\n\n## 구인윤 독립 조사\n${block}`;
+  assert.equal(resolvePlanningRubric(jsonOnlyCitation, true, sourceUrl).verified, false);
+  const narrativeCitations = jsonOnlyCitation.replaceAll(block, `${block}\n공식 원문 확인: ${sourceUrl}`);
+  assert.equal(resolvePlanningRubric(narrativeCitations, true, sourceUrl).verified, true);
+});
+
 test("unverified internal rubric accepts explicit text evidence without pretending it is an official citation", () => {
   const criteria = [
     { name: "문제 적합성", weight: 50, description: "문제와 해결의 적합성" },
