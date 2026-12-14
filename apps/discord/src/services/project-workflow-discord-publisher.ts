@@ -216,12 +216,13 @@ export function splitResearchByRole(text: string): Array<{ role: "iseol" | "guin
 }
 
 export function splitPlanApprovalByRole(text: string): Array<{ role: "iseol" | "guinyoon"; text: string }> {
-  const result: Array<{ role: "iseol" | "guinyoon"; text: string }> = [];
-  for (const section of text.split(/\n\n---\n\n/u)) {
-    const match = /^## (?:완성|검토 중) 기획안 · (이설|구인윤) ·[^\n]*\n\n([\s\S]*)$/u.exec(section.trim());
-    if (match) result.push({ role: match[1] === "이설" ? "iseol" : "guinyoon", text: normalizeFinalPlanDocument(section.trim()) });
-  }
-  return result;
+  const headings = [...text.matchAll(/^## (?:완성|검토 중) 기획안 · (이설|구인윤) ·[^\n]*\n\n/gmu)];
+  return headings.map((heading, index) => {
+    const start = heading.index!;
+    const end = headings[index + 1]?.index ?? text.length;
+    const section = text.slice(start, end).replace(/\n\n---\n\n$/u, "").trim();
+    return { role: heading[1] === "이설" ? "iseol" : "guinyoon", text: normalizeFinalPlanDocument(section) };
+  });
 }
 
 export function normalizeFinalPlanDocument(text: string): string {
