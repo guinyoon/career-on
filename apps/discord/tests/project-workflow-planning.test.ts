@@ -23,7 +23,7 @@ test("final plan publication separates the two attachments and repairs legacy sc
     "## 양 봇 기획·검토 이력\n\n## iseol → guinyoon 상호 피드백\n기획 초안",
     `## 완성 기획안 · 이설 · 최종 평가 통과\n\n### 최종 자체 평가 기준표\n${makeRows(55, "근거와 설명은 읽을 수 있어야 한다.")}\n\n### 최종 상대 평가 기준표\n${makeRows(60, "다른 근거 문장도 읽을 수 있다.")}\n\n### 상호 검토 · 반드시 반영\n- 수정 완료\n\n# 이어봄\n제안 본문`,
     "## 완성 기획안 · 구인윤 · 최종 평가 통과\n\n# 이동 지원 대안\n본문",
-  ].join("\n\n---\n\n");
+  ].join("\n\n");
   const plans = splitPlanApprovalByRole(artifact);
   assert.deepEqual(plans.map((plan) => plan.role), ["iseol", "guinyoon"]);
   assert.match(plans[0]!.text, /\| 공식 심사기준 \| 배점 \| 자체 평가 \| 상대 평가 \|/u);
