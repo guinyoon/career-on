@@ -422,7 +422,24 @@ async function finishPlanning(workflow: ProjectWorkflow, session: ProjectWorkflo
     await codex.request(synthesisRequest), "최종 통합 기획안");
   const synthesis = parsePlanMarkdownOutput(synthesisResponse.text);
   const synthesisGaps = planningArtifactGaps(synthesis.planMarkdown, contest, serviceCatalog);
-  if (synthesisGaps.length) throw new WorkflowStepError(`planning_final_synthesis_incomplete:${synthesisGaps.slice(0, 5).join(",")}`.slice(0, 180), false);
+  if (synthesisGaps.length) {
+    const gapDigest = createHash("sha256").update(synthesisGaps.join("\n")).digest("hex").slice(0, 16);
+    const repairMarker = `## 최종 통합안 구조 검토 · fingerprint=${gapDigest}`;
+    if (session.history.some((item) => item.startsWith(repairMarker))) {
+      throw new WorkflowStepError("planning_synthesis_gaps_repeated", false);
+    }
+    const priorRepairCount = session.history.filter((item) => item.startsWith("## 최종 통합안 구조 검토 · fingerprint=")).length;
+    if (priorRepairCount >= 3) throw new WorkflowStepError("planning_synthesis_repair_limit", false);
+    const candidate = session.candidates.find((item) => item.role === synthesisRole)!;
+    const synthesisRevisions = Array.from({ length: Math.ceil(synthesisGaps.length / 5) }, (_, index) => {
+      const items = synthesisGaps.slice(index * 5, index * 5 + 5);
+      return `통합 최종안 필수 보완 (${index + 1}/${Math.ceil(synthesisGaps.length / 5)}): ${items.join(" / ")}`;
+    });
+    candidate.requiredRevisions = synthesisRevisions.slice(0, 12);
+    session.phase = "revise";
+    session.history = [...session.history, `${repairMarker} · 보완 요청 ${synthesisGaps.length}건`].slice(-40);
+    return planningCheckpoint(workflow, session);
+  }
   const transcript = session.history.map((item) => item.slice(0, 700)).join("\n\n---\n\n");
   const finalPlan = `## 최종 통합 기획안\n\n> 공식 기준: ${rubricStatus} · 이설·구인윤 독립 검토와 수정 완료 · 구조/근거 누락 없음\n\n${synthesis.planMarkdown}`;
   const packageText = `## 양 봇 기획·검토 이력\n\n${transcript}\n\n## 기획안 채널 게시\n\n${finalPlan}`;

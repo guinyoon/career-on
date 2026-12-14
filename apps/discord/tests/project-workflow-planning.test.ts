@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createProjectWorkflowHandlers, formatScoreTable, isRepeatedPlanningFinding, planningFailureCode, readableScoreEvidence, repeatedPlanningFeedback, parsePeerPlanReview, parsePlanAuthorOutput, planningArtifactGaps, resolvePlanningRubric } from "../src/services/project-workflow-planning.js";
 import { normalizeFinalPlanDocument, splitPlanApprovalByRole, splitResearchByRole, workflowDiscussionUpdates } from "../src/services/project-workflow-discord-publisher.js";
-import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "../src/services/project-workflow.js";
+import { digestProjectWorkflowPlanningSession, SQLiteProjectWorkflowStore, type ProjectWorkflow, type ProjectWorkflowPlanningSession } from "../src/services/project-workflow.js";
 import { ProjectWorkflowWorker } from "../src/services/project-workflow-worker.js";
 
 function finalApprovalOutput(requestText: string): string {
@@ -968,4 +969,74 @@ test("recovers raw Codex Markdown with the stray quote-brace suffix", () => {
   const malformedJson = `{"planMarkdown":"${rawMarkdown}","criteria":[]}"}\n\nToken usage (reported by Codex for this run): input 100 · output 50.`;
 
   assert.equal(parsePlanAuthorOutput(malformedJson, [], "공식 자료 https://smartcity-ai.kr/notice").planMarkdown, expected);
+});
+
+test("an incomplete synthesis is sent back for targeted revision instead of stranding the workflow", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-synthesis-revision-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    let workflow = store.create({ id: "wf-synthesis-revision", idempotencyKey: "brief:synthesis-revision", ownerId: "owner", guildId: "guild", title: "완성도 보완", source: { kind: "brief", ref: "brief.md" }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", false);
+    const urls = ["https://smartcity-ai.kr/notice", "https://smartcity-ai.kr/apply", "https://smartcity-ai.kr/"];
+    const plan = `${"사용자 문제와 대안, 실행 검증 범위를 기록한다. ".repeat(8)}${urls.join(" ")}`;
+    const candidates = (["iseol", "guinyoon"] as const).map((role) => ({
+      role, markdown: `${role} 독립안\n${plan}`,
+      criteria: rubric.criteria.map(({ name, weight, description }) => ({ name, weight, description, score: 60, evidence: `근거 ${urls[0]}` })),
+      selfScore: 60, peerScore: 60, feedback: [], requiredRevisions: [], optionalNotes: [], blockingIssues: [],
+      repeatedBlockingIssues: [], repeatedFeedback: [],
+    }));
+    const session: ProjectWorkflowPlanningSession = { phase: "final_evaluation", rubric, candidates, revisionRounds: 0, reviewRound: 1, history: [] };
+    const claim = store.claimNext("synthesis-test-worker", 103, 10_000)!;
+    assert.equal(store.completeStep(workflow.id, claim.claimToken, claim.workflow.version, {
+      nextStage: "debate", eventId: "wf-synthesis-revision:research:v1", outputRef: "research-checkpoint",
+      outputDigest: digestProjectWorkflowPlanningSession(session), planningSession: session, now: 104,
+    }), true);
+    workflow = store.get(workflow.id)!;
+    const researchText = `## 이설 독립 조사\n근거 ${urls.join(" ")}\n\n---\n\n## 구인윤 독립 조사\n독립 확인 ${urls.join(" ")}`;
+    workflow = store.attachResearchEvidence(workflow.id, "owner", workflow.version, {
+      ref: "research:dual", text: researchText, sha256: createHash("sha256").update(researchText).digest("hex"),
+    }, 105);
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# brief\n필요성과 실행 조건을 검토한다.",
+      codex: { request: async (request) => {
+        if (request.requestKey.includes("-final-synthesis-")) {
+          return { model: { slug: "test", display_name: "test" }, text: JSON.stringify({ planMarkdown: "미완성 통합안. ".repeat(30) }) };
+        }
+        if (request.requestKey.includes("-final-")) {
+          return { model: { slug: "test", display_name: "test" }, text: JSON.stringify({
+            criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 60, evidence: `근거 ${urls[0]}` })),
+            feedback: ["검토 완료"], blockingIssues: [],
+          }) };
+        }
+        throw new Error("unexpected_planning_request");
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "synthesis-revision-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+
+    assert.deepEqual(await worker.processNext(106), { status: "completed", workflowId: workflow.id, stage: "debate" });
+    const after = store.get(workflow.id)!;
+    assert.equal(after.status, "running");
+    assert.equal(after.stage, "debate");
+    assert.equal(after.planningSession?.phase, "revise");
+    assert.ok(after.planningSession?.candidates.find((candidate) => candidate.role === "iseol")?.requiredRevisions.length);
+    assert.equal(after.lastErrorCode, undefined);
+
+    const repeatedSession = structuredClone(after.planningSession!);
+    repeatedSession.phase = "final_evaluation";
+    const repeatedClaim = store.claimNext("synthesis-repeat-worker", 107, 10_000)!;
+    assert.equal(store.completeStep(after.id, repeatedClaim.claimToken, repeatedClaim.workflow.version, {
+      nextStage: "debate", eventId: "wf-synthesis-revision:repeat-final-evaluation:v1", outputRef: "repeat-checkpoint",
+      outputDigest: digestProjectWorkflowPlanningSession(repeatedSession), planningSession: repeatedSession, now: 108,
+    }), true);
+    assert.equal((await worker.processNext(109)).status, "paused");
+    const paused = store.get(workflow.id)!;
+    assert.equal(paused.lastErrorCode, "planning_synthesis_gaps_repeated");
+    assert.equal(paused.autoMode, false);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

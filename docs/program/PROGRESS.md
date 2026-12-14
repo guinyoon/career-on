@@ -1378,3 +1378,10 @@
 - [수집] Iseol이 관리하는 두 피드의 길드·채널 API 응답이 모두 200이고 채널은 텍스트 유형이다. 점검 시 마지막 동기화는 4분 이내, `lastSyncError` 없음이었다. 기존 삭제 채널 복구가 새 채널을 만들고 현재 공고를 다시 수집했다. Discord 사용자 화면 자체는 별도 확인하지 않았다.
 - [워크플로] 영속 SQLite 3건을 read-only로 확인했다. `awaiting_owner/plan_approval` 2건, `paused/research` 1건이다. 구형 건의 `passed` 표시는 양쪽 동일 digest 승인 증거가 없어 승인 완료로 취급하지 않는다. 현재 유효한 상호 승인 기록 0건이며 Gmail 적격 후보도 없다. 미승인 건을 임의로 재개하거나 DB를 수정하지 않았다.
 - [전달 경계] 자동 수집·계획·검토 및 동일 버전 상호 승인 코드는 운영 중이다. 실제 양측 승인과 최종 Gmail 전송은 아직 발생하지 않았다. 공식 사이트 제출은 별도 수동 접수이며 실행하지 않았다. 2026-12-14 공모전의 마감 전 포털 접수 여부는 확인할 수 없고, 현재 시스템은 접수를 완료로 표시하지 않는다.
+### 2026-12-14 · BOT-03 final-synthesis retry-loop 원인·수정 후보
+
+- [관찰] 운영 Iseol workflow `0a4c67c1-6727-42b2-a9d5-905aba922756`는 v836 `running/debate`, planning run 8 / `final_evaluation`에 머물고 있었다. workflow `updated_at`은 그대로인데 role-task 요청만 재생성됐다. PM2 로그에는 반복적인 worker `ZodError`가 있었다. 운영 SQLite·로그·Discord에는 쓰기 작업을 하지 않았다.
+- [원인] 최종 합성 문서의 필수 항목 누락을 `planning_final_synthesis_incomplete:<한국어 항목,쉼표...>` 오류 코드로 던졌다. 저장소 스키마는 ASCII `[a-z0-9_:-]`만 허용해, 정상적인 실패 기록까지 ZodError로 실패하고 workflow가 멈춘 채 lease 만료 후 같은 작업이 재실행됐다.
+- [수정 후보/독립 리뷰] worker 오류 코드를 영속화 전에 검증해 비정상 코드는 고정 코드로 저장한다. 합성안 구조 누락은 workflow를 실패시키는 대신 누락 항목을 해당 합성 역할의 필수 수정으로 돌려 `revise` 단계에서 보완하게 한다. 독립 리뷰가 이 경로의 무한 재작성 가능성을 추가 지적해, 반복 동일 fingerprint 즉시 정지와 총 3회 보정 상한을 더했다. 반복 누락 회귀 테스트 포함.
+- [검증] `apps/discord` 전체 테스트 553/553, typecheck/build 통과. workflow 집중 테스트 50/50, feature-list consistency 및 `git diff --check` 통과. 운영 적용·워크플로 재개 전이라 실동작 복구는 아직 미확인이다.
+- [경계] 공모전 마감 시각(2026-12-14 18:00 KST)은 현재 지났을 수 있어 재확인 필요. 이 수정만으로 완료·양측 승인·제출을 주장하지 않는다. 이메일·포털 제출·공개 게시 없음.
