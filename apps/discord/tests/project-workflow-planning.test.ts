@@ -698,6 +698,50 @@ test("planning fails closed when citation repair still has no research-backed pu
   }
 });
 
+test("generic contest with an unverified official rubric still checkpoints both independent drafts", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "workflow-unverified-contest-rubric-"));
+  const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
+  try {
+    const sourceUrl = "https://bageljam-campus.bagelcode.ai/snu-2027";
+    let workflow = store.create({ id: "wf-unverified-contest", idempotencyKey: "contest:unverified-rubric", ownerId: "owner", guildId: "guild", title: "BAGELJAM : CAMPUS", source: { kind: "contest", ref: sourceUrl }, now: 100 });
+    workflow = store.setDiscordProject(workflow.id, "owner", workflow.version, "category-1", { overview: "overview-1", research: "research-1" }, 101);
+    workflow = store.setControlMessage(workflow.id, "owner", workflow.version, "control-message-1", 102);
+    const rubric = resolvePlanningRubric("", true, sourceUrl);
+    assert.equal(rubric.verified, false);
+    const draftCalls: string[] = [];
+    const planMarkdown = `사용자 문제와 근거 가설, 현재 흐름과 대안 비교, 게임 사용 시나리오와 검증 계획을 설명한다. 운영 주체와 데이터 권한, 위험과 중단 기준, 가정·미확인, 독립 초안의 반론을 기록한다. 공식 공고·양식 대응에서 자격·일정·필수 제출물·분량·파일 규격을 확인 또는 확인 필요로 구분한다. G0 HOLD G1 HOLD G2 PASS G3 HOLD G4 HOLD. ${"주장과 가설을 구분한다. ".repeat(8)}`;
+    const handlers = createProjectWorkflowHandlers({
+      planningGuide: async () => "# planning guide",
+      codex: { request: async (request) => {
+        if (request.purpose === "research") return { model: { slug: "gpt-6-luna", display_name: "test" }, text: `## ${request.persona === "iseol" ? "이설" : "구인윤"} 독립 조사\n공식 심사표는 확인되지 않았다. 공고와 신청 양식을 조사한다.` };
+        if (request.requestKey.includes("-draft-")) {
+          draftCalls.push(request.requestKey);
+          return { model: { slug: "gpt-6-luna", display_name: "test" }, text: JSON.stringify({
+            planMarkdown: `${request.persona} 독립안\n${planMarkdown}`,
+            criteria: rubric.criteria.map(({ name, weight }) => ({ name, weight, score: 60, evidence: `초안의 실제 문장에 근거한 내부 보조 판단: ${name}` })),
+          }) };
+        }
+        throw new Error(`unexpected_codex_request:${request.requestKey}`);
+      } },
+      codeTask: async () => ({ ref: "unused", text: "unused" }),
+    });
+    const worker = new ProjectWorkflowWorker(store, handlers, { workerId: "test-worker", leaseMs: 10_000, stepTimeoutMs: 2_000 });
+    assert.equal((await worker.processNext(1_000)).status, "completed");
+    assert.equal((await worker.processNext(2_000)).status, "completed");
+    const current = store.get(workflow.id)!;
+    assert.equal(current.status, "running");
+    assert.equal(current.lastErrorCode, undefined);
+    assert.equal(current.planningSession?.rubric.verified, false);
+    assert.equal(current.planningSession?.phase, "review");
+    assert.deepEqual(current.planningSession?.candidates.map((candidate) => candidate.role), ["iseol", "guinyoon"]);
+    assert.equal(draftCalls.length, 2);
+    assert.equal(current.planningSession?.candidates.every((candidate) => candidate.markdown.includes("미확인")), true);
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("planning retries a malformed citation response and checkpoints both authors when the retry is valid", async () => {
   const directory = mkdtempSync(join(tmpdir(), "workflow-citation-retry-"));
   const store = new SQLiteProjectWorkflowStore(join(directory, "workflow.sqlite"));
