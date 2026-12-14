@@ -37,6 +37,16 @@ const passingPlanningQuality = { minimumScore: 50 as const, revisionRounds: 1, r
   candidates: [{ role: "iseol" as const, initialSelfScore: 52, initialPeerScore: 48, selfScore: 65, peerScore: 60, blockingIssues: 0 },
     { role: "guinyoon" as const, initialSelfScore: 49, initialPeerScore: 55, selfScore: 70, peerScore: 61, blockingIssues: 0 }] };
 
+test("legacy score-only pass markers are routed to a consensus-required run", () => {
+  const legacy = {
+    status: "awaiting_owner", stage: "plan_approval", planVersion: "old-plan", planDigest: "a".repeat(64),
+    planningQuality: { rubricKind: "official", rubricVerified: true, passed: true,
+      candidates: [{ role: "iseol", selfScore: 100, peerScore: 100, blockingIssues: 0 },
+        { role: "guinyoon", selfScore: 100, peerScore: 100, blockingIssues: 0 }] },
+  } as unknown as ProjectWorkflow;
+  assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
+});
+
 test("project workflow creation is idempotent and starts research automatically", () => withStore((store) => {
   const first = create(store);
   const duplicate = create(store, { id: "project-duplicate" });
@@ -50,7 +60,8 @@ test("a legacy plan starts one stable rubric-based run while other workflow stat
   const legacy = { status: "awaiting_owner", stage: "plan_approval", planningQuality: undefined } as ProjectWorkflow;
   assert.equal(contestPlanningRunKey("contest:guild:contest", legacy), "contest:guild:contest:quality-v1");
   assert.equal(contestPlanningRunKey("contest:guild:contest", null), "contest:guild:contest");
-  assert.equal(contestPlanningRunKey("contest:guild:contest", { ...legacy, planningQuality: passingPlanningQuality }), "contest:guild:contest");
+  assert.equal(contestPlanningRunKey("contest:guild:contest", { ...legacy, planVersion: "plan-v1", planDigest,
+    artifacts: [{ digest: planDigest, text: planArtifactText }], planningQuality: passingPlanningQuality }), "contest:guild:contest");
 });
 
 test("legacy planning quality loads under the new two-stage minimum-score shape", () => {

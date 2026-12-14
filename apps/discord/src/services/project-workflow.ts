@@ -61,7 +61,7 @@ export const projectWorkflowPlanningQualitySchema = z.preprocess((input) => {
 }));
 export type ProjectWorkflowPlanningQuality = z.infer<typeof projectWorkflowPlanningQualitySchema>;
 
-function hasCurrentPlanningConsensus(workflow: ProjectWorkflow): boolean {
+export function hasCurrentPlanningConsensus(workflow: ProjectWorkflow): boolean {
   const parsed = projectWorkflowPlanningQualitySchema.safeParse(workflow.planningQuality);
   if (!parsed.success || !parsed.data.passed || parsed.data.consensus.planVersion !== workflow.planVersion || !workflow.planDigest) return false;
   const artifact = workflow.artifacts?.find((item) => item.digest === workflow.planDigest);
@@ -104,7 +104,7 @@ export function digestProjectWorkflowPlanningSession(session: ProjectWorkflowPla
 
 /** Retain a legacy contest workflow as audit history and give its first rubric-based run a stable new key. */
 export function contestPlanningRunKey(baseKey: string, prior: ProjectWorkflow | null): string {
-  if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !prior.planningQuality) {
+  if (prior?.status === "awaiting_owner" && prior.stage === "plan_approval" && !hasCurrentPlanningConsensus(prior)) {
     return `${baseKey}:quality-v1`;
   }
   return baseKey;

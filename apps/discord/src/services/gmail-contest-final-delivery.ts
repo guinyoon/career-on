@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { google, type gmail_v1 } from "googleapis";
-import type { ProjectWorkflow } from "./project-workflow.js";
+import { hasCurrentPlanningConsensus, type ProjectWorkflow } from "./project-workflow.js";
 import { updateJsonFile } from "../storage/atomic-file.js";
 import { GmailContestTokenStore } from "./gmail-contest-token-store.js";
 
@@ -10,6 +10,7 @@ type Delivery = { workflowId: string; planVersion: string; planDigest: string; s
 type State = Delivery[];
 
 export function extractApprovedFinalPlan(workflow: ProjectWorkflow): { planVersion: string; planDigest: string; markdown: string } | null {
+  if (!hasCurrentPlanningConsensus(workflow)) return null;
   const quality = workflow.planningQuality;
   if (workflow.stage !== "plan_approval" || !quality?.passed || !workflow.planVersion || !workflow.planDigest
     || quality.consensus.planVersion !== workflow.planVersion || quality.consensus.planDigest !== workflow.planDigest

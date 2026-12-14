@@ -11,12 +11,15 @@ function workflowFixture(): ProjectWorkflow {
   return {
     id: "contest-123", title: "공모전 이름", ownerId: "owner", guildId: "guild", stage: "plan_approval", status: "awaiting_owner",
     version: 4, planVersion: "plan-a", planDigest: digest, approvedPlanDigest: null,
-    artifacts: [{ stage: "plan_approval", text: "## 최종 통합 기획안\n\n제출할 단일 제안서\n\n## 내부 평가 대응\n\n내부 점수표\n\n## 최종 동일 버전 상호 승인\n\n양쪽 승인", createdAt: "2026-12-14T00:00:00Z" }],
+    artifacts: [{ stage: "plan_approval", digest, text: `## 최종 통합 기획안\n\n제출할 단일 제안서\n\n## 내부 평가 대응\n\n내부 점수표\n\n## 최종 동일 버전 상호 승인\n\n- SHA-256: ${digest}\n\n양쪽 승인`, createdAt: "2026-12-14T00:00:00Z" }],
     planningQuality: { passed: true, revisionRounds: 2, rubricKind: "official", rubricVerified: true,
       consensus: { planVersion: "plan-a", planDigest: digest, blockingIssues: [], approvals: [
         { role: "iseol", decision: "approve", blockers: [], rationale: "승인" },
         { role: "guinyoon", decision: "approve", blockers: [], rationale: "승인" },
-      ] }, candidates: [] },
+      ] }, candidates: [
+        { role: "iseol", selfScore: 70, peerScore: 70, blockingIssues: 0 },
+        { role: "guinyoon", selfScore: 70, peerScore: 70, blockingIssues: 0 },
+      ] },
   } as unknown as ProjectWorkflow;
 }
 
@@ -27,6 +30,8 @@ test("only the exact dual-approved final plan is eligible for mail", () => {
   rejected.planningQuality!.consensus.approvals[1]!.decision = "revise";
   assert.equal(extractApprovedFinalPlan(rejected), null);
   assert.equal(extractApprovedFinalPlan({ ...workflow, planDigest: "b".repeat(64) }), null);
+  const legacy = { ...workflow, planningQuality: { rubricKind: "official", rubricVerified: true, passed: true } } as unknown as ProjectWorkflow;
+  assert.equal(extractApprovedFinalPlan(legacy), null);
 });
 
 test("mail is addressed to the owner, clearly marked as review, and sent once per approved digest", async () => {

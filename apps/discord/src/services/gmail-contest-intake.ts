@@ -14,6 +14,7 @@ const POLL_MS = 60_000;
 const MAX_MESSAGES = 50;
 const MAX_BODY_BYTES = 512_000;
 const STATE_FILE = "data/gmail-contest-intake.json";
+let runtimePollStatus = "수신기 시작 전";
 
 type IntakeState = { enabledAt: number; processed: string[] };
 type GmailIntakeConfig = { clientId: string; clientSecret: string; allowedSenders: Set<string> };
@@ -43,6 +44,17 @@ function configuration(env: NodeJS.ProcessEnv): GmailIntakeConfig | null {
     .map((value) => value.trim().toLowerCase()).filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)));
   if (!clientId || !clientSecret || allowedSenders.size === 0) return null;
   return { clientId, clientSecret, allowedSenders };
+}
+
+/** Safe operator-facing state: never includes mailbox credentials or OAuth material. */
+export function gmailContestIntakeStatus(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.CONTEST_GMAIL_INTAKE_ENABLED?.trim() !== "true") return "꺼짐 (CONTEST_GMAIL_INTAKE_ENABLED=true 필요)";
+  const missing: string[] = [];
+  if (!env.CONTEST_GMAIL_CLIENT_ID?.trim()) missing.push("OAuth client ID");
+  if (!env.CONTEST_GMAIL_CLIENT_SECRET?.trim()) missing.push("OAuth client secret");
+  if (!(env.CONTEST_GMAIL_ALLOWED_SENDERS ?? "").split(",").some((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value.trim()))) missing.push("허용 발신자");
+  if (missing.length) return `설정 미완료 (${missing.join(", ")})`;
+  return env === process.env ? runtimePollStatus : "활성 설정됨 (실행 상태 미확인)";
 }
 
 function decodePart(part: gmail_v1.Schema$MessagePart): string {
@@ -256,6 +268,7 @@ async function poll(client: Client, gmail: gmail_v1.Gmail, config: GmailIntakeCo
 export function startGmailContestIntakePolling(client: Client, env = process.env): void {
   const config = configuration(env);
   if (!config) {
+    if (env === process.env) runtimePollStatus = gmailContestIntakeStatus(env);
     console.log("Gmail contest intake disabled · requires explicit enable, OAuth credentials, and allowed sender");
     return;
   }
@@ -267,12 +280,17 @@ export function startGmailContestIntakePolling(client: Client, env = process.env
     try {
       await loadState();
       const refreshToken = await tokenStore.getRefreshToken();
-      if (!refreshToken) throw new Error("gmail_oauth_not_connected");
+      if (!refreshToken) {
+        if (env === process.env) runtimePollStatus = "OAuth 토큰 미연결";
+        throw new Error("gmail_oauth_not_connected");
+      }
       const auth = new google.auth.OAuth2(config.clientId, config.clientSecret);
       auth.setCredentials({ refresh_token: refreshToken });
       await poll(client, google.gmail({ version: "v1", auth }), config);
+      if (env === process.env) runtimePollStatus = `정상 · 마지막 확인 ${new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} KST`;
     } catch (error) {
       const code = error instanceof Error ? error.message.replace(/[^a-z0-9_:-]/giu, "_").slice(0, 80) : "unknown";
+      if (env === process.env) runtimePollStatus = `오류 · ${code}`;
       console.warn(`Gmail contest intake poll failed · ${code}`);
     } finally { running = false; }
   };

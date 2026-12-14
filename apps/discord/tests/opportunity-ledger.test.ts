@@ -8,9 +8,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Contest } from "../src/services/contests.js";
 import { contestAudienceFeedKeys } from "../src/services/contest-audience-feed.js";
+import { gmailContestIntakeStatus } from "../src/services/gmail-contest-intake.js";
 import {
   DEFAULT_CONTEST_LEDGER_API_URL,
   describeContestSyncOutcome,
+  isContestAutoCollectorEnabled,
   loadContestFeedListings,
   resolveContestFeedSource,
   type LedgerFetch,
@@ -28,6 +30,27 @@ import {
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const intakeCli = join(repoRoot, "src", "intake", "cli.mjs");
 const observedAt = new Date("2026-12-02T00:00:00Z");
+
+test("portal contest polling is on by default and can be explicitly disabled", () => {
+  assert.equal(isContestAutoCollectorEnabled({}), true);
+  assert.equal(isContestAutoCollectorEnabled({ CONTEST_AUTO_COLLECTOR_ENABLED: "true" }), true);
+  for (const value of ["false", "0", "off"]) {
+    assert.equal(isContestAutoCollectorEnabled({ CONTEST_AUTO_COLLECTOR_ENABLED: value }), false);
+  }
+});
+
+test("contest intake status exposes missing setup without revealing credential values", () => {
+  assert.match(gmailContestIntakeStatus({}), /꺼짐/u);
+  assert.match(gmailContestIntakeStatus({ CONTEST_GMAIL_INTAKE_ENABLED: "true" }), /OAuth client ID/u);
+  const ready = gmailContestIntakeStatus({
+    CONTEST_GMAIL_INTAKE_ENABLED: "true",
+    CONTEST_GMAIL_CLIENT_ID: "private-client-id",
+    CONTEST_GMAIL_CLIENT_SECRET: "private-secret",
+    CONTEST_GMAIL_ALLOWED_SENDERS: "curated@example.org",
+  });
+  assert.match(ready, /활성 설정됨/u);
+  assert.doesNotMatch(ready, /private/u);
+});
 
 const listing = (title: string, url: string, source: Contest["sources"][number] = "위비티"): Contest => ({
   title, url, sources: [source], field: "IT", attachments: [],

@@ -5,7 +5,12 @@ import {
   EmbedBuilder,
   type ButtonInteraction,
 } from "discord.js";
-import { SQLiteProjectWorkflowStore, type ProjectWorkflow } from "./project-workflow.js";
+import {
+  hasCurrentPlanningConsensus,
+  projectWorkflowPlanningQualitySchema,
+  SQLiteProjectWorkflowStore,
+  type ProjectWorkflow,
+} from "./project-workflow.js";
 import type { ProjectWorkflowWorker } from "./project-workflow-worker.js";
 
 const ACTIONS = ["stop", "resume", "refresh-research", "approve-plan", "start-development", "more-plans"] as const;
@@ -69,7 +74,7 @@ export function projectWorkflowCard(workflow: ProjectWorkflow): { embeds: EmbedB
   const embed = new EmbedBuilder().setTitle(`🗂️ ${workflow.title}`).setDescription(description).setFooter({ text: "오너 전용 제어 · 버튼은 현재 작업 버전에만 유효" });
   const buttons: ButtonBuilder[] = [];
   if (workflow.stage === "plan_approval" && workflow.status === "awaiting_owner") {
-    if (workflow.planningQuality?.passed) {
+    if (consensusPassed) {
       buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "approve-plan")).setLabel("기획 승인").setStyle(ButtonStyle.Primary));
     }
     buttons.push(new ButtonBuilder().setCustomId(projectWorkflowButtonId(workflow, "more-plans")).setLabel("더 작성하기").setStyle(ButtonStyle.Secondary));
