@@ -168,15 +168,17 @@ export function createProjectWorkflowHandlers(input: {
             requestKey: `plan-run-${workflow.planningRun}-draft-${role}`,
             text: [
               "너는 이설과 동등한 공동 기획자다. 조사 전체를 바탕으로 완결된 기획서 하나를 독립 작성한다. 상대의 동의나 합의를 꾸며내지 않는다.",
-              "공모전은 제출 가능한 아이디어 제안서를 완성한다. 조사 메모나 조사 계획만 내지 않는다. 공식 접수 양식의 실제 필드 순서를 따라 6개 항목(기본정보, 도시 문제, AI 아이디어, 실현 가능성, 기대효과, 참고자료·AI 표기)을 각각 작성한다. AI 아이디어에는 구체적인 사용자, 입력 정보, AI가 하는 일, 결과를 쓰는 사람, 사람의 검토·수정, 비AI 대안, 실패 시 수동 경로를 명시한다. 검증되지 않은 효과는 사실이 아니라 측정할 가설로 표현한다. 직접 인터뷰·운영자료·기관 승인·예산이 아직 없으면 숨기거나 완료 조건으로 위장하지 말고, 표본·방법·측정치·통과 기준을 갖춘 현실적인 검증 계획을 제안서 안에 완성한다. 이러한 미래 검증 항목만으로 초안을 HOLD 처리하지 않는다. 공식 서비스·공고와 창업자 초안을 출처로 연결하고, 사실·가정·미확인을 구분한다.",
-              "문제·사용자 여정·근거, 해결 원리 대안 3개(현행·비AI 포함)와 선정 근거, 서비스 블루프린트, 기술·AI 선택, 역할·운영·비용, 데이터 권한·보존, 위험·중단 기준, MVP 실험, 측정 가능한 KPI·성공/실패 기준, 로드맵, 양식 문안, 출처를 포함한다. G0~G4는 각각 근거와 남은 조건을 들어 PASS/HOLD로 판정한다. 개인정보 식별정보는 쓰지 않는다. 외부 제출은 하지 않는다.",
+               serviceCatalog
+                 ? "공모전은 제출 가능한 아이디어 제안서를 완성한다. 조사 메모나 조사 계획만 내지 않는다. 이 국가시범도시 공모전 공식 접수 양식의 실제 필드 순서를 따라 기본정보, 도시 문제, AI 아이디어, 실현 가능성, 기대효과, 참고자료·AI 표기 항목을 각각 작성한다. AI 아이디어에는 구체적인 사용자, 입력 정보, AI가 하는 일, 결과를 쓰는 사람, 사람의 검토·수정, 비AI 대안, 실패 시 수동 경로를 명시한다. 검증되지 않은 효과는 사실이 아니라 측정할 가설로 표현한다. 직접 인터뷰·운영자료·기관 승인·예산이 아직 없으면 숨기거나 완료 조건으로 위장하지 말고, 표본·방법·측정치·통과 기준을 갖춘 현실적인 검증 계획을 제안서 안에 완성한다. 이러한 미래 검증 항목만으로 초안을 HOLD 처리하지 않는다. 공식 서비스·공고와 창업자 초안을 출처로 연결하고, 사실·가정·미확인을 구분한다."
+                 : "공모전은 제출 가능한 아이디어 제안서를 완성한다. 조사 메모나 조사 계획만 내지 않는다. 공식 공고와 실제 접수 양식·원본 파일이 조사에 있으면 그 양식의 정확한 항목명·순서에 맞춰 작성한다. 원본 양식을 확인할 수 없으면 항목명이나 분량·파일 규격을 지어내지 말고 확인 필요로 표시한다. 주최 측이 정한 사용자·주제·결과물에 맞춰 구체적인 사용자, 입력 정보, AI/기술이 하는 일, 결과를 쓰는 사람, 사람의 검토, 비AI 대안, 실패 시 수동 경로를 작성한다. 검증되지 않은 효과는 사실이 아니라 측정할 가설로 표현한다. 직접 인터뷰·운영자료·기관 승인·예산이 아직 없으면 표본·방법·측정치·통과 기준을 갖춘 현실적인 검증 계획을 제안하고, 그 미래 검증만으로 초안을 HOLD 처리하지 않는다. 사실·가정·미확인을 구분한다.",
+               "문제·사용자 여정·근거, 해결 원리 대안 3개(현행·비AI 포함)와 선정 근거, 서비스 블루프린트, 기술·AI 선택, 역할·운영·비용, 데이터 권한·보존, 위험·중단 기준, MVP 실험, 측정 가능한 KPI·성공/실패 기준, 로드맵, 확인된 양식 문안 또는 확인 필요 표시, 출처를 포함한다. G0~G4는 각각 근거와 남은 조건을 들어 PASS/HOLD로 판정한다. 개인정보 식별정보는 쓰지 않는다. 외부 제출은 하지 않는다.",
               serviceCatalog ? "공식 서비스의 필요기술을 실제 제안 기능으로 구현하고 선택한 공식 기술이 사용자 여정에서 무엇을 하는지 보여준다. 안내·요약 기능만으로 축소하지 않는다. 구체적 적합성 예: 1-1은 마이크로모빌리티 운영 대안 비교와 그 근거가 되는 수요·접근성·공급 제약을 모델링하고, 1-2는 로봇-모빌리티 간 이동·인계 시나리오에서 접근 가능한 연결·안전 책임을 설계한다. 선택 서비스의 공식 기술에 맞는 기능을 제안하며 예시를 억지로 모두 넣지 않는다. 목표 서비스의 전체 동작과 현재 검증 가능한 MVP를 구분하며, 미승인 운영은 오프라인 시뮬레이션·샌드박스와 안전 검토로 검증한다. 이 기획 과정에서 실제 운영·배차·제어를 실행하지 않는다." : "",
               serviceCatalogPrompt,
               serviceCatalog ? "공식 17개 서비스를 전부 적합도 기준으로 비교하고, 정확한 번호·정식 이름·허용 도시를 조합해 아래 한 줄을 본문 맨 앞에 그대로 채운다: `공식 서비스 추천: <번호> | <정식 이름> | 적용 도시 추천: <세종 또는 부산>`. 서비스가 세종·부산이면 둘 중 제안에 맞는 도시를 선택한다. 비공식 순번은 쓰지 않는다." : "",
               rubricPrompt, `프로젝트: ${workflow.title}`, `독립 조사 근거 발췌:\n${researchContext}`, priorNote,
               `JSON 객체만 반환: {\"planMarkdown\":\"완결 기획서 Markdown\",\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"기획서 본문에 실제 있는 근거 문장과 URL"}`).join(", ")}]}. 공식 기준의 항목명·배점을 그대로 쓴다. 점수는 실제 근거에 맞춰 매기고 서버가 공식 배점 비율로 계산한다. 계획서 Markdown 안에는 자체/상대 채점표를 넣지 않는다. 이는 최초 자기 기준선 평가다. 최소 수용선은 50/100이며 점수표는 수정 라운드에서 반복하지 않는다.`,
             ].filter(Boolean).join("\n\n"), planningGuide: boundedGuide, signal };
-          const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext);
+          const { parsed } = await requestPlanWithCitationRepair(input.codex, request, rubric.criteria, researchContext, rubric.verified);
           const initialSelfScore = weightedScore(parsed.criteria);
           return { role, markdown: parsed.planMarkdown, criteria: parsed.criteria, selfScore: initialSelfScore, initialSelfScore,
             peerScore: 0, feedback: [], requiredRevisions: [], optionalNotes: [], blockingIssues: [], repeatedBlockingIssues: [], repeatedFeedback: [] } satisfies PlanningCandidate;
@@ -209,10 +211,10 @@ export function createProjectWorkflowHandlers(input: {
               baselineEvaluation ? `JSON 객체만 반환: {"criteria":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 동일 URL"}`).join(", ")}],"feedback":["최소선 미달 등 실제 수정 항목"],"blockingIssues":["점수와 별개인 차단 사유"]}. 이는 최초 기준선이며 이후 평가표는 반복하지 않는다.` : `JSON 객체만 반환: {"requiredRevisions":["제출 전에 반드시 고칠 구체 항목 0~12개"],"optionalNotes":["수정하면 개선되지만 현재 제출안을 막지는 않는 선택 제안 0~12개"],"blockingIssues":["확인된 실제 차단 사유 0~20개"]}. criteria, score, 등급은 넣지 않는다. 확인된 사실의 출처를 덧붙이고 미확인은 미확인으로 남긴다.`,
             ].join("\n\n"), planningGuide: boundedGuide, signal };
           const response = baselineEvaluation
-            ? await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext)
+            ? await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext, rubric.verified)
             : await requestConstructivePlanReview(input.codex, request);
           const review = baselineEvaluation
-            ? parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown, undefined, false, true)
+            ? parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown, undefined, false, true, rubric.verified)
             : parseConstructivePlanReview(response.text);
           return { reviewer, candidateRole, candidate, review, displayName: response.model.display_name };
         }), "planning_peer_review_failed");
@@ -314,8 +316,8 @@ export function createProjectWorkflowHandlers(input: {
                 `독립 조사 기록:\n${researchContext}`,
                 `JSON 객체만 반환: {\"criteria\":[${rubric.criteria.map((criterion) => `{"name":${JSON.stringify(criterion.name)},"weight":${criterion.weight},"score":0-100 정수,"evidence":"본문 근거와 URL"}`).join(", ")}],\"feedback\":["최종 검토 메모 1~12개"],\"blockingIssues\":["확인된 blocker 0~20개"]}. 항목명·배점을 보존하고 점수는 실제 내용과 근거대로 매긴다. 점수는 이번 최종 단계에서만 기록한다.`,
               ].filter(Boolean).join("\n\n"), planningGuide: boundedGuide, signal };
-            const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext);
-            const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown, undefined, false, true);
+            const response = await requestPeerReviewWithCitationRepair(input.codex, request, rubric.criteria, candidate.markdown, researchContext, rubric.verified);
+            const review = parsePeerPlanReview(response.text, rubric.criteria, candidate.markdown, undefined, false, true, rubric.verified);
             return { candidate, kind, review, evaluator };
           });
         }), "planning_final_evaluation_failed");
@@ -595,14 +597,17 @@ function formatRubricPrompt(rubric: PlanningRubric, contest: boolean): string {
     rubric.kind === "official" ? "두 봇의 독립 조사에서 교차 확인된 공식 심사표. 공식 항목·점수 가중치는 임의 변경하거나 내부 항목과 섞지 않는다." : "내부 보조 평가 rubric. 공식 심사 기준이 확인되지 않아 아래를 공식 배점으로 주장하지 않는다.",
     `평가 항목/공식 배점: ${rubric.criteria.map((item) => `${item.name} (${item.weight}점): ${item.description}`).join("; ")}. 항목별 점수는 0~100 비율로 입력하고 공식 배점 비율로 서버가 환산한다. 총점은 ${rubric.criteria.reduce((sum, item) => sum + item.weight, 0)}점 척도를 100으로 정규화한다.`,
     source,
-    "점수 근거는 본문 문장과 같은 원문 URL로 연결한다. 사실 미확인 항목은 감점한다. 검증·사용자 조사·운영 승인을 실제 한 것처럼 점수화하지 않는다. 미해결 반증을 점수로 상쇄하지 않는다. 평가자는 저자의 기대 점수에 노출되지 않는다.",
+    rubric.verified
+      ? "각 공식 점수 근거는 본문 및 독립 조사에 실제 확인된 URL로 연결한다. 사실 미확인 항목은 감점한다. 검증·사용자 조사·운영 승인을 실제 한 것처럼 점수화하지 않는다. 미해결 반증을 점수로 상쇄하지 않는다. 평가자는 저자의 기대 점수에 노출되지 않는다."
+      : "내부 보조 점수 근거는 초안에서 실제 확인 가능한 문장으로 기록하며, URL을 꾸며내지 않는다. 공개 사실 주장과 공고 요건은 별도로 실제 원문 URL을 본문 출처 목록에 연결한다. 사실 미확인 항목은 감점한다. 검증·사용자 조사·운영 승인을 실제 한 것처럼 점수화하지 않는다. 미해결 반증을 점수로 상쇄하지 않는다. 평가자는 저자의 기대 점수에 노출되지 않는다.",
     contest
       ? "Track 01 아이디어 심사와 실제 실증 준비도는 구분한다. 실행 가능성은 제안된 범위·역할·비용 가정·실험 설계의 현실성으로 평가하며, 아직 확보하지 않은 기관 승인·예산·운영자료·인터뷰를 확보된 것처럼 가산하지도, 확보 전이라는 이유만으로 차단하지도 않는다. 직접 수요 자료가 없으면 공개 근거의 범위에서 문제를 정의하고 검증 전 가설임을 밝힌 뒤 모집 대상·표본·질문/절차·비AI 대조안·측정 지표·통과/중단 기준을 구체화한다. Track 01의 아이디어는 AI로 일상 불편을 해결해야 하므로, AI가 맡을 구체적이고 제한된 기능과 사람의 통제·수동 대안을 제안서에 반드시 둔다. 공식 공모의 자격·제출·권리·마감은 점수와 별개인 하드 게이트로 검토한다. 공식 점수표는 기획안의 별도 표로 항목별 대응·공백을 매핑한다."
       : "사용자 요청/첨부 brief의 수용 기준과 한계를 별도 표로 매핑한다. 제공되지 않은 요구를 창작하지 않는다.",
   ].join("\n\n");
 }
 
-export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[], researchText?: string, allowNewResearchSources = false): { planMarkdown: string; criteria: PlanningCriterion[] } {
+export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRubricCriterion[], researchText?: string, allowNewResearchSources = false,
+  requireEvidenceLinks = true): { planMarkdown: string; criteria: PlanningCriterion[] } {
   const value = parseJsonObject(raw);
   if (!value || typeof value !== "object") throw new WorkflowStepError("planning_author_result_invalid", false);
   const candidate = value as Record<string, unknown>;
@@ -610,7 +615,7 @@ export function parsePlanAuthorOutput(raw: string, expectedCriteria: PlanningRub
     throw new WorkflowStepError("planning_author_result_invalid", false);
   }
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, candidate.planMarkdown, researchText, allowNewResearchSources);
+  assertRubricEvidenceLinks(criteria, candidate.planMarkdown, researchText, allowNewResearchSources, false, requireEvidenceLinks);
   return { planMarkdown: candidate.planMarkdown.trim(), criteria };
 }
 
@@ -676,7 +681,7 @@ async function requestConstructivePlanReview(
 }
 
 export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText?: string,
-  allowPlanSourcesNotInResearch = false, allowPeerSourcesOutsidePlan = false): {
+  allowPlanSourcesNotInResearch = false, allowPeerSourcesOutsidePlan = false, requireEvidenceLinks = true): {
   criteria: PlanningCriterion[]; feedback: string[]; blockingIssues: string[];
 } {
   const value = parseJsonObject(raw);
@@ -684,7 +689,7 @@ export function parsePeerPlanReview(raw: string, expectedCriteria: PlanningRubri
   const candidate = value as Record<string, unknown>;
   const criteria = parseCriteria(candidate.criteria, expectedCriteria);
   assertSameRubric(criteria, expectedCriteria);
-  assertRubricEvidenceLinks(criteria, planMarkdown, researchText, allowPlanSourcesNotInResearch, allowPeerSourcesOutsidePlan);
+  assertRubricEvidenceLinks(criteria, planMarkdown, researchText, allowPlanSourcesNotInResearch, allowPeerSourcesOutsidePlan, requireEvidenceLinks);
   const feedback = boundedStringArray(candidate.feedback, 12, 1_500, 1);
   const blockingIssues = boundedStringArray(candidate.blockingIssues, 20, 1_500);
   return { criteria, feedback, blockingIssues };
@@ -695,12 +700,13 @@ async function requestPlanWithCitationRepair(
   request: ProjectWorkflowCodexRequest,
   expectedCriteria: PlanningRubricCriterion[],
   researchText: string,
+  requireEvidenceLinks = true,
 ): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
   const allowNewResearchSources = request.purpose === "research" && request.requestKey.includes("-revise-");
   const first = await requestWithJsonSyntaxRepair(codex, request, await codex.request(request), "기획 초안");
   let candidateText = first.text;
   let displayName = first.model.display_name;
-  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName }; }
+  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources, requireEvidenceLinks), displayName }; }
   catch (error) {
     if (error instanceof WorkflowStepError && error.code === "planning_author_result_invalid") {
       const repairRequest = { ...request, requestKey: `${request.requestKey}-schema-repair`,
@@ -712,32 +718,32 @@ async function requestPlanWithCitationRepair(
       const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
         text: appendRubricRepairInstructions(request.text, first.text, expectedCriteria, "기획 초안") };
       const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 rubric 보정");
-      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources), displayName: repaired.model.display_name }; }
+      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources, requireEvidenceLinks), displayName: repaired.model.display_name }; }
       catch (repairError) {
         if (!isMissingRubricCitation(repairError)) throw repairError;
-        return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText);
+        return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText, requireEvidenceLinks);
       }
     } else if (!isMissingRubricCitation(error)) {
       throw error;
     }
   }
 
-  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName }; }
+  try { return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources, requireEvidenceLinks), displayName }; }
   catch (error) {
     if (isInvalidRubric(error)) {
       const repairRequest = { ...request, requestKey: `${request.requestKey}-rubric-repair`,
         text: appendRubricRepairInstructions(request.text, candidateText, expectedCriteria, "기획 초안") };
       const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "기획 초안 rubric 보정");
-      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources), displayName: repaired.model.display_name }; }
+      try { return { parsed: parsePlanAuthorOutput(repaired.text, expectedCriteria, researchText, allowNewResearchSources, requireEvidenceLinks), displayName: repaired.model.display_name }; }
       catch (repairError) {
         if (!isMissingRubricCitation(repairError)) throw repairError;
-        return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText);
+        return repairPlanCitations(codex, request, repaired.text, repaired.model.display_name, expectedCriteria, researchText, requireEvidenceLinks);
       }
     }
     if (!isMissingRubricCitation(error)) throw error;
   }
 
-  return repairPlanCitations(codex, request, candidateText, displayName, expectedCriteria, researchText);
+  return repairPlanCitations(codex, request, candidateText, displayName, expectedCriteria, researchText, requireEvidenceLinks);
 }
 
 function appendPlanSchemaRepairInstructions(
@@ -757,7 +763,7 @@ function appendPlanSchemaRepairInstructions(
 
 async function repairPlanCitations(
   codex: ProjectWorkflowCodex, request: ProjectWorkflowCodexRequest, previousText: string, displayName: string,
-  expectedCriteria: PlanningRubricCriterion[], researchText: string,
+  expectedCriteria: PlanningRubricCriterion[], researchText: string, requireEvidenceLinks = true,
 ): Promise<{ parsed: { planMarkdown: string; criteria: PlanningCriterion[] }; displayName: string }> {
   const allowNewResearchSources = request.purpose === "research" && request.requestKey.includes("-revise-");
   const researchedSources = researchedResearchUrls(researchText);
@@ -776,7 +782,7 @@ async function repairPlanCitations(
     candidateText = repaired.text;
     candidateDisplayName = repaired.model.display_name || candidateDisplayName;
     try {
-      return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources), displayName: candidateDisplayName };
+      return { parsed: parsePlanAuthorOutput(candidateText, expectedCriteria, researchText, allowNewResearchSources, requireEvidenceLinks), displayName: candidateDisplayName };
     } catch (error) {
       if (!isMissingRubricCitation(error)) throw error;
       lastCitationError = error;
@@ -791,12 +797,13 @@ async function requestPeerReviewWithCitationRepair(
   expectedCriteria: PlanningRubricCriterion[],
   planMarkdown: string,
   researchText: string,
+  requireEvidenceLinks = true,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
   const allowPeerSourcesOutsidePlan = request.purpose === "research";
   let response = await requestWithJsonSyntaxRepair(codex, request, await codex.request(request), "상대 기획안 평가");
   for (let repairCount = 0; repairCount < 3; repairCount += 1) {
     try {
-      parsePeerPlanReview(response.text, expectedCriteria, planMarkdown, researchText, false, allowPeerSourcesOutsidePlan);
+      parsePeerPlanReview(response.text, expectedCriteria, planMarkdown, researchText, false, allowPeerSourcesOutsidePlan, requireEvidenceLinks);
       return response;
     } catch (error) {
       if (isInvalidPeerReview(error)) {
@@ -812,12 +819,12 @@ async function requestPeerReviewWithCitationRepair(
         continue;
       }
       if (isMissingRubricCitation(error)) {
-        return repairPeerReviewCitations(codex, request, response.text, expectedCriteria, planMarkdown, researchText);
+        return repairPeerReviewCitations(codex, request, response.text, expectedCriteria, planMarkdown, researchText, requireEvidenceLinks);
       }
       throw error;
     }
   }
-  parsePeerPlanReview(response.text, expectedCriteria, planMarkdown, researchText, false, allowPeerSourcesOutsidePlan);
+  parsePeerPlanReview(response.text, expectedCriteria, planMarkdown, researchText, false, allowPeerSourcesOutsidePlan, requireEvidenceLinks);
   return response;
 }
 
@@ -838,6 +845,7 @@ function appendPeerReviewSchemaRepairInstructions(
 async function repairPeerReviewCitations(
   codex: ProjectWorkflowCodex, request: ProjectWorkflowCodexRequest, previousText: string,
   expectedCriteria: PlanningRubricCriterion[], planMarkdown: string, researchText: string,
+  requireEvidenceLinks = true,
 ): Promise<{ model: { slug: string; display_name: string }; text: string }> {
   const documentSources = extractHttpUrls(planMarkdown);
   const sourceConstraint = request.purpose === "research"
@@ -848,7 +856,7 @@ async function repairPeerReviewCitations(
   const repairRequest = { ...request, requestKey: `${request.requestKey}-citation-repair`,
     text: `${request.text}\n\n[검증 실패한 기존 평가]\n${previousText}\n\n[자동 출처 보정] 직전 평가의 evidence에 검증 가능한 공개 HTTPS URL이 없어 검증에 실패했다. ${sourceConstraint} 문서 또는 이번 웹 조사에서 실제로 열어 확인한 공개 출처 URL을 사용한다. 문서에 근거가 없으면 점수를 낮추고 미확인 근거를 지적 및 blockingIssues에 남겨라. URL을 새로 만들어 넣거나 열지 않은 페이지 내용을 확인한 척하지 말라. 전체 JSON 객체를 같은 rubric으로 다시 반환하라.` };
   const repaired = await requestWithJsonSyntaxRepair(codex, repairRequest, await codex.request(repairRequest), "상대 기획안 출처 보정");
-  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText, false, request.purpose === "research");
+  parsePeerPlanReview(repaired.text, expectedCriteria, planMarkdown, researchText, false, request.purpose === "research", requireEvidenceLinks);
   return repaired;
 }
 
@@ -1115,16 +1123,20 @@ export function readableScoreEvidence(value: string): string {
 }
 
 function assertRubricEvidenceLinks(criteria: PlanningCriterion[], markdown: string, researchText?: string,
-  allowPlanSourcesNotInResearch = false, allowEvidenceSourcesOutsideDocument = false): void {
+  allowPlanSourcesNotInResearch = false, allowEvidenceSourcesOutsideDocument = false, requireEvidenceLinks = true): void {
   const documentUrls = new Set(extractHttpUrls(markdown).map(canonicalEvidenceUrl));
   const researchRoleUrls = researchText === undefined ? undefined : extractRoleResearchUrls(researchText);
-  if (criteria.some((criterion) => !extractHttpUrls(criterion.evidence).some((url) => {
+  if (criteria.some((criterion) => {
+    const urls = extractHttpUrls(criterion.evidence);
+    if (!urls.length) return requireEvidenceLinks;
+    return !urls.some((url) => {
     if (allowEvidenceSourcesOutsideDocument) return true;
     const canonical = canonicalEvidenceUrl(url);
     const isInResearch = researchRoleUrls === undefined || [...researchRoleUrls.iseol, ...researchRoleUrls.guinyoon]
       .some((researchUrl) => canonicalEvidenceUrl(researchUrl) === canonical);
     return documentUrls.has(canonical) && (allowPlanSourcesNotInResearch || isInResearch);
-  }))) {
+    });
+  })) {
     throw new WorkflowStepError("planning_rubric_source_missing", false);
   }
 }
@@ -1261,7 +1273,7 @@ export function planningArtifactGaps(text: string, contest: boolean, serviceCata
   if (/(?:자체\s*(?:점수|채점)|상대\s*점수|peerScore|selfScore)/iu.test(text)) gaps.push("기획서 본문에서 내부 점수표 삭제");
   const urls = new Set(text.match(/https?:\/\/[^\s)>\]]+/giu) ?? []);
   if (urls.size < 3) gaps.push("서로 다른 출처 URL 3개 이상");
-  if (contest) {
+  if (contest && serviceCatalog) {
     const hosts = new Set([...urls].flatMap((value) => {
       try { return [new URL(value.replace(/[.,;]+$/u, "")).hostname.toLocaleLowerCase("en-US")]; }
       catch { return []; }
@@ -1291,6 +1303,17 @@ export function planningArtifactGaps(text: string, contest: boolean, serviceCata
       [/기대효과|기대 효과/u, "양식 기대효과"], [/참고자료|참고 자료/u, "양식 참고자료·AI 표기"],
     ];
     for (const [pattern, label] of formSections) if (!pattern.test(text)) gaps.push(label);
+    if (!/G0[\s:：–—-]*(PASS|HOLD)|G0.*(?:통과|보류)/iu.test(text)) gaps.push("G0 공고·자격 게이트 판정");
+    if (!/G1[\s:：–—-]*(PASS|HOLD)|G1.*(?:통과|보류)/iu.test(text)) gaps.push("G1 문제 근거 게이트 판정");
+    if (!/G2[\s:：–—-]*(PASS|HOLD)|G2.*(?:통과|보류)/iu.test(text)) gaps.push("G2 대안·차별성 게이트 판정");
+    if (!/G3[\s:：–—-]*(PASS|HOLD)|G3.*(?:통과|보류)/iu.test(text)) gaps.push("G3 실행·검증 게이트 판정");
+    if (!/G4[\s:：–—-]*(PASS|HOLD)|G4.*(?:통과|보류)/iu.test(text)) gaps.push("G4 레드팀·오너 게이트 판정");
+  } else if (contest) {
+    if (!/공식 (?:공고|양식|접수)|접수 양식|제출 항목/u.test(text)) gaps.push("공식 공고·양식 대응");
+    if (!/(?:자격|지원 대상).{0,40}(?:확인|미확인|확인 필요)/u.test(text)) gaps.push("공모전 자격 확인 또는 확인 필요");
+    if (!/(?:마감|접수 기간|일정).{0,40}(?:확인|미확인|확인 필요)/u.test(text)) gaps.push("공모전 일정 확인 또는 확인 필요");
+    if (!/(?:필수 제출물|제출물|결과물).{0,40}(?:확인|미확인|확인 필요)/u.test(text)) gaps.push("필수 제출물 확인 또는 확인 필요");
+    if (!/(?:분량|파일 규격|규격|글자 수).{0,40}(?:확인|미확인|확인 필요)/u.test(text)) gaps.push("분량·파일 규격 확인 또는 확인 필요");
     if (!/G0[\s:：–—-]*(PASS|HOLD)|G0.*(?:통과|보류)/iu.test(text)) gaps.push("G0 공고·자격 게이트 판정");
     if (!/G1[\s:：–—-]*(PASS|HOLD)|G1.*(?:통과|보류)/iu.test(text)) gaps.push("G1 문제 근거 게이트 판정");
     if (!/G2[\s:：–—-]*(PASS|HOLD)|G2.*(?:통과|보류)/iu.test(text)) gaps.push("G2 대안·차별성 게이트 판정");

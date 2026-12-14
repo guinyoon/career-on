@@ -594,42 +594,56 @@ test("planner repairs an invalid author schema and checkpoints both bot drafts",
 
 test("planning artifact completeness rejects a placeholder and accepts a sourced contest plan", () => {
   assert.ok(planningArtifactGaps("후보 선정은 나중에 하고 자료가 필요하다.", true).length > 0);
+  const serviceCatalog = [["6-2", "AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스", "세종·부산"]] as const;
   const complete = [
     "문제 근거와 선정 이유, 이해관계자 여정과 현행 업무 흐름, 대안 비교, 사용 시나리오, 검증 방법, 미확인 항목, 출처.",
-    "봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
+    "공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종",
+    "봇 추천, 창업자 서비스·도시 최종 선택 대기.",
     "운영 주체와 책임은 미확인이다. 데이터 권한과 위험·중단 기준도 미확인으로 남긴다.",
     "창의성 시민 필요성 실현 가능성 도시 적용성, 접수 양식의 제안 요약. 두 독립 초안의 반론과 남은 이견을 기록한다.",
     "기본정보, 도시 문제, AI 아이디어, 실현가능성, 기대효과, 참고자료·AI 사용 표기.",
     "G0 HOLD, G1 PASS, G2 HOLD, G3 HOLD, G4 HOLD.",
     "https://smartcity-ai.kr/notice https://smartcity-ai.kr/guideline https://www.smartcity.go.kr/ko/pages/nationalPilotCities",
   ].join("\n");
-  assert.deepEqual(planningArtifactGaps(complete, true), []);
+  assert.deepEqual(planningArtifactGaps(complete, true, serviceCatalog), []);
+  const genericContestDraft = [
+    "문제 근거와 이해관계자 여정, 대안 비교와 사용자 시나리오, 검증 방법, 운영 주체, 데이터 권한과 위험·중단 기준, 가정·미확인, 반론을 기록한다.",
+    "공식 공고·양식 대응: 자격과 마감은 원문 확인, 필수 제출물은 확인 필요, 분량·파일 규격은 확인 필요. G0 HOLD, G1 PASS, G2 PASS, G3 HOLD, G4 HOLD.",
+    "출처 목록: https://contest.example.org/notice https://contest.example.org/form https://research.example.org/study",
+  ].join("\n");
+  const genericGaps = planningArtifactGaps(genericContestDraft, true);
+  assert.equal(genericGaps.includes("공모전 자격 확인 또는 확인 필요"), false);
+  assert.equal(genericGaps.includes("공모전 일정 확인 또는 확인 필요"), false);
+  assert.equal(genericGaps.includes("필수 제출물 확인 또는 확인 필요"), false);
+  assert.ok(planningArtifactGaps(genericContestDraft.replace("자격과 마감은 원문 확인", "마감은 원문 확인"), true)
+    .includes("공모전 자격 확인 또는 확인 필요"));
+  assert.equal(genericGaps.some((gap) => gap.includes("공식 서비스") || gap.includes("국가시범도시")), false);
   for (const dash of ["–", "—"]) {
     const typographicDashGates = complete.replace(/G([0-4]) (PASS|HOLD)/gu, `G$1 ${dash} $2`);
-    assert.deepEqual(planningArtifactGaps(typographicDashGates, true), []);
+    assert.deepEqual(planningArtifactGaps(typographicDashGates, true, serviceCatalog), []);
   }
   const compactRubricSection = complete.replace("실현 가능성", "실현가능성");
-  assert.deepEqual(planningArtifactGaps(compactRubricSection, true), []);
+  assert.deepEqual(planningArtifactGaps(compactRubricSection, true, serviceCatalog), []);
   const missingNamedRubricItems = complete.replace("창의성 ", "").replace("도시 적용성", "");
-  assert.deepEqual(planningArtifactGaps(missingNamedRubricItems, true), [
+  assert.deepEqual(planningArtifactGaps(missingNamedRubricItems, true, serviceCatalog), [
     "공식 평가기준 대응: 창의성·독창성",
     "공식 평가기준 대응: 국가시범도시 적용성",
   ]);
   const genericRubricWords = complete.replace("창의성 ", "")
     .replace("시민 필요성", "사업 필요성")
     .replace("도시 적용성", "기존 서비스 적용성");
-  assert.deepEqual(planningArtifactGaps(genericRubricWords, true), [
+  assert.deepEqual(planningArtifactGaps(genericRubricWords, true, serviceCatalog), [
     "공식 평가기준 대응: 창의성·독창성",
     "공식 평가기준 대응: 시민 체감도·필요성",
     "공식 평가기준 대응: 국가시범도시 적용성",
   ]);
-  const serviceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
-  assert.ok(planningArtifactGaps(complete, true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
-  const exactService = complete.replace("봇 추천 공식 서비스 6-2 AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스, 세종. 창업자 서비스·도시 최종 선택 대기.",
+  const otherServiceCatalog = [["4-4", "AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스", "부산"]] as const;
+  assert.ok(planningArtifactGaps(complete, true, otherServiceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
+  const exactService = complete.replace("공식 서비스 추천: 6-2 | AI 기반 돌봄·취약계층 맞춤형 통합 케어 서비스 | 적용 도시 추천: 세종\n봇 추천, 창업자 서비스·도시 최종 선택 대기.",
     "공식 서비스 추천: 4-4 | AI 기반 소각시설 유해물질 확산 예측 및 대기환경 영향 관리 서비스 | 적용 도시 추천: 부산\n봇 추천, 창업자 확정 대기.");
-  assert.deepEqual(planningArtifactGaps(exactService, true, serviceCatalog), []);
-  assert.ok(planningArtifactGaps(`${exactService}\n자체 점수: 90점`, true, serviceCatalog).includes("기획서 본문에서 내부 점수표 삭제"));
-  assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, serviceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
+  assert.deepEqual(planningArtifactGaps(exactService, true, otherServiceCatalog), []);
+  assert.ok(planningArtifactGaps(`${exactService}\n자체 점수: 90점`, true, otherServiceCatalog).includes("기획서 본문에서 내부 점수표 삭제"));
+  assert.ok(planningArtifactGaps(exactService.replace("적용 도시 추천: 부산", "적용 도시 추천: 세종"), true, otherServiceCatalog).includes("공식 17개 서비스 중 정확한 번호·정식 명칭·허용 도시 추천"));
 });
 
 test("planning fails closed when citation repair still has no research-backed public source", async () => {
@@ -926,6 +940,19 @@ test("author and peer scores preserve the official contest weights and link scor
   assert.equal(resolvePlanningRubric(research, true, "https://smartcity-ai.kr/untrusted-page").verified, false);
   const unsafeRubric = research.replaceAll("https://smartcity-ai.kr/notice", "https://foo..com/notice");
   assert.equal(resolvePlanningRubric(unsafeRubric, true, "https://foo..com/notice").verified, false);
+});
+
+test("unverified internal rubric accepts explicit text evidence without pretending it is an official citation", () => {
+  const criteria = [
+    { name: "문제 적합성", weight: 50, description: "문제와 해결의 적합성" },
+    { name: "실현 가능성", weight: 50, description: "제안된 범위의 현실성" },
+  ];
+  const planMarkdown = `가설로 표시한 문제와 검증 계획입니다.\n${"미확인 사실은 창작하지 않고 실험으로 확인합니다. ".repeat(8)}`;
+  const scored = criteria.map((item) => ({ ...item, score: 60, evidence: "본문의 제안과 미확인 가정을 비교한 내부 보조 평가 근거" }));
+
+  assert.equal(parsePlanAuthorOutput(JSON.stringify({ planMarkdown, criteria: scored }), criteria, "", false, false).criteria.length, 2);
+  assert.equal(parsePeerPlanReview(JSON.stringify({ criteria: scored, feedback: ["실험 표본 기준을 명시함"], blockingIssues: [] }),
+    criteria, planMarkdown, "", false, true, false).criteria.length, 2);
 });
 
 test("the same integrated final plan is presented to both bots for approval", () => {
