@@ -4,7 +4,7 @@
 
 폼 제출 엔진은 TypeScript `Playwright`를 기준으로 하고, 일반 코드가 양식 구조 확인·필드 입력·되읽기·digest 검증을 결정적으로 수행한다. 의미가 불명확한 새 화면은 AI가 필드 후보를 제안할 수 있지만, 처음부터 AI가 클릭을 자유 실행하게 하지는 않는다. 현재 PoC는 로컬 파일 모의 양식만 허용하며 제출 기능이 없다.
 
-기존 `apps/browser-extension`은 사용자가 명시한 현재 탭에서 선택 내용을 읽어 공고 후보를 GUINYOON에 전달하는 MV3 확장이다. 이는 유지한다. 실제 제출에서 로그인 세션이 필요한 경우는 나중에 별도 로컬 브라우저 연결/승인 표면을 PoC하고, 제한된 origin·탭·필드 mapping 및 human gate가 검증된 뒤에만 연결한다.
+기존 `apps/browser-extension`은 공고 후보를 GUINYOON에 전달하는 MV3 확장이다. 2026-12-15부터 별도의 사용자가 누르는 버튼으로 현재 탭 양식 구조를 bounded read-only로 표시한다. 입력값·name/id·비밀번호·쿠키·URL path/query·파일 내용을 읽거나 저장·전송하지 않고, 파일 accept/multiple만 보며 크기/개수 제한은 추정하지 않는다. 이는 신청 입력 기능이 아니다. 실제 제출에서 로그인 세션이 필요한 경우는 나중에 별도 로컬 브라우저 연결/승인 표면을 PoC하고, 제한된 origin·탭·필드 mapping 및 human gate가 검증된 뒤에만 연결한다.
 
 ## 구현 비교
 
@@ -31,7 +31,7 @@
 - Playwright route에서 `file:` 이외 요청을 막는다. 사용자 제공 fixture에서 관찰된 외부 요청은 0건이다.
 - 승인 digest가 달라졌으면 거부한다. 실제 제출 옵션은 `mock_submission_disabled`로 막힌다.
 
-2026-12-14 로컬 실행 결과: 사용자 제공 `mock_form.html` + `city_forecast.json`에서 19개 텍스트/선택/사례값을 입력하고 되읽기 통과, 로컬 파일 origin, 외부 네트워크 차단 0회, 제출 0회, 결과 `ready_for_human_review`. 파일 input은 `.pdf,.png,.jpg`를 허용하고 optional로 보였으나, HTML에는 byte limit이 없어 JSON의 25 MB 설정과 맞는지 검증되지 않았다. 실제 화면 규칙·자격·법정 동의 완료로 간주하지 않는다. 제공된 `validate_fixture.py`도 6/6 통과했다.
+2026-12-15 로컬 실행 결과: 사용자 제공 `mock_form.html` + `city_forecast.json`에서 19개 텍스트/선택/사례값을 입력하고 되읽기 통과, 로컬 파일 origin, 외부 네트워크 차단 0회, 제출 0회, 결과 `ready_for_human_review`. 파일 input은 `.pdf,.png,.jpg`를 허용하고 optional로 보였으나, HTML에는 byte limit이 없어 JSON의 25 MB 설정과 맞는지 검증되지 않았다. 실제 화면 규칙·자격·법정 동의 완료로 간주하지 않는다. 제공된 `validate_fixture.py`도 6/6 통과했다. 브라우저 실행기 테스트는 4/4 통과했고 조건부 필수 파일은 사람에게 넘겼다.
 
 재현 명령(사용자 Downloads의 private/local fixture가 있어야 함):
 
@@ -51,3 +51,10 @@ npm run poc:mock --workspace apps/contest-browser-agent -- "C:\Users\user\Downlo
 6. 최종 제출은 승인된 실사이트 form map을 적용한 후 별도 명시 승인을 받은 때만 설계한다. 로그인/MFA/CAPTCHA/법적 진술·약관 동의는 사람에게 넘긴다. 제출 후 receipt 증거를 가져오기 전에는 미제출/unknown을 유지하고 timeout 후 자동 재제출하지 않는다.
 
 따라서 이번 PoC는 자동입력·로컬 검증이 가능한지 확인한 것이고, 공식 사이트 로그인 연동·제출·접수증 확보나 공모전 자동화 전체 완료를 입증하지 않는다.
+
+## 오픈소스 보안·운영 재검토 (2026-12-15)
+
+- **Playwright MCP는 보안 경계가 아니다.** `--allowed-origins` 같은 MCP 제한만으로 redirect·페이지 유도·도구 권한을 차단한다고 간주하지 않는다. MCP는 화면 탐색/의미 해석 보조로만 검토하고, 실제 값 입력·첨부·되읽기는 별도 allowlist와 digest 검증을 갖춘 결정적 로컬 Playwright 코드가 맡는다. 서버를 쓸 때는 loopback 바인딩을 유지한다. [Playwright MCP 보안 및 옵션](https://github.com/microsoft/playwright-mcp), [설정](https://playwright.dev/mcp/configuration/options)
+- **Playwright 공식 브라우저 확장은 개인 로그인 프로필의 기본 연결 방식으로 채택하지 않는다.** 공식 안내는 브라우저 단위 cookie 접근 등 브라우저-wide 데이터를 읽을 수 있음을 설명한다. 사용자가 탭을 지정했다는 점만으로 이 권한이 줄지 않으므로, 기존 GUINYOON `activeTab` 확장을 제한된 폼 구조 관찰자로 유지한다. [공식 확장 README](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md)
+- **비용·실행환경:** Playwright 자체는 Apache-2.0이고 로컬 사용료가 없지만, 브라우저 바이너리·저장·업데이트 비용은 남는다. Stagehand는 MIT·TypeScript이며 호출당 모델 비용과 선택적인 Browserbase 호스팅 비용이 추가될 수 있다. Browser Use는 MIT·Python 기반이며 저장소가 기재한 hosted browser 가격은 browser-hour 기준이고 모델 비용과 분리된다. Nanobrowser는 Apache-2.0 확장으로 UX 참고에 한정한다. 이 가격·버전은 2026-12-15 확인값이므로 운영 전 공급자 요금과 저장소 릴리스를 재확인한다. [Stagehand 가격](https://www.browserbase.com/pricing), [Browser Use 저장소/Cloud 가격](https://github.com/browser-use/browser-use), [Nanobrowser v0.3.0](https://github.com/nanobrowser/nanobrowser/releases/tag/v0.3.0)
+- **현재 증거의 경계:** Playwright 로컬 mock 실행은 실브라우저 엔진의 입력·readback을 입증하지만, Chrome/Edge에 MV3 확장을 설치해 실제 UI를 누르는 검증은 하지 않았다. 확장 UI PoC는 fake-Chrome 테스트만 통과했다. 실제 공모전 포털 입력, 로그인 세션, 사람 승인 화면, 첨부 크기/개수 해석, 접수증 수집은 미구현/미검증이다.
