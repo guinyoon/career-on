@@ -22,6 +22,8 @@
 
 **개발 순서:** [20개 단원 개발 커리큘럼](../curriculum/README.md) — 87개 작업, 실행 runbook, 역할별 prompt, 기계 판독용 계획. 검토안 승인 후 기존 원장에 매핑한다.
 
+**초기 개발 우선순위:** [MVP FIRST](../curriculum/MVP-FIRST.md) — 전체 핵심 업무를 먼저 연결하고 실제 사용 후 고도화. 87개 CU는 상세 완성 기준으로 유지.
+
 ## 규범 관계
 - 제품 목표/범위: 이 검토안 승인 후 01을 단일 기준으로 삼고 GUINYOON-MAP/AGENTS/PLAN/CODEX/handbook의 현행 지시를 정합화한다. 과거 원문은 이력으로 보존한다.
 - 상태 원본: 기존 docs/program/feature-list.json. 새 작업 ID는 승인 후 조율자가 등록한다. 이 브랜치에서 done/acceptance를 수정하지 않는다.
