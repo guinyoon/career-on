@@ -20,6 +20,20 @@ const contest = (overrides: Partial<ResearchContest> = {}): ResearchContest => (
   title: "공공 데이터 활용 공모전", url: "https://listing.example/contest/1", sources: ["씽굿"],
   field: "AI 아이디어", deadlineDate: "2027-01-20", attachments: [], ...overrides,
 });
+function validDossier(item: ResearchContest, prompt: unknown): string {
+  const digest = /Lead revision SHA-256: ([a-f0-9]{64})/u.exec(String(prompt))?.[1];
+  assert.ok(digest);
+  const notice = "https://organizer.example/notice";
+  const application = "https://organizer.example/apply";
+  const citation = (url: string, sourceType: string) => ({ url, sourceType, section: "공식 자료" });
+  const unknown = (citations: ReturnType<typeof citation>[] = []) => ({ status: "unknown", value: null, citations });
+  return JSON.stringify({ schemaVersion: 1, revisionDigest: digest, outcome: "needs_review", title: item.title, organizer: null,
+    officialNoticeUrl: notice, applicationUrl: application,
+    facts: { eligibility: unknown(), deadline: unknown([citation(notice, "official_notice")]), rubric: unknown(),
+      deliverables: unknown([citation(application, "official_application")]), specifications: unknown() },
+    scope: { decision: "needs_review", rationale: "공식 자료 추가 확인 필요", citations: [citation(notice, "official_notice")] },
+    unknowns: ["참가 자격 확인 필요", "마감 확인 필요", "제출 규격 확인 필요"] });
+}
 
 test("outbox creates one durable official-research task for a new candidate and dedupes polling", () => {
   const f = fixture();
@@ -73,6 +87,30 @@ test("outbox rejects non-HTTPS listing URLs and survives process restart", () =>
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("opening a legacy outbox adds the validation status column without resetting its rows", () => {
+  const dir = mkdtempSync(join(tmpdir(), "contest-research-legacy-outbox-"));
+  const database = join(dir, "outbox.sqlite");
+  const tasks = new SQLiteRoleTaskLedger(join(dir, "tasks.sqlite"));
+  try {
+    const legacy = new DatabaseSync(database);
+    legacy.exec(`CREATE TABLE contest_research_outbox (
+      id TEXT PRIMARY KEY, candidate_key TEXT NOT NULL, revision_digest TEXT NOT NULL, snapshot TEXT NOT NULL,
+      state TEXT NOT NULL, role_task_id TEXT, attempts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL, UNIQUE(candidate_key, revision_digest));
+      INSERT INTO contest_research_outbox(id,candidate_key,revision_digest,snapshot,state,created_at,updated_at)
+      VALUES('legacy','candidate','digest','{}','completed',1,1);`);
+    legacy.close();
+    const outbox = new ContestResearchOutbox(database, tasks);
+    try {
+      const columns = new DatabaseSync(database, { readOnly: true });
+      try {
+        assert.ok((columns.prepare("PRAGMA table_info(contest_research_outbox)").all() as Array<{ name: string }>).some((column) => column.name === "failure_code"));
+        assert.equal((columns.prepare("SELECT state FROM contest_research_outbox WHERE id='legacy'").get() as { state: string }).state, "completed");
+      } finally { columns.close(); }
+    } finally { outbox.close(); }
+  } finally { tasks.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("outbox enforces active-task capacity and reconsiders an unrecorded deferred lead", () => {
   const f = fixture();
   try {
@@ -84,7 +122,7 @@ test("outbox enforces active-task capacity and reconsiders an unrecorded deferre
       { observed: 1, enqueued: 1, deferred: 1 });
     const task = f.roleTasks.claimNext("iseol", "fixture-worker", base + 1, 60_000)!;
     f.roleTasks.settle({ id: task.id, role: task.role, workerId: "fixture-worker", leaseToken: task.leaseToken,
-      state: "completed", now: base + 2, result: { text: "official sources checked" } });
+      state: "completed", now: base + 2, result: { text: validDossier(first, task.payload.prompt) } });
     assert.deepEqual(f.outbox.observe([second], { ownerId, now: base + 3_600_001, maxPerHour: 1, maxPending: 1 }),
       { observed: 1, enqueued: 1, deferred: 0 });
   } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
@@ -99,10 +137,10 @@ test("completed source research is revision-bound, shared, and expires after sev
     f.outbox.observe([original], { ownerId, now });
     const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const completed = f.roleTasks.settle({ id: lease.id, role: lease.role, workerId: "fixture-worker", leaseToken: lease.leaseToken,
-      state: "completed", now: now + 2, result: { model: "fixture", text: "공식 공고 URL: https://host.example/notice?auth_token=private-secret · 자격 확인 필요" } });
+      state: "completed", now: now + 2, result: { model: "fixture", text: validDossier(original, lease.payload.prompt) } });
     assert.equal(f.outbox.acceptTaskResult(completed), true);
     const dossier = f.outbox.getStatus(original.url, now + 3)?.dossier;
-    assert.match(dossier?.text ?? "", /공식 공고 URL/u);
+    assert.match(dossier?.text ?? "", /officialNoticeUrl/u);
     assert.doesNotMatch(dossier?.text ?? "", /private-secret|auth_token/u);
     assert.match(dossier?.revisionDigest ?? "", /^[a-f0-9]{64}$/u);
     assert.equal(f.outbox.getStatus(original.url, now + 7 * 24 * 60 * 60 * 1000 + 3)?.dossier, undefined);
@@ -194,7 +232,35 @@ test("only one explicit retry is allowed for known failed tasks; uncertain tasks
     assert.notEqual(second.id, first.id);
     assert.equal(f.outbox.retryKnownFailure({ url: item.url, revisionDigest: digest, ownerId, now: now + 6 }), "not_retryable");
     f.roleTasks.settle({ id: second.id, role: second.role, workerId: "fixture-worker", leaseToken: second.leaseToken,
-      state: "completed", now: now + 7, result: { text: "result" } });
+      state: "completed", now: now + 7, result: { text: validDossier(item, second.payload.prompt) } });
+  } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
+});
+
+test("invalid completed output becomes a failed result and receives one bounded correction retry", () => {
+  const f = fixture();
+  try {
+    const now = 1_800_000_000_000;
+    const item = contest();
+    const ownerId = "owner-12345678901234567";
+    f.outbox.observe([item], { ownerId, now });
+    const first = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
+    const malformed = f.roleTasks.settle({ id: first.id, role: first.role, workerId: "fixture-worker", leaseToken: first.leaseToken,
+      state: "completed", now: now + 2, result: { text: "Research finished, but no structured object." } });
+    assert.equal(f.outbox.acceptTaskResult(malformed), true);
+    assert.equal(f.outbox.getStatus(item.url, now + 3)?.state, "failed");
+    assert.equal(f.outbox.getStatus(item.url, now + 3)?.dossier, undefined);
+
+    const retry = f.outbox.observe([item], { ownerId, now: now + 3_600_003 });
+    assert.deepEqual(retry, { observed: 0, enqueued: 1, deferred: 0 });
+    const second = f.roleTasks.claimNext("iseol", "fixture-worker", now + 3_600_004, 60_000)!;
+    assert.notEqual(second.id, first.id);
+    assert.match(String(second.payload.prompt), /structural validation \(malformed_json\)/u);
+    const corrected = f.roleTasks.settle({ id: second.id, role: second.role, workerId: "fixture-worker", leaseToken: second.leaseToken,
+      state: "completed", now: now + 3_600_005, result: { text: validDossier(item, second.payload.prompt) } });
+    assert.equal(f.outbox.acceptTaskResult(corrected), true);
+    assert.equal(f.outbox.getStatus(item.url, now + 3_600_006)?.state, "completed");
+
+    assert.deepEqual(f.outbox.observe([item], { ownerId, now: now + 7_200_010 }), { observed: 0, enqueued: 0, deferred: 0 });
   } finally { f.outbox.close(); f.roleTasks.close(); rmSync(f.dir, { recursive: true, force: true }); }
 });
 
@@ -222,7 +288,7 @@ test("the same shared dossier is supplied as untrusted evidence to both independ
     f.outbox.observe([item], { ownerId: "owner-12345678901234567", now });
     const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const completed = f.roleTasks.settle({ id: lease.id, role: lease.role, workerId: "fixture-worker", leaseToken: lease.leaseToken,
-      state: "completed", now: now + 2, result: { model: "fixture", text: "공식 공고 URL: https://host.example/notice" } });
+      state: "completed", now: now + 2, result: { model: "fixture", text: validDossier(item, lease.payload.prompt) } });
     f.outbox.acceptTaskResult(completed);
     const requests: Array<{ persona: string; text: string }> = [];
     const handlers = createProjectWorkflowHandlers({
@@ -235,7 +301,7 @@ test("the same shared dossier is supplied as untrusted evidence to both independ
     await handlers.research!(workflow, new AbortController().signal);
     assert.deepEqual(requests.map((request) => request.persona).sort(), ["guinyoon", "iseol"]);
     for (const request of requests) {
-      assert.match(request.text, /공식 공고 URL/u);
+      assert.match(request.text, /officialNoticeUrl/u);
       assert.match(request.text, /신뢰되지 않은 참고 자료/u);
       assert.match(request.text, /원문을 독립적으로 열어/u);
     }
@@ -250,7 +316,7 @@ test("dossier identity matches workflow source URL when it differs from the coll
     f.outbox.observe([item], { ownerId: "owner-12345678901234567", now });
     const task = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const completed = f.roleTasks.settle({ id: task.id, role: task.role, workerId: "fixture-worker", leaseToken: task.leaseToken,
-      state: "completed", now: now + 2, result: { text: "official source dossier" } });
+      state: "completed", now: now + 2, result: { text: validDossier(item, task.payload.prompt) } });
     f.outbox.acceptTaskResult(completed);
     assert.equal(f.outbox.getStatus(item.homepage!, now + 3)?.state, "completed");
     assert.equal(f.outbox.getStatus(item.url, now + 3)?.dossier?.revisionDigest, f.outbox.getStatus(item.homepage!, now + 3)?.dossier?.revisionDigest);
@@ -266,7 +332,7 @@ test("when the official URL changes, old and new URL lookups both suppress the f
     f.outbox.observe([first], { ownerId, now });
     const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const completed = f.roleTasks.settle({ id: lease.id, role: lease.role, workerId: "fixture-worker", leaseToken: lease.leaseToken,
-      state: "completed", now: now + 2, result: { text: "old notice evidence" } });
+      state: "completed", now: now + 2, result: { text: validDossier(first, lease.payload.prompt) } });
     f.outbox.acceptTaskResult(completed);
     assert.ok(f.outbox.getStatus(first.homepage!, now + 3)?.dossier);
     const revised = contest({ ...first, homepage: "https://organizer.example/notice-current", title: "Updated contest title" });
@@ -285,7 +351,7 @@ test("a changed listing revision suppresses the old dossier even when queue capa
     f.outbox.observe([item], { ownerId, now });
     const lease = f.roleTasks.claimNext("iseol", "fixture-worker", now + 1, 60_000)!;
     const completed = f.roleTasks.settle({ id: lease.id, role: lease.role, workerId: "fixture-worker", leaseToken: lease.leaseToken,
-      state: "completed", now: now + 2, result: { text: "old official source dossier" } });
+      state: "completed", now: now + 2, result: { text: validDossier(item, lease.payload.prompt) } });
     f.outbox.acceptTaskResult(completed);
     const revised = contest({ ...item, title: "새 공고 제목", submissionDetails: "수정 양식" });
     f.outbox.observe([revised], { ownerId, now: now + 3, maxPending: 1, maxPerHour: 1 });
