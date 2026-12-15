@@ -1,3 +1,10 @@
+### 2026-12-15 · 수동 공모전 동기화 중복 크롤링 제거 · PR #138 배포 및 Discord 실검증
+
+- [구현] `/contest sync`가 설정 채널마다 전체 출처를 다시 수집하던 동작을 한 번의 수집 결과 재사용으로 바꿨다. 같은 서버에서 진행 중인 동기화의 중복 실행은 거부하고, 사용자에게 즉시 진행 응답을 보낸 뒤 동일 interaction을 최종 결과로 갱신한다.
+- [검증] 집중 회귀 5/5, Discord typecheck/build, GitHub CI `verify`와 diff 검사를 통과했다. PR #138은 `555d81c79a5962e39b68527a1608e243680eea09`로 `develop`에 병합됐다.
+- [운영] Iseol release `/home/ubuntu/iseol-bot-release-555d81c-20261215`로 배포했다. PM2 `iseol-bot` online, restart 0, 새 release cwd 및 기존 `.env`/`data` symlink 유지 확인. Discord 테스트 서버에서 배포 후 `/contest sync` 실행 결과: 설정 채널 2개, 새 게시 0개, 실패 0개. 이미 등록된 카드 중복 없이 실행이 종료됐고 진행 응답이 최종 결과로 갱신됐다.
+- [한계] 이 결과는 동기화 UX와 채널별 재수집 중복 제거의 실환경 검증이지 후보 수집 품질이나 두 봇의 동일 digest 최종 승인 검증은 아니다. 운영 로그에는 링커리어 상세 조회 실패가 계속 보여 해당 항목은 정상 수집됐다고 간주하지 않는다. 구인윤 서버의 동일 release 반영 및 양쪽 승인 확인도 남아 BOT-03은 `in_progress`다. 외부 공모전 제출·공개 게시·Gmail 발송은 하지 않았다.
+
 ### 2026-12-15 · 관리자 공고 재수집 명령 배포
 
 - PR #136 (`011c0c6`) CI `verify` 통과 후 `develop` merge commit `ebd0e8d`로 병합. `/contest sync`는 현재 서버의 설정 피드를 재조회하고, GUINYOON 범위·접수 중 공고만 기존 중복 방지 경로로 추가하며 부분 실패를 비공개 응답에 표시한다.
