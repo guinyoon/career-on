@@ -1,3 +1,11 @@
+### 2026-12-15 · BOT-03 outbox 재검증 배포 및 Discord UI 동기화 검증
+
+- [배포] PR #144의 research outbox 검증·제한 재시도 변경(`b80eb2b`)을 이설 서버 release `/home/ubuntu/iseol-bot-release-b80eb2b-20261215`에 적용했다. PM2 `iseol-bot`은 해당 release의 `dist/index.js`에서 online, restart 0이다. 기존 `.env`와 `data`는 외부 경로로 유지했다.
+- [DB] `contest-research-outbox.sqlite` 읽기 전용 검사에서 `PRAGMA quick_check=ok`; 상태는 completed 12, malformed_json 실패 5, queued 2, uncertain 1이다. 따라서 이전에 `completed`로 남아 있던 잘못된 결과가 실패로 격리된 것은 확인했지만, 수정 요청 이후 새로 유효해진 결과나 재시도 완료는 아직 확인되지 않았다.
+- [Discord UI 실테스트 · 2026-12-15 14:13 KST] 테스트 서버 `#📢・전체-공모전`에서 `/contest sync`를 직접 실행했다. Discord 응답은 설정 채널 2개, 새 게시 0개, 채널 실패 0개, 불완전 출처 2개(위비티·링커리어)였다. 테스트 서버에서 수행했으며 새 카드 게시, 실제 공고 카드의 `기획 시작`, 프로젝트 생성, 두 봇의 동일 digest 최종 승인까지 이어지지는 않았다.
+- [한계/다음 확인] 현재 수집에서 새 후보가 없고 두 출처가 불완전하므로 후보 검증→조사 outbox→기획 워크플로의 실데이터 E2E는 미완료다. Guinyoon 서버는 별도 프로세스로 online이나 같은 digest에 대한 양 역할의 실제 작업·승인 증거는 없다. Discord 동기화 응답만으로 공고 수집의 완전성이나 두 봇 승인을 주장하지 않는다.
+- [외부 효과] 이 실행은 테스트 서버의 수동 수집 명령만 수행했다. 새 카드 공개 게시, Gmail 발송, 공식 공모전 제출, 약관 동의는 없었다. BOT-03은 `in_progress` 유지.
+
 ### 2026-12-15 · 구인윤 작업 중계 실환경 재확인 · 9366ad2 배포
 
 - [배포] 구인윤 서버 `guinyoon-bot`을 승인된 `9366ad2` 빌드로 전환했다. PM2 online, script/cwd가 새 release를 가리키며 기존 `.env`·`data` symlink를 유지한다. 서버에서 `npm ci`(audit 취약점 0), typecheck, build, 집중 회귀 10/10을 확인했다. `/guinyoon status` 명령을 등록했고 Discord 상호작용에서 봇 온라인 응답을 확인했다.
