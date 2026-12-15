@@ -1,4 +1,16 @@
-### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
+### 2026-12-15 · 관리자 공고 재수집 명령 배포
+
+- PR #136 (`011c0c6`) CI `verify` 통과 후 `develop` merge commit `ebd0e8d`로 병합. `/contest sync`는 현재 서버의 설정 피드를 재조회하고, GUINYOON 범위·접수 중 공고만 기존 중복 방지 경로로 추가하며 부분 실패를 비공개 응답에 표시한다.
+- 이설 서버에 `ebd0e8d` release를 분리 배포했다. `npm ci` 취약점 0, `contest-manual-sync` 회귀 4/4, typecheck/build/doctor 통과. PM2 `iseol-bot` online, 새 release 경로, 재시작 0. `register:prod`로 전역 명령 11개 등록과 구 길드 명령 정리 확인. 구인윤 런타임은 변경하지 않았다.
+- 서버에서 앱 패키지 단독 전체 테스트는 601개 중 592 통과·9 실패했다. 실패 원인은 저장소 루트 통합 테스트 의존 파일을 단독 패키지 release에 함께 포함하지 않은 점으로 확인 중이다. 전체 저장소 GitHub CI `verify`는 통과했으며 대상 기능 4/4와 배포 빌드 검증은 통과했다.
+- Discord에서 `/contest sync` 실수집 결과와 예전 공모전 카테고리 정리는 아직 확인하지 못했다. 공식 접수·공개 게시·Gmail 발송은 하지 않았다. BOT-03은 `in_progress` 유지.
+
+### 2026-12-15 · 관리자 공고 재수집 명령 배포
+
+- PR #136 (`011c0c6`) CI `verify` 통과 후 `develop` merge commit `ebd0e8d`로 병합. `/contest sync`는 현재 서버의 설정 피드를 재조회하고, GUINYOON 범위·접수 중 공고만 기존 중복 방지 경로로 추가하며 부분 실패를 비공개 응답에 표시한다.
+- 이설 서버에 `ebd0e8d` release를 분리 배포했다. `npm ci` 취약점 0, `contest-manual-sync` 회귀 4/4, typecheck/build/doctor 통과. PM2 `iseol-bot` online, 새 release 경로, 재시작 0. `register:prod`로 전역 명령 11개 등록과 구 길드 명령 정리 확인. 구인윤 런타임은 변경하지 않았다.
+- 서버에서 앱 패키지 단독 전체 테스트는 601개 중 592 통과·9 실패했다. 실패 원인은 저장소 루트 통합 테스트 의존 파일을 단독 패키지 release에 함께 포함하지 않은 점으로 확인 중이다. 전체 저장소 GitHub CI `verify`는 통과했으며 대상 기능 4/4와 배포 빌드 검증은 통과했다.
+- Discord에서 `/contest sync` 실수집 결과와 예전 공모전 카테고리 정리는 아직 확인하지 못했다. 공식 접수·공개 게시·Gmail 발송은 하지 않았다. BOT-03은 `in_progress` 유지.### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
 
 - [피드 조사 연동 · 로컬 후보] collector·backend ledger·Gmail·대상별 피드·전체 재게시·수동 추가의 공통 피드 경로에 구조화 조사 outbox gate를 연결했다. 현재 revision digest, KST canonical 마감, 자격/제출물/범위 조건을 만족한 조사 결과만 노출하고, 설정이 없거나 enqueue/resolver 오류·stale digest·불확실 사항이 있으면 모든 원문 후보를 보류한다. 조사 완료 시 피드를 즉시 갱신하고 기존 카드를 source identity로 수정한다. 모든 기획 버튼은 현재 dossier와 카드 digest가 일치할 때만 시작한다. 모델이 보고한 주최기관은 확인된 host로 기록하지 않는다.
 - [입력·중복·표시] Gmail 후보를 게시 전에 durable outbox에 기록하고 공유 피드로 재진입시킨다. 재시작 시 이메일 후보는 현재 프롬프트 revision으로 다시 관찰한다. 이전 prompt digest 및 낡은 listing URL 별칭의 dossier 재사용도 차단한다. 공고 URL과 접수 URL은 각각 카드 필드/버튼으로 분리하고 긴 조사 텍스트에 접수 링크가 잘리지 않게 우선 배치한다. 512자를 넘는 URL은 Discord link button에서 빼되 카드 링크 필드에는 남긴다.
