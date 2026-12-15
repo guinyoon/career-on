@@ -1,4 +1,4 @@
-import { ChatInputCommandInteraction, EmbedBuilder, SlashCommandBuilder } from "discord.js";
+import { ChatInputCommandInteraction, EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { handleContestCommand as handleLegacyContestCommand } from "./contest.js";
 import {
   createContestAudienceFeed,
@@ -13,6 +13,7 @@ import {
 } from "../services/contest-feed.js";
 import { gmailContestIntakeStatus } from "../services/gmail-contest-intake.js";
 import { repostAllContests } from "../services/contest-repost-all.js";
+import { syncConfiguredContestFeedsForGuild } from "../services/contest-manual-sync.js";
 import { resolveContestDeadline } from "../services/contest-time.js";
 import { fetchPreparationPreview } from "../services/preparation-preview.js";
 import {
@@ -48,6 +49,9 @@ export const contestCommandV2 = new SlashCommandBuilder()
       .setName("all")
       .setDescription("현재 진행 중인 공모전을 전부 다시 게시")
       .setRequired(true)))
+  .addSubcommand((subcommand) => subcommand
+    .setName("sync")
+    .setDescription("이 서버의 설정된 공모전 채널을 지금 다시 수집해 누락된 공고를 반영합니다."))
   .addSubcommand((subcommand) => subcommand
     .setName("prep-plan")
     .setDescription("확정 마감에서 역산한 준비 일정을 나에게만 보여줍니다.")
@@ -142,6 +146,37 @@ export async function handleContestCommandV2(
       ephemeral: true,
       allowedMentions: { parse: [] },
     });
+    return;
+  }
+
+  if (subcommand === "sync") {
+    if (!interaction.inGuild() || !interaction.guild) {
+      await interaction.reply({ content: "서버 안에서만 사용할 수 있습니다.", ephemeral: true });
+      return;
+    }
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+      await interaction.reply({ content: "공모전 전체 재수집은 서버 관리 권한이 필요합니다.", ephemeral: true });
+      return;
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const result = await syncConfiguredContestFeedsForGuild(interaction.client, interaction.guild.id);
+      if (result.channelCount === 0) {
+        await interaction.editReply("이 서버에 설정된 공모전 채널이 없습니다. 먼저 `/contest setup` 또는 `/contest filter`를 실행해주세요.");
+        return;
+      }
+
+      const failedCount = result.failures.length;
+      const state = failedCount === 0 ? "✅ 재수집 완료" : "⚠️ 일부 채널 재수집 실패";
+      await interaction.editReply(
+        `${state}\n설정 채널 **${result.channelCount}개** 확인 · 새로 게시 **${result.postedCount}개** · 실패 **${failedCount}개**\n` +
+        "현재 수집 가능한 진행 중 공고를 다시 확인했습니다. 이미 등록된 카드는 중복 게시하지 않습니다. 지난 공고와 게임·음악 분야는 포함하지 않습니다." +
+        (failedCount > 0 ? "\n오류 종류: " + result.failures.map((failure) => `\`${failure}\``).join(", ") : ""),
+      );
+    } catch {
+      await interaction.editReply("❌ 공모전 재수집을 시작하지 못했습니다. 오류 상세는 비밀값을 제외한 서버 로그를 확인해주세요.");
+    }
     return;
   }
 
