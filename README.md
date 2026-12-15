@@ -1,5 +1,7 @@
 # Career On — GUINYOON Enterprise
 
+> **제품 청사진 검토안 (2026-12-15):** [GUINYOON 전체 제품·개발 명세](docs/blueprint/README.md)에서 최종 목표, 화면, 데이터 구조, 두 봇, Figma·Notion·GitHub, 외주, 개인 커리어, 브라우저, 테스트 및 단계별 구현 계획을 확인할 수 있다. 이 브랜치는 검토안이며 기존 승인·보안·개발 규칙을 변경하지 않는다. 승인 전 현행 문서와 원장을 임의로 대체하지 않는다.
+
 > **최종 인수인계 기준:** 2026-12-01 (KST)
 > **통합 프로그램(제브리스·구인윤·이설) 진행 기준:** [`docs/program/`](docs/program/README.md) — 인수인계, 아키텍처, 작업 규칙, 작업 목록. 통합 작업 줄기는 `develop` 브랜치다.
 > **기존 V1 작업 브랜치:** feat/v1-development-execution
