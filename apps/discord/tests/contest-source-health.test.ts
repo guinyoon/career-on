@@ -133,3 +133,34 @@ test("detail error diagnostics retain only a safe HTTP status code", async (t) =
   assert.equal(warnings.some((line) => line.includes("private response body")), false);
   assert.equal(warnings.some((line) => line.includes("ix=41")), false);
 });
+
+test("opens a per-source detail circuit after server throttling and preserves unverified listings", async (t) => {
+  const warnings: string[] = [];
+  let detailRequests = 0;
+  t.mock.method(console, "warn", (...args: unknown[]) => { warnings.push(args.join(" ")); });
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== "linkareer.com") return new Response("<html></html>");
+    if (url.pathname.startsWith("/activity/")) {
+      detailRequests += 1;
+      return new Response("rate limited", { status: 429 });
+    }
+    if (url.searchParams.get("page") === "1") {
+      const links = Array.from({ length: 20 }, (_, index) => `<a href="/activity/${index + 1}">합성 SW 해커톤 ${index + 1}</a>`).join("");
+      return new Response(links);
+    }
+    return new Response("<html></html>");
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  const listings = run.candidates.filter((candidate) => candidate.source === "링커리어");
+  assert.equal(listings.length, 20);
+  assert.ok(listings.every((candidate) => candidate.detailStatus === "unavailable"));
+  assert.equal(detailRequests, 6, "the six in-flight requests are allowed; remaining detail requests stop after the first 429");
+  assert.deepEqual(run.partialSources.find((item) => item.source === "링커리어"), {
+    source: "링커리어", listComplete: true, detailFailures: 6,
+  });
+  assert.ok(warnings.includes("Contest detail lookup failed · source=링커리어 · count=6 · types=HTTP_429:6"));
+  assert.ok(warnings.includes("Contest detail circuit open · source=링커리어 · skipped=14 · reason=HTTP_429"));
+  assert.equal(warnings.some((line) => line.includes("rate limited") || line.includes("/activity/")), false);
+});

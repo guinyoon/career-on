@@ -36,6 +36,10 @@ function safeContestFetchErrorType(error: unknown): string {
   return safeErrorType(error);
 }
 
+function shouldOpenContestDetailCircuit(errorType: string): boolean {
+  return errorType === "TypeError" || errorType === "TimeoutError" || errorType === "AbortError" || /^HTTP_(?:403|429|5\d{2})$/u.test(errorType);
+}
+
 export type ContestAttachment = {
   name: string;
   url?: string;
@@ -569,13 +573,24 @@ async function loadSource(source: SourceDefinition, discovery: boolean) {
   const { candidates, listComplete, pagesFetched } = await collectSourceCandidates(source, discovery);
   const unique = [...new Map(candidates.map((candidate) => [candidate.url, candidate])).values()];
   const detailFailureTypes = new Map<string, number>();
+  const detailCircuit = { open: false, reason: "" };
+  let detailSkipped = 0;
 
   const details = await mapWithConcurrency(unique, DETAIL_CONCURRENCY, async (candidate) => {
+    if (detailCircuit.open) {
+      detailSkipped += 1;
+      return { title: candidate.title, url: candidate.url, sources: [candidate.source], field: "",
+        attachments: [], detailStatus: "unavailable" } satisfies Contest;
+    }
     try {
       return parseDetail(candidate, await fetchHtml(candidate.url, discovery), discovery);
     } catch (error) {
       const type = safeContestFetchErrorType(error);
       detailFailureTypes.set(type, (detailFailureTypes.get(type) ?? 0) + 1);
+      if (shouldOpenContestDetailCircuit(type)) {
+        detailCircuit.open = true;
+        detailCircuit.reason = type;
+      }
       if (!discovery) return null;
       return { title: candidate.title, url: candidate.url, sources: [candidate.source], field: "",
         attachments: [], detailStatus: "unavailable" } satisfies Contest;
@@ -584,6 +599,7 @@ async function loadSource(source: SourceDefinition, discovery: boolean) {
 
   const detailFailures = [...detailFailureTypes.values()].reduce((total, value) => total + value, 0);
   if (detailFailures > 0) console.warn(formatContestDetailFailureSummary(source.source, detailFailureTypes));
+  if (detailSkipped > 0) console.warn(`Contest detail circuit open · source=${source.source} · skipped=${detailSkipped} · reason=${detailCircuit.reason}`);
 
   return {
     listings: details.filter((contest): contest is Contest => contest !== null), listComplete, detailFailures,
