@@ -95,7 +95,8 @@ test("unrelated navigation and related-contest keywords do not change the parsed
 });
 
 test("a 503 on a later list page keeps earlier candidates and marks the list incomplete", async (t) => {
-  t.mock.method(console, "warn", () => {});
+  const warnings: string[] = [];
+  t.mock.method(console, "warn", (...args: unknown[]) => { warnings.push(args.join(" ")); });
   t.mock.method(globalThis, "fetch", async (input: string) => {
     const url = new URL(input);
     if (url.hostname !== "linkareer.com") return new Response("<html></html>");
@@ -111,4 +112,24 @@ test("a 503 on a later list page keeps earlier candidates and marks the list inc
   assert.equal(stat?.sourceHealth, "partial");
   assert.equal(stat?.pagesFetched, 1);
   assert.equal(stat?.listingsFound, 1);
+  assert.deepEqual(warnings, ["Contest list pagination incomplete · source=링커리어 · page=2 · error=HTTP_503"]);
+});
+
+test("detail error diagnostics retain only a safe HTTP status code", async (t) => {
+  const warnings: string[] = [];
+  t.mock.method(console, "warn", (...args: unknown[]) => { warnings.push(args.join(" ")); });
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const url = new URL(input);
+    if (url.hostname !== "www.wevity.com") return new Response("<html></html>");
+    if (url.searchParams.has("ix")) return new Response("private response body", { status: 429 });
+    if (url.searchParams.get("gp") === "1") return new Response('<a href="/?ix=41">합성 SW 공모전</a>');
+    return new Response("<html></html>");
+  });
+
+  const run = await collectOpportunityCandidateBatch();
+  assert.equal(run.partialSources.find((item) => item.source === "위비티")?.detailFailures, 1);
+  assert.equal(warnings.find((line) => line.includes("Contest detail lookup failed · source=위비티")),
+    "Contest detail lookup failed · source=위비티 · count=1 · types=HTTP_429:1");
+  assert.equal(warnings.some((line) => line.includes("private response body")), false);
+  assert.equal(warnings.some((line) => line.includes("ix=41")), false);
 });

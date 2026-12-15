@@ -25,6 +25,17 @@ export function formatContestDetailFailureSummary(
   return `Contest detail lookup failed · source=${source} · count=${count} · types=${entries.map(([type, value]) => `${type}:${value}`).join(",")}`;
 }
 
+/** Include only stable transport codes; never serialize an error message, URL, headers, or response body. */
+function safeContestFetchErrorType(error: unknown): string {
+  if (error instanceof Error) {
+    const status = error.message.match(/^HTTP ([1-5]\d{2})$/u)?.[1];
+    if (status) return `HTTP_${status}`;
+    if (error.name === "TimeoutError" || error.name === "AbortError") return error.name;
+    if (/^contest_[a-z0-9_]{1,64}$/u.test(error.message)) return error.message;
+  }
+  return safeErrorType(error);
+}
+
 export type ContestAttachment = {
   name: string;
   url?: string;
@@ -295,6 +306,7 @@ async function collectSourceCandidates(source: SourceDefinition, discovery: bool
       html = await fetchHtml(source.buildListUrl(page), discovery);
     } catch (error) {
       if (page === 1) throw error;
+      console.warn(`Contest list pagination incomplete · source=${source.source} · page=${page} · error=${safeContestFetchErrorType(error)}`);
       return { candidates: [...all.values()], listComplete: false, pagesFetched };
     }
     pagesFetched += 1;
@@ -562,7 +574,7 @@ async function loadSource(source: SourceDefinition, discovery: boolean) {
     try {
       return parseDetail(candidate, await fetchHtml(candidate.url, discovery), discovery);
     } catch (error) {
-      const type = safeErrorType(error);
+      const type = safeContestFetchErrorType(error);
       detailFailureTypes.set(type, (detailFailureTypes.get(type) ?? 0) + 1);
       if (!discovery) return null;
       return { title: candidate.title, url: candidate.url, sources: [candidate.source], field: "",
