@@ -15,6 +15,12 @@
 | [09-TOOL-ADOPTION](09-TOOL-ADOPTION.md) | 검증된 도구 선별, 라이선스, 자체 개발 기준 |
 | [10-DESIGN-ENGINE-ACCEPTANCE](10-DESIGN-ENGINE-ACCEPTANCE.md) | 실제 Figma native 제작·웹 구현·디자인 QA |
 | [11-INTEGRATION-PROOFS](11-INTEGRATION-PROOFS.md) | 도구별 실제 실행·산출물 검증 및 실패 대안 |
+| [12-SUBMISSION-ARCHIVE-NOTION](12-SUBMISSION-ARCHIVE-NOTION.md) | 지원·공모전 실제 제출 기록, Notion DB·자동 동기화 |
+| [13-SCREEN-SPEC](13-SCREEN-SPEC.md) | 22개 화면 상세, UX·와이어프레임·사용성 검증 |
+| [14-PRACTICE-RESEARCH](14-PRACTICE-RESEARCH.md) | 전문가 실무·오픈소스·공식 API 조사 |
+| [15-IMPLEMENTATION-CONTRACTS](15-IMPLEMENTATION-CONTRACTS.md) | 제출 이력·Notion SQL/API 계약 초안 |
+
+**개발 순서:** [20개 단원 개발 커리큘럼](../curriculum/README.md) — 87개 작업, 실행 runbook, 역할별 prompt, 기계 판독용 계획. 검토안 승인 후 기존 원장에 매핑한다.
 
 ## 규범 관계
 - 제품 목표/범위: 이 검토안 승인 후 01을 단일 기준으로 삼고 GUINYOON-MAP/AGENTS/PLAN/CODEX/handbook의 현행 지시를 정합화한다. 과거 원문은 이력으로 보존한다.
