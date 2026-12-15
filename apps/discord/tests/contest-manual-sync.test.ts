@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { contestCommandV2 } from "../src/commands/contest-v2.js";
-import { syncConfiguredContestFeedsForGuild } from "../src/services/contest-manual-sync.js";
+import { formatContestManualSyncReply, syncConfiguredContestFeedsForGuild } from "../src/services/contest-manual-sync.js";
 
 const primaryFeed = {
   guildId: "guild-a", categoryId: "category-a", channelId: "main-a", postedKeys: [],
@@ -35,7 +35,7 @@ test("syncs all configured feeds for only the requested Discord server", async (
 
   assert.deepEqual(lookups, ["primary:guild-a", "all:guild-a", "high-school:guild-a", "university:guild-a"]);
   assert.deepEqual(syncs, ["guild-a", "guild-a:all", "guild-a:university"]);
-  assert.deepEqual(result, { channelCount: 3, postedCount: 4, failures: [] });
+  assert.deepEqual(result, { channelCount: 3, postedCount: 4, failures: [], incompleteSources: [] });
 });
 
 test("collects contest listings once and reuses the same snapshot for each configured feed", async () => {
@@ -57,6 +57,24 @@ test("collects contest listings once and reuses the same snapshot for each confi
   assert.ok(received.every((listings) => listings === snapshot));
 });
 
+test("reports incomplete source health from the shared collection snapshot", async () => {
+  const snapshot = { source: "collector", contests: [], excludedByScope: [], expiredCount: 0,
+    unknownDeadlineCount: 0, tooCloseDeadlineCount: 0, keysOf: () => [], incompleteSources: ["링커리어"],
+    canReportNoNewPostings: false };
+  const result = await syncConfiguredContestFeedsForGuild({} as never, "guild-a", {
+    findPrimaryFeed: async () => primaryFeed,
+    findAudienceFeed: async () => null,
+    loadListings: async () => snapshot,
+    syncPrimary: async () => 0,
+    syncAudience: async () => 0,
+  });
+  assert.deepEqual(result, { channelCount: 1, postedCount: 0, failures: [], incompleteSources: ["링커리어"] });
+  const reply = formatContestManualSyncReply(result);
+  assert.match(reply, /일부 출처 확인 필요/);
+  assert.match(reply, /불완전 출처 \*\*1개\*\*/);
+  assert.match(reply, /링커리어/);
+});
+
 test("continues other configured feeds when one channel sync fails", async () => {
   const result = await syncConfiguredContestFeedsForGuild({} as never, "guild-a", {
     findPrimaryFeed: async () => primaryFeed,
@@ -69,6 +87,7 @@ test("continues other configured feeds when one channel sync fails", async () =>
     channelCount: 2,
     postedCount: 3,
     failures: ["main:Error"],
+    incompleteSources: [],
   });
 });
 
@@ -80,5 +99,5 @@ test("reports an unconfigured guild without syncing another guild's feeds", asyn
     syncAudience: async () => 99,
   });
 
-  assert.deepEqual(result, { channelCount: 0, postedCount: 0, failures: [] });
+  assert.deepEqual(result, { channelCount: 0, postedCount: 0, failures: [], incompleteSources: [] });
 });

@@ -13,7 +13,7 @@ import {
 } from "../services/contest-feed.js";
 import { gmailContestIntakeStatus } from "../services/gmail-contest-intake.js";
 import { repostAllContests } from "../services/contest-repost-all.js";
-import { syncConfiguredContestFeedsForGuild } from "../services/contest-manual-sync.js";
+import { formatContestManualSyncReply, syncConfiguredContestFeedsForGuild } from "../services/contest-manual-sync.js";
 import { resolveContestDeadline } from "../services/contest-time.js";
 import { fetchPreparationPreview } from "../services/preparation-preview.js";
 import {
@@ -175,13 +175,7 @@ export async function handleContestCommandV2(
         return;
       }
 
-      const failedCount = result.failures.length;
-      const state = failedCount === 0 ? "✅ 재수집 완료" : "⚠️ 일부 채널 재수집 실패";
-      await interaction.editReply(
-        `${state}\n설정 채널 **${result.channelCount}개** 확인 · 새로 게시 **${result.postedCount}개** · 실패 **${failedCount}개**\n` +
-        "현재 수집 가능한 진행 중 공고를 다시 확인했습니다. 이미 등록된 카드는 중복 게시하지 않습니다. 지난 공고와 게임·음악 분야는 포함하지 않습니다." +
-        (failedCount > 0 ? "\n오류 종류: " + result.failures.map((failure) => `\`${failure}\``).join(", ") : ""),
-      );
+      await interaction.editReply(formatContestManualSyncReply(result));
     } catch {
       await interaction.editReply("❌ 공모전 재수집을 시작하지 못했습니다. 오류 상세는 비밀값을 제외한 서버 로그를 확인해주세요.");
     } finally {

@@ -19,7 +19,7 @@ import {
   updateContestVote,
   type ContestVote,
 } from "./contest-votes.js";
-import { listActiveItContests, type Contest, type ContestAttachment } from "./contests.js";
+import { listActiveItContestsWithHealth, type Contest, type ContestAttachment } from "./contests.js";
 import { classifyGuinyoonContest, isGuinyoonContestEligible, type GuinyoonContestScope } from "./contest-fit.js";
 import { safeErrorType } from "./safe-error.js";
 import { CONTEST_MINIMUM_REMAINING_TIME_MS, hasKnownContestDeadline, isContestDeadlinePassed, isContestDeadlineTooClose } from "./contest-time.js";
@@ -219,13 +219,16 @@ export function contestPublicationHoldReason(contest: Contest, now = new Date())
 
 export async function loadContestFeedListings(
   env: Record<string, string | undefined> = process.env,
-  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date; collect?: () => Promise<Contest[]>;
+  deps: { readText?: (path: string) => Promise<string>; fetch?: LedgerFetch; now?: () => Date;
+    collect?: () => Promise<Contest[] | { contests: Contest[]; incompleteSources: string[] }>;
     onCollectedCandidates?: (contests: readonly Contest[]) => void; resolveResearchedCandidate?: ContestResearchResolver } = {},
 ): Promise<ContestFeedListings> {
   const source = resolveContestFeedSource(env);
   const now = (deps.now ?? (() => new Date()))();
   if (source.mode === "collector") {
-    const collected = await (deps.collect ?? listActiveItContests)();
+    const result = await (deps.collect ?? listActiveItContestsWithHealth)();
+    const collected = Array.isArray(result) ? result : result.contests;
+    const incompleteSources = Array.isArray(result) ? [] : result.incompleteSources;
     const researchCandidates = collected.filter((contest) => !isDefinitelyOutOfScopeForResearch(contest));
     let observerSucceeded = true;
     // The feed requires known, non-imminent deadlines and fully resolved scope. Official research
@@ -259,7 +262,7 @@ export async function loadContestFeedListings(
     const contests = applyGuinyoonContestScope([...publicationCandidates, ...preExcludedCandidates], now);
     return { source: "collector", ...contests, ...(heldForResearchCount !== undefined ? { heldForResearchCount } : {}),
       keysOf: (contest) => [ledgerListingKey({ url: contest.url, sources: (contest.sources ?? []) as Contest["sources"] }), contestKey(contest)],
-      incompleteSources: [], canReportNoNewPostings: false };
+      incompleteSources, canReportNoNewPostings: false };
   }
   let view: ReturnType<typeof parseCandidateLedgerExport>;
   if (source.transport === "http") {

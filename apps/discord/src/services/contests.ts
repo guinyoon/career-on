@@ -677,8 +677,13 @@ export async function collectOpportunityCandidateBatch(researchLeads: readonly O
 }
 
 export async function listActiveItContests(): Promise<Contest[]> {
+  return (await listActiveItContestsWithHealth()).contests;
+}
+
+/** Active listings plus collector completeness for user-facing sync reports. */
+export async function listActiveItContestsWithHealth(): Promise<{ contests: Contest[]; incompleteSources: string[] }> {
   // The source pages can contain non-IT idea competitions too; retain them for the common scope gate.
-  const { listings } = await collectActiveItContestListings(true);
+  const { listings, failedSources, partialSources } = await collectActiveItContestListings(true);
   const merged = new Map<string, Contest>();
   for (const contest of listings) {
     const key = normalizeTitle(contest.title);
@@ -686,8 +691,13 @@ export async function listActiveItContests(): Promise<Contest[]> {
     const current = merged.get(key);
     merged.set(key, current ? mergeContest(current, contest) : contest);
   }
-  return [...merged.values()].map((contest) => ({
+  const contests = [...merged.values()].map((contest) => ({
     ...contest,
     scopeDecision: contest.scopeDecision ?? classifyGuinyoonContest(contest),
   })).sort((a, b) => a.title.localeCompare(b.title, "ko"));
+  const incompleteSources = [...new Set([
+    ...failedSources,
+    ...partialSources.map(({ source }) => source),
+  ])];
+  return { contests, incompleteSources };
 }
