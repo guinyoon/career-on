@@ -21,6 +21,8 @@ import {
   type ContestVote,
 } from "../services/contest-votes.js";
 
+const syncingContestGuilds = new Set<string>();
+
 export const contestCommandV2 = new SlashCommandBuilder()
   .setName("contest")
   .setDescription("IT 공모전 자동 수집 공간을 관리합니다.")
@@ -158,9 +160,15 @@ export async function handleContestCommandV2(
       await interaction.reply({ content: "공모전 전체 재수집은 서버 관리 권한이 필요합니다.", ephemeral: true });
       return;
     }
+    if (syncingContestGuilds.has(interaction.guild.id)) {
+      await interaction.reply({ content: "이 서버의 공모전 재수집이 이미 진행 중입니다. 완료 후 다시 실행해주세요.", ephemeral: true });
+      return;
+    }
 
     await interaction.deferReply({ ephemeral: true });
+    syncingContestGuilds.add(interaction.guild.id);
     try {
+      await interaction.editReply("⏳ 공모전 채널을 확인하고 한 번의 수집 결과를 재사용해 반영하고 있습니다. 일부 출처가 느리면 몇 분 걸릴 수 있습니다.");
       const result = await syncConfiguredContestFeedsForGuild(interaction.client, interaction.guild.id);
       if (result.channelCount === 0) {
         await interaction.editReply("이 서버에 설정된 공모전 채널이 없습니다. 먼저 `/contest setup` 또는 `/contest filter`를 실행해주세요.");
@@ -176,6 +184,8 @@ export async function handleContestCommandV2(
       );
     } catch {
       await interaction.editReply("❌ 공모전 재수집을 시작하지 못했습니다. 오류 상세는 비밀값을 제외한 서버 로그를 확인해주세요.");
+    } finally {
+      syncingContestGuilds.delete(interaction.guild.id);
     }
     return;
   }

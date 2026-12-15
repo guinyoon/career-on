@@ -1253,8 +1253,12 @@ export async function repostContest(client: Client, guildId: string, query: stri
   return contest;
 }
 
-export async function syncContestFeed(client: Client, state: ContestFeedState): Promise<number> {
-  return (await syncContestFeedDetailed(client, state)).added;
+export async function syncContestFeed(
+  client: Client,
+  state: ContestFeedState,
+  listings?: ContestFeedListings,
+): Promise<number> {
+  return (await syncContestFeedDetailed(client, state, undefined, undefined, listings)).added;
 }
 
 async function syncContestFeedDetailed(
@@ -1262,6 +1266,7 @@ async function syncContestFeedDetailed(
   state: ContestFeedState,
   onCollectedCandidates?: (contests: readonly Contest[]) => void,
   resolveResearchedCandidate?: ContestResearchResolver,
+  preloadedListings?: ContestFeedListings,
 ): Promise<{ added: number; listings: ContestFeedListings | null }> {
   const guild = client.guilds.cache.get(state.guildId)
     ?? await client.guilds.fetch(state.guildId).catch(() => null);
@@ -1271,7 +1276,7 @@ async function syncContestFeedDetailed(
   const textChannel = fetched instanceof TextChannel ? fetched : await restoreContestFeedChannel(guild, state);
 
   const [listings, eligibleHumans, storedVotes] = await Promise.all([
-    loadContestFeedListings(process.env, { onCollectedCandidates, resolveResearchedCandidate }),
+    preloadedListings ?? loadContestFeedListings(process.env, { onCollectedCandidates, resolveResearchedCandidate }),
     getEligibleHumans(textChannel),
     listContestVotesForChannel(state.guildId, state.channelId),
   ]);

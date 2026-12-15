@@ -38,6 +38,25 @@ test("syncs all configured feeds for only the requested Discord server", async (
   assert.deepEqual(result, { channelCount: 3, postedCount: 4, failures: [] });
 });
 
+test("collects contest listings once and reuses the same snapshot for each configured feed", async () => {
+  const snapshot = { source: "collector", contests: [], excludedByScope: [], expiredCount: 0,
+    unknownDeadlineCount: 0, tooCloseDeadlineCount: 0, keysOf: () => [], incompleteSources: [],
+    canReportNoNewPostings: true } as const;
+  let collectionCount = 0;
+  const received: unknown[] = [];
+  await syncConfiguredContestFeedsForGuild({} as never, "guild-a", {
+    findPrimaryFeed: async () => primaryFeed,
+    findAudienceFeed: async (_guildId, filter) => filter === "all" ? audienceFeed(filter) : null,
+    loadListings: async () => { collectionCount += 1; return snapshot; },
+    syncPrimary: async (_client, _feed, listings) => { received.push(listings); return 1; },
+    syncAudience: async (_client, _feed, listings) => { received.push(listings); return 2; },
+  });
+
+  assert.equal(collectionCount, 1);
+  assert.equal(received.length, 2);
+  assert.ok(received.every((listings) => listings === snapshot));
+});
+
 test("continues other configured feeds when one channel sync fails", async () => {
   const result = await syncConfiguredContestFeedsForGuild({} as never, "guild-a", {
     findPrimaryFeed: async () => primaryFeed,
