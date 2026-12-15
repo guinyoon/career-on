@@ -1,3 +1,10 @@
+### 2026-12-15 · 수동 공모전 동기화 중복 크롤링 제거 · PR #138 배포 및 Discord 실검증
+
+- [구현] `/contest sync`가 설정 채널마다 전체 출처를 다시 수집하던 동작을 한 번의 수집 결과 재사용으로 바꿨다. 같은 서버에서 진행 중인 동기화의 중복 실행은 거부하고, 사용자에게 즉시 진행 응답을 보낸 뒤 동일 interaction을 최종 결과로 갱신한다.
+- [검증] 집중 회귀 5/5, Discord typecheck/build, GitHub CI `verify`와 diff 검사를 통과했다. PR #138은 `555d81c79a5962e39b68527a1608e243680eea09`로 `develop`에 병합됐다.
+- [운영] Iseol release `/home/ubuntu/iseol-bot-release-555d81c-20261215`로 배포했다. PM2 `iseol-bot` online, restart 0, 새 release cwd 및 기존 `.env`/`data` symlink 유지 확인. Discord 테스트 서버에서 배포 후 `/contest sync` 실행 결과: 설정 채널 2개, 새 게시 0개, 실패 0개. 이미 등록된 카드 중복 없이 실행이 종료됐고 진행 응답이 최종 결과로 갱신됐다.
+- [한계] 이 결과는 동기화 UX와 채널별 재수집 중복 제거의 실환경 검증이지 후보 수집 품질이나 두 봇의 동일 digest 최종 승인 검증은 아니다. 운영 로그에는 링커리어 상세 조회 실패가 계속 보여 해당 항목은 정상 수집됐다고 간주하지 않는다. 구인윤 서버의 동일 release 반영 및 양쪽 승인 확인도 남아 BOT-03은 `in_progress`다. 외부 공모전 제출·공개 게시·Gmail 발송은 하지 않았다.
+
 ### 2026-12-15 · 1단계 공모전 자동화 운영 점검·구조화 조사 계약 배포
 
 - [피드 조사 연동 · 로컬 후보] collector·backend ledger·Gmail·대상별 피드·전체 재게시·수동 추가의 공통 피드 경로에 구조화 조사 outbox gate를 연결했다. 현재 revision digest, KST canonical 마감, 자격/제출물/범위 조건을 만족한 조사 결과만 노출하고, 설정이 없거나 enqueue/resolver 오류·stale digest·불확실 사항이 있으면 모든 원문 후보를 보류한다. 조사 완료 시 피드를 즉시 갱신하고 기존 카드를 source identity로 수정한다. 모든 기획 버튼은 현재 dossier와 카드 digest가 일치할 때만 시작한다. 모델이 보고한 주최기관은 확인된 host로 기록하지 않는다.
