@@ -1,0 +1,2667 @@
+{
+  "schemaVersion": 1,
+  "status": "PROPOSED_NOT_ACTIVE",
+  "baseCommit": "391e7e2c668a92180416e7b16004ffb673618238",
+  "notes": "Task proposal only. No existing feature status changes. Location hints include existing path families and explicitly proposed modules; map exact paths, current SHA and tests before assignment. L0-L5 and actual approved evidence apply.",
+  "chapters": [
+    {
+      "id": "00",
+      "title": "기존 시스템 정비",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-01",
+        "BP-02",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/01-PRODUCT.md",
+        "docs/blueprint/08-DELIVERY-ROADMAP.md"
+      ]
+    },
+    {
+      "id": "01",
+      "title": "공통 업무 엔진",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "02",
+      "title": "에이전트 실행 엔진",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/07-TEST-RELEASE.md"
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Discord 테스트와 UI",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ]
+    },
+    {
+      "id": "04",
+      "title": "조사와 기획",
+      "blueprintRefs": [
+        "BP-10",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ]
+    },
+    {
+      "id": "05",
+      "title": "상호 피드백·합의",
+      "blueprintRefs": [
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ]
+    },
+    {
+      "id": "06",
+      "title": "문서 제작",
+      "blueprintRefs": [
+        "BP-13"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ]
+    },
+    {
+      "id": "07",
+      "title": "브라우저 자동화",
+      "blueprintRefs": [
+        "BP-14"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ]
+    },
+    {
+      "id": "08",
+      "title": "공모전 수직 완주",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "09",
+      "title": "Notion 자동 정리",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Figma 디자인 엔진",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ]
+    },
+    {
+      "id": "11",
+      "title": "개발 엔진",
+      "blueprintRefs": [
+        "BP-24",
+        "BP-25"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md",
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md"
+      ]
+    },
+    {
+      "id": "12",
+      "title": "회사 홈페이지",
+      "blueprintRefs": [
+        "BP-30"
+      ],
+      "specFiles": [
+        "docs/blueprint/13-SCREEN-SPEC.md",
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ]
+    },
+    {
+      "id": "13",
+      "title": "외주 상담·납품",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ]
+    },
+    {
+      "id": "14",
+      "title": "개인 경력 데이터",
+      "blueprintRefs": [
+        "BP-40",
+        "BP-41"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "15",
+      "title": "채용·문서·지원 기록",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "16",
+      "title": "개인 웹 업무",
+      "blueprintRefs": [
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "17",
+      "title": "운영·보안",
+      "blueprintRefs": [
+        "BP-03",
+        "BP-11",
+        "BP-25",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ]
+    },
+    {
+      "id": "18",
+      "title": "자체 기술 R&D",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-23",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ]
+    },
+    {
+      "id": "19",
+      "title": "최종 통합 검증",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-25",
+        "BP-35",
+        "BP-44",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "CU-00-01",
+      "chapter": "00",
+      "title": "기준선 고정",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-01",
+        "BP-02",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/01-PRODUCT.md",
+        "docs/blueprint/08-DELIVERY-ROADMAP.md"
+      ],
+      "dependsOn": [],
+      "locationHint": "README.md; AGENTS.md; docs/program/feature-list.json; git worktree",
+      "implementation": "현재 HEAD/브랜치·미커밋 보존; develop과 blueprint diff 및 실제 승인 범위 확인; 상태별 inventory 작성",
+      "acceptance": "각 기존 기능은 코드/합성/실환경/미확인 분리; 실제 배포 SHA는 확인 불가 시 unknown",
+      "recovery": "변경 없이 읽기; 불일치시 조율자 확인",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-00-02",
+      "chapter": "00",
+      "title": "문서 권위 정합화",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-01",
+        "BP-02",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/01-PRODUCT.md",
+        "docs/blueprint/08-DELIVERY-ROADMAP.md"
+      ],
+      "dependsOn": [
+        "CU-00-01"
+      ],
+      "locationHint": "README.md; AGENTS.md; docs/GUINYOON-MAP.md; docs/program/PLAN.md; docs/program/lanes/CODEX.md",
+      "implementation": "승인된 제품 범위와 기존 안전 정책을 분리; 과거 제브리스/Studio 실행 지시 비활성 표기; 링크/작업 ID 연결",
+      "acceptance": "서로 다른 지시를 인용한 테스트 에이전트가 같은 다음 작업 선택; 링크/범위 검증",
+      "recovery": "승인 전 변경안만 작성; 기존 정책 보존",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-00-03",
+      "chapter": "00",
+      "title": "기존 작업 매핑 및 일정",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-01",
+        "BP-02",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/01-PRODUCT.md",
+        "docs/blueprint/08-DELIVERY-ROADMAP.md"
+      ],
+      "dependsOn": [
+        "CU-00-01",
+        "CU-00-02"
+      ],
+      "locationHint": "docs/program/feature-list.json; docs/curriculum/task-plan.json",
+      "implementation": "CU→BP→기존 ID/REQ/owns/depends_on 매핑; done 재검증 필요 표시; 기존 작업을 무조건 재실행하지 않음",
+      "acceptance": "기존 125개 상태 보존; orphan/cycle/owns 충돌 0; 새 작업 활성화는 조율자 승인",
+      "recovery": "미확인 매핑은 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-00-04",
+      "chapter": "00",
+      "title": "격리 테스트 환경",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-01",
+        "BP-02",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/01-PRODUCT.md",
+        "docs/blueprint/08-DELIVERY-ROADMAP.md"
+      ],
+      "dependsOn": [
+        "CU-00-01"
+      ],
+      "locationHint": "package.json; apps/discord/package.json; scripts/; test/",
+      "implementation": "Node/lockfile 확인; clean worktree·temp HOME/DB·fake transport·network deny·synthetic data 준비; baseline 명령 실행",
+      "acceptance": "npm run verify / typecheck:discord / test:discord / program:check; 실패·skip 이유 및 SHA 저장",
+      "recovery": "실행 실패 시 baseline 보고; 운영 env 로딩 차단",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-01-01",
+      "chapter": "01",
+      "title": "계약 및 도메인 inventory",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-00-03",
+        "CU-00-04"
+      ],
+      "locationHint": "contracts/v1/; src/api-v1/; src/store.mjs",
+      "implementation": "기존 entity·scope·ID·error envelope·migration mapping 작성; 누락만 호환 확장",
+      "acceptance": "valid/invalid fixtures, unknown/nullable semantics; v1 기존 소비자 테스트",
+      "recovery": "호환 불가시 v2 ADR",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-01-02",
+      "chapter": "01",
+      "title": "SQLite 영속 원장",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-01"
+      ],
+      "locationHint": "src/schema-migration.mjs; src/*-schema.mjs; 제안: archive module",
+      "implementation": "FK/tenant composite key, version CAS, uniqueness, immutable artifact metadata, migration plan 작성; 테스트 DB에만 적용",
+      "acceptance": "rollback, duplicate, wrong owner, backup restore, 기존 row/hash 보존",
+      "recovery": "migration 실패 rollback; 운영 DB 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-01-03",
+      "chapter": "01",
+      "title": "이벤트·outbox·멱등",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-02"
+      ],
+      "locationHint": "기존 업무/outbox; 제안: shared projection outbox",
+      "implementation": "상태 전이와 event append 원자화; lease claim/fence; at-least-once consumer dedup, uncertain reconcile",
+      "acceptance": "동일 이벤트 3회/동시 claim/재시작/timeout에서 중복 부작용 0",
+      "recovery": "unknown mutation은 조회 후 수동 이관",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-01-04",
+      "chapter": "01",
+      "title": "산출물·승인·권한",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-02",
+        "CU-01-03"
+      ],
+      "locationHint": "src/portfolio-evidence.mjs; contracts/v1/; 기존 승인 API",
+      "implementation": "SHA256 blob, immutable manifest, scoped grant; 승인 대상/digest/version/expiry 결속; readback",
+      "acceptance": "바뀐 파일/권한/다른 tenant/만료 grant 차단; secret scan",
+      "recovery": "권한 불일치 fail closed; 버전 새 승인",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-01-05",
+      "chapter": "01",
+      "title": "일상 활동 기록 초기화",
+      "blueprintRefs": [
+        "BP-01",
+        "BP-03",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-03",
+        "CU-01-04"
+      ],
+      "locationHint": "src/activity-ledger.mjs; contracts/v1/activity.schema.json; src/portfolio-evidence.mjs",
+      "implementation": "GitHub/Figma event cursor, actorRef, AI unknown, source revision 보존; project.completed 후보; 개인 import 기본 비활성",
+      "acceptance": "동일 commit/version dedup; 팀/AI 구분; scope portfolio:read/actor grant negative test",
+      "recovery": "증거 부족 unreviewed; 개인정보 전송 차단",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-02-01",
+      "chapter": "02",
+      "title": "역할별 실행 capability",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/07-TEST-RELEASE.md"
+      ],
+      "dependsOn": [
+        "CU-01-04"
+      ],
+      "locationHint": "apps/discord/src/index.ts; apps/discord/src/guinyoon.ts; role-task ledger",
+      "implementation": "독립 계정/worker identity, provider config/capability, role route 검사; 실제 credential 값 미기록",
+      "acceptance": "두 역할을 fake adapter로 분리, 역할 mismatch 거부, worker status",
+      "recovery": "한쪽 미연결 blocked",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-02-02",
+      "chapter": "02",
+      "title": "작업 계약과 컨텍스트",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/07-TEST-RELEASE.md"
+      ],
+      "dependsOn": [
+        "CU-02-01"
+      ],
+      "locationHint": "apps/discord/src/services/codex-workflow-handler.ts; role-task-codex-workflow-router.ts",
+      "implementation": "requestKey/role/planVersion/inputDigest/tool scope; 동일 원문 독립 세션; 출력 Zod/JSON 검증",
+      "acceptance": "동일 입력 다른 role result, malformed output, prompt injection fixture",
+      "recovery": "schema correction 1회 제안; 전체 기획 재실행 금지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-02-03",
+      "chapter": "02",
+      "title": "시간·비용·재시작",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/07-TEST-RELEASE.md"
+      ],
+      "dependsOn": [
+        "CU-02-02",
+        "CU-01-03"
+      ],
+      "locationHint": "apps/discord/src/services/project-workflow.ts; worker runtime",
+      "implementation": "기존 timeout/lease/stop/budget 검사; heartbeat, cancel, expired task fence; checkpoint",
+      "acceptance": "강제 restart/late result/429/timeout; old lease settle 거부; stop 뒤 신규 claim 0",
+      "recovery": "uncertain 외부 효과 미재실행",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-02-04",
+      "chapter": "02",
+      "title": "실제 역할 worker smoke",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/07-TEST-RELEASE.md"
+      ],
+      "dependsOn": [
+        "CU-02-03"
+      ],
+      "locationHint": "apps/discord/package.json; 07-TEST-RELEASE.md",
+      "implementation": "승인된 staging에서 양측 provider 실호출 1회씩, role/worker/모델/digest 및 실제 결과 기록",
+      "acceptance": "각 worker 다른 실제 identity; 동일 입력에 별도 결과; 비용/시간 실측",
+      "recovery": "실계정 미승인시 BLOCKED; mock PASS 별도",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-03-01",
+      "chapter": "03",
+      "title": "명령 카탈로그 및 등록 가드",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-00-04",
+        "CU-02-01"
+      ],
+      "locationHint": "apps/discord/src/register-commands.ts; register-guinyoon-command.ts; config.ts",
+      "implementation": "기존 global 등록 동작 확인; 제안 staging-only guild 등록 스크립트와 allowlist/dry-run; 운영 token 불가",
+      "acceptance": "테스트 앱/길드만 변경; global/운영 API 호출 0; 명령 diff 출력",
+      "recovery": "등록 대상 불일치 즉시 중단",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-03-02",
+      "chapter": "03",
+      "title": "프로젝트 UI·권한",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-03-01",
+        "CU-01-04"
+      ],
+      "locationHint": "apps/discord/src/services/project-workflow*; tests/project-workflow-discord-controls.test.ts",
+      "implementation": "카드/버튼 version binding·프로젝트 채널 멱등, 긴 의견 chunk + artifact, 실제 bot author",
+      "acceptance": "DC-03/07; 두 번 클릭 1 workflow, 다른 guild/actor/stale 버튼 거부",
+      "recovery": "채널 권한/메시지 실패 reconcile",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-03-03",
+      "chapter": "03",
+      "title": "staging synthetic intake",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-03-02",
+        "CU-02-03"
+      ],
+      "locationHint": "apps/discord/src/services/contest-feed.ts; 제안 test harness",
+      "implementation": "공식 합성 공고/양식/수집 429 fixture→카드→양 worker→승인; production fixture route fail closed",
+      "acceptance": "DC-02/04/05/06/09/10/11; fake와 실제 role 구분",
+      "recovery": "실제 신규 공고 없어도 테스트 가능; 운영 사용 금지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-03-04",
+      "chapter": "03",
+      "title": "실제 길드 통합 테스트",
+      "blueprintRefs": [
+        "BP-11",
+        "BP-03"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-03-03",
+        "CU-02-04"
+      ],
+      "locationHint": "07-TEST-RELEASE.md; docs/curriculum/runbooks.md",
+      "implementation": "승인된 테스트 앱 2개·guild·별도 DB; DC-01~12 실행; message/role/task/digest/exit 기록",
+      "acceptance": "실제 author 2개, 동작·stop/restart·중복/권한 검증, 테스트 증거",
+      "recovery": "실환경 접근 없음 BLOCKED; mock으로 승격 금지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-04-01",
+      "chapter": "04",
+      "title": "공고 원천 및 건강 상태",
+      "blueprintRefs": [
+        "BP-10",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-01-01",
+        "CU-03-03"
+      ],
+      "locationHint": "apps/discord/src/services/contest-feed.ts; contest-source-health tests",
+      "implementation": "공식/허용 source adapter, revised/dedup, source circuit, deadline precision, 0 vs failed 구분",
+      "acceptance": "429/500/timeout/정정/마감 fixture; 기존 source-health 회귀",
+      "recovery": "차단 우회 금지; 출처 unavailable",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-04-02",
+      "chapter": "04",
+      "title": "공식 자료 dossier",
+      "blueprintRefs": [
+        "BP-10",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-04-01",
+        "CU-02-02"
+      ],
+      "locationHint": "apps/discord/src/services/contest-research-outbox.ts; contest-planning*",
+      "implementation": "공식 요강/정정/Q&A/서식/AI 규칙/자격/심사표의 locator·시점·digest; claim과 evidence 분리",
+      "acceptance": "누락/충돌/허위 링크 차단, official rubric unknown 보존",
+      "recovery": "source unavailable→확인 필요",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-04-03",
+      "chapter": "04",
+      "title": "독립 후보 및 선택",
+      "blueprintRefs": [
+        "BP-10",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-04-02"
+      ],
+      "locationHint": "apps/discord/src/services/project-workflow-planning.ts; docs/CONTEST-PLANNING-KNOWLEDGE.md",
+      "implementation": "각 role 별도 조사 및 3개 상이 원리, 비AI 포함; 사용자/운영/비용/데이터 반증, 선정/폐기 기록",
+      "acceptance": "합성 3개 후보, 중복 기존 사업/운영 불가 후보 탈락; C2/C3",
+      "recovery": "후보 전제 붕괴시 교체",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-04-04",
+      "chapter": "04",
+      "title": "기획 품질 평가",
+      "blueprintRefs": [
+        "BP-10",
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-04-03"
+      ],
+      "locationHint": "기존 planning tests; docs/curriculum/prompt-contracts.md",
+      "implementation": "공식 rubric+내부 기준 분리, blind holdout 및 golden, claim/source 검증; 가정과 실측 구분",
+      "acceptance": "미확인 필수 조건·허위 수치·근거 없는 주장 차단; 독립 평가 결과",
+      "recovery": "점수만으로 PASS 금지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-05-01",
+      "chapter": "05",
+      "title": "Finding 계약",
+      "blueprintRefs": [
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-04-03",
+        "CU-02-02"
+      ],
+      "locationHint": "apps/discord/src/services/project-workflow-planning.ts; tests/planning-findings.test.ts",
+      "implementation": "기존 stable ID/criterion/위치/근거/영향/수용조건/심각도 확인, 부족 필드 호환 추가",
+      "acceptance": "같은 결함 중복 방지; 추상 비판·근거 누락 validation",
+      "recovery": "형식 수정만 재요청",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-05-02",
+      "chapter": "05",
+      "title": "반박·실제 수정",
+      "blueprintRefs": [
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-05-01"
+      ],
+      "locationHint": "planning lifecycle; docs/curriculum/prompt-contracts.md",
+      "implementation": "ACCEPT/PARTIAL/DISPUTE/NEEDS_EVIDENCE; before/after revision, rationale, evidence, independent reviewer resolution",
+      "acceptance": "문장만 바꾼 동일 결함 open; 반증이 유효하면 close; 새 결함 reopen",
+      "recovery": "다른 원리/재조사 전환",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-05-03",
+      "chapter": "05",
+      "title": "정체 및 종료",
+      "blueprintRefs": [
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-05-02",
+        "CU-02-03"
+      ],
+      "locationHint": "planning progress tests; project-workflow-planning.ts",
+      "implementation": "반복 원인 fingerprint/실질 진전, budget/deadline, 오류 복구 vs 기획 재작성 분리",
+      "acceptance": "반복 결함/parse 오류/timeout/budget에서 종료/중단; 이전 자료 보존",
+      "recovery": "blocked/paused; 재개 조건",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-05-04",
+      "chapter": "05",
+      "title": "통합 및 동일 digest",
+      "blueprintRefs": [
+        "BP-12"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md"
+      ],
+      "dependsOn": [
+        "CU-05-03",
+        "CU-04-04",
+        "CU-01-04"
+      ],
+      "locationHint": "project-workflow-planning.ts; tests/contest-workflow-e2e.test.ts",
+      "implementation": "두 후보 장점 통합, 독립 final reviews 같은 manifest, 필수 결함 0; owner approval 별도",
+      "acceptance": "변경된 version/한 역할 실패/다른 digest 승인 거부",
+      "recovery": "새 revision 재검수",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-06-01",
+      "chapter": "06",
+      "title": "제출 규격 및 manifest",
+      "blueprintRefs": [
+        "BP-13"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-04-02",
+        "CU-01-04"
+      ],
+      "locationHint": "contracts/v1/; 제안 artifact renderer module",
+      "implementation": "공식 양식/필드/파일 타입·글자 수·분량·첨부 규칙, doc revision, exact source artifact hash",
+      "acceptance": "한글 UTF16/문자/byte 구분, 미확인 규칙 표시, required missing 차단",
+      "recovery": "미지원 양식 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-06-02",
+      "chapter": "06",
+      "title": "DOCX/HWPX 템플릿 PoC",
+      "blueprintRefs": [
+        "BP-13"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-06-01"
+      ],
+      "locationHint": "09 후보 docx/kordoc/python-hwpx; 제안 fixtures",
+      "implementation": "라이선스/버전 확인; 합성 표/머리말/폰트·고정 문구; 지정 field만 patch; 실제 한컴/Office 렌더",
+      "acceptance": "IT-10/11, 구조 diff/실제 페이지·한글·편집 가능 확인",
+      "recovery": "HWP 미지원 수동 인계; 원본 보존",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-06-03",
+      "chapter": "06",
+      "title": "PDF/PPTX 렌더 PoC",
+      "blueprintRefs": [
+        "BP-13"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-06-01"
+      ],
+      "locationHint": "기존 Playwright; PptxGenJS 후보",
+      "implementation": "HTML print CSS/폰트/페이지 및 editable slides; 수치와 출처 정확성, overflow 검사",
+      "acceptance": "IT-12, 실제 열기/텍스트 추출/페이지/slide clipping 0",
+      "recovery": "렌더 오류 수정 또는 포맷 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-06-04",
+      "chapter": "06",
+      "title": "산출물 생성 및 독립 QA",
+      "blueprintRefs": [
+        "BP-13"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-06-02",
+        "CU-06-03",
+        "CU-05-04"
+      ],
+      "locationHint": "기존 artifact store; 제안 package builder",
+      "implementation": "승인된 계획→요구 포맷만 렌더→manifest/sha→요구사항별 QA→최종 승인",
+      "acceptance": "파일 실존/필드/분량/근거/안전, 수정시 digest 무효",
+      "recovery": "기존 승인본 유지, 실패 renderer만 재작업",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-07-01",
+      "chapter": "07",
+      "title": "FormSpec 추출",
+      "blueprintRefs": [
+        "BP-14"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-06-01",
+        "CU-01-04"
+      ],
+      "locationHint": "apps/contest-browser-agent/; apps/browser-extension/",
+      "implementation": "기존 Playwright 1.66.0 lock 확인, role/label/testid·conditional/iframe/length rule, formSignature",
+      "acceptance": "동적 필드/중복 label/변경 폼/hidden session 제외",
+      "recovery": "불명확 field 수동 매핑",
+      "existingTestCommands": [
+        "npm run test:browser-extension",
+        "npm run test:contest-browser-agent"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-07-02",
+      "chapter": "07",
+      "title": "안전한 입력·첨부",
+      "blueprintRefs": [
+        "BP-14"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-07-01"
+      ],
+      "locationHint": "apps/contest-browser-agent/; 제안 browser action policy",
+      "implementation": "schema validated actions/origin·tab·file scope, fill/select/attach/readback; autosave 외부 효과 확인",
+      "acceptance": "IT-02, wrong origin/file, 한글, stale signature, readback mismatch 차단",
+      "recovery": "stop, preview only",
+      "existingTestCommands": [
+        "npm run test:browser-extension",
+        "npm run test:contest-browser-agent"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-07-03",
+      "chapter": "07",
+      "title": "로컬 agent 및 MV3",
+      "blueprintRefs": [
+        "BP-14"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-07-02"
+      ],
+      "locationHint": "apps/browser-extension/; 제안 local bridge",
+      "implementation": "activeTab/명시 연결/side panel; outbound auth; 최소 권한; Chrome/Edge/Brave 실제 확인",
+      "acceptance": "IT-03, disconnect/revoke/stop, cookie/token 유출 0",
+      "recovery": "지원 browser만 사용; manual handoff",
+      "existingTestCommands": [
+        "npm run test:browser-extension",
+        "npm run test:contest-browser-agent"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-07-04",
+      "chapter": "07",
+      "title": "제출·receipt 상태",
+      "blueprintRefs": [
+        "BP-14"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md"
+      ],
+      "dependsOn": [
+        "CU-07-02",
+        "CU-01-03",
+        "CU-01-04"
+      ],
+      "locationHint": "제안 submission adapter; 기존 schedule/receipt",
+      "implementation": "정확한 package+destination+readback approval, submit once, provider receipt; timeout uncertain",
+      "acceptance": "mock submit/duplicate/timeout/consent/redirect; 재제출 0",
+      "recovery": "공식 조회 후 reconcile; 사용자가 직접 인증",
+      "existingTestCommands": [
+        "npm run test:browser-extension",
+        "npm run test:contest-browser-agent"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-08-01",
+      "chapter": "08",
+      "title": "합성 전과정",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-05-04",
+        "CU-06-04",
+        "CU-07-04",
+        "CU-03-03"
+      ],
+      "locationHint": "apps/discord/tests/contest-workflow-e2e.test.ts; test fixture",
+      "implementation": "공고→계획→실제 파일→browser preview→mock receipt→결과→회고",
+      "acceptance": "DC-10/11, C0~C8 합성; 승인 별도, output bytes 해시",
+      "recovery": "결함 단계만 수정",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-08-02",
+      "chapter": "08",
+      "title": "새 실제 공고 독립 계획",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-08-01",
+        "CU-03-04"
+      ],
+      "locationHint": "contest-feed/workflow; 07 runbook",
+      "implementation": "승인된 read-only 실제 공고, 두 worker 공식자료 검증·독립 기획·통합; blind quality review",
+      "acceptance": "DC-13; 결과물/근거/제약·역할 증거",
+      "recovery": "공고/권한/자격 문제 blocked",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-08-03",
+      "chapter": "08",
+      "title": "실제 접수 및 기록",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-08-02",
+        "CU-07-03"
+      ],
+      "locationHint": "기존 schedule/Gmail; 12 archive",
+      "implementation": "사용자 승인·필요 인증→실제 제출 once→receipt/결과 기록; 이메일 검토와 접수 분리",
+      "acceptance": "공식 receipt + 정확한 package, 실환경만 L5 PASS",
+      "recovery": "승인 불가 blocked; unknown 상태 유지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-08-04",
+      "chapter": "08",
+      "title": "기획 회고와 경험 후보",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/03-CONTEST-AND-BOTS.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-08-01",
+        "CU-01-05"
+      ],
+      "locationHint": "project.completed; portfolio evidence; knowledge",
+      "implementation": "원인/대안/실패/실제 결과·활동 event 저장; 공모전 기록 projection 준비",
+      "acceptance": "합성 자료 재생, 근거 없는 수상/역할 자동 확정 0",
+      "recovery": "unreviewed draft 유지",
+      "existingTestCommands": [
+        "npm run typecheck:discord",
+        "npm run test:discord"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-01",
+      "chapter": "09",
+      "title": "제출 기록 원장 구현",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-02",
+        "CU-01-04",
+        "CU-07-04"
+      ],
+      "locationHint": "제안 submission_attempt/item/event tables; 12",
+      "implementation": "실제 제출 manifest와 bytes 고정, 시도별 상태/회차/결과; owner_reported 구분",
+      "acceptance": "NA-01/02/09/10/11; master 변경 후 제출본 불변",
+      "recovery": "원본 미확인 unknown",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-02",
+      "chapter": "09",
+      "title": "Notion adapter·root provision",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-00-04",
+        "CU-01-04"
+      ],
+      "locationHint": "apps/discord/src/services/notion.ts; 12 NT-01/02",
+      "implementation": "기존 GET page 확장; private sandbox root/data source/property IDs/relations/view capability; dry-run",
+      "acceptance": "NA-12 일부, 개인/회사 root 분리, create timeout reconcile",
+      "recovery": "권한/요금/API 미지원 blocked; view 수동",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-03",
+      "chapter": "09",
+      "title": "projection/outbox writer",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-09-01",
+        "CU-09-02",
+        "CU-01-03"
+      ],
+      "locationHint": "제안 notion_binding/outbox; 12 NT-03/04/05",
+      "implementation": "버전 event→DTO→rate limit/backoff→upsert→readback; 사용자 notes 보존",
+      "acceptance": "NA-03~08, 429/529/403, stale event, timeout create",
+      "recovery": "uncertain reconcile; 앱 원장 유지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-04",
+      "chapter": "09",
+      "title": "공모전 자동 페이지·파일",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-09-03",
+        "CU-08-04"
+      ],
+      "locationHint": "12 contest template; private artifact store",
+      "implementation": "공고/후보/피드백/확정안/접수/결과/회고 자동 정리; 허용 파일만 upload",
+      "acceptance": "NA-09/10/12; mock contest Notion page, exact file digest; user notes 유지",
+      "recovery": "파일 upload 실패 metadata only",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-05",
+      "chapter": "09",
+      "title": "지원/경력 Notion projection",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-09-03",
+        "CU-15-03"
+      ],
+      "locationHint": "12 job templates; Career vault",
+      "implementation": "기업/공고/지원/제출/면접/경험 relation 및 views; 제출본 버전/receipt 링크",
+      "acceptance": "NA-01/11/12/13; 실sandbox 지원 page와 contest page",
+      "recovery": "비공개 root 미승인 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-09-06",
+      "chapter": "09",
+      "title": "backfill·동기화 복구",
+      "blueprintRefs": [
+        "BP-20",
+        "BP-16"
+      ],
+      "specFiles": [
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-09-04",
+        "CU-09-05"
+      ],
+      "locationHint": "12 NT-07/08; ops screen",
+      "implementation": "승인된 과거 자료 import preview, cursor reconciliation, export/delete/retention, 오류 UI",
+      "acceptance": "NA-13, replay dedup, revoke/복구",
+      "recovery": "원본 증거 없는 과거 제출 owner_reported",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-01",
+      "chapter": "10",
+      "title": "실제 페이지 inventory/스캐너",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-00-04",
+        "CU-07-01"
+      ],
+      "locationHint": "web/; apps/discord/src/services/figma.ts; 제안 scanner",
+      "implementation": "기존 route/component/CSS/DOM/accessible structure 390/768/1440, 합성 fixture; 원본保존",
+      "acceptance": "DS-01, 실제 screenshot+tree, 개인정보 0",
+      "recovery": "접근 불가 route 별도",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-02",
+      "chapter": "10",
+      "title": "사용자 흐름과 디자인 brief",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-01"
+      ],
+      "locationHint": "13 screen spec; Figma sandbox 계획",
+      "implementation": "사용자 과제 5개, 두 wireframe 대안, 정보위계/콘텐츠/반응형·상태 선택, 사용자 검증",
+      "acceptance": "DS-02, UX-01/02, 선택 근거와 수정",
+      "recovery": "사용성 실패 재설계",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-03",
+      "chapter": "10",
+      "title": "DesignSpec/토큰 컴파일러",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-02",
+        "CU-01-01"
+      ],
+      "locationHint": "제안 DesignSpec schema/tokens.json; Style Dictionary 후보",
+      "implementation": "semantic token/alias/type/state/reference, CSS/TS 변환, stable IDs, schema invalid fixture",
+      "acceptance": "IT-06, wrong alias/type/cycle; deterministic output",
+      "recovery": "작은 자체 compiler 필요시",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-04",
+      "chapter": "10",
+      "title": "native Figma capability probe",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-03"
+      ],
+      "locationHint": "공식 remote MCP; Figma Plugin API fallback",
+      "implementation": "승인된 sandbox에서 create native frame/variable/component/reopen/modify, actual client/seat/cost; code-to-canvas 별도",
+      "acceptance": "IT-04/05, editable nodes; 캡처만 PASS 아님",
+      "recovery": "권한 부족 BLOCKED 또는 bounded plugin PoC",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-05",
+      "chapter": "10",
+      "title": "컴포넌트·레이아웃 구현",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-04"
+      ],
+      "locationHint": "제안 Figma writer/bridge; 10 DS-03~08",
+      "implementation": "variables/styles→Auto Layout→Variants→instances→390/768/1440 frames; stable node binding, idempotent upsert",
+      "acceptance": "DS-03/04/05/08/12; main component 변경 instance 전파, duplicate 0",
+      "recovery": "부분 생성 reconcile; 무제한 JS 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-06",
+      "chapter": "10",
+      "title": "프로토타입·코드 매핑",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-05"
+      ],
+      "locationHint": "10 component mapper; code component/story paths",
+      "implementation": "실제 prototype 연결(지원 범위), token→CSS/node→component mapping, sync preview, 승인된 방향 변경",
+      "acceptance": "DS-06/07; conflict·revoke, stable IDs",
+      "recovery": "미지원 기능 명시; 자동 덮어쓰기 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-10-07",
+      "chapter": "10",
+      "title": "디자인 QA 및 실제 웹 비교",
+      "blueprintRefs": [
+        "BP-21",
+        "BP-22",
+        "BP-23"
+      ],
+      "specFiles": [
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-10-06",
+        "CU-11-02"
+      ],
+      "locationHint": "Playwright; Storybook 조건부; 13 UX",
+      "implementation": "동일 fixture/font/viewport render, screenshot diff+keyboard+contrast+overflow, 독립 visual review",
+      "acceptance": "DS-09/10/11, UX-05, 5개 사용자 과제; 실제 기능 동작",
+      "recovery": "원인 node/component만 수정, 기준 낮추지 않음",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-11-01",
+      "chapter": "11",
+      "title": "명세→작업·GitHub adapter",
+      "blueprintRefs": [
+        "BP-24",
+        "BP-25"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md",
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md"
+      ],
+      "dependsOn": [
+        "CU-01-04",
+        "CU-02-03"
+      ],
+      "locationHint": "apps/discord/src/services/project-github*; 기존 P4-B/F-18",
+      "implementation": "requirement/revision/acceptance/owns/deps→Issue/task; repo allowlist, App scope/PR draft",
+      "acceptance": "IT-08, 잘못된 repo/payload digest/permission 거부",
+      "recovery": "권한 미확인 draft only",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-11-02",
+      "chapter": "11",
+      "title": "격리 구현 및 UI 기능",
+      "blueprintRefs": [
+        "BP-24",
+        "BP-25"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md",
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md"
+      ],
+      "dependsOn": [
+        "CU-11-01",
+        "CU-10-03"
+      ],
+      "locationHint": "기존 scoped workspace; web/; approved project repo",
+      "implementation": "worktree+OS sandbox/secret/egress, small diff; 승인 design component/route 구현, 실제 user interactions",
+      "acceptance": "PR diff, CI, keyboard/responsive/normal/error tests; owns 충돌 0",
+      "recovery": "실패 task 중지, 기존 branch 보존",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-11-03",
+      "chapter": "11",
+      "title": "독립 코드·보안 리뷰",
+      "blueprintRefs": [
+        "BP-24",
+        "BP-25"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md",
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md"
+      ],
+      "dependsOn": [
+        "CU-11-02"
+      ],
+      "locationHint": "existing project-github review/actions; CI",
+      "implementation": "요건 추적, 테스트/성능/보안/접근성/유지보수, 증거 위치와 fix condition; 재검수",
+      "acceptance": "새 diff 승인 무효, reviewer != author, 실패 CI merge 금지",
+      "recovery": "finding open→수정",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-11-04",
+      "chapter": "11",
+      "title": "preview/배포/복구",
+      "blueprintRefs": [
+        "BP-24",
+        "BP-25"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md",
+        "docs/blueprint/10-DESIGN-ENGINE-ACCEPTANCE.md"
+      ],
+      "dependsOn": [
+        "CU-11-03",
+        "CU-10-07"
+      ],
+      "locationHint": "기존 release scripts; GitHub environments; 07",
+      "implementation": "preview build→UAT→승인 SHA→health/rollback; DB migration separate; plan 제한 시 기존 approval gate",
+      "acceptance": "실제 preview screenshot/기능, rollout 실패 recovery, production 효과 0 in staging",
+      "recovery": "rollback 및 incident 기록",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-12-01",
+      "chapter": "12",
+      "title": "브랜드·콘텐츠·화면 기획",
+      "blueprintRefs": [
+        "BP-30"
+      ],
+      "specFiles": [
+        "docs/blueprint/13-SCREEN-SPEC.md",
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-10-02",
+        "CU-09-02"
+      ],
+      "locationHint": "13 UI-19/20/21; Notion PRD",
+      "implementation": "공개 서비스/실제 허가된 사례/문의·FAQ; 고객 가치·브랜드·copy·user flow; Figma native design",
+      "acceptance": "실제 사용자 과제, 공개 권한, 허위 성과 0",
+      "recovery": "콘텐츠 승인 대기",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-12-02",
+      "chapter": "12",
+      "title": "공개 웹 및 문의",
+      "blueprintRefs": [
+        "BP-30"
+      ],
+      "specFiles": [
+        "docs/blueprint/13-SCREEN-SPEC.md",
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-12-01",
+        "CU-10-05",
+        "CU-11-02"
+      ],
+      "locationHint": "제안 public site (existing web 조사 후 경로 결정)",
+      "implementation": "반응형 홈페이지/문의/validation/attachment limits/consent/spam protection; no internal data",
+      "acceptance": "실제 browser form submit synthetic, accessibility, no data leak",
+      "recovery": "공개 게시 별도 승인",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-12-03",
+      "chapter": "12",
+      "title": "고객 인증·포털",
+      "blueprintRefs": [
+        "BP-30"
+      ],
+      "specFiles": [
+        "docs/blueprint/13-SCREEN-SPEC.md",
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-12-02",
+        "CU-01-04"
+      ],
+      "locationHint": "제안 customer portal / client routes",
+      "implementation": "customer tenant auth, project ownership, progress/approved design/doc links; no personal vault",
+      "acceptance": "두 synthetic customer cross-access negative; sessions revoke",
+      "recovery": "isolate failed tenant",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-12-04",
+      "chapter": "12",
+      "title": "홈페이지 E2E",
+      "blueprintRefs": [
+        "BP-30"
+      ],
+      "specFiles": [
+        "docs/blueprint/13-SCREEN-SPEC.md",
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-12-03",
+        "CU-11-04",
+        "CU-10-07"
+      ],
+      "locationHint": "UI-19~21; 07",
+      "implementation": "Notion PRD→Figma editable→GitHub PR→preview→문의→portal; 독립 QA",
+      "acceptance": "DS-13/IT-17, actual screen and code, customer usability",
+      "recovery": "결함 단계 수정; 공개 배포 승인",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-13-01",
+      "chapter": "13",
+      "title": "고객 상담·identity",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-12-03",
+        "CU-03-01"
+      ],
+      "locationHint": "기존 Discord.js; 제안 web/customer adapter",
+      "implementation": "AI 고지, customer consent/verified channel binding, inbox, attachment isolation, human handoff",
+      "acceptance": "IT-14, duplicate message, unrelated customer, injection",
+      "recovery": "민감 문의 사람 이관",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-13-02",
+      "chapter": "13",
+      "title": "카카오 공식 스킬 PoC",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-13-01"
+      ],
+      "locationHint": "Kakao official channel/skill; 제안 adapter",
+      "implementation": "승인 test channel, request validation, async queue/callback 지원 확인, timeout/rate limit",
+      "acceptance": "IT-15, callback/짧은 응답, no private account automation",
+      "recovery": "웹/Discord 유지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-13-03",
+      "chapter": "13",
+      "title": "요구사항·견적/계약",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-13-01",
+        "CU-09-02"
+      ],
+      "locationHint": "제안 ScopeRevision/Quote/ChangeRequest; Notion PRD",
+      "implementation": "요구 질문→범위/제외/acceptance/추정시간·비용·리스크→two review→founder/customer version agreement",
+      "acceptance": "가격·일정 임의 확정 0; scope change requires reapproval",
+      "recovery": "불명확 요구 재질문",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-13-04",
+      "chapter": "13",
+      "title": "개발·고객 수락·납품",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-13-03",
+        "CU-12-04",
+        "CU-11-04"
+      ],
+      "locationHint": "기존 dev flow; 제안 Delivery manifest",
+      "implementation": "scope→Notion/Figma/GitHub→preview→customer feedback/revision→approved artifact/release/doc delivery",
+      "acceptance": "synthetic customer full flow, version-linked acceptance, rollback",
+      "recovery": "미수락 delivery pending",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-13-05",
+      "chapter": "13",
+      "title": "유지보수·사업 운영",
+      "blueprintRefs": [
+        "BP-31",
+        "BP-32",
+        "BP-33",
+        "BP-34",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/04-DESIGN-DEV-OUTSOURCE.md"
+      ],
+      "dependsOn": [
+        "CU-13-04",
+        "CU-17-03"
+      ],
+      "locationHint": "기존 finance/work ledger; support ticket",
+      "implementation": "지원 SLA/비용/실제 계약·정산 증거, incident 및 change request; 사업·법적 조건 별도 검토",
+      "acceptance": "mock invoice/support, 실제 pilot 승인 및 검수",
+      "recovery": "실계약/결제 미승인 BLOCKED",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-14-01",
+      "chapter": "14",
+      "title": "개인 Studio inventory/격리",
+      "blueprintRefs": [
+        "BP-40",
+        "BP-41"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-00-01",
+        "CU-01-04"
+      ],
+      "locationHint": "docs/program/PORTFOLIO-STUDIO.md; existing /v1/portfolio/evidence",
+      "implementation": "로컬 비공개 Studio 접근 승인 후 read-only schema/data/editor inventory, reuse ADR, vault path/ACL/export plan",
+      "acceptance": "개인 원본 보존/해시, 회사·고객 접근 0; 미확인 접근 blocked",
+      "recovery": "별도 repo 승인 없이 수정 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-14-02",
+      "chapter": "14",
+      "title": "activity import 및 cursor",
+      "blueprintRefs": [
+        "BP-40",
+        "BP-41"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-14-01",
+        "CU-01-05"
+      ],
+      "locationHint": "contracts/v1/portfolio-evidence.schema.json; src/portfolio-evidence.mjs",
+      "implementation": "승인 actor mapping; GitHub/Figma/Notion/수상/자격/학습 event import; source cursor/dedup",
+      "acceptance": "동일 event 1건, role/aiAssisted unknown, revoke negative",
+      "recovery": "source 미확인 draft",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-14-03",
+      "chapter": "14",
+      "title": "Experience/Claim/Evidence",
+      "blueprintRefs": [
+        "BP-40",
+        "BP-41"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-14-02"
+      ],
+      "locationHint": "05 logical tables; 제안 private vault migration",
+      "implementation": "experience→claim↔evidence M:N, attribution self/team/AI/mixed/unknown, metric basis/method/sample, owner approval",
+      "acceptance": "팀 성과 개인 전환 0, 합성 수치 export 차단, contradicted/stale 처리",
+      "recovery": "미검증 claim 격리",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-14-04",
+      "chapter": "14",
+      "title": "경력 검수 UI·회고",
+      "blueprintRefs": [
+        "BP-40",
+        "BP-41"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-14-03",
+        "CU-10-02"
+      ],
+      "locationHint": "13 UI-09/13/17; 기존 Puck inventory",
+      "implementation": "수신함·타임라인·근거 inspector, 검증/수정/권한, daily import & weekly review opt-in",
+      "acceptance": "사용자 역할/수치 검수, private export/delete, keyboard",
+      "recovery": "개인 자료 외부 모델 전송 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-15-01",
+      "chapter": "15",
+      "title": "채용 수집 및 기업 dossier",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-04-01",
+        "CU-14-01"
+      ],
+      "locationHint": "apps/discord/src/services/job-feed.ts; existing opportunity ledger",
+      "implementation": "공식 API/허용 source, 기업·직무·학력·고졸·인턴·공공기관/자격·공식 revision/마감/문항; eligibility hard gate",
+      "acceptance": "IT-16, 공고 정정·withdraw·429·unknown eligibility, no mass apply",
+      "recovery": "수동 공식 URL",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-15-02",
+      "chapter": "15",
+      "title": "공고↔경험 매칭",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-15-01",
+        "CU-14-03"
+      ],
+      "locationHint": "제안 job_requirement/match; private Career engine",
+      "implementation": "must/preferred/role/question vs verified claim, rationale/missing evidence, company-specific strategy, blind rule",
+      "acceptance": "두 synthetic roles, 적합 근거·부족 역량, 허위 경력 0",
+      "recovery": "미확인 요건 검토 대기",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-15-03",
+      "chapter": "15",
+      "title": "문서 에디터 및 제출 패키지",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-15-02",
+        "CU-06-02",
+        "CU-06-03",
+        "CU-09-01"
+      ],
+      "locationHint": "기존 Studio/Puck 후보; JSON Resume export; UI-14",
+      "implementation": "master→기업별 resume/cover/portfolio, claim refs, 질문 원문/길이, PDF/DOCX/HWPX, immutable submission package",
+      "acceptance": "IT-13, NA-01/09, 한글 렌더/블라인드/근거, 두 직무 문서",
+      "recovery": "기존 원본 불변; 수정은 새 revision",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-15-04",
+      "chapter": "15",
+      "title": "지원 화면·면접·결과",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-15-03",
+        "CU-07-04"
+      ],
+      "locationHint": "13 UI-11/12/15; 12 archive",
+      "implementation": "관심/지원/전형/결과 timeline, 정확한 제출본 확인/회차, 면접 자료·후속 일정, 공식 receipt",
+      "acceptance": "NA-01/02/11, UI usability, mock submission; 개인 승인",
+      "recovery": "불명확 receipt unknown",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-15-05",
+      "chapter": "15",
+      "title": "Notion 통합 및 개인 실제 pilot",
+      "blueprintRefs": [
+        "BP-42",
+        "BP-43",
+        "BP-44"
+      ],
+      "specFiles": [
+        "docs/blueprint/05-CAREER-STUDIO.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-15-04",
+        "CU-09-05",
+        "CU-07-03"
+      ],
+      "locationHint": "12 personal roots; Career vault",
+      "implementation": "지원/기업/면접/경험·공모전 Notion projection; mock E2E 후 사용자 지정 실제 지원 별도 승인",
+      "acceptance": "NA-12, 실제 문서 bytes, 개인/회사 격리, 결과 확인",
+      "recovery": "외부 제출 미승인 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-16-01",
+      "chapter": "16",
+      "title": "일반 업무 template",
+      "blueprintRefs": [
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-07-04",
+        "CU-09-01"
+      ],
+      "locationHint": "제안 personal task catalog",
+      "implementation": "행사/교육/근무 신청 목적·자격·시간/비용·개인정보·공식 링크; allowed action/destination",
+      "acceptance": "3 synthetic forms, 불명확 자격/조건 차단",
+      "recovery": "실제 지원 의사 확인",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-16-02",
+      "chapter": "16",
+      "title": "허용 사이트 adapter",
+      "blueprintRefs": [
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-16-01",
+        "CU-07-03"
+      ],
+      "locationHint": "browser agent/extension",
+      "implementation": "실제 공식 경로/약관 read-only 검증; 쿠팡 등 사용자 지정 근무 조건, no access bypass",
+      "acceptance": "read-only approved site, dynamic forms; consent/age/eligibility",
+      "recovery": "사이트 미지원 manual",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-16-03",
+      "chapter": "16",
+      "title": "승인·접수·기록",
+      "blueprintRefs": [
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/06-BROWSER.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-16-02"
+      ],
+      "locationHint": "submission archive; private task list",
+      "implementation": "승인 exact fields/attachments → submit once → receipt/next schedule; 일반 신청도 history",
+      "acceptance": "mock receipt, timeout, duplicate, notification; real only explicit approval",
+      "recovery": "uncertain reconcile",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-17-01",
+      "chapter": "17",
+      "title": "관측성 및 알림",
+      "blueprintRefs": [
+        "BP-03",
+        "BP-11",
+        "BP-25",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-03",
+        "CU-02-03"
+      ],
+      "locationHint": "existing operations/queue; 13 UI-08",
+      "implementation": "latency/traffic/errors/saturation, source health, worker heartbeat, sync lag, approval wait, costs, redacted logs",
+      "acceptance": "fault injection, no secrets, 0 vs failed; initial SLO baseline",
+      "recovery": "alert not auto fix",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-17-02",
+      "chapter": "17",
+      "title": "백업·복구",
+      "blueprintRefs": [
+        "BP-03",
+        "BP-11",
+        "BP-25",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-01-02",
+        "CU-01-04"
+      ],
+      "locationHint": "기존 scripts/recovery.mjs; GO-LIVE.md",
+      "implementation": "synthetic backup/checksum/restore to isolated DB; blob completeness, cursor/event replay no external effect",
+      "acceptance": "restore FK/integrity, revoke grants, old lease rejection; RTO 실측",
+      "recovery": "운영 overwrite 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-17-03",
+      "chapter": "17",
+      "title": "위협 모델·운영 게이트",
+      "blueprintRefs": [
+        "BP-03",
+        "BP-11",
+        "BP-25",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-17-01",
+        "CU-17-02"
+      ],
+      "locationHint": "existing AGENTS/GO-LIVE; 07",
+      "implementation": "tenant/role/tool/secret/prompt injection, storage ACL, backup privacy, dependency license, release manifest",
+      "acceptance": "cross-tenant/expired token/egress/old digest deny; kill switch",
+      "recovery": "block critical defects",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-17-04",
+      "chapter": "17",
+      "title": "장애 runbook·실제 운영 검증",
+      "blueprintRefs": [
+        "BP-03",
+        "BP-11",
+        "BP-25",
+        "BP-35"
+      ],
+      "specFiles": [
+        "docs/blueprint/02-ARCHITECTURE-DATA.md",
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/12-SUBMISSION-ARCHIVE-NOTION.md"
+      ],
+      "dependsOn": [
+        "CU-17-03",
+        "CU-03-04"
+      ],
+      "locationHint": "docs/curriculum/runbooks.md; existing PROGRESS",
+      "implementation": "source failure/worker crash/Notion drift/unknown submission 대응; 운영 approved SHA 확인 및 독립 회고",
+      "acceptance": "staging drill, actual logs and recovery time, rollback proof",
+      "recovery": "운영 접근/배포 미승인 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-18-01",
+      "chapter": "18",
+      "title": "반복 실패→개선 backlog",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-23",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-17-01",
+        "CU-08-04"
+      ],
+      "locationHint": "knowledge/incident ledger; ADR",
+      "implementation": "manual steps, failure frequency/cause/impact, alternatives, evidence; measurable objective",
+      "acceptance": "반복 오류와 단발 실패 구분; evidence linked",
+      "recovery": "자료 부족 research",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-18-02",
+      "chapter": "18",
+      "title": "오픈소스/공식 기술 비교",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-23",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-18-01"
+      ],
+      "locationHint": "09 adoption registry; 11 IT cases",
+      "implementation": "version/SHA/license/transitive/security/actual cost/permission check; same fixture A/B PoC",
+      "acceptance": "pinned tool, real output, fail/blocked distinct",
+      "recovery": "unapproved license no install",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-18-03",
+      "chapter": "18",
+      "title": "최소 자체 도구",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-23",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-18-02"
+      ],
+      "locationHint": "proposed adapter/bridge/plugin; existing code first",
+      "implementation": "부족 capability only; contract, scoped operations, tests, integration+rollback; avoid full fork",
+      "acceptance": "실패 fixture 해결/기존 regression/독립 review",
+      "recovery": "외부 권한 확장 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-18-04",
+      "chapter": "18",
+      "title": "검증된 개선 반영",
+      "blueprintRefs": [
+        "BP-00",
+        "BP-23",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/09-TOOL-ADOPTION.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/14-PRACTICE-RESEARCH.md"
+      ],
+      "dependsOn": [
+        "CU-18-03",
+        "CU-17-03"
+      ],
+      "locationHint": "existing feature ledger; release gate",
+      "implementation": "실측 improvement/manual intervention comparison, approval, docs/test/rollback, monitor",
+      "acceptance": "실제 quality/reliability improvement; no hidden dependencies",
+      "recovery": "revert if regression",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-19-01",
+      "chapter": "19",
+      "title": "전체 기능 traceability",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-25",
+        "BP-35",
+        "BP-44",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-08-01",
+        "CU-09-06",
+        "CU-12-04",
+        "CU-13-04",
+        "CU-15-04",
+        "CU-16-03",
+        "CU-17-03"
+      ],
+      "locationHint": "existing feature-list; curriculum/task-plan.json",
+      "implementation": "req→task→test→artifact→review→deployment; report L0~L5, unresolved/blocked, privacy",
+      "acceptance": "모든 활성 요구 evidence 또는 명시 NOT_RUN/BLOCKED; 문서 점수와 제품 구분",
+      "recovery": "미확인 완료 취소 제안",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-19-02",
+      "chapter": "19",
+      "title": "독립 품질/UX 검증",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-25",
+        "BP-35",
+        "BP-44",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-19-01",
+        "CU-10-07"
+      ],
+      "locationHint": "03 holdout; 13 UX; 07",
+      "implementation": "공모전 blind quality, 디자인 사용자 과제, 코드/문서 truth, 외주 고객 flow, 채용 archive; no cherry-pick",
+      "acceptance": "실제 결과와 비용/개입/성공/최저 품질, critical 0",
+      "recovery": "새 결함 regression",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-19-03",
+      "chapter": "19",
+      "title": "실환경 수직 pilot",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-25",
+        "BP-35",
+        "BP-44",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-19-02",
+        "CU-08-03",
+        "CU-13-05",
+        "CU-15-05",
+        "CU-17-04"
+      ],
+      "locationHint": "existing approval/GO-LIVE; 07",
+      "implementation": "승인된 실제 공모전/외주/개인 지원/일반 신청 각각 별도 evidence; 실제 결과/승인/비용/개인정보",
+      "acceptance": "L5 성공은 실제 receipt/납품 확인; blocked를 PASS 금지",
+      "recovery": "외부 승인 불가시 blocked",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    },
+    {
+      "id": "CU-19-04",
+      "chapter": "19",
+      "title": "출시 및 다음 목표",
+      "blueprintRefs": [
+        "BP-15",
+        "BP-25",
+        "BP-35",
+        "BP-44",
+        "BP-45"
+      ],
+      "specFiles": [
+        "docs/blueprint/07-TEST-RELEASE.md",
+        "docs/blueprint/11-INTEGRATION-PROOFS.md",
+        "docs/blueprint/13-SCREEN-SPEC.md"
+      ],
+      "dependsOn": [
+        "CU-19-03"
+      ],
+      "locationHint": "README; AGENTS; feature-list; PROGRESS",
+      "implementation": "조율자 evidence 기반 상태 갱신, 문서 권위 정합, 배포/rollback 승인, 다음 R&D backlog",
+      "acceptance": "founder review, active scope, release SHA, verified evidence",
+      "recovery": "미충족 gate release 금지",
+      "existingTestCommands": [
+        "npm run verify"
+      ],
+      "state": "PROPOSED",
+      "evidenceRefs": [],
+      "approval": "Existing approval policy; external effect and real account use require separate approved scope"
+    }
+  ]
+}
