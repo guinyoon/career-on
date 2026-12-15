@@ -334,8 +334,9 @@ async function syncContestAudienceFeedWithContests(
 export async function syncContestAudienceFeed(
   client: Client,
   state: ContestAudienceFeedState,
+  preloadedListings?: ContestFeedListings,
 ): Promise<number> {
-  const listings = await loadContestFeedListings();
+  const listings = preloadedListings ?? await loadContestFeedListings();
   warnAboutListings(listings);
   return syncContestAudienceFeedWithContests(client, state, listings);
 }
