@@ -1,3 +1,10 @@
+### 2026-12-15 · BOT-03 수집기 원인 진단 · 로컬 후보
+
+- [발견] 수집기는 2페이지 이후 HTTP 실패를 목록 불완전으로만 표시하고 예외 원인을 버렸다. 상세 페이지 실패 로그도 Error 이름만 기록해 HTTP 429/500을 구분하지 못했다. 따라서 Discord가 위비티·링커리어를 불완전 출처로 표시해도 서버에서 원인을 바로 알기 어려웠다.
+- [수정] 페이지 번호와 HTTP status(예: `HTTP_429`)만 남기는 제한 진단을 추가했다. 임의 오류 메시지, URL, 헤더, 응답 본문은 로그에 남기지 않는다. 상세 페이지 진단도 같은 안전 코드 형식을 쓴다.
+- [검증] source-health 회귀 5/5, Discord typecheck/build, `program:check`(125 items), `git diff --check` 통과. 합성 503/429 오류에서 이전 후보를 보존하며 안전한 상태 코드만 로그되는 것을 검증했다.
+- [상태] 로컬 후보이며 현재 운영 서버에는 아직 배포하지 않았다. 배포 후 테스트 서버 `/contest sync`로 두 불완전 출처의 실제 실패 코드를 확인할 예정. BOT-03은 `in_progress`.
+
 ### 2026-12-15 · BOT-03 outbox 재검증 배포 및 Discord UI 동기화 검증
 
 - [배포] PR #144의 research outbox 검증·제한 재시도 변경(`b80eb2b`)을 이설 서버 release `/home/ubuntu/iseol-bot-release-b80eb2b-20261215`에 적용했다. PM2 `iseol-bot`은 해당 release의 `dist/index.js`에서 online, restart 0이다. 기존 `.env`와 `data`는 외부 경로로 유지했다.
