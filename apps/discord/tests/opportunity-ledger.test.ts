@@ -239,6 +239,9 @@ test("collector mode keeps the title key; ledger mode keys by listing and fails 
   assert.deepEqual(collector.contests, [], "raw collector leads are never public without a research resolver");
   assert.equal(collector.heldForResearchCount, 1);
 
+  const partialCollector = await loadContestFeedListings({}, { collect: async () => ({ contests: collected, incompleteSources: ["링커리어"] }) });
+  assert.deepEqual(partialCollector.incompleteSources, ["링커리어"], "manual sync can report partial live source health");
+
   const env = { CONTEST_FEED_SOURCE: "ledger", CONTEST_LEDGER_EXPORT_PATH: "ledger.json" };
   const now = () => new Date("2026-12-02T01:00:00Z");
   const ledger = await loadContestFeedListings(env, { readText: async () => JSON.stringify(ledgerExport()), now });
